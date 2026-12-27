@@ -1,0 +1,177 @@
+import { Award, ArrowRight, RefreshCw, Trophy } from 'lucide-react';
+import {
+  computeSeasonAwardsSummary,
+  formatCurrencyBRL,
+  getUserClub,
+} from '../../game/simulationLoop';
+import type { GameState } from '../../game/types';
+import { ClubCrest } from './ClubCrest';
+
+interface EndOfSeasonModalProps {
+  state: GameState;
+  isOpen: boolean;
+  onClose: () => void;
+  onStartNextSeason: (newClubId?: string) => void;
+}
+
+export function EndOfSeasonModal({
+  state,
+  isOpen,
+  onClose,
+  onStartNextSeason,
+}: EndOfSeasonModalProps) {
+  if (!isOpen || !state.seasonFinished) return null;
+
+  const userClub = getUserClub(state);
+  const awards = state.seasonAwards ?? computeSeasonAwardsSummary(state);
+  const otherOffers = state.clubs
+    .filter((c) => c.id !== userClub.id)
+    .sort((a, b) => Math.abs(b.reputation - userClub.reputation) - Math.abs(a.reputation - userClub.reputation))
+    .slice(0, 3);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="season-end-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+    >
+      <div className="stadium-panel cut-corner-card w-full max-w-2xl p-6" style={{ boxShadow: 'var(--shadow-float)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div className="flex items-center gap-3">
+            <Trophy className="h-7 w-7" style={{ color: 'var(--color-action)' }} aria-hidden="true" />
+            <div>
+              <h2 id="season-end-title" className="font-display text-2xl font-bold uppercase tracking-wide">
+                Fim da Temporada {state.seasonYear}
+              </h2>
+              <p className="text-xs" style={{ color: 'var(--color-info)' }}>
+                {awards.statusBanner}
+              </p>
+            </div>
+          </div>
+
+          <div className="text-right font-mono tabular-nums">
+            <div className="text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+              Premiação da Liga
+            </div>
+            <div className="text-lg font-bold" style={{ color: 'var(--color-success)' }}>
+              +{formatCurrencyBRL(awards.prizeMoney)}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+          <div className="stadium-panel-alt p-3.5">
+            <div style={{ color: 'var(--color-text-secondary)' }}>Colocação Final</div>
+            <div className="mt-1 font-mono text-2xl font-bold tabular-nums">
+              {awards.userFinalRank}º lugar
+            </div>
+            <div className="mt-0.5 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+              {userClub.name}
+            </div>
+          </div>
+
+          <div className="stadium-panel-alt p-3.5">
+            <div className="flex items-center gap-1" style={{ color: 'var(--color-text-secondary)' }}>
+              <Award className="h-3.5 w-3.5" style={{ color: 'var(--color-action)' }} />
+              <span>Artilheiro da Liga</span>
+            </div>
+            <div className="mt-1 text-sm font-bold">{awards.topScorerName}</div>
+            <div className="font-mono text-xs" style={{ color: 'var(--color-success)' }}>
+              {awards.topScorerGoals} gols
+            </div>
+          </div>
+
+          <div className="stadium-panel-alt p-3.5">
+            <div style={{ color: 'var(--color-text-secondary)' }}>Líder em Assistências</div>
+            <div className="mt-1 text-sm font-bold">{awards.topAssistName}</div>
+            <div className="font-mono text-xs" style={{ color: 'var(--color-info)' }}>
+              {awards.topAssistCount} assist. · Rev. {awards.revelationName} ({awards.revelationClub})
+            </div>
+          </div>
+        </div>
+
+        {(awards.promotedClubNames?.length || awards.relegatedClubNames?.length) ? (
+          <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+            {awards.promotedClubNames && awards.promotedClubNames.length > 0 && (
+              <div className="stadium-panel-alt border-l-4 p-3" style={{ borderLeftColor: 'var(--color-success)' }}>
+                <div className="font-mono text-[11px] font-bold uppercase" style={{ color: 'var(--color-success)' }}>
+                  Acesso à Série A ({state.seasonYear + 1})
+                </div>
+                <div className="mt-1 font-semibold">
+                  {awards.promotedClubNames.join(' · ')}
+                </div>
+              </div>
+            )}
+            {awards.relegatedClubNames && awards.relegatedClubNames.length > 0 && (
+              <div className="stadium-panel-alt border-l-4 p-3" style={{ borderLeftColor: 'var(--color-danger)' }}>
+                <div className="font-mono text-[11px] font-bold uppercase" style={{ color: 'var(--color-danger)' }}>
+                  Rebaixados à Série B ({state.seasonYear + 1})
+                </div>
+                <div className="mt-1 font-semibold">
+                  {awards.relegatedClubNames.join(' · ')}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        <div className="mt-5 space-y-3">
+          <button
+            type="button"
+            onClick={() => onStartNextSeason()}
+            className="btn-confirm focus-ring touch-target flex w-full items-center justify-between rounded-[6px] px-5 py-3 text-sm font-bold"
+          >
+            <span className="inline-flex items-center gap-2">
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>
+                Renovar Contrato e Iniciar Temporada {state.seasonYear + 1} no {userClub.shortName}
+              </span>
+            </span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <div>
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-secondary)' }}>
+              Ou assumir proposta de outro clube em {state.seasonYear + 1}:
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {otherOffers.map((club) => (
+                <button
+                  key={club.id}
+                  type="button"
+                  onClick={() => onStartNextSeason(club.id)}
+                  className="stadium-panel-alt focus-ring flex items-center gap-2.5 p-3 text-left text-xs hover:brightness-110"
+                >
+                  <ClubCrest
+                    shortName={club.shortName}
+                    colors={club.colors}
+                    pattern={club.badgePattern}
+                    tier={club.tier}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate font-bold">{club.shortName}</div>
+                    <div className="font-mono text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+                      Rep. {club.reputation}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="stadium-panel-alt focus-ring rounded-[4px] px-4 py-2 text-xs font-semibold"
+            >
+              Revisar Tabela Final antes
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

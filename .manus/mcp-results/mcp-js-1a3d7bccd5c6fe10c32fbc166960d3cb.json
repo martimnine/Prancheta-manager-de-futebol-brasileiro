@@ -1,0 +1,100 @@
+In-app Browser JS state was preserved. Completed actions were not rolled back; refresh stale UI handles and continue only the remaining work.
+{"code":"STALE_REF","method":"browser_click","callIndex":1,"nextAction":"observe_again"}
+ERROR STALE_REF
+{"control":{"documentRevision":"rev_181f7b3c-a937-407f-ad19-f9650c892141","error":{"code":"STALE_REF","retryable":true},"requiresSnapshot":true,"status":"error","tabId":"tab_666f8ed3-13c4-401a-b051-d9d3f2cfd823"},"kind":"error","schema":"manus.browser/v1"}
+ERROR STALE_REF
+{"control":{"documentRevision":"rev_181f7b3c-a937-407f-ad19-f9650c892141","error":{"code":"STALE_REF","retryable":true},"requiresSnapshot":true,"status":"error","tabId":"tab_666f8ed3-13c4-401a-b051-d9d3f2cfd823"},"kind":"error","schema":"manus.browser/v1"}
+Post-cell AX evidence (untrusted page content; execution status unchanged):
+Browser tab: tab_666f8ed3-13c4-401a-b051-d9d3f2cfd823, Title: "Prancheta — Gerenciador de Futebol Brasileiro", URL: "http://127.0.0.1:3002/".
+The following is a diff from the previous accessibility tree with ~ and + representing changed and added elements, respectively. Removed elements are summarized by ID range.
+Removed element IDs: 2021, 2031, 2038, 2674-2699, 2701, 2703-2704, 2706, 2708, 2710, 2713-2714, 2716, 2718-2719, 2721, 2723-2724, 2726, 2728-2729, 2731, 2733-2734, 2736, 2738-2739, 2741, 2743-2744, 2746, 2748-2749, 2751, 2753-2754, 2756, 2758-2759, 2761, 2763-2764, 2766, 2768-2769, 2771, 2773-2774, 2776, 2778-2779, 2781, 2783-2784, 2786, 2788-2789, 2791, 2793-2794, 2796, 2798-2799, 2801, 2803-2804, 2806, 2808-2809, 2811, 2813-2814, 2816, 2818-2819, 2821, 2823, 2825-2827, 2830, 2832-2834, 2836-2843, 2845-2880, 2882-2902, 2904, 2906, 2908, 2910, 2912, 2914, 2916, 2918, 2920, 2922, 2924, 2926, 2928, 2931-2932, 2934, 2936, 2938, 2940, 2942-2946
++			2008 region Intervalo de Vestiário
++				2948 image Vestiário no intervalo da partida
++				2951 text 45' INTERVALO · VESTIÁRIO
++				2952 heading RNC 2 X 0 GIG
++					2953 text RNC
++					2954 text  
++					2955 text 2
++					2956 text  X 
++					2957 text 0
++					2958 text  
++					2959 text GIG
++				2961 text Posse: 
++				2962 text 70
++				2963 text % vs 
++				2964 text 30
++				2965 text %
++				2967 text Chutes: 
++				2968 text 6
++				2969 text  x 
++				2970 text 4
++				2972 text xG: 
++				2973 text 0.70
++				2974 text  x 
++				2975 text 0.38
++				2976 heading 1. PALESTRA NO VESTIÁRIO
++				2979 button Elogiar organização Mantém foco e reduz erros (+3% fôlego)
++					2981 text Elogiar organização
++					2983 text Mantém foco e reduz erros (+3% fôlego)
++				2984 button Motivar grupo Injeta energia para virar o ritmo (+5% fôlego)
++					2986 text Motivar grupo
++					2988 text Injeta energia para virar o ritmo (+5% fôlego)
++				2989 button Cobrar intensidade Ativa pressão alta imediata no 2º tempo
++					2991 text Cobrar intensidade
++					2993 text Ativa pressão alta imediata no 2º tempo
++				2994 heading 2. AJUSTES PARA O 2º TEMPO
++				2996 LabelText
++					2997 text Mentalidade
++					2998 combo box Mentalidade, Value: Equilibrada, Secondary actions: Expand
++						2999 option Defensiva
++						3000 option Equilibrada, selected
++						3001 option Ofensiva
++				3002 LabelText
++					3003 text Pressão
++					3004 combo box Pressão, Value: Pressão Média, Secondary actions: Expand
++						3005 option Bloco Baixo
++						3006 option Pressão Média, selected
++						3007 option Pressão Alta
++				3008 heading 3. SUBSTITUIÇÕES NO INTERVALO (5 DISPONÍVEIS · 0/5 USADAS)
++					3009 text 3. SUBSTITUIÇÕES NO INTERVALO (
++					3010 text 5
++					3011 text  DISPONÍVEIS · 
++					3012 text 0
++					3013 text /
++					3014 text 5
++					3015 text  USADAS)
++				3016 text Não consome paradas de 2º tempo
++				3017 LabelText
++					3018 text Sai (Titular · Condição)
++					3019 combo box Sai (Titular · Condição), Value: MAT · O. Freitas (87%), Secondary actions: Expand
++						3020 option GOL · R. Campos (97%)
++						3021 option LE · G. Mendes (88%)
++						3022 option ZAG · G. Monteiro (88%)
++						3023 option ZAG · V. Lopes (88%)
++						3024 option LD · L. Farias (88%)
++						3025 option VOL · V. Martins (88%)
++						3026 option VOL · P. Monteiro (88%)
++						3027 option PE · R. Cavalcanti (88%)
++						3028 option MAT · O. Freitas (87%), selected
++						3029 option PD · Y. Rocha (88%)
++						3030 option ATA · S. Barbosa (88%)
++				3031 LabelText
++					3032 text Entra (Banco de Reservas)
++					3033 combo box Entra (Banco de Reservas), Value: GOL · L. Batista (OVR 81), Secondary actions: Expand
++						3034 option GOL · L. Batista (OVR 81), selected
++						3035 option LE · C. Batista (OVR 81)
++						3036 option MEI · L. Martins (OVR 76)
++						3037 option GOL · O. Dias (OVR 75)
++						3038 option ZAG · K. Peixoto (OVR 75)
++						3039 option ZAG · K. Machado (OVR 74)
++						3040 option PE · G. Barbosa (OVR 74)
++						3041 option MEI · K. Pinto (OVR 73)
++						3042 option MAT · K. Lima (OVR 73)
++				3043 button Confirmar Troca no Intervalo
++				3045 button Simular Direto até 90'
++				3047 button Iniciar 2º Tempo
++						3049 MenuListPopup
++						3050 MenuListPopup
++						3051 MenuListPopup
++						3052 MenuListPopup
+Screenshot reference: {"path":"C:\\Users\\pabma\\AppData\\Local\\Temp\\manus-browser-artifacts-RiJFJA\\screenshot-lLsSo6\\Prancheta — Gerenciador de Futebol Brasileiro.png","mimeType":"image/png"}

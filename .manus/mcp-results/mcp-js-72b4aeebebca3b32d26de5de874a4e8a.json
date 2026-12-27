@@ -1,0 +1,481 @@
+{"method":"browser_snapshot","warnings":["1 older browser snapshot were evicted by the bounded snapshot registry."]}
+{"capture":{"captureId":"capture_380e9728-f8d3-4ed9-9d04-f045c25e5dc3","coordinateSpace":"css-pixel","height":676,"mimeType":"image/png","mode":"viewport","width":590}}
+Browser tab: tab_666f8ed3-13c4-401a-b051-d9d3f2cfd823, Title: "Prancheta — Gerenciador de Futebol Brasileiro", URL: "http://127.0.0.1:3002/".
+882 AXWebArea Prancheta — Gerenciador de Futebol Brasileiro
+	883 element Navegação rápida
+		1693 link Pular para o conteúdo
+		1695 banner
+			2007 button Voltar para tela anterior, Description: Voltar
+			1696 text RNC
+			1697 generic, Description: Rubro-Negro Carioca · 18º colocado
+				1698 text 18
+				1699 text º
+			1700 button Gerenciar slots de save, Description: Salvar / Carregar (Slots)
+			1701 button Abrir menu de pausa, Description: Menu / Pausa (Esc)
+			1702 button CONTINUAR
+		1705 main
+			2009 heading PRÓXIMO JOGO · CARIOCA · FASE DE GRUPOS · R1
+				2010 text PRÓXIMO JOGO
+				2011 text  · 
+				2012 text CARIOCA
+				2013 text  ·
+				2014 text  
+				2015 text FASE DE GRUPOS · R1
+			2016 text 12 Jan 2026
+			2017 text  · Hoje:
+			2018 text  
+			2019 text 10 Jan 2026
+			2021 text Mandante
+			2023 text RUBRO-NEGRO CARIOCA
+			2025 text 4-2-3-1
+			2027 text VS
+			2029 text Arena Maracanã Sul
+			2031 text Visitante
+			2033 text GIGANTE DA COLINA
+			2035 text 4-4-2
+			2037 text CLIMA E IMPORTÂNCIA
+			2039 text Clássico Estadual — alta pressão da torcida
+			2041 text Calor intenso · 32°C
+			2042 text  · 
+			2043 text Gramado seco (atenção à hidratação)
+			2045 text DOSSIÊ DO OLHEIRO · 
+			2046 text GIG
+			2047 text  (
+			2048 text 3
+			2049 text º · 
+			2050 text 4-4-2
+			2051 text )
+			2053 text Esquema 4-4-2 equilibrado com boa organização coletiva.
+			2055 text Ponto fraco: 
+			2056 text Vulnerável a pressão coordenada no meio-campo na 2ª etapa.
+			2058 text CONTRAMEDIDA TÁTICA SUGERIDA
+			2060 text Impor Posse & Controle Territorial
+			2062 text Nosso elenco é tecnicamente superior: dominar o meio-campo reduz o risco.
+			2063 button Aplicar contramedida agora →
+			2065 button Avançar 1 dia
+			2067 button Ir para Dia de Jogo (12 Jan 2026)
+				2068 text Ir para Dia de Jogo (
+				2069 text 12 Jan 2026
+				2070 text )
+			2072 heading CALENDÁRIO UNIFICADO · RUBRO-NEGRO CARIOCA (45 JOGOS)
+				2073 text CALENDÁRIO UNIFICADO · 
+				2074 text RUBRO-NEGRO CARIOCA
+				2075 text  (
+				2076 text 45
+				2077 text  JOGOS)
+			2078 button Todas (45)
+				2079 text Todas (
+				2080 text 45
+				2081 text )
+			2082 button Carioca
+			2084 button Série A
+			2086 button Copa Nacional
+			2088 combo box Adversário para amistoso, Value: AVP · Alviverde Paulista, Secondary actions: Expand
+				2089 option AVP · Alviverde Paulista, selected
+				2090 option EST · Estrela Solitária
+				2091 option CEL · Celeste Mineiro
+				2092 option AMG · Alvinegro das Gerais
+				2093 option TRM · Tricolor do Morumbi
+				2094 option COL · Colorado Gaúcho
+				2095 option TRS · Tricolor do Sul
+				2096 option ATP · Atlético Paulistano
+				2097 option ESQ · Esquadrão Baiano
+				2098 option FLA · Fluminense das Laranjeiras
+				2099 option LEO · Leão do Nordeste
+				2100 option GIG · Gigante da Colina
+				2101 option PXL · Peixe do Litoral
+				2102 option BRA · Bragança Paulista FC
+				2103 option FUR · Furacão Paranaense
+				2104 option LBA · Leão da Barra
+				2105 option JUV · Juventude Serrana
+				2106 option ALC · Alvinegro Cearense
+				2107 option LIL · Leão da Ilha
+				2108 option APA · Alviverde Paranaense
+				2109 option ESG · Esmeraldino Goiano
+				2110 option COE · Coelho Mineiro
+				2111 option TIG · Tigre Catarinense
+				2112 option BUG · Bugre Campineiro
+				2113 option PON · Ponte Campineira
+				2114 option DRA · Dragão Goiano
+				2115 option LSC · Leão da Ilha SC
+				2116 option BIA · Bicolor Amazônico
+				2117 option GAL · Galo das Alagoas
+				2118 option OPF · Oeste Paulista FC
+				2119 option ONC · Onça do Norte
+			2120 button + Marcar Amistoso
+			2124 text Carioca
+			2125 text  · 
+			2126 text Fase de Grupos · R1
+			2128 text 12 Jan 2026
+			2130 text RNC
+			2131 text  x 
+			2132 text GIG
+			2134 text Próx.
+			2136 text Carioca
+			2137 text  · 
+			2138 text Fase de Grupos · R2
+			2140 text 15 Jan 2026
+			2142 text FLA
+			2143 text  x 
+			2144 text RNC
+			2146 text —
+			2148 text Carioca
+			2149 text  · 
+			2150 text Fase de Grupos · R3
+			2152 text 18 Jan 2026
+			2154 text RNC
+			2155 text  x 
+			2156 text EST
+			2158 text —
+			2160 text Carioca
+			2161 text  · 
+			2162 text Fase de Grupos · R4
+			2164 text 21 Jan 2026
+			2166 text GIG
+			2167 text  x 
+			2168 text RNC
+			2170 text —
+			2172 text Carioca
+			2173 text  · 
+			2174 text Fase de Grupos · R5
+			2176 text 24 Jan 2026
+			2178 text RNC
+			2179 text  x 
+			2180 text FLA
+			2182 text —
+			2184 text Carioca
+			2185 text  · 
+			2186 text Fase de Grupos · R6
+			2188 text 27 Jan 2026
+			2190 text EST
+			2191 text  x 
+			2192 text RNC
+			2194 text —
+			2196 text Série A
+			2197 text  · 
+			2198 text Rodada 1
+			2200 text 06 Fev 2026
+			2202 text RNC
+			2203 text  x 
+			2204 text LIL
+			2206 text —
+			2208 text Série A
+			2209 text  · 
+			2210 text Rodada 2
+			2212 text 10 Fev 2026
+			2214 text ALC
+			2215 text  x 
+			2216 text RNC
+			2218 text —
+			2220 text Série A
+			2221 text  · 
+			2222 text Rodada 3
+			2224 text 14 Fev 2026
+			2226 text RNC
+			2227 text  x 
+			2228 text JUV
+			2230 text —
+			2232 text Série A
+			2233 text  · 
+			2234 text Rodada 4
+			2236 text 18 Fev 2026
+			2238 text LBA
+			2239 text  x 
+			2240 text RNC
+			2242 text —
+			2244 text Copa Nacional
+			2245 text  · 
+			2246 text 1ª Fase
+			2248 text 22 Fev 2026
+			2250 text TIG
+			2251 text  x 
+			2252 text RNC
+			2254 text —
+			2256 text Série A
+			2257 text  · 
+			2258 text Rodada 5
+			2260 text 26 Fev 2026
+			2262 text RNC
+			2263 text  x 
+			2264 text FUR
+			2266 text —
+			2268 text Série A
+			2269 text  · 
+			2270 text Rodada 6
+			2272 text 02 Mar 2026
+			2274 text BRA
+			2275 text  x 
+			2276 text RNC
+			2278 text —
+			2280 text Série A
+			2281 text  · 
+			2282 text Rodada 7
+			2284 text 06 Mar 2026
+			2286 text RNC
+			2287 text  x 
+			2288 text PXL
+			2290 text —
+			2292 text Série A
+			2293 text  · 
+			2294 text Rodada 8
+			2296 text 10 Mar 2026
+			2298 text GIG
+			2299 text  x 
+			2300 text RNC
+			2302 text —
+			2304 text Série A
+			2305 text  · 
+			2306 text Rodada 9
+			2308 text 14 Mar 2026
+			2310 text RNC
+			2311 text  x 
+			2312 text LEO
+			2314 text —
+			2316 text Série A
+			2317 text  · 
+			2318 text Rodada 10
+			2320 text 18 Mar 2026
+			2322 text FLA
+			2323 text  x 
+			2324 text RNC
+			2326 text —
+			2328 text Série A
+			2329 text  · 
+			2330 text Rodada 11
+			2332 text 26 Mar 2026
+			2334 text RNC
+			2335 text  x 
+			2336 text ESQ
+			2338 text —
+			2340 text Série A
+			2341 text  · 
+			2342 text Rodada 12
+			2344 text 30 Mar 2026
+			2346 text ATP
+			2347 text  x 
+			2348 text RNC
+			2350 text —
+			2352 text Série A
+			2353 text  · 
+			2354 text Rodada 13
+			2356 text 03 Abr 2026
+			2358 text RNC
+			2359 text  x 
+			2360 text TRS
+			2362 text —
+			2364 text Série A
+			2365 text  · 
+			2366 text Rodada 14
+			2368 text 07 Abr 2026
+			2370 text COL
+			2371 text  x 
+			2372 text RNC
+			2374 text —
+			2376 text Série A
+			2377 text  · 
+			2378 text Rodada 15
+			2380 text 11 Abr 2026
+			2382 text RNC
+			2383 text  x 
+			2384 text TRM
+			2386 text —
+			2388 text Série A
+			2389 text  · 
+			2390 text Rodada 16
+			2392 text 15 Abr 2026
+			2394 text AMG
+			2395 text  x 
+			2396 text RNC
+			2398 text —
+			2400 text Série A
+			2401 text  · 
+			2402 text Rodada 17
+			2404 text 23 Abr 2026
+			2406 text RNC
+			2407 text  x 
+			2408 text CEL
+			2410 text —
+			2412 text Série A
+			2413 text  · 
+			2414 text Rodada 18
+			2416 text 27 Abr 2026
+			2418 text EST
+			2419 text  x 
+			2420 text RNC
+			2422 text —
+			2424 text Série A
+			2425 text  · 
+			2426 text Rodada 19
+			2428 text 01 Mai 2026
+			2430 text RNC
+			2431 text  x 
+			2432 text AVP
+			2434 text —
+			2436 text Série A
+			2437 text  · 
+			2438 text Rodada 20
+			2440 text 05 Mai 2026
+			2442 text LIL
+			2443 text  x 
+			2444 text RNC
+			2446 text —
+			2448 text Série A
+			2449 text  · 
+			2450 text Rodada 21
+			2452 text 09 Mai 2026
+			2454 text RNC
+			2455 text  x 
+			2456 text ALC
+			2458 text —
+			2460 text Série A
+			2461 text  · 
+			2462 text Rodada 22
+			2464 text 13 Mai 2026
+			2466 text JUV
+			2467 text  x 
+			2468 text RNC
+			2470 text —
+			2472 text Série A
+			2473 text  · 
+			2474 text Rodada 23
+			2476 text 17 Mai 2026
+			2478 text RNC
+			2479 text  x 
+			2480 text LBA
+			2482 text —
+			2484 text Série A
+			2485 text  · 
+			2486 text Rodada 24
+			2488 text 21 Mai 2026
+			2490 text FUR
+			2491 text  x 
+			2492 text RNC
+			2494 text —
+			2496 text Série A
+			2497 text  · 
+			2498 text Rodada 25
+			2500 text 29 Mai 2026
+			2502 text RNC
+			2503 text  x 
+			2504 text BRA
+			2506 text —
+			2508 text Série A
+			2509 text  · 
+			2510 text Rodada 26
+			2512 text 02 Jun 2026
+			2514 text PXL
+			2515 text  x 
+			2516 text RNC
+			2518 text —
+			2520 text Série A
+			2521 text  · 
+			2522 text Rodada 27
+			2524 text 06 Jun 2026
+			2526 text RNC
+			2527 text  x 
+			2528 text GIG
+			2530 text —
+			2532 text Série A
+			2533 text  · 
+			2534 text Rodada 28
+			2536 text 10 Jun 2026
+			2538 text LEO
+			2539 text  x 
+			2540 text RNC
+			2542 text —
+			2544 text Série A
+			2545 text  · 
+			2546 text Rodada 29
+			2548 text 14 Jun 2026
+			2550 text RNC
+			2551 text  x 
+			2552 text FLA
+			2554 text —
+			2556 text Série A
+			2557 text  · 
+			2558 text Rodada 30
+			2560 text 18 Jun 2026
+			2562 text ESQ
+			2563 text  x 
+			2564 text RNC
+			2566 text —
+			2568 text Série A
+			2569 text  · 
+			2570 text Rodada 31
+			2572 text 22 Jun 2026
+			2574 text RNC
+			2575 text  x 
+			2576 text ATP
+			2578 text —
+			2580 text Série A
+			2581 text  · 
+			2582 text Rodada 32
+			2584 text 26 Jun 2026
+			2586 text TRS
+			2587 text  x 
+			2588 text RNC
+			2590 text —
+			2592 text Série A
+			2593 text  · 
+			2594 text Rodada 33
+			2596 text 04 Jul 2026
+			2598 text RNC
+			2599 text  x 
+			2600 text COL
+			2602 text —
+			2604 text Série A
+			2605 text  · 
+			2606 text Rodada 34
+			2608 text 08 Jul 2026
+			2610 text TRM
+			2611 text  x 
+			2612 text RNC
+			2614 text —
+			2616 text Série A
+			2617 text  · 
+			2618 text Rodada 35
+			2620 text 12 Jul 2026
+			2622 text RNC
+			2623 text  x 
+			2624 text AMG
+			2626 text —
+			2628 text Série A
+			2629 text  · 
+			2630 text Rodada 36
+			2632 text 16 Jul 2026
+			2634 text CEL
+			2635 text  x 
+			2636 text RNC
+			2638 text —
+			2640 text Série A
+			2641 text  · 
+			2642 text Rodada 37
+			2644 text 20 Jul 2026
+			2646 text RNC
+			2647 text  x 
+			2648 text EST
+			2650 text —
+			2652 text Série A
+			2653 text  · 
+			2654 text Rodada 38
+			2656 text 24 Jul 2026
+			2658 text AVP
+			2659 text  x 
+			2660 text RNC
+			2662 text —
+		1924 navigation Navegação rápida
+			1925 button Painel
+			1927 button Elenco
+			1929 button Tática
+			1931 button Partida
+			1933 button Tabela
+			1935 button Prêmios
+			1937 button Mercado
+			1939 button Competições
+			1941 button Seleção
+				2663 MenuListPopup
+{"schema":"manus.browser/v1","kind":"success","control":{"status":"ok","tabId":"tab_666f8ed3-13c4-401a-b051-d9d3f2cfd823","documentRevision":"rev_181f7b3c-a937-407f-ad19-f9650c892141","requiresSnapshot":false},"page":{"contentTrust":"untrusted","url":"http://127.0.0.1:3002/","title":"Prancheta — Gerenciador de Futebol Brasileiro","data":{"messages":[]}},"data":{"returned":0,"dropped":0}}
+Post-cell AX evidence (untrusted page content; execution status unchanged):
+Browser tab: tab_666f8ed3-13c4-401a-b051-d9d3f2cfd823, Title: "Prancheta — Gerenciador de Futebol Brasileiro", URL: "http://127.0.0.1:3002/".
+There has been no change in the accessibility tree.
+Screenshot reference: {"path":"C:\\Users\\pabma\\AppData\\Local\\Temp\\manus-browser-artifacts-RiJFJA\\screenshot-DmUyxT\\Prancheta — Gerenciador de Futebol Brasileiro.png","mimeType":"image/png"}

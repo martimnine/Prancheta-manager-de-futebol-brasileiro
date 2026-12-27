@@ -1,0 +1,132 @@
+@import "tailwindcss";
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+@import "./styles/tokens.css";
+@import "./styles/theme.css";
+@import "./styles/components.css";
+
+@theme {
+  --color-neutral: #0B1220;
+  --color-surface: #172235;
+  --color-primary: #6CC4F5;
+  --color-secondary: #D9E2EA;
+  --color-tertiary: #FFC53D;
+  --color-confirm: #157A3A;
+  --color-danger: #D66666;
+  --color-low: #9B1C1C;
+  --color-on-surface: #F5F7FA;
+  --color-on-light: #101828;
+
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-headline: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Source Sans 3", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", "Source Sans 3", system-ui, sans-serif;
+  --font-label: "Plus Jakarta Sans", "Source Sans 3", system-ui, sans-serif;
+  --font-mono: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-body);
+    background-color: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    line-height: var(--leading-body);
+    overflow-x: clip;
+    overscroll-behavior: none;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(44, 66, 97, 0.78) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(44, 66, 97, 0.78);
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    background-clip: content-box;
+    transition: background-color 160ms ease;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: #6CC4F5;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display,
+  .font-headline {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Safe-area insets for notched mobile devices in landscape & portrait */
+.safe-area-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Mobile landscape optimization (short viewport height <= 540px in landscape) */
+@media (orientation: landscape) and (max-height: 540px) {
+  .stadium-header-bar > div {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+
+  .landscape-compact-main {
+    padding: 0.625rem 0.75rem 3.5rem 0.75rem !important;
+  }
+
+  .landscape-two-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+  }
+
+  .landscape-compact-nav button {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+  }
+}
+
+/* Economy mode disables decorative transitions and animations */
+[data-economy="true"] *,
+[data-reduce-motion="true"] * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+

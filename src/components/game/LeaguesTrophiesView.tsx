@@ -1,0 +1,547 @@
+import { useMemo, useState } from 'react';
+import { BookOpen, Globe, History, Shield, Trophy } from 'lucide-react';
+import { formatCurrencyShortBRL } from '../../game/simulationLoop';
+import type { Club, CompetitionState, GameState } from '../../game/types';
+import { POSITION_LABEL_PT } from '../../game/worldGenerator';
+import { ClubCrest } from './ClubCrest';
+
+interface LeaguesTrophiesViewProps {
+  state: GameState;
+}
+
+function sanitizeUiText(value?: string | null): string {
+  if (!value) return '';
+  return value.replace(/\s*&\s*/g, ' e ');
+}
+
+function TrophySvg({ earned, tier }: { earned: boolean; tier: 1 | 2 | 3 | 4 }) {
+  const gold =
+    tier === 1 ? '#FFC53D' : tier === 2 ? '#CBD5E1' : tier === 3 ? '#D97706' : '#94A3B8';
+  const accent = earned ? '#10B981' : '#475569';
+  return (
+    <svg
+      width="56"
+      height="64"
+      viewBox="0 0 56 64"
+      aria-hidden="true"
+      className={earned ? 'shrink-0' : 'shrink-0 opacity-45 grayscale'}
+    >
+      <rect x="14" y="50" width="28" height="8" rx="2" fill="#1E2C43" stroke={gold} strokeWidth="1.5" />
+      <rect x="23" y="39" width="10" height="11" fill={gold} />
+      <path
+        d="M14 10 H42 V24 C42 33 35 40 28 40 C21 40 14 33 14 24 Z"
+        fill={gold}
+        stroke="#FFFFFF"
+        strokeOpacity="0.35"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M14 14 H7 C7 24 10 28 14 28"
+        fill="none"
+        stroke={gold}
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M42 14 H49 C49 24 46 28 42 28"
+        fill="none"
+        stroke={gold}
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <circle cx="28" cy="24" r="6" fill={accent} />
+    </svg>
+  );
+}
+
+export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
+  const competitions: CompetitionState[] = useMemo(() => {
+    const all = state.competitions ?? [];
+    const leagues = all
+      .filter((c) => c.type === 'league')
+      .sort((a, b) => (a.tier ?? 1) - (b.tier ?? 1));
+    const cups = all.filter((c) => c.type === 'cup');
+    const states = all.filter((c) => c.type === 'state');
+    return [...leagues, ...cups, ...states];
+  }, [state.competitions]);
+
+  const [selectedCompId, setSelectedCompId] = useState<string>(state.leagueId);
+  const [selectedClubId, setSelectedClubId] = useState<string>(state.userClubId);
+
+  const activeComp =
+    competitions.find((c) => c.id === selectedCompId) ??
+    competitions.find((c) => c.id === state.leagueId) ??
+    competitions[0];
+
+  const clubMap = useMemo(() => new Map(state.clubs.map((c) => [c.id, c])), [state.clubs]);
+
+  const compClubs: Club[] = useMemo(() => {
+    if (!activeComp) return state.clubs;
+    const set = new Set(activeComp.clubIds);
+    const list = state.clubs.filter((c) => set.has(c.id));
+    return list.length > 0 ? list : state.clubs;
+  }, [activeComp, state.clubs]);
+
+  const inspectedClub =
+    compClubs.find((c) => c.id === selectedClubId) ?? compClubs[0];
+
+  const trophies = state.trophies ?? [];
+  const mainCompetitions = competitions.filter(
+    (c) =>
+      c.type === 'league' ||
+      c.type === 'cup' ||
+      (c.type === 'state' && c.clubIds.includes(state.userClubId))
+  );
+
+  return (
+    <div className="mx-auto max-w-[1200px] space-y-5">
+      {/* Galeria de Troféus */}
+      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <Trophy className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+            <h1 className="font-display text-xl font-bold uppercase tracking-wide text-white">
+              Galeria de Troféus e Honrarias
+            </h1>
+          </div>
+          <span className="text-xs tabular-nums text-white/55">
+            {trophies.length} conquista(s) na carreira
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+          {trophies.map((t) => (
+            <div
+              key={t.id}
+              className="flex items-center gap-4 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-4"
+            >
+              <TrophySvg earned={true} tier={t.tier} />
+              <div className="min-w-0 text-xs">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.1em] tabular-nums text-[#10B981]">
+                  Conquistado · {t.year}
+                </div>
+                <div className="mt-0.5 font-display text-lg font-bold uppercase leading-tight text-white">
+                  {sanitizeUiText(t.title)}
+                </div>
+                <div className="mt-1 text-white/55">
+                  {t.clubName} · {sanitizeUiText(t.competition)}
+                </div>
+              </div>
+            </div>
+          ))}
+
+          {mainCompetitions
+            .filter(
+              (comp) =>
+                !trophies.some((t) => t.competition === comp.name && t.year === state.seasonYear)
+            )
+            .map((comp) => {
+              const userIn = comp.clubIds.includes(state.userClubId);
+              const champ = comp.championClubId ? clubMap.get(comp.championClubId) : null;
+              return (
+                <div
+                  key={comp.id}
+                  className="flex items-center gap-4 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-4"
+                >
+                  <TrophySvg earned={false} tier={comp.tier === 1 ? 1 : 2} />
+                  <div className="min-w-0 text-xs">
+                    <div
+                      className="text-[11px] font-semibold uppercase tracking-[0.1em] tabular-nums"
+                      style={{
+                        color:
+                          comp.status === 'finished'
+                            ? 'rgba(255, 255, 255, 0.5)'
+                            : userIn
+                              ? '#FFC53D'
+                              : 'rgba(255, 255, 255, 0.5)',
+                      }}
+                    >
+                      {comp.status === 'finished'
+                        ? `Campeão: ${champ?.shortName ?? 'Definido'}`
+                        : userIn
+                          ? `Em disputa · ${sanitizeUiText(comp.currentPhase) || state.seasonYear}`
+                          : `Ativa · ${comp.season}`}
+                    </div>
+                    <div className="mt-0.5 font-display text-lg font-bold uppercase leading-tight text-white">
+                      Taça {sanitizeUiText(comp.shortName ?? comp.name)}
+                    </div>
+                    <div className="mt-1 text-white/55">
+                      {sanitizeUiText(comp.name)} ({comp.clubIds.length} clubes)
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      </section>
+
+      {/* Carreira do Técnico e Hall Histórico de Campeões */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md lg:col-span-6">
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <History className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
+                Carreira do Técnico · {state.coachHistory?.coachName ?? state.coach.name}
+              </h2>
+            </div>
+            <span className="text-xs font-semibold tabular-nums text-[#FFC53D]">
+              Rep {state.coachHistory?.reputation ?? 68}
+            </span>
+          </div>
+
+          <div className="mt-3.5 grid grid-cols-3 gap-2.5 text-center text-xs tabular-nums">
+            <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3">
+              <div className="text-[11px] text-white/55">Títulos</div>
+              <div className="mt-0.5 font-display text-2xl font-bold text-[#FFC53D]">
+                {state.coachHistory?.titles ?? trophies.length}
+              </div>
+            </div>
+            <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3">
+              <div className="text-[11px] text-white/55">Acessos</div>
+              <div className="mt-0.5 font-display text-2xl font-bold text-[#10B981]">
+                {state.coachHistory?.promotions ?? 0}
+              </div>
+            </div>
+            <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3">
+              <div className="text-[11px] text-white/55">Clubes</div>
+              <div className="mt-0.5 font-display text-2xl font-bold text-white">
+                {state.coachHistory?.clubsManaged.length ?? 1}
+              </div>
+            </div>
+          </div>
+
+          {state.coachHistory && state.coachHistory.seasons.length > 0 && (
+            <div className="mt-4 space-y-1.5 text-xs">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/50">
+                Temporadas Concluídas
+              </div>
+              <div className="divide-y divide-white/[0.06]">
+                {state.coachHistory.seasons.slice(0, 5).map((s) => (
+                  <div
+                    key={`${s.season}-${s.clubId}`}
+                    className="flex items-center justify-between gap-2 py-2.5"
+                  >
+                    <span className="truncate font-semibold text-white">
+                      {s.season} · {s.clubName} ({s.formationUsed})
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-[#6CC4F5]">
+                      {s.position}º · {s.points} pts
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-4 space-y-1.5 text-xs">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/50">
+              Registro de Decisões Recentes
+            </div>
+            {(state.coachHistory?.decisionsLog ?? []).length === 0 ? (
+              <p className="text-xs text-white/50">
+                Suas decisões em coletivas, negociações, diretoria e finais ficam arquivadas aqui.
+              </p>
+            ) : (
+              <div className="max-h-44 divide-y divide-white/[0.06] overflow-y-auto">
+                {(state.coachHistory?.decisionsLog ?? []).slice(0, 8).map((d, idx) => (
+                  <div key={idx} className="py-2 text-xs text-white/80">
+                    <span className="mr-2 font-semibold tabular-nums text-[#6CC4F5]">
+                      {d.season}·D{d.day}
+                    </span>
+                    <span>{sanitizeUiText(d.summary)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md lg:col-span-6">
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <BookOpen className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
+                Hall Histórico e Campeões
+              </h2>
+            </div>
+            <span className="text-xs tabular-nums text-white/55">
+              {(state.historicalRecords ?? []).length} registro(s)
+            </span>
+          </div>
+
+          {(state.historicalRecords ?? []).length === 0 ? (
+            <p className="mt-4 text-xs text-white/50">
+              Os campeões de cada Estadual, Copa Nacional, Série A e Série B serão arquivados
+              permanentemente ao fim de cada torneio.
+            </p>
+          ) : (
+            <div className="mt-3 max-h-72 divide-y divide-white/[0.06] overflow-y-auto text-xs">
+              {(state.historicalRecords ?? []).slice(0, 15).map((rec) => (
+                <div key={rec.id} className="py-3 first:pt-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.1em] tabular-nums text-[#FFC53D]">
+                      {rec.season} · {sanitizeUiText(rec.competitionName)}
+                    </span>
+                    {rec.topScorerName && (
+                      <span className="text-[11px] tabular-nums text-white/55">
+                        Artilheiro: {rec.topScorerName} ({rec.topScorerGoals ?? 0}G)
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 font-semibold text-white">
+                    Campeão: {rec.winnerClubName}
+                    {rec.runnerUpClubName ? (
+                      <span className="font-normal text-white/55">
+                        {' '}
+                        · Vice: {rec.runnerUpClubName}
+                      </span>
+                    ) : null}
+                  </div>
+                  {rec.notes && (
+                    <div className="mt-0.5 text-[11px] text-white/50">
+                      {sanitizeUiText(rec.notes)}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Explorador Real de Competições -> Clubes -> Elencos */}
+      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <Globe className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
+            <h2 className="font-display text-xl font-bold uppercase tracking-wide text-white">
+              Explorador de Competições e Clubes ({state.clubs.length} clubes ativos)
+            </h2>
+          </div>
+          <span className="text-xs font-medium tabular-nums text-white/55">
+            País: {state.country} · Temporada {state.seasonYear}
+          </span>
+        </div>
+
+        {/* Sub-abas horizontais limpas EA FC / Console Clean */}
+        <nav
+          aria-label="Competições disponíveis"
+          className="mt-3.5 flex items-center gap-6 overflow-x-auto border-b border-white/[0.08] px-1 pb-2.5"
+        >
+          {competitions.map((comp) => {
+            const active = comp.id === activeComp?.id;
+            const userIn = comp.clubIds.includes(state.userClubId);
+            return (
+              <button
+                key={comp.id}
+                type="button"
+                onClick={() => {
+                  setSelectedCompId(comp.id);
+                  const first = comp.clubIds.includes(state.userClubId)
+                    ? state.userClubId
+                    : comp.clubIds[0] ?? '';
+                  setSelectedClubId(first);
+                }}
+                className={`focus-ring relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-sm transition-colors ${
+                  active
+                    ? 'font-bold text-white'
+                    : 'font-medium text-white/45 hover:text-white/80'
+                }`}
+              >
+                <span>{sanitizeUiText(comp.shortName ?? comp.name)}</span>
+                <span className="text-[11px] font-normal tabular-nums text-white/40">
+                  ({comp.clubIds.length})
+                </span>
+                {userIn && (
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      active ? 'bg-[#10B981]' : 'bg-[#10B981]/50'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+                {active && (
+                  <span
+                    className="absolute right-0 -bottom-[11px] left-0 h-[2px] rounded-full bg-white"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <div className="max-h-[440px] divide-y divide-white/[0.06] overflow-y-auto rounded-[10px] border border-white/[0.07] bg-white/[0.02]">
+              {compClubs.map((club) => {
+                const selected = inspectedClub?.id === club.id;
+                const isUser = club.id === state.userClubId;
+                return (
+                  <button
+                    key={club.id}
+                    type="button"
+                    onClick={() => setSelectedClubId(club.id)}
+                    className={`focus-ring flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left text-xs transition-colors ${
+                      selected
+                        ? 'bg-white/[0.08] text-white'
+                        : 'text-white/80 hover:bg-white/[0.03]'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <ClubCrest
+                        shortName={club.shortName}
+                        colors={club.colors}
+                        pattern={club.badgePattern}
+                        tier={club.tier}
+                        size="sm"
+                      />
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-white">
+                          {club.name}
+                          {isUser ? ' (Você)' : ''}
+                        </span>
+                        <span className="block truncate text-[11px] text-white/50">
+                          {club.city}/{club.state} · {club.formation} ·{' '}
+                          {club.leagueId.includes('serie-b') ? 'Série B' : 'Série A'}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums text-[#FFC53D]">
+                      Rep {club.reputation}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            {inspectedClub ? (
+              <div className="overflow-hidden rounded-[10px] border border-white/[0.07] bg-white/[0.02]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] p-4">
+                  <div className="flex items-center gap-3">
+                    <ClubCrest
+                      shortName={inspectedClub.shortName}
+                      colors={inspectedClub.colors}
+                      pattern={inspectedClub.badgePattern}
+                      shape={inspectedClub.badgeShape}
+                      tier={inspectedClub.tier}
+                      reputation={inspectedClub.reputation}
+                      size="lg"
+                    />
+                    <div>
+                      <h3 className="font-display text-xl font-bold uppercase text-white">
+                        {inspectedClub.name}
+                      </h3>
+                      <div className="text-xs text-white/55">
+                        {inspectedClub.stadium} (
+                        {inspectedClub.stadiumCapacity.toLocaleString('pt-BR')} lug.) ·{' '}
+                        {inspectedClub.city}/{inspectedClub.state}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-right text-xs tabular-nums">
+                    <div className="inline-flex items-center gap-1.5 font-semibold text-[#6CC4F5]">
+                      <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Caixa {formatCurrencyShortBRL(inspectedClub.budget)}</span>
+                    </div>
+                    <div className="text-white/50">
+                      {inspectedClub.players.length} atletas no elenco
+                    </div>
+                  </div>
+                </div>
+
+                {/* Club Historical Summary Bar */}
+                {(() => {
+                  const cHist = state.clubHistory?.[inspectedClub.id];
+                  if (!cHist) return null;
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-3.5 tabular-nums text-white/75">
+                        <span>
+                          Títulos: <strong className="text-[#FFC53D]">{cHist.titles}</strong>
+                        </span>
+                        <span>
+                          Vices: <strong className="text-white">{cHist.runnerUps}</strong>
+                        </span>
+                        <span>
+                          Acessos: <strong className="text-[#10B981]">{cHist.promotions}</strong>
+                        </span>
+                        <span>
+                          Quedas: <strong className="text-[#EF4444]">{cHist.relegations}</strong>
+                        </span>
+                        {cHist.bestWin && (
+                          <span>
+                            Maior vitória:{' '}
+                            <strong className="text-[#6CC4F5]">{cHist.bestWin.label}</strong>
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-white/50">
+                        Téc.{' '}
+                        {inspectedClub.id === state.userClubId
+                          ? state.coach.name
+                          : inspectedClub.managerName}
+                      </span>
+                    </div>
+                  );
+                })()}
+
+                <div className="max-h-96 overflow-x-auto overflow-y-auto">
+                  <table className="w-full border-collapse text-left text-[13px]">
+                    <thead>
+                      <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
+                        <th scope="col" className="px-4 py-3">
+                          Pos
+                        </th>
+                        <th scope="col" className="px-3 py-3">
+                          Atleta
+                        </th>
+                        <th scope="col" className="px-2 py-3 text-right">
+                          Idade
+                        </th>
+                        <th scope="col" className="px-2 py-3 text-right">
+                          OVR
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          Salário/sem
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...inspectedClub.players]
+                        .sort((a, b) => b.overall - a.overall)
+                        .map((p) => (
+                          <tr
+                            key={p.id}
+                            className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
+                          >
+                            <td className="px-4 py-2.5 text-xs font-semibold text-[#6CC4F5]">
+                              {POSITION_LABEL_PT[p.position]}
+                            </td>
+                            <td className="px-3 py-2.5 font-medium text-white">{p.name}</td>
+                            <td className="px-2 py-2.5 text-right tabular-nums text-white/65">
+                              {p.age}
+                            </td>
+                            <td className="px-2 py-2.5 text-right font-display text-base font-bold tabular-nums text-white">
+                              {p.overall}
+                            </td>
+                            <td className="px-4 py-2.5 text-right tabular-nums text-white/65">
+                              {formatCurrencyShortBRL(p.weeklyWage)}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

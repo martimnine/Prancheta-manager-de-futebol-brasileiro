@@ -1,0 +1,231 @@
+/* Direção Estádio & Prancheta v2 — Glass Esportivo + Brilho Verde-Estádio */
+
+body {
+  background-image: radial-gradient(
+    ellipse 60% 45% at 88% 96%,
+    rgba(16, 185, 129, 0.14),
+    transparent 70%
+  );
+  background-attachment: fixed;
+}
+
+:root[data-theme="light"] body {
+  background-image: none;
+}
+
+.stadium-panel {
+  background-color: var(--color-panel);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-top-color: var(--color-panel-top-shine);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.stadium-panel-alt {
+  background-color: var(--color-panel-alt);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-subcard);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.glass-pill {
+  background: rgba(13, 24, 42, 0.76);
+  color: var(--color-text-primary);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="light"] .glass-pill {
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--color-text-primary);
+  border: 1px solid rgba(16, 24, 40, 0.14);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+.stadium-header-bar {
+  background-color: var(--color-header);
+  color: var(--color-header-text);
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+/* Barra superior flutuante estilo transmissão esportiva (Empire Eleven 2026 / PC Steam) */
+.broadcast-topbar {
+  background: linear-gradient(180deg, rgba(6, 13, 26, 0.92) 0%, rgba(10, 20, 36, 0.82) 100%);
+  color: #F5F7FA;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+:root[data-theme="light"] .broadcast-topbar {
+  background: linear-gradient(180deg, rgba(19, 34, 46, 0.96) 0%, rgba(27, 45, 61, 0.94) 100%);
+  color: #F5F7FA;
+  border-bottom: 1px solid rgba(16, 24, 40, 0.25);
+}
+
+.broadcast-pill {
+  background-color: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+}
+
+.cut-corner-card {
+  border-radius: var(--radius-card);
+}
+
+.chalk-underline-active {
+  border-bottom: 2px solid var(--color-accent);
+}
+
+.tactical-grid-overlay {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.btn-confirm {
+  background-color: var(--color-confirm);
+  color: var(--color-on-confirm);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.btn-confirm:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.btn-action {
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn-action:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btn-danger {
+  background-color: var(--color-danger);
+  color: var(--color-on-danger);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--color-info);
+  outline-offset: 2px;
+}
+
+.touch-target {
+  min-height: 48px;
+}
+
+@media (min-width: 1024px) {
+  .touch-target {
+    min-height: 36px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: marquee-scroll 28s linear infinite;
+}
+
+:root[data-reduce-motion="true"] .ticker-track {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track {
+    animation: none;
+  }
+}
+
+select {
+  background-color: var(--color-panel);
+  color: var(--color-text-primary);
+}
+
+select option {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+:root[data-theme="light"] .border-white\/10,
+:root[data-theme="light"] .divide-white\/10 > :not(:last-child) {
+  border-color: var(--color-border);
+}
+
+/* Scrollbar discreta estilo jogo de PC/Steam */
+.game-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(44, 66, 97, 0.82) transparent;
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+
+.game-scrollbar::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.game-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.game-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(44, 66, 97, 0.82);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: content-box;
+  transition: background-color 160ms ease;
+}
+
+.game-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #6CC4F5;
+}
+
+.game-scrollbar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Animação do celular girando para modo paisagem (estilo Champman 16) */
+@keyframes prancheta-rotate-phone {
+  0%, 15% {
+    transform: rotate(0deg);
+  }
+  45%, 75% {
+    transform: rotate(-90deg);
+  }
+  95%, 100% {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-rotate-phone {
+  animation: prancheta-rotate-phone 2.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}

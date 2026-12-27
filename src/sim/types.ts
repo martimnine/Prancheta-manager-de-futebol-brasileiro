@@ -1,0 +1,319 @@
+export type SimPosition =
+  | 'GK'
+  | 'CB'
+  | 'LB'
+  | 'RB'
+  | 'DM'
+  | 'CM'
+  | 'AM'
+  | 'LW'
+  | 'RW'
+  | 'ST';
+
+export type SimPositionGroup = 'GK' | 'DEF' | 'MID' | 'FWD';
+import type { MatchEnvironment } from './match/environment';
+export type SimFormationId =
+  | '4-3-3'
+  | '4-4-2'
+  | '3-5-2'
+  | '4-2-3-1'
+  | '5-4-1'
+  | '4-1-4-1'
+  | '3-4-3'
+  | '3-2-4-1'
+  | '4-2-2-2'
+  | '4-3-2-1';
+
+export interface SimCustomTacticSlot {
+  x: number;
+  y: number;
+  role: SimPosition;
+}
+export type SimMentality = 'defensiva' | 'equilibrada' | 'ofensiva';
+export type SimPressing = 'baixo' | 'medio' | 'alto';
+export type SimDefensiveLine = 'baixa' | 'media' | 'alta';
+export type SimMatchTempo = 'lento' | 'medio' | 'rapido';
+export type SimFieldWidth = 'fechada' | 'normal' | 'aberta';
+export type SimTacticalStyle =
+  | 'equilibrado'
+  | 'posse'
+  | 'contra-ataque'
+  | 'pressao_alta'
+  | 'bloco_baixo'
+  | 'pelas_laterais'
+  | 'jogo_direto';
+export type SimTrainingFocus =
+  | 'fisico'
+  | 'tecnico'
+  | 'tatico'
+  | 'finalizacao'
+  | 'descanso'
+  | 'base';
+
+export type OpponentCoachProfile =
+  | 'ofensivo'
+  | 'equilibrado'
+  | 'reativo'
+  | 'formador';
+
+export type InjurySeverity = 'leve' | 'media' | 'grave';
+
+export interface DecisionResult<T> {
+  value: T;
+  reasons: string[];
+}
+
+export interface SimPlayerAttributes {
+  pac: number;
+  sho: number;
+  pas: number;
+  dri: number;
+  def: number;
+  phy: number;
+  vis: number;
+  dec: number;
+  ldr: number;
+  gk: number;
+  crossing?: number;
+  longShot?: number;
+  firstTouch?: number;
+  movement?: number;
+  staminaAttr?: number;
+  heading?: number;
+  marking?: number;
+}
+
+export interface SimPlayer {
+  id: string;
+  name: string;
+  shortName: string;
+  age: number;
+  nationality?: string;
+  position: SimPosition;
+  secondaryPositions: SimPosition[];
+  preferredFoot?: 'left' | 'right' | 'both';
+  overall: number;
+  potential: number;
+  stamina: number;
+  morale: number;
+  form: number;
+  goals: number;
+  assists: number;
+  appearances: number;
+  averageRating: number;
+  yellowCards: number;
+  redCards: number;
+  injuredDays: number;
+  injuryType?: string;
+  injurySeverity?: InjurySeverity;
+  injuryHistoryCount?: number;
+  suspensionMatches: number;
+  contractYears: number;
+  weeklyWage: number;
+  marketValue: number;
+  squadRole: 'Titular' | 'Rodízio' | 'Jovem' | 'Reserva';
+  importance?: 'Pilar' | 'Titular' | 'Rodízio' | 'Promessa' | 'Fora dos planos';
+  status: 'active' | 'injured' | 'suspended' | 'transfer_listed' | 'free_agent';
+  transferListed: boolean;
+  isYouthProspect?: boolean;
+  moralLowDays?: number;
+  loanedOut?: boolean;
+  attributes: SimPlayerAttributes;
+}
+
+export interface SimTactics {
+  formation: SimFormationId;
+  customSlots?: SimCustomTacticSlot[] | null;
+  mentality: SimMentality;
+  pressing: SimPressing;
+  tacticalStyle: SimTacticalStyle;
+  defensiveLine: SimDefensiveLine;
+  tempo: SimMatchTempo;
+  width: SimFieldWidth;
+}
+
+export interface SimClub {
+  id: string;
+  name: string;
+  shortName: string;
+  tier?: 'grande' | 'medio' | 'pequeno';
+  cohesion?: number;
+  budget: number;
+  weeklyWageBudget: number;
+  reputation: number;
+  fanBase: number;
+  stadiumCapacity: number;
+  ticketPrice?: number;
+  formation: SimFormationId;
+  customSlots?: SimCustomTacticSlot[] | null;
+  mentality: SimMentality;
+  pressing: SimPressing;
+  tacticalStyle: SimTacticalStyle;
+  defensiveLine: SimDefensiveLine;
+  tempo: SimMatchTempo;
+  width?: SimFieldWidth;
+  coachProfile?: OpponentCoachProfile;
+  captainId: string | null;
+  penaltyTakerId: string | null;
+  freeKickTakerId?: string | null;
+  cornerTakerId?: string | null;
+  startingIds: string[];
+  players: SimPlayer[];
+  youthAcademy: SimPlayer[];
+  consecutiveWins?: number;
+  consecutiveLosses?: number;
+}
+
+export interface SimMatchEvent {
+  minute: number;
+  type: 'goal' | 'yellow' | 'red' | 'injury' | 'chance' | 'sub' | 'penalty';
+  clubId: string;
+  playerName: string;
+  assistName?: string;
+  text: string;
+}
+
+export interface SimMatchStats {
+  homePossession: number;
+  awayPossession: number;
+  homeShots: number;
+  awayShots: number;
+  homeShotsOnTarget: number;
+  awayShotsOnTarget: number;
+  homeCorners: number;
+  awayCorners: number;
+  homeFouls: number;
+  awayFouls: number;
+  homeXG: number;
+  awayXG: number;
+  homeSubstitutions: number;
+  awaySubstitutions: number;
+  manOfTheMatch: string;
+  tacticalSummary: string;
+  reasons: string[];
+}
+
+export interface SimMatchFixture {
+  id: string;
+  round: number;
+  day: number;
+  homeClubId: string;
+  awayClubId: string;
+  environment?: MatchEnvironment;
+  played: boolean;
+  homeGoals: number | null;
+  awayGoals: number | null;
+  events: SimMatchEvent[];
+  stats: SimMatchStats | null;
+}
+
+export interface SimTeamSectorRatings {
+  attack: number;
+  midfield: number;
+  defense: number;
+  goalkeeper: number;
+  cohesion: number;
+  effectiveByPlayerId: Record<string, number>;
+  reasons: string[];
+}
+
+export interface SimMatchResult {
+  fixture: SimMatchFixture;
+  homeGoalScorers: string[];
+  homeAssisters: string[];
+  awayGoalScorers: string[];
+  awayAssisters: string[];
+  homeStarterIds: string[];
+  awayStarterIds: string[];
+  homeSubInIds: string[];
+  awaySubInIds: string[];
+  homeSubOutIds: string[];
+  awaySubOutIds: string[];
+  injuredPlayerIds: Array<{ playerId: string; severity: InjurySeverity; days: number; label: string }>;
+  yellowCardPlayerIds: string[];
+  redCardPlayerIds: string[];
+  homeStaminaEnd: Record<string, number>;
+  awayStaminaEnd: Record<string, number>;
+  playerRatings: Record<string, number>;
+  reasons: string[];
+}
+
+export interface SimPositionNeed {
+  position: SimPosition;
+  group: SimPositionGroup;
+  urgency: number; // 0..100
+  reasons: string[];
+}
+
+export interface SimTransferCandidate {
+  sellerClubId: string | null; // null = free agent
+  player: SimPlayer;
+  askingPrice: number;
+  score: number;
+  reasons: string[];
+}
+
+export interface NegotiationEvaluation {
+  outcome: 'accepted' | 'counter' | 'rejected';
+  askingPrice: number;
+  sellerMinPrice: number;
+  counterOffer: number | null;
+  playerAccepted: boolean;
+  proposedWage: number;
+  reasons: string[];
+}
+
+export interface BoardStatusUpdate {
+  confidence: number;
+  delta: number;
+  alertActive: boolean;
+  ultimatumRemaining: number | null;
+  fired: boolean;
+  reasons: string[];
+}
+
+export interface MediaStoryOutput {
+  templateKey: string;
+  category: 'clube' | 'transferencias' | 'lesoes' | 'diretoria' | 'torcida' | 'imprensa' | 'competicoes';
+  title: string;
+  body: string;
+  pressPrompt?: {
+    question: string;
+    options: Array<{
+      id: string;
+      label: string;
+      moraleDelta: number;
+      boardDelta: number;
+      supporterDelta: number;
+      headline: string;
+    }>;
+  };
+}
+
+export type DayCyclePhase =
+  | 'recuperacao'
+  | 'treino'
+  | 'lesoes'
+  | 'mercado'
+  | 'mensagens'
+  | 'partidas'
+  | 'financas'
+  | 'salvar';
+
+export interface CalibrationReport {
+  matchesSimulated: number;
+  avgGoalsPerMatch: number;
+  homeWinRate: number;
+  drawRate: number;
+  awayWinRate: number;
+  upsetRate: number;
+  avgHomeShots: number;
+  avgAwayShots: number;
+  seasonsSimulated: number;
+  bankruptClubsCount: number;
+  minSquadSizeObserved: number;
+  maxSquadSizeObserved: number;
+  initialAvgOverall: number;
+  finalAvgOverall: number;
+  injuredOrSuspendedStartersDetected: number;
+}

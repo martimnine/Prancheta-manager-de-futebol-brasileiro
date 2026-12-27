@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Prancheta — Gerenciador de Futebol Brasileiro</title>
+    <meta
+      name="description"
+      content="Comande seu clube na liga nacional: elenco, prancheta tática, base, finanças, negociações e partidas ao vivo offline-first."
+    />
+    <meta property="og:title" content="Prancheta — Gerenciador de Futebol Brasileiro" />
+    <meta
+      property="og:description"
+      content="Comande seu clube na liga nacional: elenco, prancheta tática, base, finanças, negociações e partidas ao vivo offline-first."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- PWA & Apple Touch Icons -->
+    <meta name="theme-color" content="#D9E2EA" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Prancheta" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <script>
+      (function () {
+        try {
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              var removedDevSw = false;
+              var jobs = regs.map(function (reg) {
+                var url =
+                  (reg.active && reg.active.scriptURL) ||
+                  (reg.waiting && reg.waiting.scriptURL) ||
+                  (reg.installing && reg.installing.scriptURL) ||
+                  '';
+                if (url.indexOf('dev-sw.js') !== -1) {
+                  removedDevSw = true;
+                  return reg.unregister();
+                }
+                return Promise.resolve(false);
+              });
+              Promise.all(jobs).then(function () {
+                if (removedDevSw && 'caches' in window) {
+                  caches.keys().then(function (keys) {
+                    return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                  }).finally(function () {
+                    if (!sessionStorage.getItem('prancheta_sw_healed')) {
+                      sessionStorage.setItem('prancheta_sw_healed', '1');
+                      window.location.reload();
+                    }
+                  });
+                }
+              });
+            });
+          }
+        } catch (_e) {}
+      })();
+    </script>
+  </head>
+  <body class="antialiased" style="background-color:#0B1220;color:#F5F7FA;">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
