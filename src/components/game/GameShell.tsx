@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import type React from 'react';
 import {
   Activity,
@@ -139,11 +139,27 @@ export function GameShell({
   children,
 }: GameShellProps) {
   const [slotsOpen, setSlotsOpen] = useState(false);
+  const [optimisticTab, setOptimisticTab] = useState<ScreenId>(activeScreen);
+  const [, startTransition] = useTransition();
   const [detectedLayout, setDetectedLayout] = useState<'desktop' | 'mobile'>(() =>
     detectAutoLayout()
   );
   const [datePulse, setDatePulse] = useState(false);
   const prevDayKeyRef = useRef(`${state.seasonYear}-${state.currentDay}`);
+
+  useEffect(() => {
+    setOptimisticTab(activeScreen);
+  }, [activeScreen]);
+
+  const handleSelectScreen = useCallback(
+    (nextScreen: ScreenId) => {
+      setOptimisticTab(nextScreen);
+      startTransition(() => {
+        onSelectScreen(nextScreen);
+      });
+    },
+    [onSelectScreen]
+  );
 
   useEffect(() => {
     const nextKey = `${state.seasonYear}-${state.currentDay}`;
@@ -214,13 +230,13 @@ export function GameShell({
         const targetScreen = SHORTCUT_TO_SCREEN[e.key];
         if (targetScreen) {
           e.preventDefault();
-          onSelectScreen(targetScreen);
+          handleSelectScreen(targetScreen);
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [paused, slotsOpen, onTogglePause, onSelectScreen]);
+  }, [paused, slotsOpen, onTogglePause, handleSelectScreen]);
 
   return (
     <div
@@ -260,7 +276,7 @@ export function GameShell({
           >
             {ALL_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const active = activeScreen === item.id;
+              const active = optimisticTab === item.id;
               const hasUnread = item.id === 'club_ops' && unreadCount > 0;
               return (
                 <button
@@ -269,8 +285,8 @@ export function GameShell({
                   aria-current={active ? 'page' : undefined}
                   aria-label={`${item.label} (Atalho ${item.shortcut})`}
                   title={`${item.label} (${item.shortcut})`}
-                  onClick={() => onSelectScreen(item.id)}
-                  className={`focus-ring relative flex h-8 shrink-0 items-center justify-center rounded-full transition-all duration-150 ${
+                  onClick={() => handleSelectScreen(item.id)}
+                  className={`focus-ring relative flex h-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${
                     active
                       ? 'gap-1.5 px-3 text-xs font-bold text-white'
                       : 'w-8 text-white/65 hover:bg-white/10 hover:text-white'
@@ -312,7 +328,7 @@ export function GameShell({
 
             {/* Pílula de Saldo */}
             <div
-              className="glass-pill hidden h-9 items-center gap-1.5 rounded-full px-3 font-mono text-[11px] tabular-nums lg:flex"
+              className="glass-pill hidden h-9 items-center gap-1.5 rounded-full px-3 text-[11px] tabular-nums lg:flex"
               title="Saldo disponível em caixa"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
@@ -347,9 +363,9 @@ export function GameShell({
             <div
               title={`Data atual: ${fullCareerDate}`}
               aria-live="polite"
-              className={`glass-pill inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 font-mono text-[11px] font-semibold tabular-nums transition-all duration-300 sm:px-3 ${
+              className={`glass-pill inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold tabular-nums transition-colors duration-200 sm:px-3 ${
                 datePulse
-                  ? 'scale-[1.05] border-emerald-400/80 bg-emerald-500/20 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.45)]'
+                  ? 'border-emerald-400/80 bg-emerald-500/20 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.45)]'
                   : 'text-white/90'
               }`}
             >
@@ -366,8 +382,8 @@ export function GameShell({
             {matchToday && !state.seasonFinished ? (
               <button
                 type="button"
-                onClick={() => onSelectScreen('matchday')}
-                className="focus-ring inline-flex h-9 items-center gap-1 rounded-full bg-emerald-600 px-4 text-xs font-bold uppercase tracking-wider text-white shadow-[0_0_18px_rgba(16,185,129,0.42)] transition-all hover:bg-emerald-500 whitespace-nowrap"
+                onClick={() => handleSelectScreen('matchday')}
+                className="focus-ring inline-flex h-9 items-center gap-1 rounded-full bg-emerald-600 px-4 text-xs font-bold uppercase tracking-wider text-white shadow-[0_0_18px_rgba(16,185,129,0.42)] transition-colors duration-150 hover:bg-emerald-500 whitespace-nowrap"
               >
                 <MatchWhistleIcon className="h-3.5 w-3.5" aria-hidden={true} />
                 <span>PARTIDA</span>
@@ -379,7 +395,7 @@ export function GameShell({
                   type="button"
                   disabled={isAdvancing}
                   onClick={onAdvanceDay}
-                  className="glass-pill focus-ring hidden h-9 items-center rounded-full px-2.5 font-mono text-[11px] font-semibold text-white/80 transition-all hover:border-white/25 hover:text-white disabled:cursor-wait disabled:opacity-55 xl:inline-flex whitespace-nowrap"
+                  className="glass-pill focus-ring hidden h-9 items-center rounded-full px-2.5 text-[11px] font-semibold tabular-nums text-white/80 transition-colors duration-150 hover:border-white/25 hover:text-white disabled:cursor-wait disabled:opacity-55 xl:inline-flex whitespace-nowrap"
                   title="Avançar exatamente 1 dia"
                 >
                   +1d
@@ -388,7 +404,7 @@ export function GameShell({
                   type="button"
                   disabled={isAdvancing}
                   onClick={onAdvanceToMatchday ?? onAdvanceDay}
-                  className="btn-action focus-ring inline-flex h-9 items-center gap-1 rounded-full px-4 text-xs font-bold uppercase tracking-wider shadow-[0_4px_16px_rgba(255,197,61,0.28)] transition-all disabled:cursor-wait disabled:opacity-80 whitespace-nowrap"
+                  className="btn-action focus-ring inline-flex h-9 items-center gap-1 rounded-full px-4 text-xs font-bold uppercase tracking-wider shadow-[0_4px_16px_rgba(255,197,61,0.28)] transition-colors duration-150 disabled:cursor-wait disabled:opacity-80 whitespace-nowrap"
                 >
                   <span>{isAdvancing ? 'AVANÇANDO' : 'CONTINUAR'}</span>
                   <ChevronRight
@@ -401,7 +417,7 @@ export function GameShell({
               <button
                 type="button"
                 onClick={() => onOpenSeasonEnd?.()}
-                className="focus-ring inline-flex h-9 items-center gap-1 rounded-full bg-emerald-600 px-4 text-xs font-bold uppercase tracking-wider text-white shadow-[0_0_18px_rgba(16,185,129,0.42)] transition-all hover:bg-emerald-500 whitespace-nowrap"
+                className="focus-ring inline-flex h-9 items-center gap-1 rounded-full bg-emerald-600 px-4 text-xs font-bold uppercase tracking-wider text-white shadow-[0_0_18px_rgba(16,185,129,0.42)] transition-colors duration-150 hover:bg-emerald-500 whitespace-nowrap"
               >
                 <span>FECHAR {state.seasonYear}</span>
                 <ChevronRight className="h-4 w-4 -mr-1" aria-hidden="true" />
@@ -425,7 +441,7 @@ export function GameShell({
                 {advancingInfo.label}
               </span>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-emerald-300">
+            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-emerald-300">
               <span className="text-white/75">{advancingInfo.fromDate}</span>
               <span className="text-emerald-400" aria-hidden="true">
                 →
@@ -490,14 +506,14 @@ export function GameShell({
       >
         {ALL_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
-          const active = activeScreen === item.id;
+          const active = optimisticTab === item.id;
           return (
             <button
               key={item.id}
               type="button"
               aria-current={active ? 'page' : undefined}
-              onClick={() => onSelectScreen(item.id)}
-              className="focus-ring flex min-w-[60px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold"
+              onClick={() => handleSelectScreen(item.id)}
+              className="focus-ring flex min-w-[60px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold transition-colors duration-150"
               style={{
                 color: active ? '#FFFFFF' : 'var(--color-text-secondary)',
                 borderTop: active ? `2px solid ${clubAccent}` : '2px solid transparent',
@@ -582,7 +598,11 @@ export function GameShell({
               </div>
 
               {(onOpenAssetLibrary || onOpenDiagnostics) && (
-                <div className="grid grid-cols-2 gap-2">
+                <div
+                  className={`grid gap-2 ${
+                    onOpenAssetLibrary && onOpenDiagnostics ? 'grid-cols-2' : 'grid-cols-1'
+                  }`}
+                >
                   {onOpenAssetLibrary && (
                     <button
                       type="button"
@@ -617,7 +637,7 @@ export function GameShell({
                 <div className="space-y-1.5 border-b border-white/10 pb-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold">Modo de Tela</span>
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#6CC4F5]">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6CC4F5]">
                       {layoutMode === 'auto'
                         ? `Auto · ${detectedLayout === 'desktop' ? 'PC' : 'Mobile'}`
                         : layoutMode === 'desktop'

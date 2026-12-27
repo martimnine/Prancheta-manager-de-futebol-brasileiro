@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Globe, History, Shield, Trophy } from 'lucide-react';
+import { BookOpen, Globe, History, Shield, Sparkles, Trophy } from 'lucide-react';
 import { formatCurrencyShortBRL } from '../../game/simulationLoop';
-import type { Club, CompetitionState, GameState } from '../../game/types';
+import type { Club, CompetitionState, GameState, TrophyRecord } from '../../game/types';
 import { POSITION_LABEL_PT } from '../../game/worldGenerator';
+import { Ceremony3DStage, pickClubCaptainOrStar } from './Ceremony3DStage';
 import { ClubCrest } from './ClubCrest';
 
 interface LeaguesTrophiesViewProps {
@@ -67,6 +68,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
 
   const [selectedCompId, setSelectedCompId] = useState<string>(state.leagueId);
   const [selectedClubId, setSelectedClubId] = useState<string>(state.userClubId);
+  const [activeTrophyCeremony, setActiveTrophyCeremony] = useState<TrophyRecord | null>(null);
 
   const activeComp =
     competitions.find((c) => c.id === selectedCompId) ??
@@ -113,10 +115,10 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
           {trophies.map((t) => (
             <div
               key={t.id}
-              className="flex items-center gap-4 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-4"
+              className="flex items-start gap-4 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-4"
             >
               <TrophySvg earned={true} tier={t.tier} />
-              <div className="min-w-0 text-xs">
+              <div className="min-w-0 flex-1 text-xs">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.1em] tabular-nums text-[#10B981]">
                   Conquistado · {t.year}
                 </div>
@@ -126,6 +128,14 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                 <div className="mt-1 text-white/55">
                   {t.clubName} · {sanitizeUiText(t.competition)}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTrophyCeremony(t)}
+                  className="focus-ring mt-2.5 inline-flex items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/35 bg-[#FFC53D]/12 px-3 py-1.5 text-[11px] font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/22"
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Ver Cerimônia 3D</span>
+                </button>
               </div>
             </div>
           ))}
@@ -542,6 +552,35 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
           </div>
         </div>
       </section>
+
+      {activeTrophyCeremony && (() => {
+        const ceremonyClub =
+          state.clubs.find(
+            (c) =>
+              c.name === activeTrophyCeremony.clubName ||
+              c.shortName === activeTrophyCeremony.clubName,
+          ) ??
+          state.clubs.find((c) => c.id === state.userClubId) ??
+          state.clubs[0];
+
+        if (!ceremonyClub) return null;
+
+        return (
+          <Ceremony3DStage
+            mode="trophy"
+            title={activeTrophyCeremony.title}
+            competitionOrSubtitle={activeTrophyCeremony.competition}
+            seasonYear={activeTrophyCeremony.year}
+            clubName={ceremonyClub.name}
+            clubShortName={ceremonyClub.shortName}
+            clubPrimary={ceremonyClub.colors.primary}
+            clubSecondary={ceremonyClub.colors.secondary}
+            isUserClub={ceremonyClub.id === state.userClubId}
+            player={pickClubCaptainOrStar(ceremonyClub)}
+            onClose={() => setActiveTrophyCeremony(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

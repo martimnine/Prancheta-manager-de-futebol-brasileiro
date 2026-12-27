@@ -578,6 +578,7 @@ export interface CoachAppearance {
   headHeight?: number;
   shoulderWidth?: number;
   glasses?: 'nenhum' | 'executivo' | 'esportivo';
+  tattooStyle?: 'nenhuma' | 'antebraco_dir' | 'manga_esq' | 'manga_dir' | 'duas_mangas' | 'mangas_e_pescoco';
   outfitColor?: string;
   accentColor?: string;
 }

@@ -11,6 +11,7 @@ export interface PortraitAppearance {
   mouthStyle?: 'serio' | 'confiante' | 'sorriso';
   bodyType?: 'atletico' | 'medio' | 'forte';
   outfit?: 'agasalho' | 'terno' | 'polo' | 'camisa';
+  tattooStyle?: 'nenhuma' | 'antebraco_dir' | 'manga_esq' | 'manga_dir' | 'duas_mangas' | 'mangas_e_pescoco';
 }
 
 export interface PortraitAvatarProps {

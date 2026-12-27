@@ -79,6 +79,7 @@ export const DEFAULT_COACH_APPEARANCE: CoachAppearance = {
   headHeight: 1.0,
   shoulderWidth: 1.0,
   glasses: 'nenhum',
+  tattooStyle: 'nenhuma',
   outfitColor: undefined,
   accentColor: undefined,
 };
@@ -124,6 +125,18 @@ const GLASSES_OPTIONS: ReadonlyArray<{
   { id: 'nenhum', label: 'Nenhum' },
   { id: 'executivo', label: 'Executivo' },
   { id: 'esportivo', label: 'Esportivo' },
+];
+
+const TATTOO_STYLE_OPTIONS: ReadonlyArray<{
+  id: NonNullable<CoachAppearance['tattooStyle']>;
+  label: string;
+}> = [
+  { id: 'nenhuma', label: 'Nenhuma' },
+  { id: 'antebraco_dir', label: 'Antebraço Dir.' },
+  { id: 'manga_esq', label: 'Manga Esq.' },
+  { id: 'manga_dir', label: 'Manga Dir.' },
+  { id: 'duas_mangas', label: 'Duas Mangas' },
+  { id: 'mangas_e_pescoco', label: 'Mangas e Pescoço' },
 ];
 
 const OUTFIT_COLOR_OPTIONS = [
@@ -255,6 +268,9 @@ export function NewGameWizard({
       Math.round((min + Math.random() * (max - min)) * 100) / 100;
     const pickedOutfitColor = pick(OUTFIT_COLOR_OPTIONS).value;
     const pickedAccentColor = pick(ACCENT_COLOR_OPTIONS).value;
+    const activeTattoos = TATTOO_STYLE_OPTIONS.filter((opt) => opt.id !== 'nenhuma');
+    const pickedTattooStyle: NonNullable<CoachAppearance['tattooStyle']> =
+      Math.random() < 0.35 ? pick(activeTattoos).id : 'nenhuma';
     handleUpdateAppearance({
       skinTone: pick(SKIN_TONE_SWATCHES).id,
       faceShape: pick(FACE_SHAPE_OPTIONS).id,
@@ -270,6 +286,7 @@ export function NewGameWizard({
       headHeight: randSlider(0.94, 1.06),
       shoulderWidth: randSlider(0.92, 1.1),
       glasses: pick(GLASSES_OPTIONS).id,
+      tattooStyle: pickedTattooStyle,
       outfitColor: pickedOutfitColor || undefined,
       accentColor: pickedAccentColor || undefined,
     });
@@ -1550,6 +1567,38 @@ export function NewGameWizard({
                               );
                             })}
                           </div>
+                        </div>
+
+                        <div>
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-[#9EB2C9]">
+                            Tatuagens
+                          </span>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {TATTOO_STYLE_OPTIONS.map((opt) => {
+                              const active = (currentAppearance.tattooStyle ?? 'nenhuma') === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => handleUpdateAppearance({ tattooStyle: opt.id })}
+                                  className={`rounded px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                                    active
+                                      ? 'bg-[#6CC4F5] text-[#09111E]'
+                                      : 'border border-white/15 bg-[#0B1220] text-[#D9E2EA] hover:border-white/35'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {currentAppearance.outfit !== 'polo' &&
+                            (currentAppearance.tattooStyle ?? 'nenhuma') !== 'nenhuma' &&
+                            currentAppearance.tattooStyle !== 'mangas_e_pescoco' && (
+                              <p className="mt-1 text-[10px] text-[#8FA7C4]">
+                                Dica: mangas visíveis com traje Polo na aba Traje.
+                              </p>
+                            )}
                         </div>
 
                         <div>

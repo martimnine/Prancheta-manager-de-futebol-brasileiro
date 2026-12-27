@@ -3,12 +3,10 @@ import {
   ChevronRight,
   Database,
   FolderOpen,
-  FolderSync,
   Info,
   Play,
   RotateCcw,
   Settings,
-  Wrench,
   X,
 } from 'lucide-react';
 import { CHALLENGE_SCENARIOS, CLUB_TEMPLATES } from '../../data/seed/clubs';
@@ -46,8 +44,6 @@ interface TitleScreenProps {
   onStartChallenge: (challengeId: string) => void;
   onUpdateSettings: (next: GameSettings) => void;
   onOpenDataPacks: () => void;
-  onOpenAssetLibrary: () => void;
-  onOpenLegacyApkTool: () => void;
 }
 
 type TitleModal = null | 'saves' | 'quick_match' | 'challenges' | 'settings' | 'credits';
@@ -62,11 +58,8 @@ export function TitleScreen({
   onStartChallenge,
   onUpdateSettings,
   onOpenDataPacks,
-  onOpenAssetLibrary,
-  onOpenLegacyApkTool,
 }: TitleScreenProps) {
   const [modal, setModal] = useState<TitleModal>(null);
-  const [extrasOpen, setExtrasOpen] = useState(false);
   const [quickHomeId, setQuickHomeId] = useState<string>(CLUB_TEMPLATES[0].id);
   const [quickAwayId, setQuickAwayId] = useState<string>(CLUB_TEMPLATES[1].id);
   const [quickResult, setQuickResult] = useState<{
@@ -80,7 +73,6 @@ export function TitleScreen({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (modal) setModal(null);
-        else if (extrasOpen) setExtrasOpen(false);
       } else if (e.key === 'Enter' && !modal) {
         const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
         if (activeTag !== 'BUTTON' && activeTag !== 'A') {
@@ -90,7 +82,7 @@ export function TitleScreen({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modal, extrasOpen, onNewGame]);
+  }, [modal, onNewGame]);
 
   const handleRunQuickMatch = () => {
     const away =
@@ -158,10 +150,18 @@ export function TitleScreen({
 
           <button
             type="button"
-            onClick={() => {
-              setExtrasOpen(false);
-              setModal('settings');
-            }}
+            onClick={onOpenDataPacks}
+            aria-label={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
+            title={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
+            className="glass-pill focus-ring inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-xs font-semibold text-white/85 transition-all hover:border-white/30 hover:text-white"
+          >
+            <Database className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
+            <span className="hidden sm:inline">Base de Dados</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setModal('settings')}
             aria-label="Configurações"
             title="Configurações"
             className="glass-pill focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:border-white/30 hover:text-white"
@@ -169,84 +169,15 @@ export function TitleScreen({
             <Settings className="h-4 w-4" aria-hidden="true" />
           </button>
 
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={extrasOpen}
-              aria-label="Extras e Ferramentas"
-              title="Extras"
-              onClick={() => setExtrasOpen((prev) => !prev)}
-              className={`glass-pill focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full transition-all ${
-                extrasOpen
-                  ? 'border-emerald-400/50 text-emerald-300'
-                  : 'text-white/80 hover:border-white/30 hover:text-white'
-              }`}
-            >
-              <Wrench className="h-4 w-4" aria-hidden="true" />
-            </button>
-
-            {extrasOpen && (
-              <div
-                className="stadium-panel absolute right-0 top-12 z-30 w-60 rounded-xl p-2 shadow-2xl"
-                style={{ boxShadow: '0 16px 40px rgba(0, 0, 0, 0.55)' }}
-              >
-                <div className="px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">
-                  Extras · {DATA_PROFILE_LABELS[activeDataProfile]}
-                </div>
-                <div className="mt-1 space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExtrasOpen(false);
-                      onOpenDataPacks();
-                    }}
-                    className="focus-ring flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-white"
-                  >
-                    <Database className="h-3.5 w-3.5 text-[#6CC4F5]" aria-hidden="true" />
-                    <span>Base de Dados</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExtrasOpen(false);
-                      onOpenAssetLibrary();
-                    }}
-                    className="focus-ring flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-white"
-                  >
-                    <FolderSync className="h-3.5 w-3.5 text-[#6CC4F5]" aria-hidden="true" />
-                    <span>Biblioteca / Drive</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExtrasOpen(false);
-                      onOpenLegacyApkTool();
-                    }}
-                    className="focus-ring flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-white"
-                  >
-                    <Wrench className="h-3.5 w-3.5 text-white/60" aria-hidden="true" />
-                    <span>Utilitário APK / SQLite</span>
-                  </button>
-
-                  <div className="my-1 border-t border-white/10" />
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExtrasOpen(false);
-                      setModal('credits');
-                    }}
-                    className="focus-ring flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-white/75 transition-colors hover:bg-white/10 hover:text-white"
-                  >
-                    <Info className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                    <span>Sobre · {GAME_VERSION}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => setModal('credits')}
+            aria-label={`Sobre · ${GAME_VERSION}`}
+            title={`Sobre · ${GAME_VERSION}`}
+            className="glass-pill focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:border-white/30 hover:text-white"
+          >
+            <Info className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </header>
 

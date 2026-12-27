@@ -10,7 +10,7 @@ export type StageCharacterAppearance = PortraitAppearance &
   Partial<
     Pick<
       CoachAppearance,
-      'faceWidth' | 'headHeight' | 'shoulderWidth' | 'glasses' | 'outfitColor' | 'accentColor'
+      'faceWidth' | 'headHeight' | 'shoulderWidth' | 'glasses' | 'tattooStyle' | 'outfitColor' | 'accentColor'
     >
   >;
 
@@ -154,6 +154,8 @@ export interface ResolvedCharacterStyle {
   headHeight: number;
   shoulderWidth: number;
   glasses: 'nenhum' | 'executivo' | 'esportivo';
+  tattooStyle: 'nenhuma' | 'antebraco_dir' | 'manga_esq' | 'manga_dir' | 'duas_mangas' | 'mangas_e_pescoco';
+  tattooSeed: number;
   outfitColor?: string;
   accentColor?: string;
 }
@@ -372,6 +374,8 @@ export function resolveCharacterStyle(
     headHeight: clampRange(appearance?.headHeight, 0.9, 1.12, 1.0),
     shoulderWidth: clampRange(appearance?.shoulderWidth, 0.86, 1.18, 1.0),
     glasses: appearance?.glasses ?? 'nenhum',
+    tattooStyle: appearance?.tattooStyle ?? 'nenhuma',
+    tattooSeed: h,
     outfitColor: appearance?.outfitColor?.trim() || undefined,
     accentColor: appearance?.accentColor?.trim() || undefined,
   };
@@ -1265,8 +1269,93 @@ function ensureLowPolyGlassesGroup(headRig: THREE.Object3D): THREE.Group {
 }
 
 /**
+ * Generates cylindrical UV coordinates on a BufferGeometry when TEXCOORD_0 is absent
+ * (e.g., Skin_Neck or arm meshes exported without UV maps in coach_3d.glb).
+ */
+function ensureCylindricalUV(geometry: THREE.BufferGeometry): void {
+  if (geometry.attributes.uv) return;
+  const pos = geometry.attributes.position;
+  if (!pos || pos.count === 0) return;
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox;
+  if (!box) return;
+  const cx = (box.min.x + box.max.x) * 0.5;
+  const cz = (box.min.z + box.max.z) * 0.5;
+  const spanY = Math.max(1e-5, box.max.y - box.min.y);
+  const uvs = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    uvs[i * 2] = Math.atan2(x - cx, z - cz) / (Math.PI * 2) + 0.5;
+    uvs[i * 2 + 1] = (y - box.min.y) / spanY;
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+}
+
+/**
+ * Generates per-arm cylindrical UVs for a combined left+right arm skin mesh (Outfit_polo),
+ * mapping untouched arm vertices to the clean top skin strip (v = 0.99) when only one arm is tattooed.
+ */
+function applyCombinedArmsCylindricalUV(
+  geometry: THREE.BufferGeometry,
+  sideMask: 'all' | 'left' | 'right',
+): void {
+  if (geometry.userData.__tattooSideMask === sideMask && geometry.attributes.uv) return;
+  const pos = geometry.attributes.position;
+  if (!pos || pos.count === 0) return;
+
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let sumXL = 0;
+  let countL = 0;
+  let sumXR = 0;
+  let countR = 0;
+  let sumZ = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    sumZ += z;
+    if (x >= 0) {
+      sumXL += x;
+      countL++;
+    } else {
+      sumXR += x;
+      countR++;
+    }
+  }
+  const cxL = countL > 0 ? sumXL / countL : 0.3;
+  const cxR = countR > 0 ? sumXR / countR : -0.3;
+  const cz = sumZ / pos.count;
+  const spanY = Math.max(1e-5, maxY - minY);
+
+  const uvs = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const isLeft = x >= 0;
+    const showHere =
+      sideMask === 'all' || (sideMask === 'left' && isLeft) || (sideMask === 'right' && !isLeft);
+    if (showHere) {
+      const cx = isLeft ? cxL : cxR;
+      uvs[i * 2] = Math.atan2(x - cx, z - cz) / (Math.PI * 2) + 0.5;
+      uvs[i * 2 + 1] = (y - minY) / spanY;
+    } else {
+      uvs[i * 2] = 0.5;
+      uvs[i * 2 + 1] = 0.99;
+    }
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geometry.userData.__tattooSideMask = sideMask;
+}
+
+/**
  * Synchronizes 100% of coachAppearance (hair, beard, outfit, skin tone, eye color,
- * face shape, body build, RPG sliders, glasses, and custom outfit/accent colors)
+ * face shape, body build, RPG sliders, glasses, tattoos, and custom outfit/accent colors)
  * onto the loaded coach_3d.glb model while remaining backward-compatible with older GLB versions.
  */
 export function applyCoachAppearanceToGltf(
@@ -1279,6 +1368,11 @@ export function applyCoachAppearanceToGltf(
   const eyeCol = new THREE.Color(style.eyeColor);
   const clubCol = new THREE.Color(clubPrimary || '#1D4ED8');
   const accentCol = style.accentColor ? new THREE.Color(style.accentColor) : clubCol.clone();
+  const coachTattooStyle = style.tattooStyle ?? 'nenhuma';
+  const coachTattooSeed =
+    typeof style.tattooSeed === 'number' && Number.isFinite(style.tattooSeed)
+      ? style.tattooSeed
+      : 1;
 
   // Check if model has Outfit_camisa; otherwise map 'camisa' safely to 'polo'
   let hasCamisaOutfit = false;
@@ -1367,9 +1461,44 @@ export function applyCoachAppearanceToGltf(
     obj.castShadow = true;
     obj.receiveShadow = true;
 
-    const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
-    for (const mat of materials) {
-      if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+    // Procedural tattoos on Skin_Neck, Skin_Arm_L, and Skin_Arm_R (clone material so Skin_Head is never contaminated)
+    const directTattooRegion = getSkinTattooRegion(objNameLower);
+    if (directTattooRegion) {
+      ensureCylindricalUV(obj.geometry);
+      const tattooTex = getOrCreateTattooTexture(
+        style.skinHex,
+        directTattooRegion,
+        coachTattooStyle,
+        coachTattooSeed,
+      );
+      const rawMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const nextMats = rawMats.map((rawMat) => {
+        if (!(rawMat instanceof THREE.MeshStandardMaterial)) return rawMat;
+        let targetMat = rawMat;
+        if (tattooTex && !rawMat.userData.__isTattooCloned) {
+          targetMat = rawMat.clone();
+          targetMat.userData.__isTattooCloned = true;
+        }
+        if (tattooTex) {
+          targetMat.map = tattooTex;
+          targetMat.color.set('#FFFFFF');
+        } else {
+          targetMat.map = null;
+          targetMat.color.copy(skinCol);
+        }
+        targetMat.needsUpdate = true;
+        return targetMat;
+      });
+      obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
+      return;
+    }
+
+    const isPoloArmMesh =
+      objNameLower.startsWith('outfit_polo') || parentNameLower.startsWith('outfit_polo');
+    const rawMaterials = Array.isArray(obj.material) ? obj.material : [obj.material];
+    let replacedMaterial = false;
+    const updatedMaterials = rawMaterials.map((mat) => {
+      if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
       const matNameLower = (mat.name || '').toLowerCase();
 
       // 1. Eyes / Iris (Mat_Iris / Iris_*)
@@ -1380,17 +1509,65 @@ export function applyCoachAppearanceToGltf(
         parentNameLower.startsWith('iris_')
       ) {
         mat.color.copy(eyeCol);
-        continue;
+        return mat;
       }
 
-      // 2. Skin (Mat_Skin / Skin_*)
+      // 2. Skin (Mat_Skin / Skin_*) — apply arm tattoos exclusively on Outfit_polo arm skin primitive
       if (
         matNameLower.includes('mat_skin') ||
+        Boolean(mat.userData.__isCoachPoloArmSkin) ||
         objNameLower.startsWith('skin_') ||
         parentNameLower.startsWith('skin_')
       ) {
+        if (isPoloArmMesh) {
+          const hasLeft =
+            coachTattooStyle === 'manga_esq' ||
+            coachTattooStyle === 'duas_mangas' ||
+            coachTattooStyle === 'mangas_e_pescoco';
+          const hasRight =
+            coachTattooStyle === 'antebraco_dir' ||
+            coachTattooStyle === 'manga_dir' ||
+            coachTattooStyle === 'duas_mangas' ||
+            coachTattooStyle === 'mangas_e_pescoco';
+
+          if (hasLeft || hasRight) {
+            const sideMask: 'all' | 'left' | 'right' =
+              hasLeft && hasRight ? 'all' : hasLeft ? 'left' : 'right';
+            applyCombinedArmsCylindricalUV(obj.geometry, sideMask);
+            const armRegion: TattooRegion = hasRight ? 'arm_r' : 'arm_l';
+            const tattooTex = getOrCreateTattooTexture(
+              style.skinHex,
+              armRegion,
+              coachTattooStyle,
+              coachTattooSeed,
+            );
+            let targetMat = mat;
+            if (tattooTex && !mat.userData.__isTattooCloned) {
+              targetMat = mat.clone();
+              targetMat.userData.__isTattooCloned = true;
+              targetMat.userData.__isCoachPoloArmSkin = true;
+              replacedMaterial = true;
+            }
+            if (tattooTex) {
+              targetMat.map = tattooTex;
+              targetMat.color.set('#FFFFFF');
+            } else {
+              targetMat.map = null;
+              targetMat.color.copy(skinCol);
+            }
+            targetMat.needsUpdate = true;
+            return targetMat;
+          }
+
+          if (mat.userData.__isTattooCloned) {
+            mat.map = null;
+            mat.color.copy(skinCol);
+            mat.needsUpdate = true;
+            return mat;
+          }
+        }
         mat.color.copy(skinCol);
-        continue;
+        return mat;
       }
 
       // 3. Hair (Mat_Hair / Hair_*)
@@ -1400,7 +1577,7 @@ export function applyCoachAppearanceToGltf(
         parentNameLower.startsWith('hair_')
       ) {
         mat.color.copy(hairCol);
-        continue;
+        return mat;
       }
 
       // 4. Beard (Mat_Beard / Beard_*)
@@ -1410,19 +1587,19 @@ export function applyCoachAppearanceToGltf(
         parentNameLower.startsWith('beard_')
       ) {
         mat.color.copy(hairCol);
-        continue;
+        return mat;
       }
 
       // 5. Club Accent (Mat_Accent)
       if (matNameLower.includes('mat_accent')) {
         mat.color.copy(accentCol);
-        continue;
+        return mat;
       }
 
       // 6. Outfit Primary (Mat_Outfit_Primary)
       if (matNameLower.includes('mat_outfit_primary')) {
         mat.color.copy(outfitPrimaryCol);
-        continue;
+        return mat;
       }
 
       // 7. Backward-compatibility fallback for older coach_3d.glb naming
@@ -1442,6 +1619,10 @@ export function applyCoachAppearanceToGltf(
       ) {
         if (!mat.map) mat.color.copy(outfitPrimaryCol);
       }
+      return mat;
+    });
+    if (replacedMaterial) {
+      obj.material = Array.isArray(obj.material) ? updatedMaterials : updatedMaterials[0];
     }
   });
 
@@ -1500,6 +1681,27 @@ export interface Player3DAppearanceOptions {
   heightScale?: number;
   tattooStyle?: Player3DTattooStyle | string;
   tattooSeed?: number;
+  interlocutorSeed?: string | number;
+}
+
+const FEMALE_REPORTER_FIRST_NAMES = new Set([
+  'carla', 'ana', 'mariana', 'fernanda', 'patricia', 'camila', 'juliana',
+  'beatriz', 'luciana', 'renata', 'gabriela', 'sofia', 'paula', 'leticia',
+  'amanda', 'larissa', 'bruna', 'aline', 'claudia', 'debora', 'helena',
+  'isabela', 'luisa', 'natalia', 'raquel', 'vanessa', 'bianca', 'clara',
+  'daniela', 'eduarda', 'flavia', 'isadora', 'julia', 'laura', 'marina',
+  'priscila', 'roberta', 'sabrina', 'tatiana', 'vitoria',
+]);
+
+function isFemaleInterlocutorSeed(seed?: string | number): boolean {
+  if (typeof seed !== 'string' || !seed.trim()) return false;
+  const first = seed
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .split(/[\s_-]+/)[0];
+  return FEMALE_REPORTER_FIRST_NAMES.has(first);
 }
 
 const HAIR_FALLBACK_CHAIN: Record<string, readonly string[]> = {
@@ -1692,6 +1894,15 @@ function applyInterlocutorAppearanceToGltf(
 
   model.traverse((obj) => {
     const objNameLower = (obj.name || '').toLowerCase();
+
+    if (role === 'reporter' && objNameLower.startsWith('hair_')) {
+      const wantFemale = isFemaleInterlocutorSeed(options?.interlocutorSeed);
+      if (matchesNamedVariant(objNameLower, 'hair_feminino')) {
+        obj.visible = wantFemale;
+      } else if (matchesNamedVariant(objNameLower, 'hair_masculino')) {
+        obj.visible = !wantFemale;
+      }
+    }
 
     if (role === 'player') {
       // Face shape + proportion scaling on Head_Rig
@@ -2438,7 +2649,7 @@ export function PressConference3DStage({
           effectiveInterlocutorRole,
           interlocutorStyle,
           clubPrimary,
-          { clubSecondary },
+          { clubSecondary, interlocutorSeed },
         );
 
         interlocutorAnchor.add(model);

@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LegacyWorkbench } from './components/LegacyWorkbench';
-import { AssetLibraryModal } from './components/game/AssetLibraryModal';
 import { AwardsRankingsView } from './components/game/AwardsRankingsView';
 import { ClubOpsView } from './components/game/ClubOpsView';
 import { ContextualCutsceneOverlay } from './components/game/ContextualCutsceneOverlay';
@@ -156,7 +154,6 @@ function resolveDocumentTheme(mode: ThemeMode): 'stadium' | 'light' | 'dark' {
 }
 
 export default function App() {
-  const [legacyMode, setLegacyMode] = useState(false);
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [saveSummaries, setSaveSummaries] = useState<SaveSlotSummary[]>(() => listSaveSummaries());
 
@@ -226,12 +223,11 @@ export default function App() {
   );
   const [allowDataPackFallback, setAllowDataPackFallback] = useState(true);
   const [dataPackModalOpen, setDataPackModalOpen] = useState(false);
-  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
 
   useEffect(() => {
     try {
-      if (!legacyMode && window.location.hash === '#diagnostico') {
+      if (window.location.hash === '#diagnostico') {
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
       }
     } catch {
@@ -282,14 +278,12 @@ export default function App() {
   }, [settings.theme, settings.textSize, settings.reduceMotion, settings.oneHandMode, settings.economyMode]);
 
   useEffect(() => {
-    if (legacyMode) {
-      document.body.dataset.state = 'legacy';
-    } else if (phase === 'playing') {
+    if (phase === 'playing') {
       document.body.dataset.state = paused ? 'paused' : 'playing';
     } else {
       document.body.dataset.state = 'title';
     }
-  }, [legacyMode, phase, paused]);
+  }, [phase, paused]);
 
   const navigateScreen = useCallback((next: ScreenId) => {
     setClubOpsFeedback(null);
@@ -1078,27 +1072,6 @@ export default function App() {
     });
   };
 
-  if (legacyMode) {
-    return (
-      <LegacyWorkbench
-        onBackToGame={() => {
-          try {
-            if (window.location.hash) {
-              window.history.replaceState(
-                null,
-                '',
-                window.location.pathname + window.location.search
-              );
-            }
-          } catch {
-            // ignore
-          }
-          setLegacyMode(false);
-        }}
-      />
-    );
-  }
-
   if (phase === 'title') {
     return (
       <>
@@ -1118,8 +1091,6 @@ export default function App() {
           onOpenDataPacks={() => {
             if (!storePublicBuild) setDataPackModalOpen(true);
           }}
-          onOpenAssetLibrary={() => setAssetLibraryOpen(true)}
-          onOpenLegacyApkTool={() => setLegacyMode(true)}
         />
         {!storePublicBuild && (
           <DataPackModal
@@ -1133,11 +1104,6 @@ export default function App() {
             }
           />
         )}
-        <AssetLibraryModal
-          isOpen={assetLibraryOpen}
-          activeProfile={activeDataProfile}
-          onClose={() => setAssetLibraryOpen(false)}
-        />
       </>
     );
   }
@@ -1196,7 +1162,6 @@ export default function App() {
           onOpenDataPacks={() => {
             if (!storePublicBuild) setDataPackModalOpen(true);
           }}
-          onOpenAssetLibrary={() => setAssetLibraryOpen(true)}
           onSelectLeague={handleSelectLeague}
           onSelectClub={setSelectedClubId}
           onSelectNationalTeam={setSelectedNationalTeamId}
@@ -1233,11 +1198,6 @@ export default function App() {
             }}
           />
         )}
-        <AssetLibraryModal
-          isOpen={assetLibraryOpen}
-          activeProfile={activeDataProfile}
-          onClose={() => setAssetLibraryOpen(false)}
-        />
       </>
     );
   }
@@ -1298,7 +1258,6 @@ export default function App() {
         onSaveNow={() => commitGameState(gameState, 'Salvo manualmente')}
         onLoadSaveState={handleLoadSaveState}
         onOpenSeasonEnd={() => setSeasonEndModalOpen(true)}
-        onOpenAssetLibrary={() => setAssetLibraryOpen(true)}
         onOpenDiagnostics={() => setDiagnosticsOpen(true)}
         onExportCurrentSave={() => triggerJsonDownload(gameState)}
         onUpdateSettings={handleUpdateSettings}
@@ -1422,12 +1381,6 @@ export default function App() {
         isOpen={seasonEndModalOpen}
         onClose={() => setSeasonEndModalOpen(false)}
         onStartNextSeason={handleStartNextSeason}
-      />
-
-      <AssetLibraryModal
-        isOpen={assetLibraryOpen}
-        activeProfile={gameState.dataProfile ?? activeDataProfile}
-        onClose={() => setAssetLibraryOpen(false)}
       />
 
       <DiagnosticsModal

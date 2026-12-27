@@ -1,10 +1,12 @@
-import { Award, ArrowRight, RefreshCw, Trophy } from 'lucide-react';
+import { useState } from 'react';
+import { Award, ArrowRight, RefreshCw, Sparkles, Trophy } from 'lucide-react';
 import {
   computeSeasonAwardsSummary,
   formatCurrencyBRL,
   getUserClub,
 } from '../../game/simulationLoop';
 import type { GameState } from '../../game/types';
+import { Ceremony3DStage, pickClubCaptainOrStar } from './Ceremony3DStage';
 import { ClubCrest } from './ClubCrest';
 
 interface EndOfSeasonModalProps {
@@ -20,10 +22,24 @@ export function EndOfSeasonModal({
   onClose,
   onStartNextSeason,
 }: EndOfSeasonModalProps) {
+  const [ceremonyTarget, setCeremonyTarget] = useState<{
+    title: string;
+    competition: string;
+  } | null>(null);
+
   if (!isOpen || !state.seasonFinished) return null;
 
   const userClub = getUserClub(state);
   const awards = state.seasonAwards ?? computeSeasonAwardsSummary(state);
+  const seasonTrophies = (state.trophies ?? []).filter(
+    (t) =>
+      t.year === state.seasonYear &&
+      (t.clubName === userClub.name || t.clubName === userClub.shortName),
+  );
+  const wonAnyTitle = seasonTrophies.length > 0 || awards.userFinalRank === 1;
+  const primaryTitle = seasonTrophies[0]
+    ? { title: seasonTrophies[0].title, competition: seasonTrophies[0].competition }
+    : { title: `Campeão da ${state.leagueName}`, competition: state.leagueName };
   const otherOffers = state.clubs
     .filter((c) => c.id !== userClub.id)
     .sort((a, b) => Math.abs(b.reputation - userClub.reputation) - Math.abs(a.reputation - userClub.reputation))
@@ -50,7 +66,7 @@ export function EndOfSeasonModal({
             </div>
           </div>
 
-          <div className="text-right font-mono tabular-nums">
+          <div className="text-right tabular-nums">
             <div className="text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
               Premiação da Liga
             </div>
@@ -60,10 +76,36 @@ export function EndOfSeasonModal({
           </div>
         </div>
 
+        {wonAnyTitle && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#FFC53D]/40 bg-[#FFC53D]/10 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFC53D]/20 text-[#FFC53D]">
+                <Trophy className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#FFC53D]">
+                  Título Conquistado na Temporada {state.seasonYear}
+                </div>
+                <div className="truncate font-display text-lg font-bold uppercase text-white">
+                  {primaryTitle.title}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCeremonyTarget(primaryTitle)}
+              className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/50 bg-[#FFC53D]/20 px-3.5 py-2 text-xs font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/30"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Cerimônia 3D da Taça</span>
+            </button>
+          </div>
+        )}
+
         <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
           <div className="stadium-panel-alt p-3.5">
             <div style={{ color: 'var(--color-text-secondary)' }}>Colocação Final</div>
-            <div className="mt-1 font-mono text-2xl font-bold tabular-nums">
+            <div className="mt-1 font-display text-2xl font-bold tabular-nums">
               {awards.userFinalRank}º lugar
             </div>
             <div className="mt-0.5 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
@@ -77,7 +119,7 @@ export function EndOfSeasonModal({
               <span>Artilheiro da Liga</span>
             </div>
             <div className="mt-1 text-sm font-bold">{awards.topScorerName}</div>
-            <div className="font-mono text-xs" style={{ color: 'var(--color-success)' }}>
+            <div className="text-xs tabular-nums" style={{ color: 'var(--color-success)' }}>
               {awards.topScorerGoals} gols
             </div>
           </div>
@@ -85,7 +127,7 @@ export function EndOfSeasonModal({
           <div className="stadium-panel-alt p-3.5">
             <div style={{ color: 'var(--color-text-secondary)' }}>Líder em Assistências</div>
             <div className="mt-1 text-sm font-bold">{awards.topAssistName}</div>
-            <div className="font-mono text-xs" style={{ color: 'var(--color-info)' }}>
+            <div className="text-xs tabular-nums" style={{ color: 'var(--color-info)' }}>
               {awards.topAssistCount} assist. · Rev. {awards.revelationName} ({awards.revelationClub})
             </div>
           </div>
@@ -95,7 +137,7 @@ export function EndOfSeasonModal({
           <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
             {awards.promotedClubNames && awards.promotedClubNames.length > 0 && (
               <div className="stadium-panel-alt border-l-4 p-3" style={{ borderLeftColor: 'var(--color-success)' }}>
-                <div className="font-mono text-[11px] font-bold uppercase" style={{ color: 'var(--color-success)' }}>
+                <div className="text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--color-success)' }}>
                   Acesso à Série A ({state.seasonYear + 1})
                 </div>
                 <div className="mt-1 font-semibold">
@@ -105,7 +147,7 @@ export function EndOfSeasonModal({
             )}
             {awards.relegatedClubNames && awards.relegatedClubNames.length > 0 && (
               <div className="stadium-panel-alt border-l-4 p-3" style={{ borderLeftColor: 'var(--color-danger)' }}>
-                <div className="font-mono text-[11px] font-bold uppercase" style={{ color: 'var(--color-danger)' }}>
+                <div className="text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--color-danger)' }}>
                   Rebaixados à Série B ({state.seasonYear + 1})
                 </div>
                 <div className="mt-1 font-semibold">
@@ -152,7 +194,7 @@ export function EndOfSeasonModal({
                   />
                   <div className="min-w-0">
                     <div className="truncate font-bold">{club.shortName}</div>
-                    <div className="font-mono text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+                    <div className="text-[11px] tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
                       Rep. {club.reputation}
                     </div>
                   </div>
@@ -172,6 +214,21 @@ export function EndOfSeasonModal({
           </div>
         </div>
       </div>
+      {ceremonyTarget && (
+        <Ceremony3DStage
+          mode="trophy"
+          title={ceremonyTarget.title}
+          competitionOrSubtitle={ceremonyTarget.competition}
+          seasonYear={state.seasonYear}
+          clubName={userClub.name}
+          clubShortName={userClub.shortName}
+          clubPrimary={userClub.colors.primary}
+          clubSecondary={userClub.colors.secondary}
+          isUserClub={true}
+          player={pickClubCaptainOrStar(userClub)}
+          onClose={() => setCeremonyTarget(null)}
+        />
+      )}
     </div>
   );
 }
