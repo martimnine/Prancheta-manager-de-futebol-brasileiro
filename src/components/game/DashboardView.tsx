@@ -43,6 +43,7 @@ import type {
 } from '../../game/types';
 import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
+import { SeasonCalendarPanel } from './SeasonCalendarPanel';
 import { PortraitAvatar, type PortraitAppearance } from './PortraitAvatar';
 import {
   AdvancePlayIcon,
@@ -635,6 +636,8 @@ export function DashboardView({
           </div>
         </div>
       </section>
+
+      <SeasonCalendarPanel state={state} onNavigate={onNavigate} />
 
       {/* Grade Principal 3x2 — Estética Editorial Sóbria (PC/Steam) + 2x2 compacto no mobile */}
       <section

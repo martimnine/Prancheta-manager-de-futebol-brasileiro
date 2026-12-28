@@ -17,37 +17,62 @@ export interface TransferWindowStatus {
   nextOpenDay: number | null;
 }
 
+export interface TransferWindowDefinition {
+  id: 'inicio' | 'meio';
+  name: string;
+  startDay: number;
+  endDay: number;
+}
+
 /**
  * Deterministic Brazilian football transfer windows:
  * - Janela 1 (Início de temporada): Days 1..65 (Deadline Days: 63..65)
  * - Janela 2 (Meio de temporada): Days 110..145 (Deadline Days: 143..145)
  */
+export const SEASON_TRANSFER_WINDOWS: readonly TransferWindowDefinition[] = [
+  {
+    id: 'inicio',
+    name: 'Janela de Início de Temporada',
+    startDay: 1,
+    endDay: 65,
+  },
+  {
+    id: 'meio',
+    name: 'Janela de Meio de Temporada',
+    startDay: 110,
+    endDay: 145,
+  },
+];
+
 export function getTransferWindowStatus(currentDay: number): TransferWindowStatus {
-  if (currentDay <= 65) {
-    const daysRemaining = Math.max(0, 65 - currentDay);
+  const first = SEASON_TRANSFER_WINDOWS[0];
+  const second = SEASON_TRANSFER_WINDOWS[1];
+
+  if (currentDay <= first.endDay) {
+    const daysRemaining = Math.max(0, first.endDay - currentDay);
     return {
       isOpen: true,
       isDeadlineDay: daysRemaining <= 3,
-      windowName: 'Janela de Início de Temporada',
+      windowName: first.name,
       daysRemaining,
       nextOpenDay: null,
     };
   }
-  if (currentDay < 110) {
+  if (currentDay < second.startDay) {
     return {
       isOpen: false,
       isDeadlineDay: false,
       windowName: 'Janela Fechada',
       daysRemaining: 0,
-      nextOpenDay: 110,
+      nextOpenDay: second.startDay,
     };
   }
-  if (currentDay <= 145) {
-    const daysRemaining = Math.max(0, 145 - currentDay);
+  if (currentDay <= second.endDay) {
+    const daysRemaining = Math.max(0, second.endDay - currentDay);
     return {
       isOpen: true,
       isDeadlineDay: daysRemaining <= 3,
-      windowName: 'Janela de Meio de Temporada',
+      windowName: second.name,
       daysRemaining,
       nextOpenDay: null,
     };
@@ -59,6 +84,16 @@ export function getTransferWindowStatus(currentDay: number): TransferWindowStatu
     daysRemaining: 0,
     nextOpenDay: null,
   };
+}
+
+export function findTransferWindowForDay(day: number): TransferWindowDefinition | null {
+  if (day <= SEASON_TRANSFER_WINDOWS[0].endDay) {
+    return SEASON_TRANSFER_WINDOWS[0];
+  }
+  for (const window of SEASON_TRANSFER_WINDOWS) {
+    if (day >= window.startDay && day <= window.endDay) return window;
+  }
+  return null;
 }
 
 export interface DeadlineDayOpportunity {
