@@ -1,5 +1,5 @@
 import { evaluateCareerClubFinances } from './clubFinanceCycle';
-import type { Club, ClubExtended, MatchFixture, NewsItem, Player } from './types';
+import type { Club, ClubExtended, GameState, MatchFixture, NewsItem, Player } from './types';
 
 export type CareerClub = Club & ClubExtended;
 
@@ -245,7 +245,9 @@ export function buildUserMatchNews(params: {
   const venue = params.isUserHome ? params.home.stadium : params.away.stadium;
   const gateLine =
     params.gateAmount != null
-      ? ` Bilheteria em casa: ${params.gateLabel ?? params.home.stadium}, ${formatNewsBRL(params.gateAmount)}.`
+      ? params.gateLabel
+        ? ` ${params.gateLabel}.`
+        : ` Bilheteria em casa no ${params.home.stadium}: ${formatNewsBRL(params.gateAmount)}.`
       : '';
 
   const items: NewsItem[] = [
@@ -338,11 +340,14 @@ export function buildMonthlyFinanceNews(params: {
     return null;
   }
 
-  const title = cashCrisis
-    ? `Crise de caixa no ${params.club.shortName}: ${formatNewsBRL(books.cash)}`
-    : debtPressure
-      ? `Dívida do ${params.club.shortName} chega a ${formatNewsBRL(books.debt)}`
-      : `Contas apertadas no ${params.club.shortName} após o fechamento mensal`;
+  const title =
+    books.cash < 0
+      ? `Crise de caixa no ${params.club.shortName}: ${formatNewsBRL(books.cash)}`
+      : books.situation === 'crise'
+        ? `Situação de crise no ${params.club.shortName}: caixa ${formatNewsBRL(books.cash)} e dívida ${formatNewsBRL(books.debt)}`
+        : debtPressure
+          ? `Dívida do ${params.club.shortName} chega a ${formatNewsBRL(books.debt)}`
+          : `Contas apertadas no ${params.club.shortName} após o fechamento mensal`;
 
   return newsItem(
     `news-month-fin-${params.day}-${books.situation}-${books.cash}-${books.debt}`,
@@ -419,5 +424,68 @@ export function buildDevelopmentNews(params: {
     title,
     params.reason,
   );
+}
+
+function isStockAcademyNews(item: NewsItem): boolean {
+  const haystack = `${item.title} ${item.body}`.toLowerCase();
+  return (
+    haystack.includes('relatório inicial das categorias de base disponível') ||
+    haystack.includes('cinco jovens promessas')
+  );
+}
+
+function isStockDevelopmentNews(item: NewsItem): boolean {
+  return item.title.trim().toLowerCase() === 'evolução nos treinos';
+}
+
+function rewriteAcademyNews(item: NewsItem, club: CareerClub): NewsItem {
+  const youth = club.youthAcademy ?? [];
+  const youthNames = youth.map((player) => player.name);
+  if (youth.length === 0) {
+    return {
+      ...item,
+      title: `Base do ${club.shortName} sem jovens disponíveis para promoção`,
+      body: `O ${club.name} não tem atletas no Sub-20 neste momento.`,
+    };
+  }
+  return {
+    ...item,
+    title: `${youth.length} ${youth.length === 1 ? 'jovem da base está' : 'jovens da base estão'} no ${club.shortName} para avaliação`,
+    body: `Elenco Sub-20 disponível: ${youthNames.join(', ')}. Promoção ao profissional altera o elenco e a folha do clube.`,
+  };
+}
+
+function rewriteDevelopmentNews(item: NewsItem, club: CareerClub): NewsItem {
+  const reason = item.body?.trim();
+  if (reason && !isPlaceholderNewsHeadline(reason)) {
+    return {
+      ...item,
+      title: reason.replace(/\.$/, ''),
+      body: reason,
+    };
+  }
+  return {
+    ...item,
+    title: `Desenvolvimento registrado no elenco do ${club.shortName}`,
+    body: reason || `A comissão do ${club.name} registrou evolução de atletas após o ciclo de treinos.`,
+  };
+}
+
+export function rewriteStockCareerNews(state: GameState): GameState {
+  const club = state.clubs.find((item) => item.id === state.userClubId);
+  if (!club || !Array.isArray(state.news) || state.news.length === 0) return state;
+  let changed = false;
+  const news = state.news.map((item) => {
+    if (isStockAcademyNews(item)) {
+      changed = true;
+      return rewriteAcademyNews(item, club);
+    }
+    if (isStockDevelopmentNews(item)) {
+      changed = true;
+      return rewriteDevelopmentNews(item, club);
+    }
+    return item;
+  });
+  return changed ? { ...state, news } : state;
 }
 

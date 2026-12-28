@@ -14,7 +14,9 @@ import {
   takeClubCredit,
 } from './simulationLoop';
 import { evaluateCareerClubFinances } from './clubFinanceCycle';
-import { isPlaceholderNewsHeadline } from './careerNews';
+import { buildMonthlyFinanceNews, isPlaceholderNewsHeadline } from './careerNews';
+import { migrateGameState } from './migration';
+import { normalizeLoadedSave } from './storage';
 import type { GameState } from './types';
 
 const coach = {
@@ -101,6 +103,7 @@ test('match news uses the real score, scorers and keeps the social feed', () => 
       `notícia sem o artilheiro real: ${name}`,
     );
   }
+  assert.equal(/Bilheteria em casa:\s*Bilheteria/i.test(matchNews!.body), false);
   const feed = played.socialFeed ?? [];
   assert.ok(feed.some((post) => post.id.startsWith(`soc-match-${last!.id}`)), 'o feed social da partida precisa continuar');
   assert.ok(feed.some((post) => post.authorClubId === club.id || post.text.includes(club.shortName)));
@@ -188,7 +191,7 @@ test('cash crisis and monthly debt produce news from the closed books', () => {
     (item) =>
       item.id.startsWith('news-month-fin-') ||
       item.id.startsWith('news-wage-delay-') ||
-      /crise de caixa|dívida do|contas apertadas|atraso salarial/i.test(item.title),
+      /crise de caixa|situação de crise|dívida do|contas apertadas|atraso salarial/i.test(item.title),
   );
   assert.ok(financeNews.length > 0, 'crise ou dívida precisa aparecer nas notícias');
   const text = financeNews.map((item) => `${item.title} ${item.body}`).join('\n');
@@ -223,4 +226,85 @@ test('big user transfers write news with player, fee and remaining cash', () => 
   assert.ok(/caixa/i.test(saleNews!.body));
   assert.ok((sold.state.socialFeed ?? []).length > 0, 'a rede social precisa continuar após a venda');
   assertNoPlaceholderNews(sold.state);
+});
+
+test('migrating a main save rewrites stock academy and training headlines from the real squad', () => {
+  const fresh = makeCareer('clb-rubro', 'br-serie-a-2026', 2026);
+  const club = getUserClub(fresh);
+  const mainSave: GameState = {
+    ...fresh,
+    news: [
+      {
+        id: 'news-welcome',
+        day: 1,
+        category: 'clube',
+        title: `${coach.name} assume o comando do ${club.name}`,
+        body: `A diretoria apresentou oficialmente o técnico ${coach.name} para a temporada ${fresh.seasonYear}.`,
+        read: false,
+      },
+      {
+        id: 'news-academy',
+        day: 1,
+        category: 'diretoria',
+        title: 'Relatório inicial das categorias de base disponível',
+        body: 'Cinco jovens promessas do Sub-20 estão disponíveis para avaliação e promoção no painel do clube.',
+        read: false,
+      },
+      {
+        id: 'news-dev-12-0',
+        day: 12,
+        category: 'clube',
+        title: 'Evolução nos treinos',
+        body: `${club.players[0].shortName} (${club.players[0].age}a) evoluiu +1 OVR (${club.players[0].overall}/${club.players[0].potential}).`,
+        read: true,
+      },
+    ],
+  };
+
+  const migrated = migrateGameState(mainSave);
+  const loaded = normalizeLoadedSave(mainSave);
+  for (const state of [migrated, loaded]) {
+    const text = newsText(state);
+    assert.equal(text.includes('Relatório inicial das categorias de base disponível'), false);
+    assert.equal(text.includes('Cinco jovens promessas'), false);
+    assert.equal(text.includes('Evolução nos treinos'), false);
+    for (const youth of club.youthAcademy) {
+      assert.ok(text.includes(youth.name), `migração sem o jovem real: ${youth.name}`);
+    }
+    const development = state.news.find((item) => item.id === 'news-dev-12-0');
+    assert.ok(development);
+    assert.ok(development!.title.includes(club.players[0].shortName));
+    assert.equal(development!.read, true);
+    assertNoPlaceholderNews(state);
+    assert.ok((state.socialFeed ?? []).length > 0, 'a migração precisa manter a rede social');
+  }
+
+  const alreadyCurrent = migrateGameState(fresh);
+  const academy = alreadyCurrent.news.find((item) => item.id === 'news-academy');
+  assert.ok(academy);
+  assert.equal(academy!.title, fresh.news.find((item) => item.id === 'news-academy')?.title);
+  assert.equal(academy!.body, fresh.news.find((item) => item.id === 'news-academy')?.body);
+});
+
+test('monthly crisis news does not call a positive cash balance a cash crisis', () => {
+  const state = makeCareer('clb-rubro', 'br-serie-a-2026', 20261228);
+  const club = {
+    ...getUserClub(state),
+    budget: 2_002_654,
+    debt: 37_000_000,
+    players: getUserClub(state).players.map((player) => ({ ...player, weeklyWage: player.weeklyWage * 6 })),
+  };
+  const books = evaluateCareerClubFinances(club);
+  assert.ok(books.cash > 0);
+  const news = buildMonthlyFinanceNews({
+    day: 30,
+    club,
+    previousCash: club.budget,
+    previousDebt: club.debt ?? 0,
+  });
+  if (books.situation === 'crise') {
+    assert.ok(news);
+    assert.equal(/crise de caixa/i.test(news!.title), false);
+    assert.ok(news!.title.includes(books.cash.toLocaleString('pt-BR')));
+  }
 });
