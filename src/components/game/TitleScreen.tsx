@@ -36,6 +36,7 @@ import { SaveLoadSlotsModal } from './SaveLoadSlotsModal';
 
 interface TitleScreenProps {
   saves: SaveSlotSummary[];
+  savesHydrated?: boolean;
   settings: GameSettings;
   activeDataProfile: DataProfileId;
   onNewGame: () => void;
@@ -50,6 +51,7 @@ type TitleModal = null | 'saves' | 'quick_match' | 'challenges' | 'settings' | '
 
 export function TitleScreen({
   saves,
+  savesHydrated = true,
   settings,
   activeDataProfile,
   onNewGame,
@@ -208,7 +210,7 @@ export function TitleScreen({
             {/* Continuar */}
             <button
               type="button"
-              disabled={!latestSave}
+              disabled={!latestSave || !savesHydrated}
               onClick={onContinue}
               className="glass-pill focus-ring group flex w-full items-center justify-between rounded-xl px-4 py-3.5 text-left transition-all hover:border-emerald-400/50 hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-45"
             >
@@ -221,9 +223,11 @@ export function TitleScreen({
                     Continuar
                   </div>
                   <div className="truncate font-mono text-[11px] text-white/65">
-                    {latestSave
-                      ? `${latestSave.clubName} · R${latestSave.round}/${latestSave.totalRounds} · ${latestSave.seasonYear}`
-                      : 'Nenhuma carreira salva ainda'}
+                    {!savesHydrated
+                      ? 'Recuperando carreira salva...'
+                      : latestSave
+                        ? `${latestSave.clubName} · R${latestSave.round}/${latestSave.totalRounds} · ${latestSave.seasonYear}`
+                        : 'Nenhuma carreira salva ainda'}
                   </div>
                 </div>
               </div>

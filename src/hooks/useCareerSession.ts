@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  flushPendingCareerSaves,
   hydrateSettingsFromIndexedDb,
   listSaveSummaries,
   loadSettings,
@@ -29,10 +30,13 @@ function resolveDocumentTheme(mode: ThemeMode): 'stadium' | 'light' | 'dark' {
 export function useCareerSession(initialBoot: { phase: AppPhase; state: GameState | null }) {
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [saveSummaries, setSaveSummaries] = useState<SaveSlotSummary[]>(() => listSaveSummaries());
+  const [savesHydrated, setSavesHydrated] = useState(false);
   const [phase, setPhase] = useState<AppPhase>(initialBoot.phase);
   const [gameState, setGameState] = useState<GameState | null>(initialBoot.state);
   const latestGameStateRef = useRef<GameState | null>(initialBoot.state);
   latestGameStateRef.current = gameState;
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
 
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
   const [screenHistory, setScreenHistory] = useState<ScreenId[]>([]);
@@ -40,6 +44,13 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
   const [seasonEndModalOpen, setSeasonEndModalOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const saveStatusTimerRef = useRef<number | null>(null);
+
+  const persistLatestCareer = useCallback(() => {
+    const latest = latestGameStateRef.current;
+    if (!latest || phaseRef.current !== 'playing') return;
+    saveGameState(latest);
+    void flushPendingCareerSaves();
+  }, []);
 
   useEffect(() => {
     try {
@@ -62,7 +73,7 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
         const recoveredIsNewer =
           recovered &&
           (!local || String(recovered.updatedAt ?? '') >= String(local.updatedAt ?? ''));
-        if (recoveredIsNewer) {
+        if (recoveredIsNewer && phaseRef.current === 'playing' && !local) {
           latestGameStateRef.current = recovered;
           setGameState(recovered);
           setActiveScreen('dashboard');
@@ -71,15 +82,29 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
           setPhase('playing');
         }
         setSaveSummaries(listSaveSummaries());
+        setSavesHydrated(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        setSavesHydrated(true);
+      });
+
+    const onHide = () => persistLatestCareer();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') persistLatestCareer();
+    };
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('beforeunload', onHide);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
+      window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('beforeunload', onHide);
+      document.removeEventListener('visibilitychange', onVisibility);
       if (saveStatusTimerRef.current !== null) {
         window.clearTimeout(saveStatusTimerRef.current);
       }
     };
-  }, []);
+  }, [persistLatestCareer]);
 
   useEffect(() => {
     const applyAppearance = () => {
@@ -157,6 +182,7 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
     settings,
     saveSummaries,
     setSaveSummaries,
+    savesHydrated,
     phase,
     setPhase,
     gameState,
