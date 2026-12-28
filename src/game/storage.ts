@@ -29,6 +29,17 @@ export const DEFAULT_SETTINGS: GameSettings = {
   crowdVolume: 70,
 };
 
+const saveQueues = new Map<SlotKey, Promise<void>>();
+
+function queueSlotSave(slotKey: SlotKey, state: GameState): void {
+  const previous = saveQueues.get(slotKey) ?? Promise.resolve();
+  const next = previous
+    .catch(() => undefined)
+    .then(() => saveSlotToIndexedDb(slotKey, state))
+    .catch(() => undefined);
+  saveQueues.set(slotKey, next);
+}
+
 export function loadSettings(): GameSettings {
   try {
     let raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
@@ -129,7 +140,7 @@ export function saveGameState(state: GameState): void {
     }
     saves.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(saves.slice(0, 10)));
-    void saveSlotToIndexedDb(slotKey, updated);
+    queueSlotSave(slotKey, updated);
   } catch {
     // Ignore storage quota errors
   }
@@ -149,7 +160,7 @@ export function saveGameToSlot(slotKey: SlotKey, state: GameState): GameState {
     updatedAt: new Date().toISOString(),
   };
   saveGameState(slotted);
-  void saveSlotToIndexedDb(slotKey, slotted);
+  queueSlotSave(slotKey, slotted);
   return slotted;
 }
 
@@ -179,7 +190,7 @@ export async function syncIndexedDbSlotsToLocal(): Promise<Record<SlotKey, GameS
         result[key] = normalizeLoadedSave(idbMatch);
       } else if (localMatch) {
         result[key] = normalizeLoadedSave(localMatch);
-        void saveSlotToIndexedDb(key, result[key]!);
+        queueSlotSave(key, result[key]!);
       }
     } catch {
       // Skip corrupted IndexedDB slot

@@ -74,6 +74,7 @@ import {
 import {
   computeMatchdayGateRevenue,
   createSeededRng,
+  deriveFixtureMatchSeed,
   evaluateBoardConfidence,
   evaluateFanMatchReaction,
   evaluateFanSaleReaction,
@@ -120,6 +121,7 @@ import type {
 import { createNewGameState, pickBestLineup } from './worldGenerator';
 import {
   buildBoardMeetingPresentationEvent,
+  buildCareerFactPresentationEvent,
   buildDerbyPresentationEvent,
   buildPlayerFarewellEvent,
   buildSeasonOutcomePresentationEvent,
@@ -1821,6 +1823,52 @@ function applySimulatedRoundResults(
 
   let enrichedState: GameState = baseFinishedState;
 
+  // A cena depende do placar e da sequência real de gols; nunca participa do resultado.
+  if (uGoals > oppGoals && !userFixResult.decidedByPenalties) {
+    const orderedGoals = userFixResult.events
+      .filter((event) => event.type === 'goal')
+      .slice()
+      .sort((a, b) => a.minute - b.minute);
+    let homeScore = 0;
+    let awayScore = 0;
+    let decisiveGoal: (typeof orderedGoals)[number] | null = null;
+    for (const goal of orderedGoals) {
+      const wasTied = homeScore === awayScore;
+      if (goal.clubId === userFixResult.homeClubId) homeScore += 1;
+      else if (goal.clubId === userFixResult.awayClubId) awayScore += 1;
+      const userWasScoring = goal.clubId === userClub.id;
+      const userTookLead = isUserHome ? homeScore > awayScore : awayScore > homeScore;
+      if (wasTied && userWasScoring && userTookLead) decisiveGoal = goal;
+    }
+    if (decisiveGoal) {
+      const event = buildCareerFactPresentationEvent({
+        type: 'DecisiveGoal',
+        factId: userFixResult.id,
+        careerId: state.saveId,
+        season: state.seasonYear,
+        day: targetDay,
+        clubId: userClub.id,
+        playerId: undefined,
+        opponentClubId: oppClub.id,
+        priority: 'high',
+        tier: 'animated',
+        title: `Gol decisivo: ${decisiveGoal.playerName}`,
+        context: `${compShort} · ${stageDesc}`,
+        payload: {
+          headline: `${userClub.shortName} vence por ${uGoals} a ${oppGoals}`,
+          evidence: [
+            `${decisiveGoal.playerName} marcou aos ${decisiveGoal.minute} minutos.`,
+            `Placar final registrado: ${homeTeam.shortName} ${userFixResult.homeGoals} x ${userFixResult.awayGoals} ${awayTeam.shortName}.`,
+          ],
+          consequence: 'O resultado já foi aplicado à carreira e ao histórico da competição.',
+          subjectName: decisiveGoal.playerName,
+          targetScreen: 'matchday',
+        },
+      });
+      enrichedState = enqueuePresentationEvent(enrichedState, event) as GameState;
+    }
+  }
+
   if (boardEval.value.ultimatumRemaining !== null && !boardEval.value.fired && nextBoardConf <= 38) {
     enrichedState = enqueuePresentationEvent(
       enrichedState,
@@ -1903,14 +1951,19 @@ function applySimulatedRoundResults(
 
 export function simulateCurrentRound(
   state: GameState,
-  rng: () => number = Math.random
+  rng?: () => number
 ): GameState {
   const nextUserFix = getNextUserFixture(state);
   if (!nextUserFix) return state;
 
   const targetDay = Math.max(state.currentDay, nextUserFix.day);
   const clubMap = new Map(state.clubs.map((c) => [c.id, c]));
-  const seeded = wrapRng(rng);
+  const resolvedSeed = hashDeterministic(
+    `${state.saveId}:${state.seasonYear}:${state.currentDay}:${state.currentRound}`
+  );
+  const fallbackRng = createSeededRng(resolvedSeed);
+  const deterministicRng = rng ?? (() => fallbackRng.next());
+  const seeded = wrapRng(deterministicRng);
   const resultsByFixtureId = new Map<string, ReturnType<typeof mapSimResultToLegacy>>();
   const roundFixtures = state.fixtures.filter((f) => !f.played && f.day <= targetDay);
   const sectorAdjustmentsByFixture = buildRoundSectorAdjustments(
@@ -1924,14 +1977,24 @@ export function simulateCurrentRound(
     const home = clubMap.get(fix.homeClubId);
     const away = clubMap.get(fix.awayClubId);
     if (!home || !away) continue;
-    const raw = simulateMatch(
-      fix,
-      home,
-      away,
-      rng,
-      state.userClubId,
-      sectorAdjustmentsByFixture[fix.id]
-    );
+    const raw = rng
+      ? simulateMatch(
+          fix,
+          home,
+          away,
+          deterministicRng,
+          state.userClubId,
+          sectorAdjustmentsByFixture[fix.id]
+        )
+      : simulateMatch(
+          fix,
+          home,
+          away,
+          undefined,
+          state.userClubId,
+          sectorAdjustmentsByFixture[fix.id],
+          deriveFixtureMatchSeed(resolvedSeed, fix.id)
+        );
     const resolved = resolveKnockoutDrawOnResult(
       raw,
       home,
@@ -1947,7 +2010,7 @@ export function simulateCurrentRound(
     targetDay,
     nextUserFix,
     resultsByFixtureId,
-    rng
+    deterministicRng
   );
 }
 

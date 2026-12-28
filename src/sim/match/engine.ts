@@ -234,12 +234,12 @@ function drainMinuteStamina(side: LiveMatchSideState): void {
   const tempoMult =
     side.tactics.tempo === 'rapido' ? 1.12 : side.tactics.tempo === 'lento' ? 0.88 : 1.0;
 
-  side.onPitchIds.forEach((id, idx) => {
+  side.onPitchIds.forEach((id) => {
     if (side.redCardedIds.has(id)) return;
-    const isGk = idx === 0;
+    const player = side.club.players.find((pl) => pl.id === id);
+    const isGk = player?.position === 'GK';
     const baseDrain = isGk ? 0.08 : 0.31;
-    const p = side.club.players.find((pl) => pl.id === id);
-    const staminaAttr = p?.attributes.staminaAttr ?? p?.attributes.phy ?? 72;
+    const staminaAttr = player?.attributes.staminaAttr ?? player?.attributes.phy ?? 72;
     const enduranceMult = clampNum(1.18 - (staminaAttr / 100) * 0.36, 0.76, 1.12);
     const current = side.staminaById[id] ?? 85;
     side.staminaById[id] = Math.max(18, current - baseDrain * pressingMult * tempoMult * enduranceMult);
@@ -584,6 +584,10 @@ export function executeMatchMinuteStep(
         playerName: victim.name,
         text: `${victim.name} (${side.club.shortName}) acusa lesão (${info.label}) e preocupa o departamento médico.`,
       });
+      // Lesão em campo é uma saída imediata: o atleta não pode continuar
+      // influenciando posse, chances, ratings ou receber nova ação no mesmo jogo.
+      side.onPitchIds = side.onPitchIds.filter((id) => id !== victim.id);
+      if (!side.benchIds.includes(victim.id)) side.benchIds.push(victim.id);
       applySideAdjustment(side, injHome, 'injury', victim.id);
       refreshSideRatings(state, options?.sectorAdjustments);
     }

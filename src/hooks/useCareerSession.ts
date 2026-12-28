@@ -56,7 +56,20 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
       })
       .catch(() => {});
     void syncIndexedDbSlotsToLocal()
-      .then(() => {
+      .then((slots) => {
+        const recovered = slots.auto;
+        const local = latestGameStateRef.current;
+        const recoveredIsNewer =
+          recovered &&
+          (!local || String(recovered.updatedAt ?? '') >= String(local.updatedAt ?? ''));
+        if (recoveredIsNewer) {
+          latestGameStateRef.current = recovered;
+          setGameState(recovered);
+          setActiveScreen('dashboard');
+          setScreenHistory([]);
+          setPaused(false);
+          setPhase('playing');
+        }
         setSaveSummaries(listSaveSummaries());
       })
       .catch(() => {});

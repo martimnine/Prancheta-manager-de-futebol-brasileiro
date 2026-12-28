@@ -310,9 +310,11 @@ export function MatchdayView({
     : null;
 
   useEffect(() => {
+    const presentationAudioScale = settings.economyMode || settings.reduceMotion ? 0.55 : 1;
     soundEngine.configure({
       enabled: settings.soundEnabled,
-      sfxVolume: (settings.sfxVolume ?? 80) / 100,
+      sfxVolume: ((settings.sfxVolume ?? 80) / 100) * presentationAudioScale,
+      ambienceVolume: ((settings.crowdVolume ?? 70) / 100) * presentationAudioScale,
     });
     if (liveSim && liveSim.phase !== 'halftime' && !liveSim.paused && settings.soundEnabled) {
       soundEngine.startAmbience();
@@ -322,7 +324,15 @@ export function MatchdayView({
     return () => {
       soundEngine.stopAmbience();
     };
-  }, [liveSim?.phase, liveSim?.paused, settings.soundEnabled, settings.sfxVolume]);
+  }, [
+    liveSim?.phase,
+    liveSim?.paused,
+    settings.soundEnabled,
+    settings.sfxVolume,
+    settings.crowdVolume,
+    settings.economyMode,
+    settings.reduceMotion,
+  ]);
 
   useEffect(() => {
     if (!liveSim) return;

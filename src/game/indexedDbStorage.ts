@@ -49,7 +49,13 @@ export async function saveSlotToIndexedDb(slotKey: SlotKey, state: GameState): P
         updatedAt: state.updatedAt,
         state: { ...state, slotKey, version: state.version ?? '1.4' },
       };
-      store.put(record);
+      const existingReq = store.get(slotKey);
+      existingReq.onsuccess = () => {
+        const existing = existingReq.result as StoredSlotRecord | undefined;
+        if (!existing || String(record.updatedAt ?? '') >= String(existing.updatedAt ?? '')) {
+          store.put(record);
+        }
+      };
       tx.oncomplete = () => {
         db.close();
         resolve();

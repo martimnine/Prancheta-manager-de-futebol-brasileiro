@@ -2,6 +2,11 @@ export type MatchAudioEvent =
   | 'ui_click'
   | 'ui_hover'
   | 'ui_tab'
+  | 'menu_open'
+  | 'menu_confirm'
+  | 'substitution'
+  | 'achievement'
+  | 'notification'
   | 'kick'
   | 'ball_kick'
   | 'whistle_start'
@@ -441,6 +446,31 @@ class LayeredFootballAudioEngine {
     subOsc.stop(now + dur + 0.006);
   }
 
+  /** Short, soft synthesized feedback tones; no external or unlicensed sample. */
+  private synthFeedbackTone(
+    ctx: AudioContext,
+    now: number,
+    vol: number,
+    kind: 'achievement' | 'notification',
+  ): void {
+    const notes = kind === 'achievement' ? [523.25, 659.25, 783.99] : [587.33, 739.99];
+    const out = this.getOutputBus(ctx);
+    notes.forEach((frequency, index) => {
+      const start = now + index * (kind === 'achievement' ? 0.075 : 0.045);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(vol * 0.075, start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.24);
+    });
+  }
+
   /**
    * Realistic leather football impact: lowpass 180Hz noise burst + 140Hz -> 48Hz pitch drop in 70ms.
    */
@@ -825,10 +855,20 @@ class LayeredFootballAudioEngine {
     if (vol <= 0.001) return;
 
     try {
-      if (event === 'ui_click' || event === 'ui_hover' || event === 'ui_tab') {
+      if (
+        event === 'ui_click' || event === 'ui_hover' || event === 'ui_tab' ||
+        event === 'menu_open' || event === 'menu_confirm' || event === 'substitution'
+      ) {
         const variant =
-          event === 'ui_hover' ? 'hover' : event === 'ui_tab' ? 'tab' : 'click';
+          event === 'ui_hover' ? 'hover' :
+          event === 'ui_tab' || event === 'menu_open' || event === 'substitution' ? 'tab' : 'click';
         this.synthUiTactile(ctx, now, vol, variant);
+        return;
+      }
+
+      if (event === 'achievement' || event === 'notification') {
+        if (this.shouldDeduplicate(event, 220)) return;
+        this.synthFeedbackTone(ctx, now, vol, event);
         return;
       }
 

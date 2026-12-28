@@ -19,7 +19,18 @@ export type PresentationEventType =
   | 'PromotionConfirmed'
   | 'RelegationConfirmed'
   | 'ImportantSubstitution'
-  | 'HalfTimeDecisionRequired';
+  | 'HalfTimeDecisionRequired'
+  | 'PlayerDebut'
+  | 'DecisiveGoal'
+  | 'ConvocationReceived'
+  | 'RecordBroken'
+  | 'FinancialCrisis'
+  | 'OtherClubOffer'
+  | 'CoachDismissed'
+  | 'SponsorChanged'
+  | 'FacilityRenovated'
+  | 'DressingRoomConflict'
+  | 'PreMatchMeeting';
 
 export type ClubIdentificationTier = 'idolo' | 'identificado' | 'profissional';
 
@@ -113,6 +124,72 @@ export interface BuildTransferPresentationEventInput {
   title?: string;
   context?: string;
   payload: TransferPresentationPayload;
+}
+
+/** Marcos narrativos originados por fatos já confirmados pelo domínio. */
+export type CareerFactPresentationType =
+  | 'PlayerDebut'
+  | 'DecisiveGoal'
+  | 'ConvocationReceived'
+  | 'RecordBroken'
+  | 'FinancialCrisis'
+  | 'OtherClubOffer'
+  | 'CoachDismissed'
+  | 'SponsorChanged'
+  | 'FacilityRenovated'
+  | 'DressingRoomConflict'
+  | 'PreMatchMeeting';
+
+export interface CareerFactPresentationPayload {
+  headline: string;
+  evidence: string[];
+  consequence: string;
+  subjectName?: string;
+  targetScreen?: 'dashboard' | 'matchday' | 'standings' | 'club_ops' | 'squad' | 'national_team';
+}
+
+export interface BuildCareerFactPresentationEventInput {
+  type: CareerFactPresentationType;
+  /** Chave lógica estável do fato, fornecida pelo domínio. */
+  factId: string;
+  careerId: string;
+  season: number;
+  day: number;
+  clubId: string;
+  playerId?: string;
+  opponentClubId?: string;
+  priority?: PresentationPriority;
+  tier?: PresentationTier;
+  title: string;
+  context: string;
+  payload: CareerFactPresentationPayload;
+}
+
+/** Não cria narrativa sem evidência; o ID determinístico também deduplica replays. */
+export function buildCareerFactPresentationEvent(
+  input: BuildCareerFactPresentationEventInput,
+): PresentationEvent<CareerFactPresentationPayload> {
+  const factId = input.factId.trim();
+  const evidence = input.payload.evidence.map((item) => item.trim()).filter(Boolean);
+  if (!factId) throw new Error('O evento de carreira precisa de uma chave de fato estável.');
+  if (evidence.length === 0) {
+    throw new Error('O evento de carreira precisa de ao menos uma evidência registrada.');
+  }
+  return {
+    id: `evt-fact-${input.type}-${input.season}-${input.day}-${input.clubId}-${factId}`,
+    type: input.type,
+    priority: input.priority ?? 'medium',
+    tier: input.tier ?? 'basic',
+    careerId: input.careerId,
+    season: input.season,
+    day: input.day,
+    clubId: input.clubId,
+    ...(input.playerId ? { playerId: input.playerId } : {}),
+    ...(input.opponentClubId ? { opponentClubId: input.opponentClubId } : {}),
+    title: input.title,
+    context: input.context,
+    payload: { ...input.payload, evidence },
+  };
 }
 
 export interface PresentationDisplaySettings {

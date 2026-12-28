@@ -55,6 +55,36 @@ function dedupeFixtures(fixtures: MatchFixture[], fallbackCompId: string): Match
   return out;
 }
 
+function buildSafeStartingIds(players: Player[], requestedIds: string[]): string[] {
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const isAvailable = (p: Player) =>
+    (p.injuredDays ?? 0) <= 0 &&
+    (p.suspensionMatches ?? 0) <= 0 &&
+    p.status !== 'injured' &&
+    p.status !== 'suspended';
+  const available = players.filter(isAvailable);
+  const selected: Player[] = [];
+  const add = (p: Player | undefined) => {
+    if (p && !selected.some((item) => item.id === p.id)) selected.push(p);
+  };
+
+  for (const id of requestedIds) {
+    const player = byId.get(id);
+    if (player && isAvailable(player)) add(player);
+  }
+  const goalkeeper = available.find((p) => p.position === 'GK');
+  if (goalkeeper && !selected.some((p) => p.position === 'GK')) selected.unshift(goalkeeper);
+  for (const player of available) {
+    if (selected.length >= 11) break;
+    add(player);
+  }
+  for (const player of players) {
+    if (selected.length >= 11) break;
+    add(player);
+  }
+  return selected.slice(0, 11).map((p) => p.id);
+}
+
 function buildDefaultCompetitionsFromLegacy(
   rawSave: GameState,
   clubs: Array<Club & ClubExtended>,
@@ -248,7 +278,7 @@ export function migrateGameState(rawSave: GameState): GameState {
       tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
       rivalries: c.rivalries ?? [],
       customSlots: c.customSlots ?? null,
-      startingIds: cleanStarters.length === 11 ? cleanStarters : cleanPlayers.slice(0, 11).map((p) => p.id),
+      startingIds: buildSafeStartingIds(cleanPlayers, cleanStarters),
       players: cleanPlayers,
       youthAcademy: cleanYouth,
       freeKickTakerId: c.freeKickTakerId ?? c.penaltyTakerId ?? cleanPlayers[0]?.id ?? null,

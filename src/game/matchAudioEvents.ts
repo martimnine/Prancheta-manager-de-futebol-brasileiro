@@ -7,6 +7,7 @@ export type LiveMatchAudioCue =
   | 'card_alert'
   | 'save_gasp'
   | 'foul_boo'
+  | 'substitution'
   | 'ui_click';
 
 export type LiveMatchPhaseTransition = 'kickoff' | 'halftime' | 'fulltime' | null;
@@ -45,7 +46,7 @@ export function resolveLiveMatchAudioCue(
     return 'foul_boo';
   }
   if (events.some((ev) => ev.type === 'sub')) {
-    return 'ui_click';
+    return 'substitution';
   }
   return null;
 }

@@ -86,6 +86,34 @@ export function runDailySimulationCycle(
   }
 
   const nextDay = input.currentDay + 1;
+  // Um save pode ser reaberto já no dia do compromisso. Não reaplique treino,
+  // lesões, mercado ou finanças antes de pedir a escalação desse fixture.
+  const fixtureDueNow = input.fixtures.some(
+    (f) =>
+      !f.played &&
+      f.day <= input.currentDay &&
+      (f.homeClubId === input.userClubId || f.awayClubId === input.userClubId)
+  );
+  if (fixtureDueNow) {
+    const reason = 'Dia de jogo pendente: defina a equipe antes de avançar o calendário.';
+    return {
+      value: {
+        nextDay: input.currentDay,
+        clubs: input.clubs,
+        freeAgents: input.freeAgents,
+        phasesExecuted: [],
+        stoppedForDecision: true,
+        stopReason: reason,
+        weeklyNetByClubId,
+        conversationTriggers,
+        injuryEvents,
+        marketEvents,
+        developmentEvents,
+        reasons: [reason],
+      },
+      reasons: [reason],
+    };
+  }
   const isMonthBoundary = nextDay % 30 === 0;
   const isWeeklyPayday = nextDay % 7 === 0;
 

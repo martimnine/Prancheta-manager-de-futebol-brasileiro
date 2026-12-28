@@ -274,3 +274,44 @@ Em 2026-12-27, o universo fictício padrão (`fictional`) foi expandido de 2 par
   - Cobertura de teste adicionada em `src/data/packs/validator.test.ts`.
 
 
+
+
+---
+
+## 15. Prompt 9 — eventos factuais, fallback 2D e áudio configurável (2026-12-28)
+
+- `src/game/presentationEvents.ts` agora inclui tipos para estreia, gol decisivo, convocação, recorde, crise financeira, proposta de outro clube, demissão, troca de patrocinador, reforma, conflito de vestiário e reunião pré-jogo. `buildCareerFactPresentationEvent` exige uma chave estável e evidência não vazia e gera IDs determinísticos; o texto registra consequências já aplicadas pelo domínio e não altera o estado do jogo.
+- `src/components/game/FactualPresentationOverlay.tsx` fornece fallback 2D factual com ações de continuar ou adiar. `App.tsx` usa esse host para tipos sem overlay próprio, evitando que a cabeça da fila permaneça invisível. Eventos específicos de contratação, despedida e marcos existentes mantêm seus hosts atuais.
+- `simulationLoop.ts` enfileira `DecisiveGoal` somente quando o placar real termina em vitória do clube do jogador e um gol registrado desse clube transforma empate em vantagem. A apresentação é posterior ao resultado e não participa da simulação.
+- `Ceremony3DStage.tsx` mantém o palco e os GLBs sob demanda, usando apresentação 2D quando WebGL falha, o modo econômico está ativo ou a configuração/sistema pede movimento reduzido.
+- `MatchdayView.tsx` passa o volume persistido da torcida ao motor de áudio e reduz efeitos e ambiência no modo econômico ou com movimento reduzido. `soundEngine.ts` oferece cues sintetizados opcionais para menu, substituição, conquista e notificação, sem adicionar amostras de terceiros. Trilha musical não foi incluída: não há asset licenciado nem preferência/canal musical implementado neste pacote.
+- Cobertura nova em `src/game/presentationEvents.test.ts` verifica os tipos factuais, IDs determinísticos, validação de evidência, fila, deduplicação, adiamento e conclusão; `liveMatchImmersion.test.ts` cobre o cue de substituição.
+- **Escopo ainda progressivo:** a factory e o host habilitam e exibem esses tipos quando os produtores de domínio os enfileirarem, mas nem todos os gatilhos do Prompt 9 foram conectados nesta rodada. Produtores pendentes incluem estreia, convocação, recorde, crise financeira, oferta de outro clube, demissão, patrocinador, reforma, conflito e reunião pré-jogo; aposentadoria também segue sem fluxo de domínio confirmado. Não criar esses eventos apenas por narrativa: cada produtor deve usar uma mudança/fato real e determinístico.
+- **Validação desta cópia do ZIP:** `npx.cmd tsc --noEmit` passou; `npm.cmd test` passou com 122/122 testes; `npm.cmd run build` passou. O build informa um chunk 3D acima de 900 kB. Nenhuma validação visual em execução foi feita nesta rodada.
+
+
+---
+
+## 16. Prompt 10 — testes, balanceamento, performance e beta (2026-12-28)
+
+- `src/game/worldValidator.ts` agora rejeita `NaN` e `Infinity` em dias de lesão, jogos de suspensão, gols e assistências; as mensagens descrevem valores não finitos. `src/game/auditAndStress.test.ts` injeta essas corrupções e verifica os códigos do relatório.
+- `tsconfig.json` exclui o diretório inteiro `Pranche Antigravity`, uma cópia espelhada com fontes e artefatos que referenciam dependências não instaladas no workspace ativo. O typecheck e o lint passam após a exclusão.
+- Nenhuma fórmula de futebol/economia foi alterada; não houve incremento de versão de regra ou simulação nesta rodada.
+- Evidência executada: `npm.cmd test` 123/123; `test:property` 5/5; `test:long` 3/3; `validate:world` com zero erros em todas as severidades; `simulate:seasons` 10/10 temporadas válidas; build padrão e build público fictício passaram.
+- Calibração com 10.000 partidas: 2,514 gols por jogo; 49,05% de vitórias em casa; zero clubes falidos; elencos de 22 jogadores; overall médio 72,02 → 72,56; zero titulares lesionados/suspensos e zero anomalias.
+- O chunk `3d-stages` mede 902,24 kB sem compressão (240,71 kB gzip) e supera o aviso de 900 kB. Precarga PWA tem 56 arquivos e cerca de 8,61 MiB. Boot real, memória em aparelho e carregamento de cena não foram medidos.
+- APK Android, pacote Tauri, validação visual de mobile paisagem, offline real, migração de saves e matrizes independentes de 1/5 temporadas permanecem pendentes para aprovação de beta público.
+- Documentação da rodada: `CHECKLIST_BETA_PROMPT10.md` e `RELATORIO_TESTES_BALANCEAMENTO_PERFORMANCE_BETA.md`.
+
+
+---
+
+## 17. Auditoria multiagente e estabilização do núcleo (2026-12-28)
+
+- Lesão em partida agora remove o atleta de `onPitchIds` imediatamente; stamina usa a posição real (`GK`) e não o índice da escalação.
+- `runDailySimulationCycle` não reaplica recuperação, treino, lesões, mercado ou finanças quando o save já está parado no dia de um fixture pendente.
+- `simulateCurrentRound` deixou de usar `Math.random` e passou a derivar seed por fixture (`deriveFixtureMatchSeed`) como o worker assíncrono.
+- Nova Carreira inicia em `new_game_profile`, tornando a etapa de perfil alcançável.
+- Autosaves no IndexedDB são serializados por slot; gravações mais antigas não sobrescrevem as mais novas; o boot recupera o autosave do IndexedDB quando ele é mais recente.
+- Migração normaliza escalações com 11 atletas disponíveis e goleiro elegível quando existir.
+- Validação: `tsc --noEmit`, 123/123 testes e build Vite/PWA passaram. Relatório: `AUDITORIA_MULTIAGENTES_FIX_GAME.md`.

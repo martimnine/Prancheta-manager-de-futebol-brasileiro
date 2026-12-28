@@ -135,6 +135,7 @@ import {
   saveGameState,
 } from './game/storage';
 import { MilestonePresentationOverlay } from './components/game/MilestonePresentationOverlay';
+import { FactualPresentationOverlay } from './components/game/FactualPresentationOverlay';
 import { markOnboardingProgress, type ScreenNavigationIntent } from './game/careerGuidance';
 import { useCareerSession } from './hooks/useCareerSession';
 import type {
@@ -413,7 +414,7 @@ export default function App() {
 
   const handleStartNewGame = () => {
     syncWizardDefaultsFor(activeDataProfile, regionId);
-    setPhase('new_game_career_type');
+    setPhase('new_game_profile');
   };
 
   const handleChangeWizardProfile = (nextProfile: DataProfileId) => {
@@ -1786,6 +1787,10 @@ export default function App() {
             pendingPresentation.type === 'BoardMeetingRequired')
             ? (pendingPresentation as PresentationEvent<MilestonePresentationPayload>)
             : null;
+        const activeFactualEvent =
+          pendingPresentation && !activeTransferEvent && !activeFarewellEvent && !activeMilestoneEvent
+            ? pendingPresentation
+            : null;
         const isEconomyOrReduced = Boolean(settings.economyMode || settings.reduceMotion);
         return (
           <>
@@ -1822,6 +1827,11 @@ export default function App() {
                   navigateScreen(nav);
                 }
               }}
+            />
+            <FactualPresentationOverlay
+              event={activeFactualEvent}
+              onDefer={handleDeferPresentationEvent}
+              onComplete={handleCompletePresentationEvent}
             />
           </>
         );

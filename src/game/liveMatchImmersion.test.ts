@@ -28,6 +28,12 @@ test('IMR-02: resolveLiveMatchAudioCue chooses one canonical cue with determinis
   assert.equal(resolveLiveMatchAudioCue([], 'halftime'), 'whistle_start');
   assert.equal(resolveLiveMatchAudioCue([], 'fulltime'), 'whistle_end');
   assert.equal(resolveLiveMatchAudioCue([]), null);
+  assert.equal(
+    resolveLiveMatchAudioCue([
+      { minute: 61, type: 'sub', clubId: 'c1', playerName: 'A', text: 'Substituição' },
+    ]),
+    'substitution',
+  );
 
   // Goal outranks cards, saves, and subs within the same tick
   const mixedEvents = [

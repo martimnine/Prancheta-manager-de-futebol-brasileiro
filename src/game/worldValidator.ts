@@ -140,18 +140,25 @@ export function validateGameWorld(state: GameState): WorldValidationSummary {
     if (!isFiniteNumber(p.morale) || p.morale < 0 || p.morale > 100) {
       push('PLAYER_MORALE_RANGE', 'medium', 'player', p.id, `Moral fora de 0-100 em ${p.name}.`);
     }
-    if (p.injuredDays < 0 || p.suspensionMatches < 0) {
-      push('PLAYER_NEGATIVE_UNAVAILABILITY', 'medium', 'player', p.id, `Lesão/suspensão negativa em ${p.name}.`);
+    if (
+      !isFiniteNumber(p.injuredDays) ||
+      p.injuredDays < 0 ||
+      !isFiniteNumber(p.suspensionMatches) ||
+      p.suspensionMatches < 0
+    ) {
+      push('PLAYER_NEGATIVE_UNAVAILABILITY', 'medium', 'player', p.id, `Lesão/suspensão negativa ou não finita em ${p.name}.`);
     }
     if (
+      !isFiniteNumber(p.goals) ||
       p.goals < 0 ||
+      !isFiniteNumber(p.assists) ||
       p.assists < 0 ||
       (p.minutesPlayed !== undefined && (!isFiniteNumber(p.minutesPlayed) || p.minutesPlayed < 0)) ||
       (p.xg !== undefined && (!isFiniteNumber(p.xg) || p.xg < 0)) ||
       (p.xa !== undefined && (!isFiniteNumber(p.xa) || p.xa < 0)) ||
       (p.shots !== undefined && (!isFiniteNumber(p.shots) || p.shots < 0))
     ) {
-      push('PLAYER_NEGATIVE_DEEP_STATS', 'high', 'player', p.id, `Estatísticas negativas ou NaN em ${p.name}.`);
+      push('PLAYER_NEGATIVE_DEEP_STATS', 'high', 'player', p.id, `Estatísticas negativas ou não finitas em ${p.name}.`);
     }
     if (
       p.ratingProvenance &&
