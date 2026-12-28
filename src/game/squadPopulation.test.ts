@@ -4,7 +4,8 @@ import { buildFictionalDataPack } from '../data/packs/fictionalPack';
 import { createGameStateFromDataPack } from '../data/packs/loader';
 import { buildPrivateRealBlueprintPack } from '../data/packs/privateRealCatalog';
 import { validateDataPack } from '../data/packs/validator';
-import { isPlaceholderPersonName } from './nameGenerator';
+import { catalogNameKey, isPlaceholderPersonName } from './nameGenerator';
+import { listAllPrivateRealCatalogFullNames } from '../data/packs/privateRealCatalog';
 import { validateGameWorld } from './worldValidator';
 import { createNewGameState } from './worldGenerator';
 import { SENIOR_SQUAD_SIZE, YOUTH_SQUAD_SIZE } from './squadPopulation';
@@ -164,6 +165,79 @@ test('private real packs keep catalog names and fill every club without fallback
       }
     }
   }
+});
+
+function catalogNameSet(): Set<string> {
+  return new Set(listAllPrivateRealCatalogFullNames().map((name) => catalogNameKey(name)));
+}
+
+function assertNoCatalogCollision(name: string, catalog: Set<string>, label: string) {
+  assert.equal(catalog.has(catalogNameKey(name)), false, `${label} colide com o catálogo real: ${name}`);
+}
+
+test('generated names never collide with the full private real catalog across regions', () => {
+  const catalog = catalogNameSet();
+  assert.ok(catalog.has(catalogNameKey('Bernardo Silva')));
+  assert.ok(catalog.has(catalogNameKey('Lautaro Martínez')));
+  assert.ok(catalog.has(catalogNameKey('Thiago Silva')));
+  assert.ok(catalog.has(catalogNameKey('Fábio Lopes')));
+  assert.ok(catalog.has(catalogNameKey('Cássio Ramos')));
+  assert.ok(catalog.has(catalogNameKey('Léo Pereira')));
+
+  const fictional = buildFictionalDataPack(2026, { includeLowerDivisions: true });
+  for (const player of fictional.players) {
+    assertNoCatalogCollision(player.name, catalog, `pacote fictício ${player.id}`);
+  }
+  for (const staff of fictional.staff) {
+    assertNoCatalogCollision(staff.name, catalog, `staff fictício ${staff.id}`);
+  }
+
+  const career = createNewGameState({
+    userClubId: 'clb-rubro',
+    leagueId: 'br-serie-a-2026',
+    coach,
+    seed: 2026,
+    includeLowerDivisions: true,
+  });
+  for (const club of career.clubs) {
+    for (const player of [...club.players, ...club.youthAcademy]) {
+      assertNoCatalogCollision(player.name, catalog, `carreira ${club.shortName}`);
+    }
+    for (const staff of club.staff ?? []) {
+      assertNoCatalogCollision(staff.name, catalog, `staff ${club.shortName}`);
+    }
+  }
+  for (const player of career.freeAgents) {
+    assertNoCatalogCollision(player.name, catalog, 'agente livre');
+  }
+  for (const staff of career.staffMarket ?? []) {
+    assertNoCatalogCollision(staff.name, catalog, `mercado de staff ${staff.id}`);
+  }
+
+  for (const region of ['brasil', 'america_sul', 'europa', 'mundo'] as const) {
+    const pack = buildPrivateRealBlueprintPack(region, 2026);
+    for (const player of pack.players) {
+      const generated = player.id.includes('-depth-') || player.id.includes('-youth-');
+      if (generated) {
+        assertNoCatalogCollision(player.name, catalog, `${region} ${player.id}`);
+      }
+    }
+  }
+
+  const brasil = buildPrivateRealBlueprintPack('brasil', 2026);
+  const paysanduYouth = brasil.players.filter((p) => p.clubId === 'real-paysandu' && p.isYouthProspect);
+  assert.equal(paysanduYouth.some((p) => catalogNameKey(p.name) === catalogNameKey('Bernardo Silva')), false);
+
+  const south = buildPrivateRealBlueprintPack('america_sul', 2026);
+  const estudiantes = south.clubs.find((c) => /estudiantes/i.test(c.name) || c.id.includes('estudiantes'));
+  assert.ok(estudiantes, 'Estudiantes precisa existir no pacote da América do Sul');
+  const estudiantesFillers = south.players.filter(
+    (p) => p.clubId === estudiantes!.id && (p.id.includes('-depth-') || p.id.includes('-youth-'))
+  );
+  assert.equal(
+    estudiantesFillers.some((p) => catalogNameKey(p.name) === catalogNameKey('Lautaro Martínez')),
+    false
+  );
 });
 
 test('generated filler names follow club country instead of inventing catalog stars', () => {

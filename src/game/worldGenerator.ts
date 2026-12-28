@@ -12,6 +12,7 @@ import {
 } from './nationalTeamsEngine';
 import { computeWorldRankings } from './awardsAndRankingsEngine';
 import { pickUniqueBrazilianName } from './nameGenerator';
+import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCatalog';
 import {
   clubNameFlavor,
   contractYearsForAge,
@@ -496,7 +497,7 @@ export function createNewGameState(params: {
 }): GameState {
   const seed = params.seed ?? Date.now();
   const rng = createRng(seed);
-  const usedNames = new Set<string>();
+  const usedNames = reserveAllPrivateRealCatalogNames(new Set<string>());
 
   const challenge = params.challengeId
     ? CHALLENGE_SCENARIOS.find((c) => c.id === params.challengeId)

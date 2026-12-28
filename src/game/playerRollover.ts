@@ -2,6 +2,7 @@ import { createSeededRng, type SeededRng } from '../sim';
 import type { Club, Player, PlayerAttributes, PlayerPosition } from './types';
 import { buildGeneratedPlayer, pickBestLineup } from './worldGenerator';
 import type { ClubSquadIdentity } from './squadPopulation';
+import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCatalog';
 
 const SENIOR_POSITIONS: PlayerPosition[] = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
 const YOUTH_POSITIONS: PlayerPosition[] = ['GK', 'CB', 'CM', 'LW', 'ST'];
@@ -115,7 +116,7 @@ function collectUsedNames(clubs: Club[], freeAgents: Player[]): Set<string> {
     for (const p of club.youthAcademy ?? []) used.add(p.name);
   }
   for (const p of freeAgents) used.add(p.name);
-  return used;
+  return reserveAllPrivateRealCatalogNames(used);
 }
 
 function makeRegen(

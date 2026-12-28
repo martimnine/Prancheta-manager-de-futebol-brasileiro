@@ -119,6 +119,7 @@ import type {
   TrophyRecord,
 } from './types';
 import { createNewGameState, pickBestLineup, buildGeneratedPlayer } from './worldGenerator';
+import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCatalog';
 import { rolloverCareerPlayers } from './playerRollover';
 import {
   buildBoardMeetingPresentationEvent,
@@ -5209,7 +5210,7 @@ export function scoutNewYouthProspect(
   ];
   const pos = positions[Math.floor(rng() * positions.length)];
   const baseTarget = Math.min(76, (userClub.reputation - 14) + bonus);
-  const usedNames = new Set<string>();
+  const usedNames = reserveAllPrivateRealCatalogNames(new Set<string>());
   for (const club of state.clubs) {
     for (const p of club.players) usedNames.add(p.name);
     for (const p of club.youthAcademy ?? []) usedNames.add(p.name);

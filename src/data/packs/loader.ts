@@ -36,6 +36,7 @@ import {
   nextYouthPosition,
   type ClubSquadIdentity,
 } from '../../game/squadPopulation';
+import { reserveAllPrivateRealCatalogNames } from './privateRealCatalog';
 import type { DataPack, PlayerSeed, StaffSeed } from './types';
 import { validateDataPack } from './validator';
 
@@ -197,7 +198,7 @@ export function createGameStateFromDataPack(
   }
 
   const rng = createRng(params.seed ?? Date.now());
-  const usedNames = new Set<string>(pack.players.map((p) => p.name));
+  const usedNames = reserveAllPrivateRealCatalogNames(new Set<string>(pack.players.map((p) => p.name)));
   const seasonYear = pack.season || SEASON_YEAR;
 
   const targetClubSeed =

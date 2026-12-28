@@ -2,6 +2,7 @@ import { CLUB_TEMPLATES, LEAGUE_TEMPLATES } from '../seed/clubs';
 import type { ClubSeed, CompetitionSeed, DataPack, PlayerSeed, StaffSeed } from './types';
 import type { PlayerPosition, StaffRole } from '../../game/types';
 import { pickUniqueBrazilianName } from '../../game/nameGenerator';
+import { reserveAllPrivateRealCatalogNames } from './privateRealCatalog';
 import {
   STANDARD_SENIOR_SQUAD_POSITIONS,
   STANDARD_YOUTH_SQUAD_POSITIONS,
@@ -55,7 +56,7 @@ export function buildFictionalDataPack(
   options?: { includeLowerDivisions?: boolean }
 ): DataPack {
   const rng = createSeedRng(seed);
-  const usedNames = new Set<string>();
+  const usedNames = reserveAllPrivateRealCatalogNames(new Set<string>());
   const activeLeagues = options?.includeLowerDivisions
     ? LEAGUE_TEMPLATES
     : LEAGUE_TEMPLATES.filter((l) => l.tier <= 2);

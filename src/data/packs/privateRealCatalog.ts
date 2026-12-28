@@ -3052,6 +3052,31 @@ const EXTRA_INTERNATIONAL_STARS: Array<[string, PlayerPosition, number, string, 
   ['Federico Chiesa', 'RW', 28, 'Itália', 83, 84],
 ];
 
+const ALL_REAL_CLUB_BLUEPRINTS: RealClubBlueprint[] = [
+  ...BRAZIL_SERIE_A_CLUBS,
+  ...BRAZIL_SERIE_B_CLUBS,
+  ...BRAZIL_SERIE_C_CLUBS,
+  ...BRAZIL_SERIE_D_CLUBS,
+  ...ARGENTINA_PRIMERA_CLUBS,
+  ...SOUTH_AMERICA_ELITE_CLUBS,
+  ...EUROPE_ELITE_CLUBS,
+];
+
+/** Full names from the private real catalog across every region, including free-pool stars. */
+export function listAllPrivateRealCatalogFullNames(): string[] {
+  const names = new Set<string>();
+  for (const bp of ALL_REAL_CLUB_BLUEPRINTS) {
+    for (const [name] of bp.stars) names.add(name);
+  }
+  for (const [name] of EXTRA_INTERNATIONAL_STARS) names.add(name);
+  return [...names];
+}
+
+export function reserveAllPrivateRealCatalogNames(usedNames: Set<string>): Set<string> {
+  for (const name of listAllPrivateRealCatalogFullNames()) usedNames.add(name);
+  return usedNames;
+}
+
 function slugifyId(text: string): string {
   return text
     .normalize('NFD')
@@ -3119,11 +3144,7 @@ export function buildPrivateRealBlueprintPack(
 
   const players: PlayerSeed[] = [];
   const usedIds = new Set<string>();
-  const usedNames = new Set<string>();
-  for (const bp of selectedBlueprints) {
-    for (const [name] of bp.stars) usedNames.add(name);
-  }
-  for (const [name] of EXTRA_INTERNATIONAL_STARS) usedNames.add(name);
+  const usedNames = reserveAllPrivateRealCatalogNames(new Set<string>());
 
   const toIdentity = (bp: RealClubBlueprint): ClubSquadIdentity => ({
     id: bp.id,

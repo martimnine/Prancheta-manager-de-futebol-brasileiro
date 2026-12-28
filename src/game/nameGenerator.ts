@@ -207,9 +207,35 @@ function resolveNamePools(flavor?: PlayerNameFlavor): { first: readonly string[]
   };
 }
 
+export function catalogNameKey(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+const usedNameKeyCache = new WeakMap<Set<string>, { size: number; keys: Set<string> }>();
+
+function usedNameKeys(usedNames: Set<string>): Set<string> {
+  const cached = usedNameKeyCache.get(usedNames);
+  if (cached && cached.size === usedNames.size) return cached.keys;
+  const keys = new Set<string>();
+  for (const existing of usedNames) keys.add(catalogNameKey(existing));
+  usedNameKeyCache.set(usedNames, { size: usedNames.size, keys });
+  return keys;
+}
+
+function isNameTaken(usedNames: Set<string>, candidate: string): boolean {
+  return usedNames.has(candidate) || usedNameKeys(usedNames).has(catalogNameKey(candidate));
+}
+
 function tryAcceptName(usedNames: Set<string>, candidate: string): string | null {
-  if (!candidate || usedNames.has(candidate)) return null;
+  if (!candidate || isNameTaken(usedNames, candidate)) return null;
   usedNames.add(candidate);
+  usedNameKeys(usedNames).add(catalogNameKey(candidate));
+  const cached = usedNameKeyCache.get(usedNames);
+  if (cached) cached.size = usedNames.size;
   return candidate;
 }
 
@@ -273,9 +299,17 @@ export function pickUniqueClubPlayerName(
     const accepted = tryAcceptName(usedNames, `${f} ${l} ${suffix}`);
     if (accepted) return accepted;
   }
-  const unique = `${f} ${l} ${seedKey.replace(/[^a-zA-Z0-9]+/g, ' ').trim() || 'Atleta'}`;
-  usedNames.add(unique);
-  return unique;
+  for (let n = 0; n < 80; n++) {
+    const unique = `${f} ${l} ${seedKey.replace(/[^a-zA-Z0-9]+/g, ' ').trim() || 'Reserva'} ${n + 2}`;
+    const accepted = tryAcceptName(usedNames, unique);
+    if (accepted) return accepted;
+  }
+  for (let n = 0; n < 200; n++) {
+    const unique = n === 0 ? `${f} ${l} ${baseHash}` : `${f} ${l} ${baseHash} ${n + 1}`;
+    const accepted = tryAcceptName(usedNames, unique);
+    if (accepted) return accepted;
+  }
+  throw new Error(`Não foi possível gerar um nome único sem colidir para ${seedKey}`);
 }
 
 /**
