@@ -27,6 +27,7 @@ import {
 import { inferCoachProfile, selectOpponentLineup } from '../coach/lineup';
 import { buildPreMatchOpponentTactics } from '../coach/tactics';
 import { evaluateLiveCoachAdjustment, type LiveMatchSideState } from '../coach/substitutions';
+import { mergeSetPieceSectorAdjustments } from './setPieces';
 
 export interface SectorBonusAdjustment {
   attackBonus?: number;
@@ -439,6 +440,8 @@ export function executeMatchMinuteStep(
     environment: state.environment,
     minute,
     matchImportance: state.matchImportance,
+    homePenaltyTakerId: state.homeSide.club.penaltyTakerId,
+    awayPenaltyTakerId: state.awaySide.club.penaltyTakerId,
   });
 
   if (outcome.attackingSide === 'home') state.homePossMinutes++;
@@ -617,6 +620,11 @@ export function runMatchSimulation(
 
   const homeAi = homeClub.id !== options?.userClubId;
   const awayAi = awayClub.id !== options?.userClubId;
+  const sectorAdjustments = mergeSetPieceSectorAdjustments(
+    homeClub,
+    awayClub,
+    options?.sectorAdjustments
+  );
 
   const homeInit = buildMatchSideState(homeClub, awayClub, true, homeAi, setupRng);
   const awayInit = buildMatchSideState(awayClub, homeClub, false, awayAi, setupRng);
@@ -644,7 +652,7 @@ export function runMatchSimulation(
         redCardedIds: homeSide.redCardedIds,
         matchImportance,
       }),
-      options?.sectorAdjustments?.home
+      sectorAdjustments.home
     ),
     awayStr: applySectorBonusAdjustment(
       computeTeamSectorRatings(awayClub, {
@@ -655,7 +663,7 @@ export function runMatchSimulation(
         redCardedIds: awaySide.redCardedIds,
         matchImportance,
       }),
-      options?.sectorAdjustments?.away
+      sectorAdjustments.away
     ),
     homeGoals: 0,
     awayGoals: 0,
@@ -695,7 +703,7 @@ export function runMatchSimulation(
     executeMatchMinuteStep(simState, minute, minuteRng, {
       userClubId: options?.userClubId,
       manageUserSubsByAi: options?.manageUserSubsByAi,
-      sectorAdjustments: options?.sectorAdjustments,
+      sectorAdjustments,
       applyNaturalHalftimeRecovery: true,
     });
   }

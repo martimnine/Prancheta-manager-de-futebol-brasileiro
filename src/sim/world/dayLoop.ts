@@ -184,9 +184,25 @@ export function runDailySimulationCycle(
       nextStartingIds = lineup.value.startingIds;
     }
 
+    const updatedYouth = (club.youthAcademy ?? []).map((youth) => {
+      let currentYouth = applyDailyFitnessAndTraining(youth, isUser ? 'base' : 'tatico', false).value;
+      const injRes = evaluateDailyInjury(currentYouth, isUser ? 'base' : 'tatico', rng);
+      currentYouth = injRes.value.player;
+      if (isMonthBoundary) {
+        currentYouth = evaluateMonthlyPlayerDevelopment(
+          currentYouth,
+          club.reputation,
+          'base',
+          rng
+        ).value;
+      }
+      return currentYouth;
+    });
+
     return {
       ...club,
       players: updatedPlayers,
+      youthAcademy: updatedYouth,
       startingIds: nextStartingIds,
     };
   });

@@ -645,83 +645,17 @@ export function createNewGameState(params: {
       },
       socioCount: Math.round(tpl.fanBase * 450 + tpl.reputation * 120),
     } as Club & ClubExtended;
-
-    const draftClub = {
-      id: tpl.id,
-      name: tpl.name,
-      shortName: tpl.shortName,
-      city: tpl.city,
-      state: tpl.state,
-      country: tpl.country,
-      leagueId: tpl.leagueId,
-      stadium: tpl.stadium,
-      stadiumCapacity: tpl.stadiumCapacity,
-      colors: tpl.colors,
-      badgePattern: tpl.badgePattern ?? 'vertical',
-      badgeShape: tpl.badgeShape ?? 'cut_corner',
-      tier: tpl.tier ?? 'medio',
-      cohesion: 78,
-      budget,
-      weeklyWageBudget: Math.round(totalWages * 1.18),
-      reputation: tpl.reputation,
-      fanBase: tpl.fanBase,
-      formation: tpl.formation,
-      mentality: isUser
-        ? params.coach.philosophy === 'ofensivo'
-          ? 'ofensiva'
-          : params.coach.philosophy === 'contra-ataque'
-            ? 'defensiva'
-            : 'equilibrada'
-        : 'equilibrada',
-      pressing: isUser && params.coach.philosophy === 'ofensivo' ? 'alto' : 'medio',
-      tacticalStyle: isUser
-        ? params.coach.philosophy === 'ofensivo'
-          ? 'posse'
-          : params.coach.philosophy === 'contra-ataque'
-            ? 'contra-ataque'
-            : 'equilibrado'
-        : 'equilibrado',
-      defensiveLine: 'media',
-      tempo: 'medio',
-      width: 'normal',
-      ticketPrice: defaultTicketPrice,
-      coachProfile: isUser
-        ? params.coach.philosophy === 'ofensivo'
-          ? 'ofensivo'
-          : params.coach.philosophy === 'contra-ataque'
-            ? 'reativo'
-            : 'equilibrado'
-        : tpl.tier === 'grande'
-          ? 'ofensivo'
-          : tpl.tier === 'pequeno'
-            ? 'formador'
-            : 'equilibrado',
-      captainId: captain?.id ?? null,
-      penaltyTakerId: penaltyTaker?.id ?? null,
-      freeKickTakerId: freeKickTaker?.id ?? null,
-      cornerTakerId: cornerTaker?.id ?? null,
-      startingIds,
-      players,
-      youthAcademy,
-      staff,
-      facilities: {
-        stadiumLevel: clubLeagueTier >= 4 ? 1 : clubLeagueTier === 3 ? 1 : tpl.tier === 'grande' ? 3 : 2,
-        ctLevel: clubLeagueTier >= 4 ? 1 : clubLeagueTier === 3 ? 1 : tpl.tier === 'grande' ? 3 : 2,
-        medicalLevel: clubLeagueTier >= 4 ? 1 : clubLeagueTier === 3 ? 1 : tpl.tier === 'grande' ? 3 : 2,
-        youthLevel: clubLeagueTier >= 3 ? 2 : tpl.tier === 'pequeno' ? 3 : 2,
-      },
-      sponsor: {
-        name: sponsorName,
-        monthlyIncome: sponsorMonthly,
-        remainingMonths: 11,
-      },
-      socioCount: Math.round(tpl.fanBase * 450 + tpl.reputation * 120),
-    } as Club & ClubExtended;
-
-    draftClub.clubProfile = deriveDefaultClubProfile(draftClub as unknown as Parameters<typeof deriveDefaultClubProfile>[0]);
-    draftClub.aiCoachDetails = deriveDefaultAiCoachDetails(draftClub as unknown as Parameters<typeof deriveDefaultAiCoachDetails>[0]);
-    return draftClub;
   });
+
+  for (const club of clubs) {
+    const extended = club as Club & ClubExtended;
+    extended.clubProfile = deriveDefaultClubProfile(
+      extended as unknown as Parameters<typeof deriveDefaultClubProfile>[0]
+    );
+    extended.aiCoachDetails = deriveDefaultAiCoachDetails(
+      extended as unknown as Parameters<typeof deriveDefaultAiCoachDetails>[0]
+    );
+  }
 
   const freeAgentRoles: PlayerPosition[] = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
   const freeAgents: Player[] = Array.from({ length: 24 }).map((_, idx) => {

@@ -22,6 +22,7 @@ import {
   computeOpponentInstructionEffect,
 } from './pranchetaProEngine';
 import { computeSetPieceModifiers } from './setPieceTactics';
+import { mergeSetPieceSectorAdjustments } from '../sim/match/setPieces';
 import {
   applySectorBonusAdjustment,
   buildMatchSideState,
@@ -207,7 +208,7 @@ function buildLiveSectorAdjustments(
     userIsHome ? snap.awayClub : snap.homeClub
   );
 
-  return {
+  return mergeSetPieceSectorAdjustments(snap.homeClub as unknown as SimClub, snap.awayClub as unknown as SimClub, {
     home: {
       attackBonus: homePartner.attackBonus - (!userIsHome ? oppInst.opponentAttackPenalty : 0),
       midfieldBonus: homePartner.midfieldBonus,
@@ -222,7 +223,7 @@ function buildLiveSectorAdjustments(
       cohesionBonus: awayPartner.cohesionBonus,
       multiplier: userIsHome && aiDifficultyMult !== 1 ? aiDifficultyMult : 1,
     },
-  };
+  });
 }
 
 function stepLiveMinutes(

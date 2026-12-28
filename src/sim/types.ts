@@ -229,6 +229,11 @@ export interface SimClub {
   penaltyTakerId: string | null;
   freeKickTakerId?: string | null;
   cornerTakerId?: string | null;
+  setPieceTactics?: {
+    cornerAttack: 'primeiro_pau' | 'segundo_pau' | 'curto' | 'area';
+    freeKickAttack: 'direto' | 'cruzamento' | 'ensaiada';
+    defensiveMarking: 'zona' | 'individual' | 'mista';
+  };
   startingIds: string[];
   players: SimPlayer[];
   youthAcademy: SimPlayer[];

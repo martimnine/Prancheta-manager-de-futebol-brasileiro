@@ -118,7 +118,8 @@ import type {
   TrainingFocus,
   TrophyRecord,
 } from './types';
-import { createNewGameState, pickBestLineup } from './worldGenerator';
+import { createNewGameState, pickBestLineup, buildGeneratedPlayer } from './worldGenerator';
+import { rolloverCareerPlayers } from './playerRollover';
 import {
   buildBoardMeetingPresentationEvent,
   buildCareerFactPresentationEvent,
@@ -5208,54 +5209,25 @@ export function scoutNewYouthProspect(
   ];
   const pos = positions[Math.floor(rng() * positions.length)];
   const baseTarget = Math.min(76, (userClub.reputation - 14) + bonus);
-  const firsts = ['Kauã', 'Davi', 'Luan', 'Matheus', 'Breno', 'Enzo', 'João'];
-  const lasts = ['Alencar', 'Teixeira', 'Mendes', 'Rocha', 'Barbosa', 'Cardoso', 'Nunes'];
-  const name = `${firsts[Math.floor(rng() * firsts.length)]} ${lasts[Math.floor(rng() * lasts.length)]}`;
-  const ovr = Math.max(58, Math.min(76, baseTarget + Math.floor(rng() * 5 - 2)));
-  const pot = Math.min(94, ovr + 12 + Math.floor(rng() * 7));
+  const usedNames = new Set<string>();
+  for (const club of state.clubs) {
+    for (const p of club.players) usedNames.add(p.name);
+    for (const p of club.youthAcademy ?? []) usedNames.add(p.name);
+  }
+  for (const p of state.freeAgents) usedNames.add(p.name);
 
   const prospectSeq = userClub.youthAcademy.length + state.promotedYouthCount + 1;
   const newProspect: Player = {
-    id: `${userClub.id}-y-${state.seasonYear}-d${state.currentDay}-${prospectSeq}`,
-    name,
-    shortName: `${name.split(' ')[0][0]}. ${name.split(' ')[1]}`,
-    age: 16 + Math.floor(rng() * 3),
-    nationality: 'Brasil',
-    position: pos,
-    secondaryPositions: [],
-    preferredFoot: rng() > 0.72 ? 'left' : 'right',
-    overall: ovr,
-    potential: pot,
-    stamina: 92,
-    morale: 84,
-    form: 76,
-    goals: 0,
-    assists: 0,
-    appearances: 0,
-    averageRating: 6.8,
-    yellowCards: 0,
-    redCards: 0,
-    injuredDays: 0,
-    suspensionMatches: 0,
+    ...buildGeneratedPlayer(
+      `${userClub.id}-y-${state.seasonYear}-d${state.currentDay}-${prospectSeq}`,
+      pos,
+      baseTarget,
+      rng,
+      usedNames,
+      { isYouth: true, squadRole: 'Jovem' }
+    ),
     contractYears: 3,
     weeklyWage: 2400,
-    marketValue: Math.round((ovr - 45) ** 2.2 * 1900),
-    squadRole: 'Jovem',
-    status: 'active',
-    transferListed: false,
-    isYouthProspect: true,
-    attributes: {
-      pac: ovr + 4,
-      sho: pos === 'ST' ? ovr + 5 : ovr - 4,
-      pas: ovr + 2,
-      dri: ovr + 3,
-      def: pos === 'CB' ? ovr + 5 : ovr - 8,
-      phy: ovr - 2,
-      vis: ovr + 1,
-      dec: ovr,
-      ldr: 58,
-      gk: pos === 'GK' ? ovr + 4 : 22,
-    },
   };
 
   const clubs = state.clubs.map((c) =>
@@ -5623,39 +5595,6 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
       nextSponsor.remainingMonths = Math.max(12, nextSponsor.remainingMonths);
     }
 
-    const updatedPlayers = c.players.map((p) => {
-      const nextAge = p.age + 1;
-      const delta = nextAge <= 23 ? 2 : nextAge >= 32 ? -1 : 0;
-      const nextOvr = Math.max(58, Math.min(94, p.overall + delta));
-      const nextContract = Math.max(1, p.contractYears - 1);
-      return {
-        ...p,
-        age: nextAge,
-        overall: nextOvr,
-        contractYears: nextContract,
-        goals: 0,
-        assists: 0,
-        appearances: 0,
-        averageRating: 6.7,
-        minutesPlayed: 0,
-        xg: 0,
-        xa: 0,
-        shots: 0,
-        keyPasses: 0,
-        tackles: 0,
-        interceptions: 0,
-        saves: 0,
-        cleanSheets: 0,
-        bigMatchAppearances: 0,
-        yellowCards: 0,
-        redCards: 0,
-        stamina: 95,
-        injuredDays: 0,
-        suspensionMatches: 0,
-        status: 'active' as const,
-      };
-    });
-
     return {
       ...c,
       leagueId: nextLeagueId,
@@ -5665,12 +5604,19 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
       sponsor: nextSponsor,
       tier: nextTier,
       budget: c.budget + leaguePrize,
-      players: updatedPlayers,
-      startingIds: pickBestLineup(updatedPlayers, c.formation, c.customSlots),
       consecutiveWins: 0,
       consecutiveLosses: 0,
     };
   });
+
+  const playerRollover = rolloverCareerPlayers({
+    clubs,
+    freeAgents: closingState.freeAgents ?? [],
+    nextYear,
+    seed: nextYear * 9176 + closingState.clubs.length,
+  });
+  const clubsAfterPlayers = playerRollover.clubs;
+  const retiredIds = new Set(playerRollover.retiredPlayerIds);
 
   // Build updated league definitions preserving custom DataPack leagues or Série A/B/C/D pyramid
   const leagueDefinitions =
@@ -5678,7 +5624,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
       ? existingLeagues.map((lg) => {
           const nextId = nextLeagueIdMap.get(lg.id) ?? replaceYearSuffix(lg.id, nextYear);
           const nextName = lg.name.replace(/\d{4}/g, String(nextYear));
-          const members = clubs.filter((c) => c.leagueId === nextId).map((c) => c.id);
+          const members = clubsAfterPlayers.filter((c) => c.leagueId === nextId).map((c) => c.id);
           const lgTier = (lg.tier ?? getLeagueTierFromId(lg.id)) as 1 | 2 | 3 | 4;
           return {
             id: nextId,
@@ -5692,16 +5638,16 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
       : undefined;
 
   const rebuilt = buildSimultaneousCompetitions({
-    clubs,
+    clubs: clubsAfterPlayers,
     seasonYear: nextYear,
     leagueDefinitions: leagueDefinitions?.filter((d) => d.clubIds.length >= 2),
-    includeStateCups: clubs.length >= 4,
-    includeNationalCup: clubs.length >= 4,
+    includeStateCups: clubsAfterPlayers.length >= 4,
+    includeNationalCup: clubsAfterPlayers.length >= 4,
     guaranteedCupClubId: targetClubId,
-    seed: nextYear * 313 + clubs.length,
+    seed: nextYear * 313 + clubsAfterPlayers.length,
   });
 
-  const activeClub = clubs.find((c) => c.id === targetClubId) ?? clubs[0];
+  const activeClub = clubsAfterPlayers.find((c) => c.id === targetClubId) ?? clubsAfterPlayers[0];
   const activeLeagueComp =
     rebuilt.competitions.find((c) => c.id === activeClub.leagueId) ??
     rebuilt.competitions.find((c) => c.type === 'league');
@@ -5748,9 +5694,13 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
         : nextLeagueTier === 3
           ? 550_000
           : 250_000;
-  const clubsWithTvAdvance = clubs.map((c) =>
+  const clubsWithTvAdvance = clubsAfterPlayers.map((c) =>
     c.id === activeClub.id ? { ...c, budget: c.budget + tvOpeningAdvance } : c
   );
+  const nextNationalTeams = (closingState.nationalTeams ?? []).map((nt) => ({
+    ...nt,
+    calledUpPlayerIds: nt.calledUpPlayerIds.filter((id) => !retiredIds.has(id)),
+  }));
 
   const memoryOpeningNote = recentClubMemory[0]?.summary ? ` Memória recente: ${recentClubMemory[0].summary}` : '';
   const rolloverNews: NewsItem[] = [
@@ -5807,6 +5757,8 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     ultimatumRemaining: null,
     promotedYouthCount: 0,
     clubs: clubsWithTvAdvance,
+    freeAgents: playerRollover.freeAgents,
+    nationalTeams: nextNationalTeams,
     fixtures: rebuilt.fixtures,
     competitions: rebuilt.competitions,
     internationalFixtures: nextIntFixtures,

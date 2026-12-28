@@ -1380,9 +1380,12 @@ export function applyMatchImpactOnClubs(
           : p.averageRating;
 
         const injDays = injDetail ? injDetail.days : p.injuredDays;
+        const servingBan = !played && p.suspensionMatches > 0;
         const susp = hitSuspension
-          ? 1
-          : Math.max(0, played ? p.suspensionMatches - 1 : p.suspensionMatches);
+          ? Math.max(1, servingBan ? p.suspensionMatches : 1)
+          : servingBan
+            ? Math.max(0, p.suspensionMatches - 1)
+            : Math.max(0, played ? p.suspensionMatches - 1 : p.suspensionMatches);
 
         const deepDeltas = computePlayerMatchDeepStatDeltas({
           player: p,
