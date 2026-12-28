@@ -1,0 +1,226 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CLUB_TEMPLATES, LEAGUE_TEMPLATES } from '../data/seed/clubs';
+import { createNewGameState } from './worldGenerator';
+import {
+  advanceDay,
+  advanceToMatchdaySmart,
+  buyPlayerFromClub,
+  getUserClub,
+  repayClubDebt,
+  sellPlayerFromClub,
+  setUserTicketPrice,
+  simulateCurrentRound,
+  takeClubCredit,
+} from './simulationLoop';
+import { evaluateCareerClubFinances } from './clubFinanceCycle';
+import { isPlaceholderNewsHeadline } from './careerNews';
+import type { GameState } from './types';
+
+const coach = {
+  name: 'Rafael Mendes',
+  nationality: 'Brasil',
+  philosophy: 'equilibrado' as const,
+};
+
+function makeCareer(clubId = CLUB_TEMPLATES[0].id, leagueId = LEAGUE_TEMPLATES[0].id, seed = 2026): GameState {
+  return createNewGameState({
+    userClubId: clubId,
+    leagueId,
+    coach,
+    seed,
+  });
+}
+
+function newsText(state: GameState): string {
+  return state.news.map((item) => `${item.title}\n${item.body}`).join('\n');
+}
+
+function assertNoPlaceholderNews(state: GameState) {
+  for (const item of state.news) {
+    assert.equal(
+      isPlaceholderNewsHeadline(item.title, item.body),
+      false,
+      `manchete de estoque: ${item.title}`,
+    );
+    assert.ok(item.title.trim().length > 8, `título curto demais: ${item.title}`);
+  }
+}
+
+test('opening news cites the real club, cash, debt, academy and next opponent', () => {
+  const state = makeCareer();
+  const club = getUserClub(state);
+  const books = evaluateCareerClubFinances(club);
+  const text = newsText(state);
+
+  assert.ok(state.news.length >= 3);
+  assert.ok(text.includes(club.name));
+  assert.ok(text.includes(coach.name));
+  assert.ok(text.includes(books.cash.toLocaleString('pt-BR')));
+  assert.ok(text.includes(books.situationLabel));
+  assert.ok(text.includes(club.stadium));
+  for (const youth of club.youthAcademy) {
+    assert.ok(text.includes(youth.name), `base ausente nas notícias: ${youth.name}`);
+  }
+  const next = [...state.fixtures]
+    .filter((fixture) => !fixture.played && (fixture.homeClubId === club.id || fixture.awayClubId === club.id))
+    .sort((a, b) => a.day - b.day)[0];
+  assert.ok(next);
+  const opponentId = next.homeClubId === club.id ? next.awayClubId : next.homeClubId;
+  const opponent = state.clubs.find((item) => item.id === opponentId);
+  assert.ok(opponent);
+  assert.ok(text.includes(opponent!.shortName) || text.includes(opponent!.name));
+  assertNoPlaceholderNews(state);
+});
+
+test('a indebted opening club reports its real debt in the inbox', () => {
+  const state = makeCareer('clb-d-portuguesa', 'br-serie-d-2026', 20261228);
+  const club = getUserClub(state);
+  const books = evaluateCareerClubFinances(club);
+  assert.ok(books.debt > 0);
+  const text = newsText(state);
+  assert.ok(text.includes(books.debt.toLocaleString('pt-BR')));
+  assert.ok(text.includes(club.shortName));
+  assertNoPlaceholderNews(state);
+});
+
+test('match news uses the real score, scorers and keeps the social feed', () => {
+  const atMatchday = advanceToMatchdaySmart(makeCareer(CLUB_TEMPLATES[0].id, LEAGUE_TEMPLATES[0].id, 99)).state;
+  const played = simulateCurrentRound(atMatchday);
+  const club = getUserClub(played);
+  const last = played.fixtures.find((fixture) => fixture.id === played.lastMatchId);
+  assert.ok(last);
+  const matchNews = played.news.find((item) => item.id === `news-${last!.id}`);
+  assert.ok(matchNews, 'a rodada precisa gerar notícia da partida do usuário');
+  const score = `${last!.homeGoals} x ${last!.awayGoals}`;
+  assert.ok(matchNews!.title.includes(score), `título sem o placar real: ${matchNews!.title}`);
+  const scorers = last!.events.filter((event) => event.type === 'goal').map((event) => event.playerName);
+  for (const name of new Set(scorers)) {
+    assert.ok(
+      `${matchNews!.title} ${matchNews!.body}`.includes(name),
+      `notícia sem o artilheiro real: ${name}`,
+    );
+  }
+  const feed = played.socialFeed ?? [];
+  assert.ok(feed.some((post) => post.id.startsWith(`soc-match-${last!.id}`)), 'o feed social da partida precisa continuar');
+  assert.ok(feed.some((post) => post.authorClubId === club.id || post.text.includes(club.shortName)));
+  assertNoPlaceholderNews(played);
+});
+
+test('match injuries already recorded in the fixture become news', () => {
+  let found = false;
+  for (let seed = 1; seed <= 80 && !found; seed++) {
+    const atMatchday = advanceToMatchdaySmart(
+      makeCareer(CLUB_TEMPLATES[0].id, LEAGUE_TEMPLATES[0].id, seed),
+    ).state;
+    const played = simulateCurrentRound(atMatchday);
+    const club = getUserClub(played);
+    const last = played.fixtures.find((fixture) => fixture.id === played.lastMatchId);
+    if (!last) continue;
+    const injuries = last.events.filter((event) => event.type === 'injury' && event.clubId === club.id);
+    const squadInjured = club.players.filter((player) => player.injuredDays > 0);
+    if (injuries.length === 0 && squadInjured.length === 0) continue;
+    const names = [
+      ...injuries.map((event) => event.playerName),
+      ...squadInjured.map((player) => player.name),
+    ];
+    const injuryNews = played.news.filter((item) => item.category === 'lesoes');
+    if (injuryNews.length === 0) continue;
+    assert.ok(
+      names.some((name) => injuryNews.some((item) => `${item.title} ${item.body}`.includes(name))),
+      'a lesão da partida precisa citar o jogador real',
+    );
+    found = true;
+  }
+  assert.equal(found, true, 'em 80 seeds alguma lesão de partida deveria virar notícia');
+});
+
+test('ticket, credit and debt repayment produce news from the finance books', () => {
+  let state = makeCareer('clb-rubro', 'br-serie-a-2026', 20261228);
+  const beforeTicket = getUserClub(state).ticketPrice ?? 55;
+  state = setUserTicketPrice(state, beforeTicket + 15);
+  const ticketNews = state.news.find((item) => item.id.startsWith('news-ticket-'));
+  assert.ok(ticketNews);
+  assert.ok(ticketNews!.title.includes(String(beforeTicket + 15)) || ticketNews!.title.includes((beforeTicket + 15).toLocaleString('pt-BR')));
+  assert.ok(ticketNews!.body.includes(getUserClub(state).stadium));
+
+  const books = evaluateCareerClubFinances(getUserClub(state));
+  const creditAmount = Math.min(books.creditLimit, 4_000_000);
+  const credited = takeClubCredit(state, creditAmount);
+  assert.equal(credited.error, undefined);
+  state = credited.state;
+  const creditNews = state.news.find((item) => item.id.startsWith('news-credit-'));
+  assert.ok(creditNews);
+  assert.ok(creditNews!.title.includes(creditAmount.toLocaleString('pt-BR')));
+  assert.ok(creditNews!.body.includes(evaluateCareerClubFinances(getUserClub(state)).debt.toLocaleString('pt-BR')));
+
+  state = {
+    ...state,
+    clubs: state.clubs.map((club) =>
+      club.id === state.userClubId ? { ...club, debt: Math.max(club.debt ?? 0, 800_000), budget: Math.max(club.budget, 1_200_000) } : club,
+    ),
+  };
+  const repaid = repayClubDebt(state, 300_000);
+  assert.equal(repaid.error, undefined);
+  const repayNews = repaid.state.news.find((item) => item.id.startsWith('news-debt-pay-'));
+  assert.ok(repayNews);
+  assert.ok(repayNews!.title.includes((300_000).toLocaleString('pt-BR')));
+  assertNoPlaceholderNews(repaid.state);
+});
+
+test('cash crisis and monthly debt produce news from the closed books', () => {
+  let state = makeCareer('clb-rubro', 'br-serie-a-2026', 20261228);
+  const bloatedPlayers = getUserClub(state).players.map((player) => ({
+    ...player,
+    weeklyWage: player.weeklyWage * 6,
+  }));
+  state = {
+    ...state,
+    clubs: state.clubs.map((club) =>
+      club.id === state.userClubId ? { ...club, players: bloatedPlayers, budget: 400_000, debt: 12_000_000 } : club,
+    ),
+  };
+  for (let i = 0; i < 30; i++) {
+    state = advanceDay(state);
+  }
+  const books = evaluateCareerClubFinances(getUserClub(state));
+  const financeNews = state.news.filter(
+    (item) =>
+      item.id.startsWith('news-month-fin-') ||
+      item.id.startsWith('news-wage-delay-') ||
+      /crise de caixa|dívida do|contas apertadas|atraso salarial/i.test(item.title),
+  );
+  assert.ok(financeNews.length > 0, 'crise ou dívida precisa aparecer nas notícias');
+  const text = financeNews.map((item) => `${item.title} ${item.body}`).join('\n');
+  assert.ok(
+    text.includes(books.cash.toLocaleString('pt-BR')) ||
+      text.includes(books.debt.toLocaleString('pt-BR')) ||
+      text.includes(books.situationLabel) ||
+      /caixa/i.test(text),
+  );
+  assertNoPlaceholderNews(state);
+});
+
+test('big user transfers write news with player, fee and remaining cash', () => {
+  let state = makeCareer('clb-rubro', 'br-serie-a-2026', 20261228);
+  const seller = state.clubs.find((club) => club.id !== state.userClubId && club.players.length > 0);
+  assert.ok(seller);
+  const target = [...seller!.players].sort((a, b) => b.marketValue - a.marketValue)[0];
+  const bought = buyPlayerFromClub(state, seller!.id, target.id, Math.max(target.marketValue, 6_000_000));
+  if (!bought.error) {
+    state = bought.state;
+    const buyNews = state.news.find((item) => item.id.startsWith('news-buy-') && item.title.includes(target.name));
+    assert.ok(buyNews, 'compra grande precisa virar notícia');
+    assert.ok(buyNews!.body.includes(getUserClub(state).budget.toLocaleString('pt-BR')) || /caixa/i.test(buyNews!.body));
+  }
+
+  const saleTarget = [...getUserClub(state).players].sort((a, b) => b.overall - a.overall)[0];
+  const sold = sellPlayerFromClub(state, saleTarget.id);
+  assert.equal(sold.error, undefined);
+  const saleNews = sold.state.news.find((item) => item.id.startsWith('news-sale-'));
+  assert.ok(saleNews);
+  assert.ok(saleNews!.title.includes(saleTarget.name) || saleNews!.body.includes(saleTarget.name));
+  assert.ok(/caixa/i.test(saleNews!.body));
+  assert.ok((sold.state.socialFeed ?? []).length > 0, 'a rede social precisa continuar após a venda');
+  assertNoPlaceholderNews(sold.state);
+});

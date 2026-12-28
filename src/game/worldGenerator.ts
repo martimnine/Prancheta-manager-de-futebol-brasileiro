@@ -24,6 +24,7 @@ import {
 } from './squadPopulation';
 import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
 import { deriveClubOpeningDebt } from '../sim/club/finance';
+import { buildOpeningCareerNews } from './careerNews';
 import type {
   BoardObjective,
   CareerMode,
@@ -829,24 +830,16 @@ export function createNewGameState(params: {
         category: 'patrocinio',
       },
     ],
-    news: [
-      {
-        id: 'news-welcome',
-        day: 1,
-        category: 'clube',
-        title: `${params.coach.name} assume o comando do ${userClub.name}`,
-        body: `A diretoria apresentou oficialmente o técnico ${params.coach.name} para a temporada ${SEASON_YEAR} da ${leagueTpl.name}. A expectativa principal é terminar entre os ${targetRank} primeiros.`,
-        read: false,
-      },
-      {
-        id: 'news-academy',
-        day: 1,
-        category: 'diretoria',
-        title: 'Relatório inicial das categorias de base disponível',
-        body: `Cinco jovens promessas do Sub-20 estão disponíveis para avaliação e promoção no painel do clube.`,
-        read: false,
-      },
-    ],
+    news: buildOpeningCareerNews({
+      day: 1,
+      coachName: params.coach.name,
+      club: userClub as Club & ClubExtended,
+      leagueName: leagueTpl.name,
+      targetRank,
+      fixtures,
+      clubs,
+      seasonYear: SEASON_YEAR,
+    }),
     pendingPress: {
       id: 'press-intro',
       day: 1,

@@ -74,9 +74,23 @@ import {
 import {
   applyMonthlyFinancesToClubs,
   creditHomeGateRevenue,
+  evaluateCareerClubFinances,
   repayClubDebt as repayClubDebtCycle,
   takeClubCredit as takeClubCreditCycle,
 } from './clubFinanceCycle';
+import {
+  buildBuyNews,
+  buildCreditNews,
+  buildDebtRepayNews,
+  buildDevelopmentNews,
+  buildMonthlyFinanceNews,
+  buildSaleNews,
+  buildTicketPriceNews,
+  buildUserMatchNews,
+  buildWageDelayNews,
+  collectUserMatchInjuries,
+  prependCareerNews,
+} from './careerNews';
 import {
   createSeededRng,
   deriveFixtureMatchSeed,
@@ -671,21 +685,78 @@ function mapToBaseSimFocus(focus: TrainingFocus): SimTrainingFocus {
 }
 
 export function repayClubDebt(state: GameState, amount: number): { state: GameState; error?: string } {
-  return repayClubDebtCycle(state, amount);
+  const result = repayClubDebtCycle(state, amount);
+  if (result.error) return result;
+  const club = result.state.clubs.find((item) => item.id === result.state.userClubId);
+  if (!club) return result;
+  const payment = Math.abs(
+    result.state.finances.find((entry) => entry.id.startsWith('fin-debt-pay-'))?.amount ?? 0,
+  );
+  return {
+    state: {
+      ...result.state,
+      news: prependCareerNews(result.state.news, [
+        buildDebtRepayNews({
+          day: result.state.currentDay,
+          club,
+          payment,
+        }),
+      ]),
+    },
+  };
 }
 
 export function takeClubCredit(state: GameState, amount: number): { state: GameState; error?: string } {
-  return takeClubCreditCycle(state, amount);
+  const result = takeClubCreditCycle(state, amount);
+  if (result.error) return result;
+  const club = result.state.clubs.find((item) => item.id === result.state.userClubId);
+  if (!club) return result;
+  const credited = Math.abs(
+    result.state.finances.find((entry) => entry.id.startsWith('fin-credit-'))?.amount ?? Math.round(amount),
+  );
+  return {
+    state: {
+      ...result.state,
+      news: prependCareerNews(result.state.news, [
+        buildCreditNews({
+          day: result.state.currentDay,
+          club,
+          amount: credited || Math.round(amount),
+        }),
+      ]),
+    },
+  };
 }
 
 export function setUserTicketPrice(state: GameState, price: number): GameState {
   const safePrice = Math.max(25, Math.min(180, Math.round(price)));
+  const previousClub = state.clubs.find((c) => c.id === state.userClubId);
+  const previousPrice = previousClub?.ticketPrice ?? 55;
+  const previousBooks = previousClub ? evaluateCareerClubFinances(previousClub) : null;
   const clubs = state.clubs.map((c) =>
     c.id === state.userClubId ? { ...c, ticketPrice: safePrice } : c
   );
+  const nextClub = clubs.find((c) => c.id === state.userClubId);
+  const nextBooks = nextClub ? evaluateCareerClubFinances(nextClub) : null;
+  const ticketNews =
+    previousClub && nextClub && previousBooks && nextBooks && previousPrice !== safePrice
+      ? [
+          buildTicketPriceNews({
+            day: state.currentDay,
+            club: nextClub,
+            previousPrice,
+            nextPrice: safePrice,
+            previousAttendance: previousBooks.expectedHomeAttendance,
+            nextAttendance: nextBooks.expectedHomeAttendance,
+            previousGate: previousBooks.expectedGateMonthly,
+            nextGate: nextBooks.expectedGateMonthly,
+          }),
+        ]
+      : [];
   return {
     ...state,
     clubs,
+    news: prependCareerNews(state.news, ticketNews),
     lastAiReasons: [`Preço do ingresso ajustado para R$ ${safePrice}.`],
     updatedAt: new Date().toISOString(),
   };
@@ -871,12 +942,6 @@ function applySimulatedRoundResults(
     : undefined;
 
   const targetRound = nextUserFix.round;
-  const penTag =
-    userFixResult.decidedByPenalties &&
-    userFixResult.penaltyHome != null &&
-    userFixResult.penaltyAway != null
-      ? ` (${userFixResult.penaltyHome}x${userFixResult.penaltyAway} pên.)`
-      : '';
 
   const mediaStory = generateContextualMediaStory(
     {
@@ -930,14 +995,36 @@ function applySimulatedRoundResults(
     seeded
   );
 
-  const roundNews: NewsItem = {
-    id: `news-${userFixResult.id}`,
+  const userMatchSim = resultsByFixtureId.get(userFixResult.id);
+  const userMatchInjuries = collectUserMatchInjuries({
+    fixture: userFixResult,
+    userClub,
+    injuredDetails: userMatchSim?.injuredDetails,
+  });
+  const homeGateEntry = nextFinances.find((entry) => entry.id === `fin-gate-${userFixResult.id}`);
+  const competitionMeta = state.competitions?.find(
+    (competition) => competition.id === (userFixResult.competitionId ?? state.leagueId),
+  );
+  const isLeagueMatch =
+    !competitionMeta ||
+    competitionMeta.type === 'league' ||
+    (userFixResult.competitionId ?? state.leagueId) === state.leagueId;
+  const roundNewsItems = buildUserMatchNews({
+    fixture: userFixResult,
+    home: homeTeam,
+    away: awayTeam,
+    userClub,
+    opponent: oppClub,
+    isUserHome,
+    rank: userRank,
+    competitionLabel: compShort,
+    stageLabel: stageDesc,
     day: state.currentDay,
-    category: mediaStory.value.category,
-    title: `${compShort} · ${stageDesc}: ${homeTeam.shortName} ${userFixResult.homeGoals} x ${userFixResult.awayGoals} ${awayTeam.shortName}${penTag}`,
-    body: `${mediaStory.value.body} ${userFixResult.stats?.tacticalSummary ?? ''}`.trim(),
-    read: false,
-  };
+    isLeague: isLeagueMatch,
+    injuries: userMatchInjuries,
+    gateLabel: homeGateEntry?.label,
+    gateAmount: isUserHome ? homeGateEntry?.amount : undefined,
+  });
 
   const nextRecentMedia = [
     { key: mediaStory.value.templateKey, day: state.currentDay },
@@ -1231,7 +1318,7 @@ function applySimulatedRoundResults(
     coachFired: boardEval.value.fired,
     objectives: nextObjectives,
     finances: nextFinances.slice(0, 60),
-    news: [roundNews, ...nextNews].slice(0, 40),
+    news: prependCareerNews(nextNews, roundNewsItems),
     socialFeed: prependSocialPosts(state.socialFeed, matchSocialPosts),
     recentMediaHistory: nextRecentMedia,
     lastAiReasons: userAiReasons.slice(0, 8),
@@ -1631,14 +1718,7 @@ export function advanceDay(
           }),
         };
         if (!nextNews.some((n) => n.id === `news-wage-delay-${nextDay}`)) {
-          nextNews.unshift({
-            id: `news-wage-delay-${nextDay}`,
-            day: nextDay,
-            category: 'clube',
-            title: `Atraso salarial afeta clima do elenco no ${nextClub.shortName}`,
-            body: 'O saldo negativo em caixa gerou apreensão no pagamento semanal e reduziu o astral do vestiário.',
-            read: false,
-          });
+          nextNews.unshift(buildWageDelayNews({ day: nextDay, club: nextClub }));
         }
       }
     }
@@ -1648,6 +1728,7 @@ export function advanceDay(
 
   let clubsAfterMonthly = clubs;
   if (isMonthlyPayday) {
+    const previousUser = clubs.find((club) => club.id === state.userClubId);
     const monthly = applyMonthlyFinancesToClubs({
       clubs,
       userClubId: state.userClubId,
@@ -1656,6 +1737,18 @@ export function advanceDay(
     });
     clubsAfterMonthly = monthly.clubs;
     nextFinances.splice(0, nextFinances.length, ...monthly.finances);
+    const nextUser = clubsAfterMonthly.find((club) => club.id === state.userClubId);
+    if (previousUser && nextUser) {
+      const monthlyNews = buildMonthlyFinanceNews({
+        day: nextDay,
+        club: nextUser,
+        previousCash: previousUser.budget,
+        previousDebt: previousUser.debt ?? 0,
+      });
+      if (monthlyNews && !nextNews.some((item) => item.id === monthlyNews.id)) {
+        nextNews.unshift(monthlyNews);
+      }
+    }
   }
 
   // Notify user club of new training injuries or youth development
@@ -1672,15 +1765,8 @@ export function advanceDay(
     }
   }
 
-  for (const devMsg of simOut.value.developmentEvents) {
-    nextNews.unshift({
-      id: `news-dev-${nextDay}-${nextNews.length}`,
-      day: nextDay,
-      category: 'clube',
-      title: 'Evolução nos treinos',
-      body: devMsg,
-      read: false,
-    });
+  for (const [index, devMsg] of simOut.value.developmentEvents.entries()) {
+    nextNews.unshift(buildDevelopmentNews({ day: nextDay, index, reason: devMsg }));
   }
 
   const nextConvs = [...(state.conversations ?? [])];
@@ -2569,17 +2655,18 @@ export function signFreeAgent(state: GameState, playerId: string): { state: Game
     ...state.finances,
   ].slice(0, 60);
 
-  const news: NewsItem[] = [
-    {
-      id: `news-sign-${state.seasonYear}-d${state.currentDay}-${player.id}-${state.news.length + 1}`,
+  const signedClub = clubs.find((club) => club.id === state.userClubId) ?? userClub;
+  const news: NewsItem[] = prependCareerNews(state.news, [
+    buildBuyNews({
       day: state.currentDay,
-      category: 'transferencias' as const,
-      title: `${userClub.shortName} anuncia chegada de ${player.name}`,
-      body: `Sem custos de transferência, o atleta de ${player.age} anos (${player.position}, OVR ${player.overall}) reforça o elenco.`,
-      read: false,
-    },
-    ...state.news,
-  ].slice(0, 40);
+      season: state.seasonYear,
+      buyer: signedClub,
+      sellerName: 'mercado de livres',
+      player,
+      fee: signingBonus,
+      extra: 'Contratação sem taxa de transferência; o custo informado é o das luvas.',
+    }),
+  ]);
 
   const nextMemory = appendWorldMemory(state.worldMemory, {
     id: `mem-sign-${state.seasonYear}-d${state.currentDay}-${player.id}`,
@@ -2720,20 +2807,17 @@ export function sellPlayerFromClub(state: GameState, playerId: string): { state:
     ...settlement.finances,
   ].slice(0, 60);
 
-  const nextNews =
-    fanReaction.reasons.length > 0
-      ? [
-          {
-            id: `news-sale-${state.seasonYear}-${state.currentDay}-${target.id}`,
-            day: state.currentDay,
-            category: 'torcida' as const,
-            title: `Venda de ${target.name} repercute entre torcedores`,
-            body: fanReaction.reasons[0],
-            read: false,
-          },
-          ...state.news,
-        ].slice(0, 40)
-      : state.news;
+  const clubAfterSale = settlement.clubs.find((club) => club.id === userClub.id) ?? userClub;
+  const nextNews = prependCareerNews(state.news, [
+    buildSaleNews({
+      day: state.currentDay,
+      season: state.seasonYear,
+      club: clubAfterSale,
+      player: target,
+      fee: saleAmount,
+      fanReason: fanReaction.reasons[0],
+    }),
+  ]);
 
   const identification = computeClubIdentificationTier(target);
   const farewellSocialPosts = buildFarewellSocialPosts({
@@ -2948,17 +3032,18 @@ export function buyPlayerFromClub(
     ...settlement.finances,
   ].slice(0, 60);
 
-  const news: NewsItem[] = [
-    {
-      id: `news-buy-${state.seasonYear}-d${state.currentDay}-${player.id}-${state.news.length + 1}`,
+  const buyerAfterDeal = clubs.find((club) => club.id === state.userClubId) ?? userClub;
+  const news: NewsItem[] = prependCareerNews(state.news, [
+    buildBuyNews({
       day: state.currentDay,
-      category: 'transferencias' as const,
-      title: `Fechado! ${player.name} deixa o ${sellerClub.shortName} rumo ao ${userClub.shortName}`,
-      body: `Negociação concluída por ${formatCurrencyBRL(agreedFee)}. ${reasons[0] ?? ''}`,
-      read: false,
-    },
-    ...state.news,
-  ].slice(0, 40);
+      season: state.seasonYear,
+      buyer: buyerAfterDeal,
+      sellerName: sellerClub.shortName,
+      player,
+      fee: agreedFee,
+      extra: reasons[0],
+    }),
+  ]);
 
   const nextMemory = appendWorldMemory(state.worldMemory, {
     id: `mem-buy-${state.seasonYear}-d${state.currentDay}-${player.id}`,
@@ -4525,17 +4610,17 @@ export function negotiateTransferOffer(
           },
           ...settlement.finances,
         ].slice(0, 60),
-        news: [
-          {
-            id: `news-neg-${transferId}-${state.news.length + 1}`,
+        news: prependCareerNews(state.news, [
+          buildBuyNews({
             day: state.currentDay,
-            category: 'transferencias' as const,
-            title: `Reforço fechado: ${player.name} no ${userClub.shortName}`,
-            body: msg,
-            read: false,
-          },
-          ...state.news,
-        ].slice(0, 40),
+            season: state.seasonYear,
+            buyer: clubs.find((club) => club.id === state.userClubId) ?? userClub,
+            sellerName: sellerClub.shortName,
+            player,
+            fee: immediateCashNeeded,
+            extra: msg,
+          }),
+        ]),
         socialFeed: prependSocialPosts(
           state.socialFeed,
           buildSigningSocialPosts({
