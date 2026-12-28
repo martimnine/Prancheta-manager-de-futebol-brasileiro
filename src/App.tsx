@@ -135,6 +135,7 @@ import {
   getLatestSave,
   listSaveSummaries,
   saveGameState,
+  syncIndexedDbSlotsToLocal,
 } from './game/storage';
 import { MilestonePresentationOverlay } from './components/game/MilestonePresentationOverlay';
 import { FactualPresentationOverlay } from './components/game/FactualPresentationOverlay';
@@ -214,6 +215,7 @@ export default function App() {
     settings,
     saveSummaries,
     setSaveSummaries,
+    savesHydrated,
     phase,
     setPhase,
     gameState,
@@ -483,13 +485,27 @@ export default function App() {
   };
 
   const handleContinueLatest = () => {
-    const latest = getLatestSave();
-    if (!latest) return;
-    setGameState(latest);
-    setActiveScreen('dashboard');
-    setScreenHistory([]);
-    setPaused(false);
-    setPhase('playing');
+    void syncIndexedDbSlotsToLocal()
+      .then(() => {
+        const latest = getLatestSave();
+        if (!latest) return;
+        setGameState(latest);
+        latestGameStateRef.current = latest;
+        setActiveScreen('dashboard');
+        setScreenHistory([]);
+        setPaused(false);
+        setPhase('playing');
+      })
+      .catch(() => {
+        const latest = getLatestSave();
+        if (!latest) return;
+        setGameState(latest);
+        latestGameStateRef.current = latest;
+        setActiveScreen('dashboard');
+        setScreenHistory([]);
+        setPaused(false);
+        setPhase('playing');
+      });
   };
 
   const handleLoadSaveState = (loaded: GameState) => {
@@ -588,6 +604,8 @@ export default function App() {
 
     clearAdvanceTimers();
     advancingLockRef.current = true;
+    latestGameStateRef.current = nextState;
+    saveGameState(nextState);
     setAdvancingInfo({
       fromDate: fromCompact,
       toDate: toCompact,
@@ -640,6 +658,9 @@ export default function App() {
         ? markOnboardingProgress(res.state, { calendarAdvancedAfterPlan: true })
         : res.state;
     const normalizedRes: SmartAdvanceResult = { ...res, state: finalState };
+
+    latestGameStateRef.current = finalState;
+    saveGameState(finalState);
 
     if (daysDiff === 0) {
       const immediateMsg =
@@ -1450,6 +1471,7 @@ export default function App() {
         />
         <TitleScreen
           saves={saveSummaries}
+          savesHydrated={savesHydrated}
           settings={settings}
           activeDataProfile={activeDataProfile}
           onNewGame={handleStartNewGame}

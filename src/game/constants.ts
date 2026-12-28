@@ -26,6 +26,7 @@ export const GAME_VERSION = BRAND_CONFIG.version;
 export const CURRENT_SAVE_VERSION = '2.0';
 export const SEASON_YEAR = BRAND_CONFIG.seasonYear;
 export const SAVE_STORAGE_KEY = 'prancheta:saves:v1';
+export const SAVE_INDEX_STORAGE_KEY = 'prancheta:saves:index:v1';
 export const LEGACY_SAVE_STORAGE_KEYS = ['gestorfc26:saves:v1', 'manager26:saves:v1'];
 export const SETTINGS_STORAGE_KEY = 'prancheta:settings:v1';
 export const LEGACY_SETTINGS_STORAGE_KEYS = ['gestorfc26:settings:v1'];
