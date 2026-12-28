@@ -746,6 +746,14 @@ export interface SocialMediaCard {
   badgeLeft?: string;
   badgeRight?: string;
   score?: string;
+  playerId?: string;
+  playerName?: string;
+  homeClubId?: string;
+  awayClubId?: string;
+  scorers?: string[];
+  motmName?: string;
+  venue?: string;
+  factLine?: string;
 }
 
 export interface SocialPost {
@@ -766,6 +774,12 @@ export interface SocialPost {
   userReply?: string;
   userReplyHandle?: string;
   mediaCard?: SocialMediaCard;
+  authorPlayerId?: string;
+  authorClubId?: string;
+  authorSeed?: string;
+  relatedPlayerIds?: string[];
+  contextLine?: string;
+  careerEffectApplied?: boolean;
 }
 
 export interface NationalTeamInvite {

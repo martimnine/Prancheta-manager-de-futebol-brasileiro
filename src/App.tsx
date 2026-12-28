@@ -337,12 +337,31 @@ export default function App() {
       const current = latestGameStateRef.current;
       if (!current) return;
       const next = interactSocialPost(current, postId, action, replyText);
+      const moraleChanged = current.clubs.some((club) =>
+        club.players.some((player) => {
+          const after = next.clubs
+            .find((item) => item.id === club.id)
+            ?.players.find((item) => item.id === player.id);
+          return after != null && after.morale !== player.morale;
+        }),
+      );
+      const supporterChanged = next.supporterConfidence !== current.supporterConfidence;
       const msg =
         action === 'reply'
-          ? 'Resposta publicada na rede social'
+          ? supporterChanged
+            ? `Resposta publicada. Confiança da torcida: ${next.supporterConfidence}`
+            : 'Resposta publicada na rede social'
           : action === 'repost'
-            ? 'Publicação repostada'
-            : undefined;
+            ? supporterChanged
+              ? `Publicação repostada. Confiança da torcida: ${next.supporterConfidence}`
+              : 'Publicação repostada'
+            : action === 'like' && (moraleChanged || supporterChanged)
+              ? moraleChanged
+                ? 'Curtida no vestiário: o jogador reagiu'
+                : `A torcida notou o apoio. Confiança: ${next.supporterConfidence}`
+              : action === 'save' && next.socialFeed?.find((post) => post.id === postId)?.savedByUser
+                ? 'Publicação salva para acompanhar depois'
+                : undefined;
       commitGameState(next, msg);
     },
     [commitGameState]
