@@ -56,6 +56,73 @@ export type OpponentCoachProfile =
   | 'reativo'
   | 'formador';
 
+export type SimDuty = 'defender' | 'apoiar' | 'atacar';
+
+export interface SimSlotRoleAssignment {
+  roleId: string;
+  duty: SimDuty;
+}
+
+export type MatchImportance = 'amistoso' | 'normal' | 'classico' | 'decisivo' | 'mata_mata';
+
+export type ClubProfileArchetype =
+  | 'comprador'
+  | 'vendedor'
+  | 'formador'
+  | 'endividado'
+  | 'rico'
+  | 'pequeno_sustentavel'
+  | 'dependente_base'
+  | 'dependente_premiacoes'
+  | 'torcida_grande'
+  | 'troca_muito_treinador'
+  | 'protege_treinador';
+
+export type ClubPriorityCompetition = 'liga' | 'copa' | 'continental';
+
+export interface SimClubProfile {
+  archetypes: ClubProfileArchetype[];
+  priorityCompetition: ClubPriorityCompetition;
+  youthQuotaBias?: number;
+  wageDiscipline?: number;
+}
+
+export interface HeadToHeadCoachRecord {
+  matches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  lastGoalsFor: number;
+  lastGoalsAgainst: number;
+  lastOpponentStyle?: SimTacticalStyle;
+}
+
+export interface SimAiCoachDetails {
+  philosophy: OpponentCoachProfile;
+  preferredFormations: SimFormationId[];
+  intensity: number; // 0..100
+  youthPreference: number; // 0..100
+  riskTolerance: number; // 0..100
+  possessionVsTransition: number; // 0 (transition) .. 100 (possession)
+  whenWinning: 'retrancar' | 'controlar' | 'contra_atacar';
+  whenLosing: 'abafar' | 'pressionar' | 'manter_estrutura';
+  subPattern: 'cedo' | 'padrao' | 'tardio';
+  redCardResponse: 'fechar_linhas' | 'contra_ataque' | 'arriscar';
+  opponentPrepByStyle?: Partial<
+    Record<
+      SimTacticalStyle,
+      {
+        mentality?: SimMentality;
+        pressing?: SimPressing;
+        defensiveLine?: SimDefensiveLine;
+        tempo?: SimMatchTempo;
+        width?: SimFieldWidth;
+      }
+    >
+  >;
+  headToHeadMemory?: Record<string, HeadToHeadCoachRecord>;
+}
+
 export type InjurySeverity = 'leve' | 'media' | 'grave';
 
 export interface DecisionResult<T> {
@@ -138,6 +205,7 @@ export interface SimClub {
   shortName: string;
   tier?: 'grande' | 'medio' | 'pequeno';
   cohesion?: number;
+  tacticalFamiliarity?: number;
   budget: number;
   weeklyWageBudget: number;
   reputation: number;
@@ -146,6 +214,7 @@ export interface SimClub {
   ticketPrice?: number;
   formation: SimFormationId;
   customSlots?: SimCustomTacticSlot[] | null;
+  slotRoles?: Record<number, SimSlotRoleAssignment | SimDuty>;
   mentality: SimMentality;
   pressing: SimPressing;
   tacticalStyle: SimTacticalStyle;
@@ -153,6 +222,9 @@ export interface SimClub {
   tempo: SimMatchTempo;
   width?: SimFieldWidth;
   coachProfile?: OpponentCoachProfile;
+  aiCoachDetails?: SimAiCoachDetails;
+  clubProfile?: SimClubProfile;
+  rivalries?: string[];
   captainId: string | null;
   penaltyTakerId: string | null;
   freeKickTakerId?: string | null;
@@ -197,6 +269,10 @@ export interface SimMatchFixture {
   id: string;
   round: number;
   day: number;
+  competitionId?: string;
+  stageLabel?: string;
+  isDerby?: boolean;
+  matchImportance?: MatchImportance;
   homeClubId: string;
   awayClubId: string;
   environment?: MatchEnvironment;
@@ -307,8 +383,18 @@ export interface CalibrationReport {
   drawRate: number;
   awayWinRate: number;
   upsetRate: number;
+  comebackRate: number;
+  routRate: number;
   avgHomeShots: number;
   avgAwayShots: number;
+  avgHomeXG: number;
+  avgAwayXG: number;
+  avgInjuriesPerMatch: number;
+  avgYellowsPerMatch: number;
+  avgRedsPerMatch: number;
+  avgSubsPerMatch: number;
+  bigClubDominancePct: number;
+  leagueParityStdDev: number;
   seasonsSimulated: number;
   bankruptClubsCount: number;
   minSquadSizeObserved: number;
@@ -316,4 +402,5 @@ export interface CalibrationReport {
   initialAvgOverall: number;
   finalAvgOverall: number;
   injuredOrSuspendedStartersDetected: number;
+  anomalies: string[];
 }

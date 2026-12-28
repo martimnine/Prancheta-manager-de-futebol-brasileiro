@@ -24,6 +24,7 @@ export interface MediaContext {
   tacticalStyle?: string;
   userPossession?: number;
   userShots?: number;
+  recentMemorySummary?: string;
   recentMediaHistory: Array<{ key: string; day: number }>;
 }
 
@@ -104,7 +105,7 @@ const TEMPLATES: MediaTemplateDef[] = [
     build: (ctx) => ({
       category: 'imprensa',
       title: `${ctx.clubShort} consolida campanha no G4 após bater o ${ctx.oppShort}`,
-      body: `A vitória por ${ctx.goalsFor} x ${ctx.goalsAgainst} mantém o ${ctx.clubName} entre os líderes na Rodada ${ctx.round}.`,
+      body: `A vitória por ${ctx.goalsFor} x ${ctx.goalsAgainst} mantém o ${ctx.clubName} entre os líderes na Rodada ${ctx.round}.${ctx.recentMemorySummary ? ` Embalado pela memória recente (${ctx.recentMemorySummary}), o grupo ganha ainda mais confiança.` : ''}`,
       pressPrompt: {
         question: `A equipe ocupa a ${ctx.rank}ª posição com desempenho sólido. Qual o diferencial hoje?`,
         options: [
@@ -259,7 +260,7 @@ const TEMPLATES: MediaTemplateDef[] = [
     build: (ctx) => ({
       category: 'imprensa',
       title: `${ctx.clubShort} fecha Rodada ${ctx.round} contra o ${ctx.oppShort}`,
-      body: `${ctx.clubName} ocupa a ${ctx.rank}ª colocação após placar de ${ctx.goalsFor} x ${ctx.goalsAgainst}.`,
+      body: `${ctx.clubName} ocupa a ${ctx.rank}ª colocação após placar de ${ctx.goalsFor} x ${ctx.goalsAgainst}.${ctx.recentMemorySummary ? ` Contexto recente do clube: ${ctx.recentMemorySummary}.` : ''}`,
       pressPrompt: {
         question: `Após a Rodada ${ctx.round}${ctx.formation ? ` atuando no ${ctx.formation}` : ''}, qual o principal foco da comissão para a semana de treinos?`,
         options: [

@@ -12,6 +12,14 @@ export type PlayerPosition =
 
 import type { PendingPresentationEvent } from './presentationQueue';
 import type { MatchEnvironment } from '../sim/match/environment';
+import type {
+  ClubPriorityCompetition,
+  ClubProfileArchetype,
+  SimAiCoachDetails,
+  SimClubProfile,
+} from '../sim';
+
+export type { ClubPriorityCompetition, ClubProfileArchetype, SimAiCoachDetails, SimClubProfile };
 
 export type DataProfileId = 'fictional' | 'private-real';
 
@@ -175,6 +183,12 @@ export interface PlayerPersonality {
   discipline: number;         // 1-100
   benchTolerance: number;     // 1-100
   pressureResistance: number; // 1-100
+  patience?: number;          // 1-100
+  adaptation?: number;        // 1-100
+  coachRelation?: number;     // 1-100
+  teammateChemistry?: number; // 1-100
+  minutesExpectation?: number;// 1-100
+  wageExpectation?: number;   // 1-100
 }
 
 export type CareerMode = 'club' | 'national' | 'dual' | 'challenge' | 'free';
@@ -339,6 +353,8 @@ export interface Player {
   positionRetraining?: { targetPosition: PlayerPosition; progress: number } | null;
   medicalRiskMode?: 'poupar' | 'intensivo' | 'sacrificio' | null;
   playingOnInjection?: boolean;
+  consecutiveUnusedMatches?: number;
+  lastPublicFeedbackDay?: number;
   appearance?: Partial<import('./playerAppearance').Player3DAppearance>;
   attributes: PlayerAttributes;
 }
@@ -388,6 +404,8 @@ export interface Club {
   tempo: MatchTempo;
   width?: FieldWidth;
   coachProfile?: OpponentCoachProfile;
+  aiCoachDetails?: SimAiCoachDetails;
+  clubProfile?: SimClubProfile;
   managerName?: string;
   rivalries?: string[];
   consecutiveWins?: number;
@@ -1025,11 +1043,13 @@ export interface GameState {
     id: string;
     day: number;
     season: number;
-    kind: 'title' | 'derby' | 'transfer' | 'crisis' | 'promise' | 'record' | 'relegation' | 'promotion';
+    kind: WorldMemoryCategory;
     clubId?: string;
     playerId?: string;
     summary: string;
+    meta?: Record<string, string | number>;
   }>;
+  aiTransferLedger?: AiTransferDecisionEntry[];
   conversations?: PlayerConversation[];
   trophies?: TrophyRecord[];
   historicalRecords?: WorldHistoricalRecord[];
@@ -1063,8 +1083,26 @@ export interface GameState {
   activePromises?: PlayerPromise[];
   lastTeamMeetingDay?: number | null;
   pendingPreContracts?: PreContractDeal[];
+  onboardingProgress?: OnboardingProgressState;
   lastMatchId: string | null;
   seasonFinished: boolean;
+}
+
+export interface OnboardingProgressState {
+  dismissed?: boolean;
+  mastered?: boolean;
+  tacticsReviewed?: boolean;
+  trainingPlanned?: boolean;
+  opponentReportOpened?: boolean;
+  liveOrHighlightsWatched?: boolean;
+  postMatchReportViewed?: boolean;
+  postMatchAdjustmentApplied?: boolean;
+  marketNeedIdentified?: boolean;
+  marketSearched?: boolean;
+  costAnalyzed?: boolean;
+  proposalOrLoanSent?: boolean;
+  contractsOrRotationReviewed?: boolean;
+  calendarAdvancedAfterPlan?: boolean;
 }
 
 export type CornerAttackRoutine = 'primeiro_pau' | 'segundo_pau' | 'curto' | 'area';
@@ -1104,6 +1142,53 @@ export interface TransferAppearanceBonus {
   settled: boolean;
 }
 
+export type WorldMemoryCategory =
+  | 'title'
+  | 'promotion'
+  | 'relegation'
+  | 'rivalry'
+  | 'big_sale'
+  | 'record'
+  | 'crisis'
+  | 'manager_change'
+  | 'key_decision'
+  | 'academy_graduate'
+  | 'standout_season'
+  | 'derby'
+  | 'transfer'
+  | 'promise';
+
+export interface AiTransferDecisionEntry {
+  id: string;
+  day: number;
+  season: number;
+  buyerClubId: string;
+  buyerClubName: string;
+  buyerShortName: string;
+  sellerClubId: string;
+  sellerClubName: string;
+  sellerShortName: string;
+  playerId: string;
+  playerName: string;
+  position: PlayerPosition;
+  overall: number;
+  fee: number;
+  decision: 'accepted' | 'rejected' | 'loan';
+  reasons: string[];
+}
+
+export interface ManagerInterviewOption {
+  id: string;
+  label: string;
+  score: number;
+}
+
+export interface ManagerInterviewQuestion {
+  id: string;
+  prompt: string;
+  options: ManagerInterviewOption[];
+}
+
 export interface ManagerJobOpening {
   id: string;
   clubId: string;
@@ -1119,6 +1204,15 @@ export interface ManagerJobOpening {
   minReputation: number;
   createdDay: number;
   expiresDay: number;
+  monthlySalary?: number;
+  durationMonths?: number;
+  targetObjective?: string;
+  pressureLevel?: 'Baixa' | 'Média' | 'Alta';
+  firingRiskLevel?: 'Baixo' | 'Moderado' | 'Alto';
+  applicationStatus?: 'none' | 'applied' | 'interviewed' | 'offered' | 'rejected';
+  interviewScore?: number;
+  interviewFeedback?: string;
+  interviewQuestions?: ManagerInterviewQuestion[];
 }
 
 export interface NationalTeam {

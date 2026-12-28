@@ -17,6 +17,7 @@ import type {
   PlayerHistoryRecord,
 } from './types';
 import { normalizePresentationQueue } from './presentationQueue';
+import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
 
 function dedupePlayers(players: Player[]): Player[] {
   const seen = new Set<string>();
@@ -265,6 +266,15 @@ export function migrateGameState(rawSave: GameState): GameState {
       },
       socioCount: c.socioCount ?? Math.round((c.fanBase ?? 70) * 420),
       staff: cleanStaff,
+      clubProfile: deriveDefaultClubProfile({
+        ...c,
+        tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
+        youthAcademy: cleanYouth,
+      } as unknown as Parameters<typeof deriveDefaultClubProfile>[0]),
+      aiCoachDetails: deriveDefaultAiCoachDetails({
+        ...c,
+        tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
+      } as unknown as Parameters<typeof deriveDefaultAiCoachDetails>[0]),
     };
   });
 
@@ -315,6 +325,8 @@ export function migrateGameState(rawSave: GameState): GameState {
     awardsHistory: rawSave.awardsHistory ?? [],
     worldRankings: rawSave.worldRankings ?? undefined,
     recentMediaHistory: rawSave.recentMediaHistory ?? [],
+    worldMemory: Array.isArray(rawSave.worldMemory) ? rawSave.worldMemory : [],
+    aiTransferLedger: Array.isArray(rawSave.aiTransferLedger) ? rawSave.aiTransferLedger : [],
     loans: rawSave.loans ?? [],
     staffMarket: cleanStaffMarket,
     ultimatumRemaining: rawSave.ultimatumRemaining ?? null,
@@ -327,5 +339,8 @@ export function migrateGameState(rawSave: GameState): GameState {
     youthScoutReports: Array.isArray(rawSave.youthScoutReports)
       ? rawSave.youthScoutReports
       : [],
+    onboardingProgress:
+      rawSave.onboardingProgress ??
+      (rawSave.currentDay > 21 && rawSave.lastMatchId ? { mastered: true } : undefined),
   };
 }

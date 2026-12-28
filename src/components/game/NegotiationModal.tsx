@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Briefcase, Handshake, Minus, Plus, X } from 'lucide-react';
+import { isWebGLAvailableSafe } from '../../game/ceremonyHelpers';
 import { formatCurrencyBRL, formatCurrencyShortBRL } from '../../game/simulationLoop';
 import { DEFAULT_TRANSFER_CLAUSE_CONFIG } from '../../game/transferClauses';
 import type {
@@ -12,11 +13,11 @@ import type {
 } from '../../game/types';
 import { POSITION_LABEL_PT } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
-import {
-  Negotiation3DStage,
-  isWebGLAvailable,
-  type NegotiationMood,
-} from './PressConference3DStage';
+import type { NegotiationMood } from './PressConference3DStage';
+
+const LazyNegotiation3DStage = React.lazy(() =>
+  import('./PressConference3DStage').then((m) => ({ default: m.Negotiation3DStage }))
+);
 
 import {
   evaluateStructuredOfferValue,
@@ -133,7 +134,7 @@ export function NegotiationModal({
         : negotiationMood === 'thinking'
           ? 'Contraproposta na mesa'
           : 'Reunião em andamento...';
-  const show3DRoom = !economyMode && isWebGLAvailable();
+  const show3DRoom = !economyMode && isWebGLAvailableSafe();
   const effectiveClubPrimary = clubPrimary || userClub.colors.primary || '#1D4ED8';
   const stepDelta = Math.max(100_000, Math.round(baseAsking * 0.08 / 50_000) * 50_000);
   const releaseClauseOptions = DEFAULT_TRANSFER_CLAUSE_CONFIG.releaseClauseMultipliers.map((multiple) => ({
@@ -191,14 +192,22 @@ export function NegotiationModal({
         {/* FIFA-style 3D Executive Negotiation Room */}
         {show3DRoom && (
           <div className="relative mt-3 overflow-hidden rounded border border-white/10 bg-[#0B101A]">
-            <Negotiation3DStage
-              negotiationMood={negotiationMood}
-              clubPrimary={effectiveClubPrimary}
-              sellerClubPrimary={sellerClub.colors.primary}
-              coachAppearance={coachAppearance}
-              sellerSeed={`director-${sellerClub.id}`}
-              economyMode={economyMode}
-            />
+            <Suspense
+              fallback={
+                <div className="flex h-[180px] items-center justify-center text-xs text-[#9EB2C9]">
+                  Preparando sala de reunião 3D...
+                </div>
+              }
+            >
+              <LazyNegotiation3DStage
+                negotiationMood={negotiationMood}
+                clubPrimary={effectiveClubPrimary}
+                sellerClubPrimary={sellerClub.colors.primary}
+                coachAppearance={coachAppearance}
+                sellerSeed={`director-${sellerClub.id}`}
+                economyMode={economyMode}
+              />
+            </Suspense>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 py-2 text-[11px]">
               <span className="font-mono font-semibold uppercase tracking-wider text-white/90">
                 {moodCaption}

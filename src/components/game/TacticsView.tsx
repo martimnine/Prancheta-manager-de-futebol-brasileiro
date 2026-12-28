@@ -56,6 +56,7 @@ import {
   getSimPositionGroup,
   inferRoleFromPitchCoords,
 } from '../../sim';
+import { TacticalPitchSideTable } from './TacticalPitchSideTable';
 
 interface TacticsViewProps {
   state: GameState;
@@ -1417,6 +1418,14 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               </div>
             );
           })()}
+
+          <div className="mt-3">
+            <TacticalPitchSideTable
+              club={effectiveClub}
+              selectedSlotIndex={safeInspectedIdx}
+              onSelectSlot={(slotIdx) => setInspectedSlotIdx(slotIdx)}
+            />
+          </div>
         </div>
 
         {/* Individual Role Inspector + Starters + Bench */}

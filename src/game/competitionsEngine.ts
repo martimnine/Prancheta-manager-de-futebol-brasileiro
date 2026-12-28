@@ -1,4 +1,4 @@
-import type { SeededRng } from '../sim';
+import { recordHeadToHeadCoachMemory, type SeededRng, type SimClub } from '../sim';
 import type {
   Club,
   ClubExtended,
@@ -1357,6 +1357,7 @@ export function applyMatchImpactOnClubs(
 
       club.consecutiveWins = wonMatch ? (club.consecutiveWins ?? 0) + 1 : 0;
       club.consecutiveLosses = lostMatch ? (club.consecutiveLosses ?? 0) + 1 : 0;
+      const onBadStreak = (club.consecutiveLosses ?? 0) >= 3;
 
       club.players = club.players.map((p: Player) => {
         const played = participated.has(p.id);
@@ -1394,9 +1395,43 @@ export function applyMatchImpactOnClubs(
           isBigMatch,
         });
 
+        const availableOnBench = !played && p.injuredDays === 0 && p.suspensionMatches === 0;
+        const nextUnused = played ? 0 : availableOnBench ? (p.consecutiveUnusedMatches ?? 0) + 1 : (p.consecutiveUnusedMatches ?? 0);
+        const wantsMinutes =
+          p.importance === 'Pilar' ||
+          p.importance === 'Titular' ||
+          p.squadRole === 'Titular' ||
+          (p.personality?.minutesExpectation ?? 60) >= 65;
+        const benchMoralePenalty =
+          availableOnBench && nextUnused >= 3 && wantsMinutes
+            ? ((p.personality?.patience ?? 55) < 55 ? -4 : -2)
+            : 0;
+        const streakMoralePenalty =
+          onBadStreak && lostMatch
+            ? ((p.personality?.pressureResistance ?? 60) < 58 || (p.personality?.ambition ?? 60) >= 75 ? -3 : -1)
+            : 0;
+
+        const nextPersonality = p.personality
+          ? {
+              ...p.personality,
+              coachRelation: Math.max(
+                10,
+                Math.min(
+                  99,
+                  (p.personality.coachRelation ?? 68) +
+                    (wonMatch && played ? 1 : 0) +
+                    (benchMoralePenalty < 0 ? -2 : 0) +
+                    (streakMoralePenalty <= -3 ? -2 : 0)
+                )
+              ),
+            }
+          : p.personality;
+
         return {
           ...p,
           ...deepDeltas,
+          personality: nextPersonality,
+          consecutiveUnusedMatches: nextUnused,
           goals: p.goals + goals,
           assists: p.assists + assists,
           appearances: nextApps,
@@ -1406,7 +1441,13 @@ export function applyMatchImpactOnClubs(
           stamina: played
             ? Math.max(30, Math.round(staminaEnd[p.id] ?? Math.max(40, p.stamina - 15)))
             : p.stamina,
-          morale: Math.min(99, Math.max(20, p.morale + (wonMatch ? 3 : lostMatch ? -3 : 0))),
+          morale: Math.min(
+            99,
+            Math.max(
+              20,
+              p.morale + (wonMatch ? 3 : lostMatch ? -3 : 0) + benchMoralePenalty + streakMoralePenalty
+            )
+          ),
           injuredDays: injDays,
           injuryType: injDetail ? injDetail.label : p.injuryType,
           injurySeverity: injDetail ? injDetail.severity : p.injurySeverity,
@@ -1460,6 +1501,21 @@ export function applyMatchImpactOnClubs(
       homeWon,
       hg,
       isBigMatch
+    );
+
+    home.aiCoachDetails = recordHeadToHeadCoachMemory(
+      home as unknown as SimClub,
+      away.id,
+      hg,
+      ag,
+      away.tacticalStyle
+    );
+    away.aiCoachDetails = recordHeadToHeadCoachMemory(
+      away as unknown as SimClub,
+      home.id,
+      ag,
+      hg,
+      home.tacticalStyle
     );
 
     return sim.fixture;

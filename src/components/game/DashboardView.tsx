@@ -16,11 +16,14 @@ import {
 } from 'lucide-react';
 import { buildOppositionScoutReport } from '../../game/cm16Systems';
 import {
+  computeDashboardHighlights,
   computeOnboardingChecklist,
   computePendingDecisions,
   type PendingDecisionItem,
   type ScreenNavigationIntent,
 } from '../../game/careerGuidance';
+import { buildDecisionCenterRows, type DecisionCenterRow } from '../../game/decisionCenter';
+import { DataTable, type DataTableColumn } from '../data/DataTable';
 import { computeStandings } from '../../game/matchEngine';
 import {
   buildCoachSocialHandle,
@@ -29,7 +32,14 @@ import {
   getUserClub,
   isMatchDay,
 } from '../../game/simulationLoop';
-import type { GameState, NewsItem, PlayerConversation, ScreenId, SocialPost } from '../../game/types';
+import type {
+  GameState,
+  NewsItem,
+  OnboardingProgressState,
+  PlayerConversation,
+  ScreenId,
+  SocialPost,
+} from '../../game/types';
 import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
 import { PortraitAvatar } from './PortraitAvatar';
@@ -50,6 +60,10 @@ interface DashboardViewProps {
   state: GameState;
   onNavigate: (screen: ScreenId, intent?: ScreenNavigationIntent) => void;
   onAdvanceDay: () => void;
+  onAdvanceToMatchday?: () => void;
+  onAdvanceToNextEvent?: () => void;
+  onDismissOnboarding?: () => void;
+  onOnboardingEvent?: (patch: Partial<OnboardingProgressState>) => void;
   onResolveScene?: (choiceId: string) => void;
   onSkipScene?: () => void;
   onOpenImmersiveScene?: () => void;
@@ -84,6 +98,9 @@ export function DashboardView({
   state,
   onNavigate,
   onAdvanceDay,
+  onAdvanceToMatchday,
+  onAdvanceToNextEvent,
+  onDismissOnboarding,
   onResolveScene,
   onSkipScene,
   onOpenImmersiveScene,
@@ -98,6 +115,7 @@ export function DashboardView({
   const [replyingPostId, setReplyingPostId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const [onboardingTab, setOnboardingTab] = useState<'week_1' | 'transfer_window'>('week_1');
 
   const coachHandle = useMemo(
     () => buildCoachSocialHandle(state.coach.name),
@@ -106,6 +124,7 @@ export function DashboardView({
 
   const onboardingChecklist = useMemo(() => computeOnboardingChecklist(state), [state]);
   const pendingDecisions = useMemo(() => computePendingDecisions(state), [state]);
+  const decisionTableRows = useMemo(() => buildDecisionCenterRows(state), [state]);
 
   const userClub = getUserClub(state);
   const nextFix = getNextUserFixture(state);
@@ -113,6 +132,10 @@ export function DashboardView({
   const standings = useMemo(
     () => computeStandings(state.clubs, state.fixtures, state.leagueId, state.competitions),
     [state.clubs, state.fixtures, state.leagueId, state.competitions]
+  );
+  const highlights = useMemo(
+    () => computeDashboardHighlights(state, standings),
+    [state, standings]
   );
   const rankIdx = standings.findIndex((s) => s.clubId === userClub.id);
   const rank = rankIdx >= 0 ? rankIdx + 1 : 1;
@@ -251,126 +274,316 @@ export function DashboardView({
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      {/* Primeiros Passos da Carreira (1ª semana / estreia) */}
+      {/* Primeiros Passos da Carreira (1ª Semana + 1ª Janela) */}
       {onboardingChecklist.visible && !onboardingDismissed && (
         <section
           aria-label="Primeiros Passos da Carreira"
           className="stadium-panel rounded-[14px] border border-white/[0.08] p-3 sm:p-4"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <h2 className="font-bold text-white">Primeiros Passos</h2>
+                <h2 className="font-bold text-white">Primeiros Passos da Carreira</h2>
                 <span className="text-[#8FA4BE]" aria-hidden="true">·</span>
                 <span className="font-semibold tabular-nums text-[#10B981]">
                   {onboardingChecklist.completedCount}/{onboardingChecklist.totalCount} concluídos
                 </span>
               </div>
               <p className="mt-0.5 text-[11px] text-[#9EB2C9]">
-                Prepare o clube na primeira semana antes da estreia oficial.
+                Siga o ciclo completo da primeira semana e da primeira janela. O painel se oculta ao concluir tudo.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setOnboardingDismissed(true)}
-              aria-label="Ocultar checklist inicial"
-              className="focus-ring inline-flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[#8FA4BE] transition-colors hover:bg-white/[0.1] hover:text-white sm:min-h-[32px] sm:min-w-[32px]"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <div role="tablist" aria-label="Fases dos Primeiros Passos" className="flex items-center gap-1 rounded-lg border border-white/10 bg-black/25 p-0.5">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={onboardingTab === 'week_1'}
+                  onClick={() => setOnboardingTab('week_1')}
+                  className={`focus-ring rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    onboardingTab === 'week_1'
+                      ? 'bg-[#2E7CF6] text-white'
+                      : 'text-[#9EB2C9] hover:text-white'
+                  }`}
+                >
+                  1ª Semana ({onboardingChecklist.week1Completed}/{onboardingChecklist.week1Total})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={onboardingTab === 'transfer_window'}
+                  onClick={() => setOnboardingTab('transfer_window')}
+                  className={`focus-ring rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    onboardingTab === 'transfer_window'
+                      ? 'bg-[#2E7CF6] text-white'
+                      : 'text-[#9EB2C9] hover:text-white'
+                  }`}
+                >
+                  1ª Janela ({onboardingChecklist.windowCompleted}/{onboardingChecklist.windowTotal})
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setOnboardingDismissed(true);
+                  onDismissOnboarding?.();
+                }}
+                aria-label="Ocultar checklist inicial"
+                className="focus-ring inline-flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[#8FA4BE] transition-colors hover:bg-white/[0.1] hover:text-white sm:min-h-[32px] sm:min-w-[32px]"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
-          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {onboardingChecklist.steps.map((step) => (
-              <button
-                key={step.id}
-                type="button"
-                onClick={() => onNavigate(step.targetScreen, step.navigationIntent)}
-                className="focus-ring flex min-h-[44px] items-center justify-between gap-2.5 rounded-[10px] border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-left transition-colors hover:border-white/25 hover:bg-white/[0.05] sm:min-h-0"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  {step.done ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" aria-hidden="true" />
-                  ) : (
-                    <Circle className="h-4 w-4 shrink-0 text-[#8FA4BE]" aria-hidden="true" />
-                  )}
-                  <div className="min-w-0">
-                    <div className={`truncate text-xs font-semibold ${step.done ? 'text-[#9EB2C9] line-through' : 'text-white'}`}>
-                      {step.label}
-                    </div>
-                    <div className="truncate text-[10px] text-[#8FA4BE]">
-                      {step.done ? 'Concluído' : step.ctaLabel}
+          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {onboardingChecklist.steps
+              .filter((step) => step.phase === onboardingTab)
+              .map((step) => (
+                <button
+                  key={step.id}
+                  type="button"
+                  title={step.hint}
+                  onClick={() => onNavigate(step.targetScreen, step.navigationIntent)}
+                  className="focus-ring flex min-h-[44px] items-center justify-between gap-2.5 rounded-[10px] border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-left transition-colors hover:border-white/25 hover:bg-white/[0.05] sm:min-h-0"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    {step.done ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" aria-hidden="true" />
+                    ) : (
+                      <Circle className="h-4 w-4 shrink-0 text-[#8FA4BE]" aria-hidden="true" />
+                    )}
+                    <div className="min-w-0">
+                      <div className={`truncate text-xs font-semibold ${step.done ? 'text-[#9EB2C9] line-through' : 'text-white'}`}>
+                        {step.label}
+                      </div>
+                      <div className="truncate text-[10px] text-[#8FA4BE]">
+                        {step.done ? 'Concluído' : step.ctaLabel}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </button>
-            ))}
+                </button>
+              ))}
           </div>
         </section>
       )}
 
-      {/* Central de Decisões Unificada */}
-      {pendingDecisions.length > 0 && (
+      {/* Central de Decisões Unificada em Tabela Acionável (Prioridade 10) */}
+      {decisionTableRows.length > 0 && (
         <section
           aria-label="Central de Decisões"
-          className="stadium-panel rounded-[14px] border border-white/[0.08] p-3 sm:p-4"
+          className="stadium-panel rounded-[14px] border border-white/[0.08] p-3 sm:p-4 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs">
               <h2 className="font-bold text-white">Central de Decisões</h2>
               <span className="text-[#8FA4BE]" aria-hidden="true">·</span>
               <span className="tabular-nums text-[#9EB2C9]">
-                {pendingDecisions.length}{' '}
-                {pendingDecisions.length === 1 ? 'pendência ativa' : 'pendências ativas'}
+                {decisionTableRows.length}{' '}
+                {decisionTableRows.length === 1 ? 'pendência ativa' : 'pendências ativas'}
               </span>
             </div>
           </div>
 
-          <div className="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
-            {pendingDecisions.slice(0, 3).map((item) => {
-              const priorityLabel =
-                item.priority === 'urgent'
-                  ? 'Urgente'
-                  : item.priority === 'important'
-                    ? 'Importante'
-                    : 'Atenção';
-              const priorityColor =
-                item.priority === 'urgent'
-                  ? '#EF4444'
-                  : item.priority === 'important'
-                    ? '#F59E0B'
-                    : '#6CC4F5';
-              return (
-                <div
-                  key={item.id}
-                  className="flex flex-col justify-between gap-2 rounded-[10px] border border-white/[0.08] bg-white/[0.025] p-3"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-[10px] font-semibold">
-                      <span style={{ color: priorityColor }}>{priorityLabel}</span>
-                      <span className="text-[#8FA4BE]" aria-hidden="true">·</span>
-                      <span className="capitalize text-[#8FA4BE]">{item.category}</span>
+          <DataTable<DecisionCenterRow>
+            ariaLabel="Tabela de decisões pendentes do clube"
+            rows={decisionTableRows}
+            getRowId={(r) => r.id}
+            compact
+            maxHeightClass="max-h-[260px]"
+            columns={
+              [
+                {
+                  id: 'priority',
+                  label: 'Prioridade',
+                  sticky: true,
+                  essential: true,
+                  sortable: false,
+                  render: (r) => (
+                    <span
+                      className={`font-bold ${
+                        r.priority === 'Alta'
+                          ? 'text-[#F87171]'
+                          : r.priority === 'Média'
+                            ? 'text-[#FFC53D]'
+                            : 'text-[#6CC4F5]'
+                      }`}
+                    >
+                      {r.priority}
+                    </span>
+                  ),
+                },
+                {
+                  id: 'pendency',
+                  label: 'Pendência',
+                  essential: true,
+                  sortable: false,
+                  render: (r) => (
+                    <div className="min-w-[180px] max-w-md whitespace-normal">
+                      <div className="font-semibold text-white">{r.pendency}</div>
+                      <div className="text-[11px] text-[#9EB2C9]">{r.detail}</div>
                     </div>
-                    <div className="mt-0.5 truncate text-xs font-bold text-white">
-                      {item.title}
-                    </div>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[#9EB2C9]">
-                      {item.detail}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDecisionAction(item)}
-                    className="focus-ring inline-flex min-h-[44px] w-full items-center justify-center rounded-[8px] border border-white/15 bg-white/[0.07] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/[0.14] sm:min-h-[34px]"
-                  >
-                    {item.ctaLabel}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+                  ),
+                },
+                {
+                  id: 'impact',
+                  label: 'Impacto',
+                  essential: false,
+                  sortable: false,
+                  render: (r) => <span className="text-[#C6D4E5]">{r.impact}</span>,
+                },
+                {
+                  id: 'deadline',
+                  label: 'Prazo',
+                  essential: true,
+                  sortable: false,
+                  render: (r) => <span className="font-mono text-[#FFC53D]">{r.deadline}</span>,
+                },
+                {
+                  id: 'action',
+                  label: 'Ação',
+                  essential: true,
+                  sortable: false,
+                  align: 'right',
+                  render: (r) => (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDecisionAction({
+                          id: r.id,
+                          priority:
+                            r.priority === 'Alta'
+                              ? 'urgent'
+                              : r.priority === 'Média'
+                                ? 'important'
+                                : 'info',
+                          category:
+                            r.category === 'financas'
+                              ? 'diretoria'
+                              : (r.category as PendingDecisionItem['category']),
+                          title: r.pendency,
+                          detail: r.detail,
+                          ctaLabel: r.actionLabel,
+                          targetScreen: r.targetScreen,
+                          actionKind: r.actionKind,
+                          navigationIntent: r.navigationIntent,
+                        });
+                      }}
+                      className="focus-ring min-h-[32px] rounded-md bg-[#2E7CF6] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#3B88FF]"
+                    >
+                      {r.actionLabel}
+                    </button>
+                  ),
+                },
+              ] satisfies DataTableColumn<DecisionCenterRow>[]
+            }
+          />
         </section>
       )}
+
+      {/* Resumo Executivo e Avanço Inteligente */}
+      <section
+        aria-label="Resumo Executivo e Avanço"
+        className="stadium-panel rounded-[14px] border border-white/[0.08] p-3 sm:p-4"
+      >
+        <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-[1fr_1fr_1.2fr_auto] lg:items-center">
+          <div className={INNER_CELL}>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
+              Descanso · Próximo Jogo
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-2 text-xs font-bold text-white tabular-nums">
+              <span>
+                {highlights.isMatchDay
+                  ? 'Hoje — Dia de Jogo'
+                  : highlights.nextMatchDaysLeft !== null
+                    ? `${highlights.restDaysUntilNextMatch} dia(s)`
+                    : 'Sem jogo agendado'}
+              </span>
+              <span className="truncate text-[11px] font-normal text-[#9EB2C9]">
+                {highlights.nextMatchLabel}
+              </span>
+            </div>
+          </div>
+
+          <div className={INNER_CELL}>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
+              Principal Risco
+            </div>
+            <div className="mt-0.5 truncate text-xs font-bold text-[#FFC53D]" title={highlights.primaryRiskDetail}>
+              {highlights.primaryRiskLabel}
+            </div>
+          </div>
+
+          <div className={`${INNER_CELL} flex items-center justify-between gap-2`}>
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
+                Decisão Recomendada
+              </div>
+              <div className="mt-0.5 truncate text-xs font-semibold text-white" title={highlights.recommendedDecision.reason}>
+                {highlights.recommendedDecision.label}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                handleDecisionAction({
+                  id: 'exec-rec',
+                  priority: 'important',
+                  category: 'diretoria',
+                  title: highlights.recommendedDecision.label,
+                  detail: highlights.recommendedDecision.reason,
+                  ctaLabel: highlights.recommendedDecision.ctaLabel,
+                  targetScreen: highlights.recommendedDecision.targetScreen,
+                  actionKind: highlights.recommendedDecision.actionKind,
+                  navigationIntent: highlights.recommendedDecision.navigationIntent,
+                })
+              }
+              className="focus-ring shrink-0 rounded-md border border-[#6CC4F5]/40 bg-[#17334A] px-2.5 py-1.5 text-[11px] font-bold text-white hover:brightness-110"
+            >
+              {highlights.recommendedDecision.ctaLabel}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
+            <button
+              type="button"
+              onClick={onAdvanceDay}
+              className="focus-ring min-h-[36px] rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/[0.1]"
+            >
+              +1 dia
+            </button>
+            {onAdvanceToNextEvent && (
+              <button
+                type="button"
+                onClick={onAdvanceToNextEvent}
+                className="focus-ring min-h-[36px] rounded-md border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs font-semibold text-[#6CC4F5] hover:bg-white/[0.12]"
+              >
+                Próx. evento
+              </button>
+            )}
+            {highlights.isMatchDay ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('matchday')}
+                className="btn-confirm focus-ring min-h-[36px] rounded-md px-3 py-1.5 text-xs font-bold"
+              >
+                Ir para Partida
+              </button>
+            ) : (
+              onAdvanceToMatchday && (
+                <button
+                  type="button"
+                  onClick={onAdvanceToMatchday}
+                  className="btn-action focus-ring min-h-[36px] rounded-md px-3 py-1.5 text-xs font-bold"
+                >
+                  Até o jogo
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      </section>
 
       {/* Grade Principal 3x2 — Estética Editorial Sóbria (PC/Steam) + 2x2 compacto no mobile */}
       <section

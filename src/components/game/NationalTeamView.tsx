@@ -19,6 +19,10 @@ import {
 import { getEligiblePlayersForNationalTeam } from '../../game/nationalTeamsEngine';
 import type { GameState, NationalTeamInvite, PlayerPosition } from '../../game/types';
 import { formatCareerDate, POSITION_LABEL_PT } from '../../game/worldGenerator';
+import { useResponsiveTable } from '../../hooks/useResponsiveTable';
+import { useTableSorting, type SortValue } from '../../hooks/useTableSorting';
+import { DataTable, type DataTableColumn } from '../data/DataTable';
+import { FilterChip } from '../data/FilterChip';
 
 interface NationalTeamViewProps {
   state: GameState;
@@ -76,8 +80,10 @@ export function NationalTeamView({
   const [viewingTeamId, setViewingTeamId] = useState<string>(
     state.userNationalTeamId ?? nationalTeams[0]?.id ?? ''
   );
+  const responsive = useResponsiveTable();
   const [search, setSearch] = useState('');
   const [posFilter, setPosFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'CALLED' | 'AVAILABLE' | 'UNAVAILABLE'>('ALL');
   const [tab, setTab] = useState<'callup' | 'calendar' | 'ranking'>('callup');
 
   const activeTeam =
@@ -101,6 +107,11 @@ export function NationalTeamView({
     const q = search.trim().toLowerCase();
     return eligiblePool.filter((entry) => {
       if (posFilter !== 'ALL' && entry.player.position !== posFilter) return false;
+      const isCalled = calledSet.has(entry.player.id);
+      const isUnavailable = entry.player.injuredDays > 0 || entry.player.suspensionMatches > 0;
+      if (statusFilter === 'CALLED' && !isCalled) return false;
+      if (statusFilter === 'AVAILABLE' && isUnavailable) return false;
+      if (statusFilter === 'UNAVAILABLE' && !isUnavailable) return false;
       if (
         q &&
         !entry.player.name.toLowerCase().includes(q) &&
@@ -110,7 +121,158 @@ export function NationalTeamView({
       }
       return true;
     });
-  }, [eligiblePool, posFilter, search]);
+  }, [eligiblePool, posFilter, search, statusFilter, calledSet]);
+
+  type EligibleRow = (typeof eligiblePool)[number];
+  const poolAccessors = useMemo<Record<string, (r: EligibleRow) => SortValue>>(
+    () => ({
+      name: (r) => r.player.name,
+      age: (r) => r.player.age,
+      overall: (r) => r.player.overall,
+      potential: (r) => r.player.potential,
+      stamina: (r) => r.player.stamina,
+      rating: (r) => r.player.averageRating,
+      caps: (r) => r.player.internationalCaps ?? 0,
+    }),
+    []
+  );
+  const {
+    sort: poolSort,
+    toggleSort: togglePoolSort,
+    sortedRows: sortedPool,
+  } = useTableSorting(filteredPool, poolAccessors, {
+    columnId: 'overall',
+    direction: 'desc',
+  });
+
+  const poolColumns = useMemo<DataTableColumn<EligibleRow>[]>(
+    () => [
+      {
+        id: 'pos',
+        label: 'Pos',
+        essential: true,
+        sortable: false,
+        render: (e) => (
+          <span className="font-mono font-semibold text-[#6CC4F5]">
+            {POSITION_LABEL_PT[e.player.position]}
+          </span>
+        ),
+      },
+      {
+        id: 'name',
+        label: 'Atleta',
+        sticky: true,
+        essential: true,
+        defaultSortDir: 'asc',
+        render: (e) => (
+          <div>
+            <div className="font-semibold text-white">{e.player.name}</div>
+            <div className="text-[10px] text-white/55">
+              {e.clubShortName} · {e.player.nationality}
+              {e.isNaturalizedOption ? ' · Naturalizável' : ''}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'age',
+        label: 'Id.',
+        essential: false,
+        align: 'right',
+        defaultSortDir: 'asc',
+        render: (e) => <span className="font-mono">{e.player.age}</span>,
+      },
+      {
+        id: 'overall',
+        label: 'OVR',
+        essential: true,
+        align: 'right',
+        render: (e) => (
+          <span className="font-mono font-bold text-[#FFC53D]">{e.player.overall}</span>
+        ),
+      },
+      {
+        id: 'potential',
+        label: 'POT',
+        essential: false,
+        align: 'right',
+        render: (e) => <span className="font-mono text-[#36D399]">{e.player.potential}</span>,
+      },
+      {
+        id: 'stamina',
+        label: 'Cond.',
+        essential: false,
+        align: 'right',
+        render: (e) => (
+          <span
+            className={
+              e.player.injuredDays > 0
+                ? 'font-bold text-[#F87171]'
+                : e.player.stamina >= 80
+                  ? 'text-[#36D399]'
+                  : 'text-[#FFC53D]'
+            }
+          >
+            {e.player.injuredDays > 0 ? `DM (${e.player.injuredDays}d)` : `${Math.round(e.player.stamina)}%`}
+          </span>
+        ),
+      },
+      {
+        id: 'rating',
+        label: 'Nota',
+        essential: true,
+        align: 'right',
+        render: (e) => (
+          <span className="font-mono text-white/80">{e.player.averageRating.toFixed(1)}</span>
+        ),
+      },
+      {
+        id: 'caps',
+        label: 'J / G Int.',
+        essential: false,
+        align: 'right',
+        render: (e) => (
+          <span className="font-mono text-[#9EB2C9]">
+            {e.player.internationalCaps ?? 0} / {e.player.internationalGoals ?? 0}
+          </span>
+        ),
+      },
+      {
+        id: 'action',
+        label: 'Ação',
+        essential: true,
+        align: 'right',
+        sortable: false,
+        render: (entry) => {
+          const isCalled = calledSet.has(entry.player.id);
+          return (
+            <button
+              type="button"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                if (activeTeam) onToggleCallUp(activeTeam.id, entry.player.id);
+              }}
+              className={`focus-ring min-h-[32px] rounded-[8px] px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                isCalled
+                  ? 'border border-[#10B981]/50 bg-[#10B981]/20 text-[#10B981]'
+                  : 'border border-[#6CC4F5]/40 bg-[#6CC4F5]/15 text-[#6CC4F5] hover:bg-[#6CC4F5]/25'
+              }`}
+            >
+              {isCalled ? (
+                <span className="inline-flex items-center gap-1">
+                  <Check className="h-3 w-3" aria-hidden="true" />
+                  <span>Convocado</span>
+                </span>
+              ) : (
+                'Convocar'
+              )}
+            </button>
+          );
+        },
+      },
+    ],
+    [activeTeam, calledSet, onToggleCallUp]
+  );
 
   const calledList = useMemo(
     () => eligiblePool.filter((e) => calledSet.has(e.player.id)),
@@ -739,70 +901,38 @@ export function NationalTeamView({
               </select>
             </div>
 
-            <div className="mt-3 max-h-[410px] overflow-x-auto overflow-y-auto pr-0.5 sm:pr-1">
-              <table className="w-full border-collapse text-left text-[13px]">
-                <thead>
-                  <tr className="sticky top-0 border-b border-white/[0.08] bg-[#0D182A] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
-                    <th className="px-1.5 py-2.5 sm:px-2.5">Pos</th>
-                    <th className="px-1.5 py-2.5 sm:px-2.5">Atleta</th>
-                    <th className="hidden px-2.5 py-2.5 sm:table-cell">Clube</th>
-                    <th className="px-1.5 py-2.5 text-right sm:px-2.5">OVR</th>
-                    <th className="hidden px-2.5 py-2.5 text-right sm:table-cell">Nota</th>
-                    <th className="px-1.5 py-2.5 text-right sm:px-2.5">Ação</th>
-                  </tr>
-                </thead>
-                <tbody className="tabular-nums">
-                  {filteredPool.slice(0, 60).map((entry) => {
-                    const isCalled = calledSet.has(entry.player.id);
-                    return (
-                      <tr
-                        key={entry.player.id}
-                        className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
-                      >
-                        <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2.5">
-                          {POSITION_LABEL_PT[entry.player.position]}
-                        </td>
-                        <td className="max-w-[140px] px-1.5 py-2.5 sm:max-w-none sm:px-2.5">
-                          <div className="truncate font-semibold text-white">{entry.player.name}</div>
-                          <div className="truncate text-[10px] text-white/50 sm:text-[11px]">
-                            <span className="sm:hidden">{entry.clubShortName} · </span>
-                            {entry.player.nationality} · {entry.player.age}a
-                            {entry.isNaturalizedOption ? ' · Naturalizável' : ''}
-                          </div>
-                        </td>
-                        <td className="hidden px-2.5 py-2.5 text-xs text-white/70 sm:table-cell">{entry.clubShortName}</td>
-                        <td className="px-1.5 py-2.5 text-right font-display text-sm font-bold text-[#FFC53D] sm:px-2.5 sm:text-base">
-                          {entry.player.overall}
-                        </td>
-                        <td className="hidden px-2.5 py-2.5 text-right text-xs text-white/70 sm:table-cell">
-                          {entry.player.averageRating.toFixed(1)}
-                        </td>
-                        <td className="px-1.5 py-2.5 text-right sm:px-2.5">
-                          <button
-                            type="button"
-                            onClick={() => onToggleCallUp(activeTeam.id, entry.player.id)}
-                            className={`focus-ring min-h-[38px] rounded-[9px] px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-0 sm:px-2.5 ${
-                              isCalled
-                                ? 'border border-[#10B981]/50 bg-[#10B981]/20 text-[#10B981]'
-                                : 'border border-[#6CC4F5]/40 bg-[#6CC4F5]/15 text-[#6CC4F5] hover:bg-[#6CC4F5]/25'
-                            }`}
-                          >
-                            {isCalled ? (
-                              <span className="inline-flex items-center gap-1">
-                                <Check className="h-3 w-3" aria-hidden="true" />
-                                <span className="sm:hidden">Conv.</span>
-                                <span className="hidden sm:inline">Convocado</span>
-                              </span>
-                            ) : (
-                              'Convocar'
-                            )}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {(
+                [
+                  ['ALL', 'Todos'],
+                  ['CALLED', 'Convocados'],
+                  ['AVAILABLE', 'Disponíveis'],
+                  ['UNAVAILABLE', 'DM / Suspensos'],
+                ] as const
+              ).map(([id, label]) => (
+                <FilterChip
+                  key={id}
+                  label={label}
+                  active={statusFilter === id}
+                  onClick={() => setStatusFilter(id)}
+                />
+              ))}
+            </div>
+
+            <div className="mt-3">
+              <DataTable
+                ariaLabel="Tabela de atletas elegíveis para a seleção"
+                rows={sortedPool.slice(0, 80)}
+                columns={poolColumns}
+                getRowId={(e) => e.player.id}
+                sort={poolSort}
+                onToggleSort={togglePoolSort}
+                densityMode={responsive.isLandscapeMobile ? 'essencial' : 'completo'}
+                compact={responsive.isLandscapeMobile}
+                maxHeightClass="max-h-[410px]"
+                emptyTitle="Nenhum atleta encontrado"
+                emptyDescription="Ajuste os filtros de posição, situação ou busca."
+              />
             </div>
           </section>
         </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AwardsRankingsView } from './components/game/AwardsRankingsView';
 import { ClubOpsView } from './components/game/ClubOpsView';
 import { ContextualCutsceneOverlay } from './components/game/ContextualCutsceneOverlay';
@@ -7,12 +7,23 @@ import { DiagnosticsModal } from './components/game/DiagnosticsModal';
 import { EndOfSeasonModal } from './components/game/EndOfSeasonModal';
 import { DataPackModal } from './components/game/DataPackModal';
 import { GameShell, type AdvancingCalendarInfo } from './components/game/GameShell';
-import {
-  InteractiveSceneStage,
-  PlayerFarewellOverlay,
-  TransferPresentationOverlay,
-  type InteractiveSceneMode,
-} from './components/game/InteractiveSceneStage';
+import type { InteractiveSceneMode } from './components/game/InteractiveSceneStage';
+
+const LazyInteractiveSceneStage = lazy(() =>
+  import('./components/game/InteractiveSceneStage').then((m) => ({
+    default: m.InteractiveSceneStage,
+  }))
+);
+const LazyPlayerFarewellOverlay = lazy(() =>
+  import('./components/game/InteractiveSceneStage').then((m) => ({
+    default: m.PlayerFarewellOverlay,
+  }))
+);
+const LazyTransferPresentationOverlay = lazy(() =>
+  import('./components/game/InteractiveSceneStage').then((m) => ({
+    default: m.TransferPresentationOverlay,
+  }))
+);
 import { LandscapeOrientationBanner } from './components/game/LandscapeOrientationBanner';
 import { LeaguesTrophiesView } from './components/game/LeaguesTrophiesView';
 import { MatchdayView } from './components/game/MatchdayView';
@@ -50,13 +61,18 @@ import {
   acceptMidSeasonManagerJob,
   advanceDay,
   advanceToMatchdaySmart,
+  advanceToNextEventSmart,
+  type SmartAdvanceResult,
   answerPlayerConversation,
   answerPressConference,
+  applyForManagerJob,
   applyMedicalRiskDecision,
   assignSigningShirtNumber,
   buyPlayerFromClub,
   cancelYouthScoutingMission,
+  completeManagerInterview,
   createMentoringPair,
+  criticizePlayerPublicly,
   dismissPendingCutscene,
   exerciseLoanBuyOption,
   getUserClub,
@@ -67,6 +83,7 @@ import {
   loanOutPlayer,
   markAllNewsRead,
   negotiateTransferOffer,
+  praisePlayerPublicly,
   promoteYouthPlayer,
   refreshMidSeasonJobMarket,
   registerPlayerPromise,
@@ -118,7 +135,7 @@ import {
   saveGameState,
 } from './game/storage';
 import { MilestonePresentationOverlay } from './components/game/MilestonePresentationOverlay';
-import type { ScreenNavigationIntent } from './game/careerGuidance';
+import { markOnboardingProgress, type ScreenNavigationIntent } from './game/careerGuidance';
 import { useCareerSession } from './hooks/useCareerSession';
 import type {
   AppPhase,
@@ -135,6 +152,7 @@ import type {
   IndividualTrainingFocus,
   MatchTempo,
   Mentality,
+  OnboardingProgressState,
   OpponentMatchInstruction,
   PlayerPosition,
   PlayerPromise,
@@ -519,9 +537,28 @@ export default function App() {
     advanceTimersRef.current = [];
   }, []);
 
+  const handleOnboardingEvent = useCallback(
+    (patch: Partial<OnboardingProgressState>) => {
+      const current = latestGameStateRef.current;
+      if (!current) return;
+      const next = markOnboardingProgress(current, patch);
+      if (next !== current) {
+        commitGameState(next);
+      }
+    },
+    [commitGameState, latestGameStateRef]
+  );
+
+  const handleDismissOnboarding = useCallback(() => {
+    handleOnboardingEvent({ dismissed: true });
+  }, [handleOnboardingEvent]);
+
   const handleAdvanceDay = () => {
     if (!gameState || advancingLockRef.current) return;
-    const nextState = advanceDay(gameState);
+    let nextState = advanceDay(gameState);
+    if (nextState.lastMatchId) {
+      nextState = markOnboardingProgress(nextState, { calendarAdvancedAfterPlan: true });
+    }
     const fromCompact = formatCompactCareerDate(gameState.currentDay, gameState.seasonYear);
     const toFull = formatCareerDate(nextState.currentDay, nextState.seasonYear);
     const toCompact = formatCompactCareerDate(nextState.currentDay, nextState.seasonYear);
@@ -550,46 +587,63 @@ export default function App() {
     advanceTimersRef.current = [midTimer, finishTimer];
   };
 
-  const handleAdvanceToMatchday = () => {
+  const applySmartAdvanceUiSideEffects = (res: SmartAdvanceResult) => {
+    if (res.trigger === 'evento_carreira' && res.state.pendingScene) {
+      if (activeScreen !== 'dashboard') {
+        navigateScreen('dashboard');
+      }
+      setDismissedSceneId(null);
+      setManualStageMode({ kind: 'scene', scene: res.state.pendingScene });
+    } else if (res.trigger === 'coletiva' && res.state.pendingPress) {
+      setManualStageMode({ kind: 'press', press: res.state.pendingPress });
+    } else if (res.trigger === 'conversa_urgente') {
+      const urgentConv = (res.state.conversations ?? []).find((c) => !c.resolved);
+      if (urgentConv) {
+        setManualStageMode({ kind: 'conversation', conversation: urgentConv });
+      }
+    } else if (res.trigger === 'decisao_diretoria' && activeScreen !== 'dashboard') {
+      navigateScreen('dashboard');
+    }
+  };
+
+  const runSmartCalendarAdvance = (mode: 'matchday' | 'next_event') => {
     if (!gameState || advancingLockRef.current) return;
-    const res = advanceToMatchdaySmart(gameState);
+    const res =
+      mode === 'next_event'
+        ? advanceToNextEventSmart(gameState)
+        : advanceToMatchdaySmart(gameState);
     const daysDiff = Math.max(0, res.state.currentDay - gameState.currentDay);
+    const finalState =
+      daysDiff > 0 && res.state.lastMatchId
+        ? markOnboardingProgress(res.state, { calendarAdvancedAfterPlan: true })
+        : res.state;
+    const normalizedRes: SmartAdvanceResult = { ...res, state: finalState };
 
     if (daysDiff === 0) {
       const immediateMsg =
-        res.stopReason ?? (isMatchDay(res.state) ? 'Dia de Jogo!' : undefined);
-      commitGameState(res.state, immediateMsg);
-      if (res.stopReason) {
-        if (activeScreen !== 'dashboard') {
-          navigateScreen('dashboard');
-        }
-        if (res.state.pendingScene) {
-          setDismissedSceneId(null);
-          setManualStageMode({ kind: 'scene', scene: res.state.pendingScene });
-        } else if (res.state.pendingPress) {
-          setManualStageMode({ kind: 'press', press: res.state.pendingPress });
-        } else {
-          const urgentConv = (res.state.conversations ?? []).find((c) => !c.resolved);
-          if (urgentConv) {
-            setManualStageMode({ kind: 'conversation', conversation: urgentConv });
-          }
-        }
+        normalizedRes.stopReason ?? (isMatchDay(finalState) ? 'Dia de Jogo!' : undefined);
+      commitGameState(finalState, immediateMsg);
+      if (normalizedRes.stopReason) {
+        applySmartAdvanceUiSideEffects(normalizedRes);
       }
       return;
     }
 
     const totalMs = settings.reduceMotion ? 140 : 420;
     const stepCount = Math.min(daysDiff, 5);
-    const isTargetMatchday = isMatchDay(res.state);
-    const stepLabel = isTargetMatchday
-      ? 'Avançando até o Dia de Jogo...'
-      : 'Processando calendário...';
+    const isTargetMatchday = isMatchDay(finalState);
+    const stepLabel =
+      mode === 'next_event'
+        ? 'Avançando até o próximo evento...'
+        : isTargetMatchday
+          ? 'Avançando até o Dia de Jogo...'
+          : 'Processando calendário...';
 
     const checkpoints: number[] = [];
     for (let s = 1; s <= stepCount; s++) {
       const mappedDay =
         s === stepCount
-          ? res.state.currentDay
+          ? finalState.currentDay
           : gameState.currentDay + Math.max(1, Math.round((daysDiff * s) / stepCount));
       checkpoints.push(mappedDay);
     }
@@ -600,7 +654,7 @@ export default function App() {
     const firstTargetDay = checkpoints[0];
     setAdvancingInfo({
       fromDate: formatCompactCareerDate(gameState.currentDay, gameState.seasonYear),
-      toDate: formatCompactCareerDate(firstTargetDay, res.state.seasonYear),
+      toDate: formatCompactCareerDate(firstTargetDay, finalState.seasonYear),
       label: stepLabel,
       progress: Math.max(20, Math.round((1 / (stepCount + 0.35)) * 100)),
     });
@@ -612,8 +666,8 @@ export default function App() {
       const delay = Math.round((totalMs * idx) / stepCount);
       const t = window.setTimeout(() => {
         setAdvancingInfo({
-          fromDate: formatCompactCareerDate(prevDay, res.state.seasonYear),
-          toDate: formatCompactCareerDate(currDay, res.state.seasonYear),
+          fromDate: formatCompactCareerDate(prevDay, finalState.seasonYear),
+          toDate: formatCompactCareerDate(currDay, finalState.seasonYear),
           label: stepLabel,
           progress: Math.min(96, Math.round(((idx + 1) / (stepCount + 0.15)) * 100)),
         });
@@ -621,22 +675,33 @@ export default function App() {
       timers.push(t);
     }
 
-    const toFull = formatCareerDate(res.state.currentDay, res.state.seasonYear);
+    const toFull = formatCareerDate(finalState.currentDay, finalState.seasonYear);
     const finishTimer = window.setTimeout(() => {
       advancingLockRef.current = false;
       setAdvancingInfo(null);
       const toastMsg =
-        res.stopReason ??
+        normalizedRes.stopReason ??
         (isTargetMatchday
           ? 'Dia de Jogo!'
           : daysDiff === 1
             ? `${toFull} · Dia avançado`
             : `${toFull} · +${daysDiff} dias`);
-      commitGameState(res.state, toastMsg);
+      commitGameState(finalState, toastMsg);
+      if (normalizedRes.stopReason) {
+        applySmartAdvanceUiSideEffects(normalizedRes);
+      }
     }, totalMs);
     timers.push(finishTimer);
 
     advanceTimersRef.current = timers;
+  };
+
+  const handleAdvanceToMatchday = () => {
+    runSmartCalendarAdvance('matchday');
+  };
+
+  const handleAdvanceToNextEvent = () => {
+    runSmartCalendarAdvance('next_event');
   };
 
   const handleUpdateTactics = (patch: {
@@ -658,28 +723,44 @@ export default function App() {
     autoPick?: boolean;
   }) => {
     if (!gameState) return;
-    commitGameState(updateUserTactics(gameState, patch));
+    const next = markOnboardingProgress(updateUserTactics(gameState, patch), {
+      tacticsReviewed: true,
+    });
+    commitGameState(next);
   };
 
   const handleSetIndividualTraining = (playerId: string, focus: IndividualTrainingFocus) => {
     if (!gameState) return;
     setSquadFeedback('Treino individual atualizado.');
-    commitGameState(setPlayerIndividualTraining(gameState, playerId, focus), 'Treino individual salvo');
+    const next = markOnboardingProgress(setPlayerIndividualTraining(gameState, playerId, focus), {
+      trainingPlanned: true,
+    });
+    commitGameState(next, 'Treino individual salvo');
   };
 
   const handleToggleShortlist = (playerId: string) => {
     if (!gameState) return;
-    commitGameState(toggleShortlistPlayer(gameState, playerId));
+    const next = markOnboardingProgress(toggleShortlistPlayer(gameState, playerId), {
+      marketNeedIdentified: true,
+    });
+    commitGameState(next);
   };
 
   const handleSetScoutingAssignment = (assignmentId: ScoutingAssignmentId) => {
     if (!gameState) return;
-    commitGameState(setScoutingAssignment(gameState, assignmentId), 'Missão de olheiro atualizada');
+    const next = markOnboardingProgress(setScoutingAssignment(gameState, assignmentId), {
+      marketSearched: true,
+    });
+    commitGameState(next, 'Missão de olheiro atualizada');
   };
 
   const handleSwapPlayers = (idA: string, idB: string) => {
     if (!gameState) return;
-    const next = swapClubPlayersInLineup(gameState, idA, idB);
+    const swapped = swapClubPlayersInLineup(gameState, idA, idB);
+    const next =
+      swapped === gameState
+        ? swapped
+        : markOnboardingProgress(swapped, { tacticsReviewed: true });
     commitGameState(next, next === gameState ? undefined : undefined);
   };
 
@@ -695,7 +776,10 @@ export default function App() {
         ? `Contrato de ${target.shortName} renovado (+${extraYears} ano${extraYears > 1 ? 's' : ''}).`
         : 'Contrato renovado com sucesso.';
       setSquadFeedback(okMsg);
-      commitGameState(res.state, 'Contrato renovado');
+      const next = markOnboardingProgress(res.state, {
+        contractsOrRotationReviewed: true,
+      });
+      commitGameState(next, 'Contrato renovado');
     }
   };
 
@@ -826,12 +910,18 @@ export default function App() {
 
   const handleSetTraining = (focus: TrainingFocus) => {
     if (!gameState) return;
-    commitGameState(setTrainingFocus(gameState, focus));
+    const next = markOnboardingProgress(setTrainingFocus(gameState, focus), {
+      trainingPlanned: true,
+    });
+    commitGameState(next);
   };
 
   const handleSetTrainingIntensity = (intensity: 'leve' | 'media' | 'alta') => {
     if (!gameState) return;
-    commitGameState(setTrainingIntensity(gameState, intensity), `Intensidade: ${intensity}`);
+    const next = markOnboardingProgress(setTrainingIntensity(gameState, intensity), {
+      trainingPlanned: true,
+    });
+    commitGameState(next, `Intensidade: ${intensity}`);
   };
 
   const handleApplyTrainingAdjustment = (patch: {
@@ -847,6 +937,7 @@ export default function App() {
     if (patch.intensity) {
       next = setTrainingIntensity(next, patch.intensity);
     }
+    next = markOnboardingProgress(next, { trainingPlanned: true });
     commitGameState(next, 'Treino da semana atualizado');
   };
 
@@ -858,7 +949,11 @@ export default function App() {
     } else {
       setClubOpsFeedback('Reforço livre integrado ao elenco.');
       const withPresentation = attachTransferPresentation(res.state, playerId, 'livre', 0);
-      commitGameState(withPresentation);
+      const next = markOnboardingProgress(withPresentation, {
+        proposalOrLoanSent: true,
+        costAnalyzed: true,
+      });
+      commitGameState(next);
     }
   };
 
@@ -881,7 +976,11 @@ export default function App() {
         fee,
         fromClubId
       );
-      commitGameState(withPresentation);
+      const next = markOnboardingProgress(withPresentation, {
+        proposalOrLoanSent: true,
+        costAnalyzed: true,
+      });
+      commitGameState(next);
     }
   };
 
@@ -912,7 +1011,11 @@ export default function App() {
             params.clubId
           )
         : res.state;
-    commitGameState(nextState);
+    const withOnboarding = markOnboardingProgress(nextState, {
+      proposalOrLoanSent: true,
+      costAnalyzed: true,
+    });
+    commitGameState(withOnboarding);
   };
 
   const handleAcceptManagerJob = (openingId: string) => {
@@ -925,6 +1028,50 @@ export default function App() {
     const newClub = getUserClub(res.state);
     setClubOpsFeedback(`Você assumiu o comando do ${newClub.name}!`);
     commitGameState(res.state, `Novo clube: ${newClub.shortName}`);
+  };
+
+  const handleApplyManagerJob = (openingId: string) => {
+    if (!gameState) return;
+    const res = applyForManagerJob(gameState, openingId);
+    if (res.error) {
+      setClubOpsFeedback(res.error);
+      return;
+    }
+    setClubOpsFeedback('Candidatura enviada! Responda à entrevista da diretoria abaixo.');
+    commitGameState(res.state, 'Entrevista liberada');
+  };
+
+  const handleCompleteManagerInterview = (openingId: string, selectedOptionIds: string[]) => {
+    if (!gameState) return;
+    const res = completeManagerInterview(gameState, openingId, selectedOptionIds);
+    if (res.error) {
+      setClubOpsFeedback(res.error);
+      return;
+    }
+    setClubOpsFeedback(res.feedback);
+    commitGameState(res.state, res.accepted ? 'Proposta recebida' : 'Entrevista concluída');
+  };
+
+  const handlePraisePlayer = (playerId: string) => {
+    if (!gameState) return;
+    const res = praisePlayerPublicly(gameState, playerId);
+    if (res.error) {
+      setSquadFeedback(res.error);
+      return;
+    }
+    setSquadFeedback(res.message);
+    commitGameState(res.state, 'Elogio publicado');
+  };
+
+  const handleCriticizePlayer = (playerId: string) => {
+    if (!gameState) return;
+    const res = criticizePlayerPublicly(gameState, playerId);
+    if (res.error) {
+      setSquadFeedback(res.error);
+      return;
+    }
+    setSquadFeedback(res.message);
+    commitGameState(res.state, 'Cobrança publicada');
   };
 
   const handleRefreshManagerMarket = () => {
@@ -1012,7 +1159,11 @@ export default function App() {
       return res.error;
     }
     setClubOpsFeedback(res.message);
-    commitGameState(res.state, 'Pré-contrato fechado');
+    const next = markOnboardingProgress(res.state, {
+      proposalOrLoanSent: true,
+      costAnalyzed: true,
+    });
+    commitGameState(next, 'Pré-contrato fechado');
     return res.message;
   };
 
@@ -1028,7 +1179,11 @@ export default function App() {
       return res.error;
     }
     setClubOpsFeedback(res.message);
-    commitGameState(res.state, 'Empréstimo fechado');
+    const next = markOnboardingProgress(res.state, {
+      proposalOrLoanSent: true,
+      costAnalyzed: true,
+    });
+    commitGameState(next, 'Empréstimo fechado');
     return res.message;
   };
 
@@ -1093,7 +1248,8 @@ export default function App() {
       setClubOpsFeedback(res.error);
     } else {
       setClubOpsFeedback('Olheiro enviado para missão regional de base.');
-      commitGameState(res.state, 'Missão regional iniciada');
+      const next = markOnboardingProgress(res.state, { marketSearched: true });
+      commitGameState(next, 'Missão regional iniciada');
     }
   };
 
@@ -1441,6 +1597,10 @@ export default function App() {
             state={gameState}
             onNavigate={navigateScreen}
             onAdvanceDay={handleAdvanceDay}
+            onAdvanceToMatchday={handleAdvanceToMatchday}
+            onAdvanceToNextEvent={handleAdvanceToNextEvent}
+            onDismissOnboarding={handleDismissOnboarding}
+            onOnboardingEvent={handleOnboardingEvent}
             onResolveScene={handleResolveScene}
             onSkipScene={handleSkipScene}
             onOpenImmersiveScene={() => {
@@ -1481,6 +1641,8 @@ export default function App() {
             onMedicalRiskDecision={handleMedicalRiskDecision}
             onRegisterPromise={handleRegisterPromise}
             onHoldTeamMeeting={handleHoldTeamMeeting}
+            onPraisePlayer={handlePraisePlayer}
+            onCriticizePlayer={handleCriticizePlayer}
           />
         )}
 
@@ -1499,6 +1661,8 @@ export default function App() {
             onCommitSimulatedState={(next) => commitGameState(next, 'Rodada salva')}
             onAdvanceDay={handleAdvanceDay}
             onAdvanceToMatchday={handleAdvanceToMatchday}
+            onAdvanceToNextEvent={handleAdvanceToNextEvent}
+            onOnboardingEvent={handleOnboardingEvent}
             onUpdateOpponentInstruction={handleUpdateOpponentInstruction}
             onApplyCounterTactic={handleUpdateTactics}
             onApplyTrainingAdjustment={handleApplyTrainingAdjustment}
@@ -1554,12 +1718,15 @@ export default function App() {
             onAnswerPress={handleAnswerPress}
             onMarkNewsRead={handleMarkNewsRead}
             onAcceptManagerJob={handleAcceptManagerJob}
+            onApplyManagerJob={handleApplyManagerJob}
+            onCompleteManagerInterview={handleCompleteManagerInterview}
             onRefreshManagerMarket={handleRefreshManagerMarket}
             onApplyEditorState={handleApplyEditorState}
             onSignBosman={handleSignBosman}
             onSignLoanWithOption={handleSignLoanWithOption}
             onExerciseLoanOption={handleExerciseLoanOption}
             onRenewOwnPlayer={(pid) => handleRenewContract(pid)}
+            onOnboardingEvent={handleOnboardingEvent}
             actionFeedback={clubOpsFeedback}
             economyMode={Boolean(settings.economyMode)}
           />
@@ -1586,15 +1753,19 @@ export default function App() {
         onDismiss={() => commitGameState(dismissPendingCutscene(gameState))}
       />
 
-      <InteractiveSceneStage
-        mode={activeStageMode}
-        state={gameState}
-        onResolveScene={handleResolveScene}
-        onSkipScene={handleSkipScene}
-        onAnswerPress={handleAnswerPress}
-        onAnswerConversation={handleAnswerConversation}
-        onDismiss={handleDismissStage}
-      />
+      {activeStageMode && (
+        <Suspense fallback={null}>
+          <LazyInteractiveSceneStage
+            mode={activeStageMode}
+            state={gameState}
+            onResolveScene={handleResolveScene}
+            onSkipScene={handleSkipScene}
+            onAnswerPress={handleAnswerPress}
+            onAnswerConversation={handleAnswerConversation}
+            onDismiss={handleDismissStage}
+          />
+        </Suspense>
+      )}
 
       {(() => {
         const pendingPresentation = peekPresentationEvent(gameState);
@@ -1618,25 +1789,29 @@ export default function App() {
         const isEconomyOrReduced = Boolean(settings.economyMode || settings.reduceMotion);
         return (
           <>
-            <TransferPresentationOverlay
-              event={activeTransferEvent}
-              economyMode={isEconomyOrReduced}
-              onConfirmShirtNumber={handleConfirmShirtNumber}
-              onComplete={() => {
-                if (activeTransferEvent) {
-                  handleCompletePresentationEvent(activeTransferEvent.id);
-                }
-              }}
-            />
-            <PlayerFarewellOverlay
-              event={activeFarewellEvent}
-              economyMode={isEconomyOrReduced}
-              onComplete={() => {
-                if (activeFarewellEvent) {
-                  handleCompletePresentationEvent(activeFarewellEvent.id);
-                }
-              }}
-            />
+            {activeTransferEvent && (
+              <Suspense fallback={null}>
+                <LazyTransferPresentationOverlay
+                  event={activeTransferEvent}
+                  economyMode={isEconomyOrReduced}
+                  onConfirmShirtNumber={handleConfirmShirtNumber}
+                  onComplete={() => {
+                    handleCompletePresentationEvent(activeTransferEvent.id);
+                  }}
+                />
+              </Suspense>
+            )}
+            {activeFarewellEvent && (
+              <Suspense fallback={null}>
+                <LazyPlayerFarewellOverlay
+                  event={activeFarewellEvent}
+                  economyMode={isEconomyOrReduced}
+                  onComplete={() => {
+                    handleCompletePresentationEvent(activeFarewellEvent.id);
+                  }}
+                />
+              </Suspense>
+            )}
             <MilestonePresentationOverlay
               event={activeMilestoneEvent}
               economyMode={isEconomyOrReduced}

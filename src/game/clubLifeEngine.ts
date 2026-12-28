@@ -5,10 +5,36 @@ import type {
   MentoringPair,
   NewsItem,
   Player,
+  PlayerPersonality,
   PlayerPosition,
   PlayerPromise,
   TeamMeetingTone,
 } from './types';
+import { computePlayerPersonality } from './deepSystems';
+
+function updatePlayerRelationship(
+  player: Player,
+  deltas: { coachRelation?: number; teammateChemistry?: number; ego?: number; patience?: number }
+): PlayerPersonality {
+  const base = computePlayerPersonality(player);
+  const clampTrait = (v: number) => Math.max(10, Math.min(99, Math.round(v)));
+  return {
+    leadership: base.leadership,
+    ambition: base.ambition,
+    professionalism: base.professionalism,
+    ego: clampTrait((base.ego ?? 55) + (deltas.ego ?? 0)),
+    loyalty: base.loyalty,
+    discipline: base.discipline,
+    benchTolerance: base.benchTolerance,
+    pressureResistance: base.pressureResistance,
+    patience: clampTrait((base.patience ?? 60) + (deltas.patience ?? 0)),
+    adaptation: base.adaptation,
+    coachRelation: clampTrait((base.coachRelation ?? 68) + (deltas.coachRelation ?? 0)),
+    teammateChemistry: clampTrait((base.teammateChemistry ?? 66) + (deltas.teammateChemistry ?? 0)),
+    minutesExpectation: base.minutesExpectation,
+    wageExpectation: base.wageExpectation,
+  };
+}
 
 export const INTENSIVE_TREATMENT_COST_BRL = 35_000;
 export const TEAM_MEETING_COOLDOWN_DAYS = 21;
@@ -175,6 +201,12 @@ export function setPlayerPositionRetraining(
     player.positionRetraining?.targetPosition === targetPosition
       ? player.positionRetraining.progress
       : 0;
+  const personality = computePlayerPersonality(player);
+  const adaptationVal = personality.adaptation ?? 62;
+  const moraleShift = adaptationVal < 55 ? -3 : adaptationVal >= 75 ? 1 : -1;
+  const nextPersonality = updatePlayerRelationship(player, {
+    coachRelation: adaptationVal < 55 ? -2 : 1,
+  });
 
   const nextState: GameState = {
     ...state,
@@ -184,7 +216,12 @@ export function setPlayerPositionRetraining(
             ...c,
             players: c.players.map((p) =>
               p.id === playerId
-                ? { ...p, positionRetraining: { targetPosition, progress: keepProgress } }
+                ? {
+                    ...p,
+                    positionRetraining: { targetPosition, progress: keepProgress },
+                    morale: Math.max(15, Math.min(100, p.morale + moraleShift)),
+                    personality: nextPersonality,
+                  }
                 : p
             ),
           }
@@ -194,7 +231,10 @@ export function setPlayerPositionRetraining(
 
   return {
     state: nextState,
-    message: `${player.shortName} iniciou adaptação para jogar como ${targetPosition}.`,
+    message:
+      adaptationVal < 55
+        ? `${player.shortName} sentiu estranhamento inicial ao treinar como ${targetPosition} (Moral ${moraleShift}).`
+        : `${player.shortName} iniciou adaptação para jogar como ${targetPosition}.`,
   };
 }
 
@@ -540,13 +580,19 @@ export function holdTeamMeeting(
     };
   }
 
+  const avgPatience =
+    club.players.reduce((acc, p) => acc + (computePlayerPersonality(p).patience ?? 60), 0) /
+    Math.max(1, club.players.length);
+  const avgRelation =
+    club.players.reduce((acc, p) => acc + (computePlayerPersonality(p).coachRelation ?? 68), 0) /
+    Math.max(1, club.players.length);
+
   let moraleDelta = 4;
   let cohesionDelta = 2;
   let headline = '';
 
   if (tone === 'cobrar') {
-    // Demanding tone works best when leaders are strong or team is slipping; slight risk if morale is very low
-    if (snap.averageMorale < 45) {
+    if (snap.averageMorale < 45 || avgRelation < 52) {
       moraleDelta = -2;
       cohesionDelta = 1;
       headline = 'Tom duro gera incômodo em parte do elenco, mas cobra foco imediato.';
@@ -556,11 +602,11 @@ export function holdTeamMeeting(
       headline = 'Cobrança firme no vestiário recebe respaldo dos líderes e eleva a concentração.';
     }
   } else if (tone === 'apoiar') {
-    moraleDelta = 7;
+    moraleDelta = avgPatience >= 62 ? 8 : 6;
     cohesionDelta = 2;
     headline = 'Discurso de confiança alivia a pressão e recupera a moral do elenco.';
   } else {
-    moraleDelta = 6;
+    moraleDelta = avgRelation >= 60 ? 7 : 5;
     cohesionDelta = 4;
     headline = 'Pacto de vestiário fecha o grupo para a sequência decisiva da temporada.';
   }
@@ -585,6 +631,10 @@ export function holdTeamMeeting(
             players: c.players.map((p) => ({
               ...p,
               morale: Math.max(15, Math.min(100, p.morale + moraleDelta)),
+              personality: updatePlayerRelationship(p, {
+                coachRelation: tone === 'cobrar' && moraleDelta < 0 ? -2 : 2,
+                teammateChemistry: tone === 'unir_decisao' ? 3 : 1,
+              }),
             })),
           }
         : c
@@ -755,10 +805,18 @@ export function processDailyClubLife(state: GameState): GameState {
   if (brokenPlayerIds.size > 0 || fulfilledPlayerIds.size > 0) {
     nextPlayers = nextPlayers.map((p) => {
       if (brokenPlayerIds.has(p.id)) {
-        return { ...p, morale: Math.max(15, p.morale - 14) };
+        return {
+          ...p,
+          morale: Math.max(15, p.morale - 14),
+          personality: updatePlayerRelationship(p, { coachRelation: -10, patience: -6 }),
+        };
       }
       if (fulfilledPlayerIds.has(p.id)) {
-        return { ...p, morale: Math.min(100, p.morale + 8) };
+        return {
+          ...p,
+          morale: Math.min(100, p.morale + 8),
+          personality: updatePlayerRelationship(p, { coachRelation: 6, patience: 3 }),
+        };
       }
       return p;
     });
@@ -805,4 +863,177 @@ export function recordMatchPromisesProgress(
   });
 
   return { ...state, activePromises: nextPromises };
+}
+
+/**
+ * Trigger #8: Public praise in press/club channels boosts morale and coach relation (with mild ego inflation on stars).
+ */
+export function praisePlayerPublicly(
+  state: GameState,
+  playerId: string
+): { state: GameState; message: string; error?: string } {
+  const club = state.clubs.find((c) => c.id === state.userClubId);
+  if (!club) return { state, message: '', error: 'Clube não encontrado.' };
+  const player = club.players.find((p) => p.id === playerId);
+  if (!player) return { state, message: '', error: 'Jogador não encontrado.' };
+  if (typeof player.lastPublicFeedbackDay === 'number' && state.currentDay - player.lastPublicFeedbackDay < 7) {
+    const waitDays = 7 - (state.currentDay - player.lastPublicFeedbackDay);
+    return { state, message: '', error: `Aguarde ${waitDays} dia(s) para nova declaração sobre ${player.shortName}.` };
+  }
+
+  const traits = computePlayerPersonality(player);
+  const moraleBoost = traits.ego >= 82 ? 5 : 8;
+  const egoDelta = traits.ego >= 82 ? 2 : 0;
+  const msg =
+    egoDelta > 0
+      ? `Elogio público animou ${player.shortName} (+${moraleBoost} moral), mas reforçou o ego da estrela.`
+      : `Elogio público fortaleceu a confiança de ${player.shortName} (+${moraleBoost} moral · +6 relação).`;
+
+  const newsItem: NewsItem = {
+    id: `news-praise-${player.id}-${state.currentDay}`,
+    day: state.currentDay,
+    category: 'imprensa',
+    title: `${state.coach.name} elogia ${player.shortName} publicamente`,
+    body: `Técnico exaltou a entrega de ${player.name} nos microfones do ${club.shortName}, elevando o clima no vestiário.`,
+    read: false,
+  };
+
+  return {
+    state: {
+      ...state,
+      clubs: state.clubs.map((c) =>
+        c.id === club.id
+          ? {
+              ...c,
+              players: c.players.map((p) =>
+                p.id === playerId
+                  ? {
+                      ...p,
+                      morale: Math.min(100, p.morale + moraleBoost),
+                      lastPublicFeedbackDay: state.currentDay,
+                      personality: updatePlayerRelationship(p, { coachRelation: 6, ego: egoDelta }),
+                    }
+                  : p
+              ),
+            }
+          : c
+      ),
+      news: [newsItem, ...state.news].slice(0, 60),
+      updatedAt: new Date().toISOString(),
+    },
+    message: msg,
+  };
+}
+
+/**
+ * Trigger #9: Public criticism reacts deterministically by professionalism/ego/patience.
+ */
+export function criticizePlayerPublicly(
+  state: GameState,
+  playerId: string
+): { state: GameState; message: string; error?: string } {
+  const club = state.clubs.find((c) => c.id === state.userClubId);
+  if (!club) return { state, message: '', error: 'Clube não encontrado.' };
+  const player = club.players.find((p) => p.id === playerId);
+  if (!player) return { state, message: '', error: 'Jogador não encontrado.' };
+  if (typeof player.lastPublicFeedbackDay === 'number' && state.currentDay - player.lastPublicFeedbackDay < 7) {
+    const waitDays = 7 - (state.currentDay - player.lastPublicFeedbackDay);
+    return { state, message: '', error: `Aguarde ${waitDays} dia(s) para nova declaração sobre ${player.shortName}.` };
+  }
+
+  const traits = computePlayerPersonality(player);
+  const acceptsCriticism = traits.professionalism >= 70 && traits.ego < 76;
+  const moraleDelta = acceptsCriticism ? 3 : -7;
+  const relationDelta = acceptsCriticism ? 1 : -7;
+  const msg = acceptsCriticism
+    ? `${player.shortName} aceitou a cobrança com profissionalismo e prometeu resposta em campo (+3 moral).`
+    : `Crítica pública gerou atrito com ${player.shortName} (${moraleDelta} moral · relação abalada).`;
+
+  const newsItem: NewsItem = {
+    id: `news-crit-${player.id}-${state.currentDay}`,
+    day: state.currentDay,
+    category: 'imprensa',
+    title: `Cobrança pública: ${state.coach.name} pede mais de ${player.shortName}`,
+    body: msg,
+    read: false,
+  };
+
+  return {
+    state: {
+      ...state,
+      clubs: state.clubs.map((c) =>
+        c.id === club.id
+          ? {
+              ...c,
+              players: c.players.map((p) =>
+                p.id === playerId
+                  ? {
+                      ...p,
+                      morale: Math.max(15, Math.min(100, p.morale + moraleDelta)),
+                      lastPublicFeedbackDay: state.currentDay,
+                      personality: updatePlayerRelationship(p, {
+                        coachRelation: relationDelta,
+                        patience: acceptsCriticism ? 0 : -4,
+                      }),
+                    }
+                  : p
+              ),
+            }
+          : c
+      ),
+      news: [newsItem, ...state.news].slice(0, 60),
+      updatedAt: new Date().toISOString(),
+    },
+    message: msg,
+  };
+}
+
+/**
+ * Trigger #3 helper: when signing a direct positional competitor, incumbents with overlapping position & minutes expectation lose morale.
+ */
+export function applyDirectCompetitorReaction(
+  players: Player[],
+  incomingPlayer: Pick<Player, 'id' | 'position' | 'overall'>
+): { players: Player[]; affectedNames: string[] } {
+  const affectedNames: string[] = [];
+  const nextPlayers = players.map((p) => {
+    if (p.id === incomingPlayer.id) return p;
+    const sameSpot = p.position === incomingPlayer.position;
+    if (!sameSpot) return p;
+    const traits = computePlayerPersonality(p);
+    const closeQuality = Math.abs(p.overall - incomingPlayer.overall) <= 6;
+    const expectsMinutes = (traits.minutesExpectation ?? 60) >= 62 || p.squadRole === 'Titular';
+    if (!closeQuality || !expectsMinutes) return p;
+
+    const drop = (traits.patience ?? 60) < 55 || traits.ego >= 72 ? -6 : -3;
+    affectedNames.push(p.shortName);
+    return {
+      ...p,
+      morale: Math.max(18, p.morale + drop),
+      personality: updatePlayerRelationship(p, { coachRelation: -3, patience: -2 }),
+    };
+  });
+  return { players: nextPlayers, affectedNames };
+}
+
+/**
+ * Trigger #4 helper: selling a club idol/captain hurts locker-room morale & chemistry.
+ */
+export function applyIdolSaleReaction(
+  players: Player[],
+  soldPlayer: Pick<Player, 'id' | 'importance'>,
+  wasCaptain: boolean
+): { players: Player[]; triggered: boolean } {
+  const isIdol = wasCaptain || soldPlayer.importance === 'Pilar';
+  if (!isIdol) return { players, triggered: false };
+  const nextPlayers = players.map((p) => {
+    const traits = computePlayerPersonality(p);
+    const drop = traits.loyalty >= 72 || traits.leadership >= 72 ? -7 : -4;
+    return {
+      ...p,
+      morale: Math.max(18, p.morale + drop),
+      personality: updatePlayerRelationship(p, { teammateChemistry: -5, coachRelation: -3 }),
+    };
+  });
+  return { players: nextPlayers, triggered: true };
 }

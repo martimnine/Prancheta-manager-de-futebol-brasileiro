@@ -5,6 +5,10 @@ import { getUserClub } from '../../game/simulationLoop';
 import type { Club, CompetitionState, GameState } from '../../game/types';
 import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
+import {
+  CalendarCongestionTable,
+  EnrichedStandingsAnalyticsPanel,
+} from './StandingsAndCalendarTables';
 
 interface StandingsViewProps {
   state: GameState;
@@ -113,6 +117,7 @@ export function StandingsView({ state }: StandingsViewProps) {
   }, [state.competitions, userClub.id]);
 
   const [selectedCompId, setSelectedCompId] = useState<string>(state.leagueId);
+  const [viewMode, setViewMode] = useState<'classic' | 'analytics' | 'calendar'>('classic');
   const activeComp: CompetitionState | undefined =
     orderedCompetitions.find((c) => c.id === selectedCompId) ??
     orderedCompetitions.find((c) => c.id === state.leagueId) ??
@@ -240,8 +245,53 @@ export function StandingsView({ state }: StandingsViewProps) {
         </nav>
       )}
 
+      {/* Modo de Visualização: Clássica / Analítica (xG e Valor) / Calendário */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-lg border border-white/10 bg-[#07111F] p-1">
+          {(
+            [
+              ['classic', 'Classificação'],
+              ['analytics', 'Análise xG e Valor'],
+              ['calendar', 'Calendário e Rodízio'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setViewMode(id)}
+              className={`min-h-[34px] rounded-md px-3 py-1 text-xs font-bold transition-colors ${
+                viewMode === id
+                  ? 'bg-[#2E7CF6] text-white'
+                  : 'text-[#9EB2C9] hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {viewMode === 'analytics' && (
+        isCup ? (
+          <section className="stadium-panel p-4 text-xs text-[#9EB2C9]">
+            A análise de pontos, xG e valor de elenco se aplica às competições de pontos corridos ou fase de grupos. Selecione uma liga acima para analisar.
+          </section>
+        ) : (
+          <EnrichedStandingsAnalyticsPanel
+            state={state}
+            competitionId={compId}
+            competitionTitle={competitionTitle}
+            userClubId={userClub.id}
+          />
+        )
+      )}
+
+      {viewMode === 'calendar' && (
+        <CalendarCongestionTable state={state} userClubId={userClub.id} />
+      )}
+
       {/* Painel Central */}
-      {isCup ? (
+      {viewMode === 'classic' && (isCup ? (
         <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/95">
           <header className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-3.5 py-3 sm:gap-4 sm:px-6 sm:py-4">
             <div className="flex min-w-0 items-center gap-3">
@@ -608,7 +658,7 @@ export function StandingsView({ state }: StandingsViewProps) {
             </table>
           </div>
         </section>
-      )}
+      ))}
 
       {/* Artilharia da Competição no mesmo padrão Console Clean */}
       <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/95">

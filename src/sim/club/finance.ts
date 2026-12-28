@@ -65,7 +65,15 @@ export function computeWeeklyClubFinances(club: SimClub): DecisionResult<{
   const tierBase =
     club.tier === 'grande' ? 1_050_000 : club.tier === 'medio' ? 540_000 : 320_000;
   const repBonus = Math.round(club.reputation * 6_500 + club.fanBase * 3_500);
-  const commercialInflow = Math.round((tierBase + repBonus) * 0.55);
+  const archetypes = club.clubProfile?.archetypes ?? [];
+  let profileMult = 1.0;
+  if (archetypes.includes('rico')) profileMult += 0.1;
+  if (archetypes.includes('torcida_grande')) profileMult += 0.08;
+  if (archetypes.includes('pequeno_sustentavel')) profileMult += 0.03;
+  if (archetypes.includes('dependente_premiacoes')) profileMult -= 0.04;
+  if (archetypes.includes('endividado') && club.budget >= 0) profileMult -= 0.06;
+
+  const commercialInflow = Math.round((tierBase + repBonus) * 0.55 * Math.max(0.85, Math.min(1.22, profileMult)));
   const netWeekly = commercialInflow - wagesOutflow;
 
   return {

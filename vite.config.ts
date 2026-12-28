@@ -20,11 +20,52 @@ function resolveManualChunk(rawId: string): string | undefined {
   ) {
     return 'vendor-react';
   }
-  if (id.includes('/node_modules/sql.js/')) {
-    return 'vendor-sql';
+  if (id.includes('/node_modules/lucide-react/')) {
+    return 'vendor-icons';
   }
   if (id.includes('/src/data/packs/')) {
     return 'data-packs';
+  }
+  if (
+    id.includes('3DStage.tsx') ||
+    id.includes('3DPreview.tsx')
+  ) {
+    return '3d-stages';
+  }
+  if (
+    id.includes('MatchdayView.tsx') ||
+    id.includes('LiveMatchPitch.tsx') ||
+    id.includes('MatchPrepAndXRayPanels.tsx')
+  ) {
+    return 'view-matchday';
+  }
+  if (
+    id.includes('ClubOpsView.tsx') ||
+    id.includes('NegotiationModal.tsx') ||
+    id.includes('MercadoRaizSection.tsx')
+  ) {
+    return 'view-clubops';
+  }
+  if (
+    id.includes('NewGameWizard.tsx') ||
+    id.includes('InteractiveSceneStage.tsx')
+  ) {
+    return 'view-scenes';
+  }
+  if (id.includes('/src/game/') || id.includes('/src/sim/')) {
+    return 'game-engine';
+  }
+  if (
+    id.includes('/src/components/data/') ||
+    id.includes('/src/hooks/useTable') ||
+    id.includes('/src/hooks/useResponsiveTable') ||
+    id.includes('SquadDataCenter.tsx') ||
+    id.includes('MarketComparisonCenter.tsx') ||
+    id.includes('ClubOpsDataTables.tsx') ||
+    id.includes('StandingsAndCalendarTables.tsx') ||
+    id.includes('TacticalPitchSideTable.tsx')
+  ) {
+    return 'game-tables';
   }
   return undefined;
 }

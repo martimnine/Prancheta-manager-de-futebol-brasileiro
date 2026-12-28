@@ -183,8 +183,16 @@ export function runCalibrationSuite(options?: {
   let awayWins = 0;
   let upsets = 0;
   let eligibleUpsetMatches = 0;
+  let comebacks = 0;
+  let routs = 0;
   let totalHomeShots = 0;
   let totalAwayShots = 0;
+  let totalHomeXG = 0;
+  let totalAwayXG = 0;
+  let totalInjuries = 0;
+  let totalYellows = 0;
+  let totalReds = 0;
+  let totalSubs = 0;
 
   for (let m = 0; m < matchCount; m++) {
     const hIdx = m % baseClubs.length;
@@ -216,6 +224,25 @@ export function runCalibrationSuite(options?: {
     totalGoals += hg + ag;
     totalHomeShots += res.fixture.stats?.homeShots ?? 0;
     totalAwayShots += res.fixture.stats?.awayShots ?? 0;
+    totalHomeXG += res.fixture.stats?.homeXG ?? 0;
+    totalAwayXG += res.fixture.stats?.awayXG ?? 0;
+    totalInjuries += res.injuredPlayerIds.length;
+    totalYellows += res.yellowCardPlayerIds.length;
+    totalReds += res.redCardPlayerIds.length;
+    totalSubs += res.homeSubInIds.length + res.awaySubInIds.length;
+
+    const htHomeGoals = res.fixture.events.filter(
+      (e) => (e.type === 'goal' || e.type === 'penalty') && e.clubId === home.id && e.minute <= 45
+    ).length;
+    const htAwayGoals = res.fixture.events.filter(
+      (e) => (e.type === 'goal' || e.type === 'penalty') && e.clubId === away.id && e.minute <= 45
+    ).length;
+    if ((htHomeGoals < htAwayGoals && hg > ag) || (htAwayGoals < htHomeGoals && ag > hg)) {
+      comebacks++;
+    }
+    if (Math.abs(hg - ag) >= 3) {
+      routs++;
+    }
 
     if (hg > ag) homeWins++;
     else if (hg < ag) awayWins++;
@@ -241,6 +268,9 @@ export function runCalibrationSuite(options?: {
   let minSquadSizeObserved = 999;
   let maxSquadSizeObserved = 0;
   let injuredOrSuspendedStartersDetected = 0;
+  let bigClubTop4Slots = 0;
+  let totalTop4Slots = 0;
+  let parityStdDevSum = 0;
 
   const avgOvrOfClubs = (clubs: SimClub[]) => {
     const all = clubs.flatMap((c) => c.players);
@@ -339,6 +369,15 @@ export function runCalibrationSuite(options?: {
     });
 
     const standings = computeSimStandings(seasonClubs, fixtures);
+    const clubTierById = new Map(seasonClubs.map((c) => [c.id, c.tier]));
+    const top4 = standings.slice(0, 4);
+    totalTop4Slots += top4.length;
+    bigClubTop4Slots += top4.filter((r) => clubTierById.get(r.clubId) === 'grande').length;
+    const meanPts = standings.reduce((acc, r) => acc + r.points, 0) / Math.max(1, standings.length);
+    const variance =
+      standings.reduce((acc, r) => acc + (r.points - meanPts) ** 2, 0) / Math.max(1, standings.length);
+    parityStdDevSum += Math.sqrt(variance);
+
     const rolled = rolloverToNextSeason({
       clubs: seasonClubs,
       freeAgents,
@@ -358,15 +397,25 @@ export function runCalibrationSuite(options?: {
   const bankruptClubsCount = seasonClubs.filter((c) => c.budget < -5_000_000).length;
   const finalAvgOverall = Number(avgOvrOfClubs(seasonClubs).toFixed(2));
 
-  return {
+  const partialReport: Omit<CalibrationReport, 'anomalies'> = {
     matchesSimulated: matchCount,
     avgGoalsPerMatch: Number((totalGoals / matchCount).toFixed(3)),
     homeWinRate: Number(((homeWins / matchCount) * 100).toFixed(2)),
     drawRate: Number(((draws / matchCount) * 100).toFixed(2)),
     awayWinRate: Number(((awayWins / matchCount) * 100).toFixed(2)),
     upsetRate: Number(((upsets / Math.max(1, eligibleUpsetMatches)) * 100).toFixed(2)),
+    comebackRate: Number(((comebacks / matchCount) * 100).toFixed(2)),
+    routRate: Number(((routs / matchCount) * 100).toFixed(2)),
     avgHomeShots: Number((totalHomeShots / matchCount).toFixed(2)),
     avgAwayShots: Number((totalAwayShots / matchCount).toFixed(2)),
+    avgHomeXG: Number((totalHomeXG / matchCount).toFixed(3)),
+    avgAwayXG: Number((totalAwayXG / matchCount).toFixed(3)),
+    avgInjuriesPerMatch: Number((totalInjuries / matchCount).toFixed(4)),
+    avgYellowsPerMatch: Number((totalYellows / matchCount).toFixed(2)),
+    avgRedsPerMatch: Number((totalReds / matchCount).toFixed(3)),
+    avgSubsPerMatch: Number((totalSubs / matchCount).toFixed(2)),
+    bigClubDominancePct: Number(((bigClubTop4Slots / Math.max(1, totalTop4Slots)) * 100).toFixed(2)),
+    leagueParityStdDev: Number((parityStdDevSum / Math.max(1, seasonCount)).toFixed(2)),
     seasonsSimulated: seasonCount,
     bankruptClubsCount,
     minSquadSizeObserved,
@@ -375,6 +424,44 @@ export function runCalibrationSuite(options?: {
     finalAvgOverall,
     injuredOrSuspendedStartersDetected,
   };
+
+  return {
+    ...partialReport,
+    anomalies: evaluateCalibrationAnomalies(partialReport),
+  };
+}
+
+export function evaluateCalibrationAnomalies(report: Omit<CalibrationReport, 'anomalies'>): string[] {
+  const anomalies: string[] = [];
+  if (report.avgGoalsPerMatch < 2.0 || report.avgGoalsPerMatch > 2.95) {
+    anomalies.push(`Média de gols/jogo fora da faixa saudável: ${report.avgGoalsPerMatch}`);
+  }
+  if (report.homeWinRate < 40 || report.homeWinRate > 56) {
+    anomalies.push(`Taxa de vitória mandante fora da faixa: ${report.homeWinRate}%`);
+  }
+  if (report.drawRate < 17 || report.drawRate > 35) {
+    anomalies.push(`Taxa de empate fora da faixa: ${report.drawRate}%`);
+  }
+  if (report.bankruptClubsCount > 0) {
+    anomalies.push(`Clubes falidos detectados: ${report.bankruptClubsCount}`);
+  }
+  if (report.minSquadSizeObserved < 20 || report.maxSquadSizeObserved > 35) {
+    anomalies.push(
+      `Elenco fora dos limites operacionais (${report.minSquadSizeObserved}..${report.maxSquadSizeObserved})`
+    );
+  }
+  if (report.injuredOrSuspendedStartersDetected > 0) {
+    anomalies.push(`Titulares indisponíveis escalados: ${report.injuredOrSuspendedStartersDetected}`);
+  }
+  if (Math.abs(report.finalAvgOverall - report.initialAvgOverall) > 4.0) {
+    anomalies.push(
+      `Inflação/deflação excessiva de OVR (${report.initialAvgOverall} -> ${report.finalAvgOverall})`
+    );
+  }
+  if (report.bigClubDominancePct > 95) {
+    anomalies.push(`Concentração excessiva no G4 pelos grandes: ${report.bigClubDominancePct}%`);
+  }
+  return anomalies;
 }
 
 // Run when executed directly from CLI via `npx tsx src/sim/__tests__/calibrate.ts`

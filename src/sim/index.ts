@@ -19,6 +19,7 @@ export * from './market/negotiation';
 export * from './club/board';
 export * from './club/fans';
 export * from './club/finance';
+export * from './club/profiles';
 export * from './media/templates';
 export * from './world/competitions';
 export * from './world/dayLoop';

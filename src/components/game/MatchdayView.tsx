@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Calendar,
@@ -24,9 +24,11 @@ import {
   computeStandings,
   createLiveMatchState,
   finalizeLiveMatch,
+  validateLiveSubstitution,
   type HalftimeTalkTone,
   type LiveHalftimeSnapshot,
 } from '../../game/matchEngine';
+import { deriveFixtureMatchSeed } from '../../sim';
 import {
   computeLiveOtherFixtureDetail,
   LIVE_FORMATION_OPTIONS,
@@ -69,6 +71,7 @@ import type {
   MatchFixture,
   MatchTempo,
   Mentality,
+  OnboardingProgressState,
   OpponentMatchInstruction,
   Pressing,
   ScreenId,
@@ -80,8 +83,12 @@ import type { MatchVisualProfile } from '../../game/matchPresentation/matchVisua
 import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
 import { LiveMatchPitch } from './LiveMatchPitch';
-import { MatchHighlight3DStage, type MatchHighlight3DData } from './MatchHighlight3DStage';
+import type { MatchHighlight3DData } from './MatchHighlight3DStage';
 import { PostMatchXRayPanel, PreMatchDossierCard } from './MatchPrepAndXRayPanels';
+
+const LazyMatchHighlight3DStage = React.lazy(() =>
+  import('./MatchHighlight3DStage').then((m) => ({ default: m.MatchHighlight3DStage }))
+);
 
 interface MatchdayViewProps {
   state: GameState;
@@ -89,6 +96,8 @@ interface MatchdayViewProps {
   onCommitSimulatedState: (next: GameState) => void;
   onAdvanceDay: () => void;
   onAdvanceToMatchday: () => void;
+  onAdvanceToNextEvent?: () => void;
+  onOnboardingEvent?: (patch: Partial<OnboardingProgressState>) => void;
   onNavigate: (screen: ScreenId, intent?: ScreenNavigationIntent) => void;
   onUpdateOpponentInstruction?: (next: OpponentMatchInstruction | null) => void;
   onApplyCounterTactic?: (patch: {
@@ -199,6 +208,8 @@ export function MatchdayView({
   onCommitSimulatedState,
   onAdvanceDay,
   onAdvanceToMatchday,
+  onAdvanceToNextEvent,
+  onOnboardingEvent,
   onNavigate,
   onUpdateOpponentInstruction,
   onApplyCounterTactic,
@@ -247,7 +258,10 @@ export function MatchdayView({
     return () => motionPreference.removeEventListener('change', updateMotionPreference);
   }, []);
 
-  const [halftimeTalk, setHalftimeTalk] = useState<HalftimeTalkTone>('motivar');
+  const [pauseOnDecisiveMoments, setPauseOnDecisiveMoments] = useState<boolean>(true);
+  const fatigueAlertedIdsRef = useRef<Set<string>>(new Set());
+
+  const [halftimeTalk, setHalftimeTalk] = useState<HalftimeTalkTone>('manter');
   const [halftimeFormation, setHalftimeFormation] = useState<FormationId>(userClub.formation);
   const [halftimeMentality, setHalftimeMentality] = useState<Mentality>(userClub.mentality);
   const [halftimePressing, setHalftimePressing] = useState<Pressing>(userClub.pressing);
@@ -281,6 +295,11 @@ export function MatchdayView({
   const clubById = useMemo(
     () => new Map(state.clubs.map((c) => [c.id, c])),
     [state.clubs]
+  );
+
+  const userPMap = useMemo(
+    () => new Map(userClub.players.map((p) => [p.id, p])),
+    [userClub.players]
   );
 
   const getCompLabel = (compId?: string) =>
@@ -323,7 +342,7 @@ export function MatchdayView({
       setHalftimeSubOut(smartPair.outPlayerId);
       setHalftimeSubIn(smartPair.inPlayerId);
       setHalftimeSubs([]);
-      setHalftimeTalk('motivar');
+      setHalftimeTalk('manter');
       setHalftimeFormation(userSide.tactics.formation as FormationId);
       setHalftimeMentality(userSide.tactics.mentality);
       setHalftimePressing(userSide.tactics.pressing);
@@ -360,6 +379,7 @@ export function MatchdayView({
     const timer = window.setTimeout(() => {
       const nextMin = Math.min(limit, liveSim.minute + step);
       const prevEventsLen = liveSim.snapshot.events.length;
+      const prevShiftMin = liveSim.snapshot.lastOpponentTacticalShift?.minute ?? -1;
       const nextSnap = advanceLiveMatchMinutes(liveSim.snapshot, nextMin, aiDifficultyMult);
       const justOccurred = nextSnap.events.slice(prevEventsLen);
 
@@ -368,13 +388,41 @@ export function MatchdayView({
         if (cue) soundEngine.play(cue);
       }
 
-      const criticalUserEvent =
-        liveSim.speed !== 'summary'
-          ? justOccurred.find(
-              (ev) =>
-                ev.clubId === userClub.id && (ev.type === 'red' || ev.type === 'injury')
-            )
-          : undefined;
+      let pauseAlert: string | null = null;
+      if (liveSim.speed !== 'summary' && pauseOnDecisiveMoments) {
+        const criticalEvent = justOccurred.find(
+          (ev) =>
+            (ev.clubId === userClub.id && (ev.type === 'red' || ev.type === 'injury')) ||
+            ev.type === 'goal' ||
+            ev.type === 'penalty' ||
+            ev.type === 'red'
+        );
+        if (criticalEvent) {
+          pauseAlert = `${criticalEvent.minute}' — ${criticalEvent.text} (Partida pausada para decisão)`;
+        } else if (
+          nextSnap.lastOpponentTacticalShift &&
+          nextSnap.lastOpponentTacticalShift.minute !== prevShiftMin
+        ) {
+          pauseAlert = `${nextSnap.lastOpponentTacticalShift.minute}' — Rival ajustou a postura: ${nextSnap.lastOpponentTacticalShift.summary}`;
+        } else if (nextMin >= 55) {
+          const uSide = nextSnap.homeClub.id === userClub.id ? nextSnap.homeSide : nextSnap.awaySide;
+          if (uSide.subsUsed < uSide.maxSubs) {
+            const tiredId = uSide.onPitchIds.find(
+              (id) =>
+                !uSide.redCardedIds.has(id) &&
+                !fatigueAlertedIdsRef.current.has(id) &&
+                (uSide.staminaById[id] ?? 100) < 55
+            );
+            if (tiredId) {
+              fatigueAlertedIdsRef.current.add(tiredId);
+              const tiredPlayer = userPMap.get(tiredId);
+              if (tiredPlayer) {
+                pauseAlert = `${nextMin}' — Desgaste severo em ${tiredPlayer.shortName} (${Math.round(uSide.staminaById[tiredId] ?? 54)}% fôlego). Considere substituir.`;
+              }
+            }
+          }
+        }
+      }
 
       setLiveSim((prev) =>
         prev
@@ -382,17 +430,15 @@ export function MatchdayView({
               ...prev,
               snapshot: nextSnap,
               minute: nextMin,
-              paused: criticalUserEvent ? true : prev.paused,
-              pendingAlert: criticalUserEvent
-                ? `${criticalUserEvent.minute}' — ${criticalUserEvent.text} (Partida pausada para decisão)`
-                : prev.pendingAlert,
+              paused: pauseAlert ? true : prev.paused,
+              pendingAlert: pauseAlert ?? prev.pendingAlert,
             }
           : null
       );
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [liveSim, state, userClub.id, aiDifficultyMult, onCommitSimulatedState, settings.soundEnabled, active3DHighlight]);
+  }, [liveSim, state, userClub.id, aiDifficultyMult, onCommitSimulatedState, settings.soundEnabled, active3DHighlight, pauseOnDecisiveMoments, userPMap]);
 
   // Trigger 3D micro-scenes for key live match events (goal, penalty, highlighted chance)
   useEffect(() => {
@@ -445,11 +491,14 @@ export function MatchdayView({
 
   const startLiveMatch = async (mode: MatchPlaybackSpeed) => {
     if (!nextFix || isStartingSim) return;
+    if (mode !== 'instant' && mode !== 'summary') {
+      onOnboardingEvent?.({ liveOrHighlightsWatched: true });
+    }
     setIsStartingSim(true);
     try {
-      const seed = state.currentDay * 1000 + nextFix.round * 17;
+      const roundSeed = state.currentDay * 1000 + nextFix.round * 17;
       if (mode === 'instant') {
-        const simulated = await simulateCurrentRoundAsync(state, seed);
+        const simulated = await simulateCurrentRoundAsync(state, roundSeed);
         const instantCue = resolveLiveMatchAudioCue([], 'fulltime');
         if (settings.soundEnabled && instantCue) {
           soundEngine.play(instantCue);
@@ -462,14 +511,16 @@ export function MatchdayView({
       const awayClub = state.clubs.find((c) => c.id === nextFix.awayClubId);
       if (!homeClub || !awayClub) return;
 
+      const matchSeed = deriveFixtureMatchSeed(roundSeed, nextFix.id);
       const snap = createLiveMatchState(
         nextFix,
         homeClub,
         awayClub,
         state.userClubId,
-        seed,
+        matchSeed,
         state.opponentInstruction ?? null
       );
+      fatigueAlertedIdsRef.current.clear();
       const uSide = snap.homeClub.id === userClub.id ? snap.homeSide : snap.awaySide;
       const smartLivePair = pickSmartLiveSubPair(uSide, userClub);
       setLiveSubOutId(smartLivePair.outPlayerId);
@@ -492,7 +543,7 @@ export function MatchdayView({
         speed: mode,
         paused: false,
         pendingAlert: null,
-        seed,
+        seed: matchSeed,
       });
     } finally {
       setIsStartingSim(false);
@@ -561,12 +612,21 @@ export function MatchdayView({
     formation?: FormationId;
     mentality?: Mentality;
     pressing?: Pressing;
+    defensiveLine?: DefensiveLine;
     tempo?: MatchTempo;
     width?: FieldWidth;
   }) => {
     if (!liveSim || liveSim.phase === 'halftime') return;
     setLiveSim((prev) =>
       prev ? { ...prev, snapshot: applyLiveTacticalChange(prev.snapshot, patch) } : null
+    );
+  };
+
+  const handleLiveOpponentInstructionPatch = (nextInst: OpponentMatchInstruction | null) => {
+    onUpdateOpponentInstruction?.(nextInst);
+    if (!liveSim) return;
+    setLiveSim((prev) =>
+      prev ? { ...prev, snapshot: { ...prev.snapshot, opponentInstruction: nextInst } } : null
     );
   };
 
@@ -591,7 +651,10 @@ export function MatchdayView({
     const nextPair = pickSmartLiveSubPair(uSide, userClub);
     setLiveSubOutId(nextPair.outPlayerId);
     setLiveSubInId(nextPair.inPlayerId);
-    setLiveSubFeedback(`Substituição realizada aos ${liveSim.minute}' (${uSide.subsUsed}/${uSide.maxSubs}).`);
+    const warnNote = res.warnings && res.warnings.length > 0 ? ` · ${res.warnings[0]}` : '';
+    setLiveSubFeedback(
+      `Substituição realizada aos ${liveSim.minute}' (${uSide.subsUsed}/${uSide.maxSubs})${warnNote}`
+    );
     setLiveSim((prev) => (prev ? { ...prev, snapshot: res.snapshot } : null));
 
     if (canShow3DHighlights && liveSim.speed !== 'summary') {
@@ -735,9 +798,46 @@ export function MatchdayView({
       .slice(0, 9);
   }, [liveSim, resultFixture, state.fixtures, state.leagueId]);
 
+  const recordedOpponentRef = useRef<string | null>(null);
+  const recordedPostMatchRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!liveSim && activeMatch && !state.seasonFinished) {
+      if (recordedOpponentRef.current !== activeMatch.id) {
+        recordedOpponentRef.current = activeMatch.id;
+        onOnboardingEvent?.({ opponentReportOpened: true });
+      }
+    }
+    if (!liveSim && resultFixture && resultFixture.played) {
+      if (recordedPostMatchRef.current !== resultFixture.id) {
+        recordedPostMatchRef.current = resultFixture.id;
+        onOnboardingEvent?.({ postMatchReportViewed: true });
+      }
+    }
+  }, [liveSim, activeMatch, resultFixture, state.seasonFinished, onOnboardingEvent]);
+
+  const starterStaminaAvg = useMemo(() => {
+    const starters = userClub.startingIds
+      .map((id) => userClub.players.find((p) => p.id === id))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    if (starters.length === 0) return null;
+    return starters.reduce((sum, p) => sum + p.stamina, 0) / starters.length;
+  }, [userClub]);
+
   const resultCard =
     !liveSim && resultFixture && resultHome && resultAway ? (() => {
-      const causalReport = buildCausalPostMatchReport(resultFixture, userClub.id, state.clubs);
+      const oppClubForReport =
+        resultFixture.homeClubId === userClub.id ? resultAway : resultHome;
+      const causalReport = buildCausalPostMatchReport(
+        resultFixture,
+        userClub.id,
+        state.clubs,
+        {
+          userFormation: userClub.formation,
+          oppFormation: oppClubForReport.formation,
+          avgStarterStamina: starterStaminaAvg,
+        }
+      );
       return (
       <section className="stadium-panel cut-corner-card p-3.5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
@@ -889,6 +989,32 @@ export function MatchdayView({
                     );
                   })}
                 </div>
+                <div
+                  aria-label="7 pilares causais pós-jogo"
+                  className="grid grid-cols-1 gap-1.5 border-t border-white/10 pt-2.5 text-[11px] sm:grid-cols-2"
+                >
+                  {causalReport.sevenPoints.map((pt) => (
+                    <div key={pt.key}>
+                      <strong className="text-[#6CC4F5]">{pt.title}:</strong>{' '}
+                      <span className="text-white">{pt.detail}</span>
+                    </div>
+                  ))}
+                </div>
+                <div
+                  aria-label="10 leituras do relatório pós-jogo"
+                  className="grid grid-cols-1 gap-1.5 border-t border-white/10 pt-2.5 text-[11px] sm:grid-cols-2"
+                >
+                  <div><strong className="text-[#8FA4BE]">Placar e desfecho:</strong> <span className="text-white">{causalReport.qa.scoreAndResult}</span></div>
+                  <div><strong className="text-[#8FA4BE]">xG comparado:</strong> <span className="text-white">{causalReport.qa.expectedGoalsComparison}</span></div>
+                  <div><strong className="text-[#8FA4BE]">Posse e volume:</strong> <span className="text-white">{causalReport.qa.possessionAndTerritorial}</span></div>
+                  <div><strong className="text-[#8FA4BE]">Eficiência no alvo:</strong> <span className="text-white">{causalReport.qa.shotEfficiency}</span></div>
+                  <div><strong className="text-[#8FA4BE]">Solidez defensiva:</strong> <span className="text-white">{causalReport.qa.defensiveSolidity}</span></div>
+                  <div><strong className="text-[#8FA4BE]">Ponto de virada:</strong> <span className="text-white">{causalReport.qa.turningPoint}</span></div>
+                  <div><strong className="text-[#8FA4BE]">Destaque individual:</strong> <span className="text-white">{causalReport.qa.standoutPlayer}</span></div>
+                  <div><strong className="text-[#8FA4BE]">Fôlego e disciplina:</strong> <span className="text-white">{causalReport.qa.fatigueAndDiscipline}</span></div>
+                  <div><strong className="text-[#8FA4BE]">Impacto tático:</strong> <span className="text-white">{causalReport.qa.tacticalImpactSummary}</span></div>
+                  <div><strong className="text-[#8FA4BE]">Foco da semana:</strong> <span className="text-white">{causalReport.qa.nextWeekFocus}</span></div>
+                </div>
                 <div className="flex flex-col gap-2.5 border-t border-white/10 pt-2.5 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-[11px] text-[#9EB2C9]">
                     {appliedCausalFixtureId === resultFixture.id && causalReport.suggestedAction.appliedConfirmation
@@ -908,6 +1034,7 @@ export function MatchdayView({
                             if (causalReport.suggestedAction.trainingPatch) {
                               onApplyTrainingAdjustment?.(causalReport.suggestedAction.trainingPatch);
                             }
+                            onOnboardingEvent?.({ postMatchAdjustmentApplied: true });
                             setAppliedCausalFixtureId(resultFixture.id);
                           }}
                           className={`focus-ring inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-bold transition-colors sm:min-h-[36px] ${
@@ -1041,7 +1168,6 @@ export function MatchdayView({
       ? liveSim.snapshot.homeSide
       : liveSim.snapshot.awaySide
     : null;
-  const userPMap = useMemo(() => new Map(userClub.players.map((p) => [p.id, p])), [userClub.players]);
 
   const queuedOutSet = new Set(halftimeSubs.map((s) => s.outPlayerId));
   const queuedInSet = new Set(halftimeSubs.map((s) => s.inPlayerId));
@@ -1100,25 +1226,6 @@ export function MatchdayView({
               </button>
             </div>
 
-            {/* Mobile immediate action bar so 2nd half CTA is reachable without scrolling past all 3 panels */}
-            <div className="mb-3.5 flex items-center gap-2 sm:hidden">
-              <button
-                type="button"
-                onClick={handleStartSecondHalf}
-                className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[4px] px-3.5 py-2 text-xs font-bold"
-              >
-                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                <span>Iniciar 2º Tempo</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSkipLive}
-                className="stadium-panel-alt focus-ring min-h-[44px] rounded-[4px] px-3 py-2 text-xs font-semibold"
-              >
-                Simular 90&apos;
-              </button>
-            </div>
-
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               {/* Team Talk + 2nd Half Tactics */}
               <div className="space-y-4 lg:col-span-5">
@@ -1128,6 +1235,7 @@ export function MatchdayView({
                   </h3>
                   <div className="mt-2.5 space-y-2">
                     {([
+                      { id: 'manter', label: 'Manter plano tático', desc: 'Sem intervenção extra; recupera +4% naturais no vestiário' },
                       { id: 'elogiar', label: 'Elogiar organização', desc: 'Mantém foco e reduz erros (+3% fôlego)' },
                       { id: 'motivar', label: 'Motivar grupo', desc: 'Injeta energia para virar o ritmo (+5% fôlego)' },
                       { id: 'cobrar', label: 'Cobrar intensidade', desc: 'Ativa pressão alta imediata no 2º tempo' },
@@ -1254,27 +1362,54 @@ export function MatchdayView({
                     </label>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={!halftimeSubOut || !halftimeSubIn || halftimeSubs.length >= maxAllowedHtSubs}
-                    onClick={() => {
-                      if (!halftimeSubOut || !halftimeSubIn) return;
-                      const nextSubs = [...halftimeSubs, { outPlayerId: halftimeSubOut, inPlayerId: halftimeSubIn }];
-                      setHalftimeSubs(nextSubs);
-                      const nextPair = pickSmartLiveSubPair(
-                        userLiveSide,
-                        userClub,
-                        new Set(nextSubs.map((s) => s.outPlayerId)),
-                        new Set(nextSubs.map((s) => s.inPlayerId))
-                      );
-                      setHalftimeSubOut(nextPair.outPlayerId);
-                      setHalftimeSubIn(nextPair.inPlayerId);
-                    }}
-                    className="stadium-panel focus-ring mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 py-1.5 font-bold hover:brightness-110 disabled:opacity-45 sm:min-h-0"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Confirmar Troca no Intervalo</span>
-                  </button>
+                  {(() => {
+                    const htValidation =
+                      halftimeSubOut && halftimeSubIn
+                        ? validateLiveSubstitution(liveSim.snapshot, halftimeSubOut, halftimeSubIn, true)
+                        : null;
+                    return (
+                      <>
+                        {htValidation && (htValidation.error || htValidation.warnings.length > 0) && (
+                          <div
+                            className="mt-2 rounded border px-2.5 py-1.5 text-[11px] font-semibold"
+                            style={
+                              htValidation.error
+                                ? { borderColor: 'rgba(239,68,68,0.45)', backgroundColor: 'rgba(153,27,27,0.22)', color: '#FCA5A5' }
+                                : { borderColor: 'rgba(255,197,61,0.45)', backgroundColor: 'rgba(146,64,14,0.22)', color: '#FDE68A' }
+                            }
+                          >
+                            {htValidation.error ?? htValidation.warnings[0]}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          disabled={
+                            !halftimeSubOut ||
+                            !halftimeSubIn ||
+                            halftimeSubs.length >= maxAllowedHtSubs ||
+                            Boolean(htValidation && !htValidation.valid)
+                          }
+                          onClick={() => {
+                            if (!halftimeSubOut || !halftimeSubIn || (htValidation && !htValidation.valid)) return;
+                            const nextSubs = [...halftimeSubs, { outPlayerId: halftimeSubOut, inPlayerId: halftimeSubIn }];
+                            setHalftimeSubs(nextSubs);
+                            const nextPair = pickSmartLiveSubPair(
+                              userLiveSide,
+                              userClub,
+                              new Set(nextSubs.map((s) => s.outPlayerId)),
+                              new Set(nextSubs.map((s) => s.inPlayerId))
+                            );
+                            setHalftimeSubOut(nextPair.outPlayerId);
+                            setHalftimeSubIn(nextPair.inPlayerId);
+                          }}
+                          className="stadium-panel focus-ring mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 py-1.5 font-bold hover:brightness-110 disabled:opacity-45 sm:min-h-0"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Confirmar Troca no Intervalo</span>
+                        </button>
+                      </>
+                    );
+                  })()}
 
                   {halftimeSubs.length > 0 && (
                     <div className="mt-3 space-y-1.5 border-t border-white/10 pt-2">
@@ -1499,10 +1634,18 @@ export function MatchdayView({
                   }}
                 />
                 {active3DHighlight && (
-                  <MatchHighlight3DStage
-                    highlight={active3DHighlight}
-                    onFinish={() => setActive3DHighlight(null)}
-                  />
+                  <React.Suspense
+                    fallback={
+                      <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 text-xs font-semibold text-white">
+                        Carregando replay 3D do lance...
+                      </div>
+                    }
+                  >
+                    <LazyMatchHighlight3DStage
+                      highlight={active3DHighlight}
+                      onFinish={() => setActive3DHighlight(null)}
+                    />
+                  </React.Suspense>
                 )}
               </div>
 
@@ -1812,6 +1955,32 @@ export function MatchdayView({
                         </select>
                       </label>
                       <label className="inline-flex items-center gap-1">
+                        <span className="text-[#9EB2C9]">Linha:</span>
+                        <select
+                          aria-label="Linha defensiva ao vivo"
+                          value={userLiveSide.tactics.defensiveLine}
+                          onChange={(e) => handleLiveTacticPatch({ defensiveLine: e.target.value as DefensiveLine })}
+                          className="stadium-panel px-1.5 py-0.5 text-[11px] font-bold"
+                        >
+                          <option value="baixa">Baixa</option>
+                          <option value="media">Média</option>
+                          <option value="alta">Alta</option>
+                        </select>
+                      </label>
+                      <label className="inline-flex items-center gap-1">
+                        <span className="text-[#9EB2C9]">Larg:</span>
+                        <select
+                          aria-label="Largura ao vivo"
+                          value={userLiveSide.tactics.width ?? 'normal'}
+                          onChange={(e) => handleLiveTacticPatch({ width: e.target.value as FieldWidth })}
+                          className="stadium-panel px-1.5 py-0.5 text-[11px] font-bold"
+                        >
+                          <option value="fechada">Fechada</option>
+                          <option value="normal">Normal</option>
+                          <option value="aberta">Aberta</option>
+                        </select>
+                      </label>
+                      <label className="inline-flex items-center gap-1">
                         <span className="text-[#9EB2C9]">Ritmo:</span>
                         <select
                           aria-label="Ritmo ao vivo"
@@ -1824,6 +1993,53 @@ export function MatchdayView({
                           <option value="rapido">Acelerado</option>
                         </select>
                       </label>
+                      {onUpdateOpponentInstruction && (() => {
+                        const oppSide = liveSim.snapshot.homeClub.id === userClub.id ? liveSim.snapshot.awaySide : liveSim.snapshot.homeSide;
+                        const oppOnPitch = oppSide.club.players.filter((p) => oppSide.onPitchIds.includes(p.id) && p.position !== 'GK');
+                        const curInst = liveSim.snapshot.opponentInstruction;
+                        return (
+                          <label className="inline-flex items-center gap-1">
+                            <span className="text-[#9EB2C9]">Marcar:</span>
+                            <select
+                              aria-label="Alvo de marcação ao vivo"
+                              value={curInst?.markTargetPlayerId ?? ''}
+                              onChange={(e) => {
+                                const targetId = e.target.value || null;
+                                handleLiveOpponentInstructionPatch(
+                                  targetId
+                                    ? {
+                                        targetFixtureId: liveSim.fixture.id,
+                                        markTargetPlayerId: targetId,
+                                        targetPressing: curInst?.targetPressing ?? 'duro',
+                                        blockFlank: curInst?.blockFlank ?? 'nenhum',
+                                      }
+                                    : null
+                                );
+                              }}
+                              className="stadium-panel max-w-[130px] px-1.5 py-0.5 text-[11px] font-bold"
+                            >
+                              <option value="">Sem alvo fixo</option>
+                              {oppOnPitch.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.position} {p.shortName} ({p.overall})
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        );
+                      })()}
+                      <button
+                        type="button"
+                        aria-pressed={pauseOnDecisiveMoments}
+                        onClick={() => setPauseOnDecisiveMoments((p) => !p)}
+                        className={`focus-ring rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          pauseOnDecisiveMoments
+                            ? 'border-[#FFC53D]/60 bg-[#3B2A0C] text-[#FFC53D]'
+                            : 'border-white/15 bg-[#0B1220]/70 text-[#9EB2C9]'
+                        }`}
+                      >
+                        Pausa Decisiva {pauseOnDecisiveMoments ? 'ON' : 'OFF'}
+                      </button>
                     </div>
                   </div>
 
@@ -2069,26 +2285,48 @@ export function MatchdayView({
                       </select>
                     </label>
 
-                    <button
-                      type="button"
-                      disabled={
-                        !liveSubOutId ||
-                        !liveSubInId ||
-                        userLiveSide.subsUsed >= userLiveSide.maxSubs ||
-                        userLiveSide.subStopsUsed >= userLiveSide.maxSubStops
-                      }
-                      onClick={handleExecuteLiveSub}
-                      className="btn-confirm focus-ring inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] px-3 py-2 text-xs font-bold disabled:opacity-45"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Executar Substituição Agora</span>
-                    </button>
+                    {(() => {
+                      const liveValidation =
+                        liveSubOutId && liveSubInId
+                          ? validateLiveSubstitution(liveSim.snapshot, liveSubOutId, liveSubInId, false)
+                          : null;
+                      return (
+                        <>
+                          {liveValidation && (liveValidation.error || liveValidation.warnings.length > 0) && (
+                            <div
+                              className="rounded border px-2.5 py-1.5 text-[11px] font-semibold"
+                              style={
+                                liveValidation.error
+                                  ? { borderColor: 'rgba(239,68,68,0.45)', backgroundColor: 'rgba(153,27,27,0.22)', color: '#FCA5A5' }
+                                  : { borderColor: 'rgba(255,197,61,0.45)', backgroundColor: 'rgba(146,64,14,0.22)', color: '#FDE68A' }
+                              }
+                            >
+                              {liveValidation.error ?? liveValidation.warnings[0]}
+                            </div>
+                          )}
 
-                    {liveSubFeedback && (
-                      <div className="rounded bg-[#0B1220] px-2.5 py-1.5 text-[11px] font-semibold text-[#6CC4F5]">
-                        {liveSubFeedback}
-                      </div>
-                    )}
+                          <button
+                            type="button"
+                            disabled={
+                              !liveSubOutId ||
+                              !liveSubInId ||
+                              Boolean(liveValidation && !liveValidation.valid)
+                            }
+                            onClick={handleExecuteLiveSub}
+                            className="btn-confirm focus-ring inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] px-3 py-2 text-xs font-bold disabled:opacity-45"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Executar Substituição Agora</span>
+                          </button>
+
+                          {liveSubFeedback && (
+                            <div className="rounded bg-[#0B1220] px-2.5 py-1.5 text-[11px] font-semibold text-[#6CC4F5]">
+                              {liveSubFeedback}
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -2249,7 +2487,7 @@ export function MatchdayView({
                     className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[4px] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:flex-initial sm:px-4 sm:py-2.5"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                    <span>Manual (1x)</span>
+                    <span>Acompanhar ao vivo</span>
                   </button>
                   <button
                     type="button"
@@ -2264,7 +2502,7 @@ export function MatchdayView({
                     onClick={() => startLiveMatch('highlights')}
                     className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 py-2 text-xs font-semibold hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
                   >
-                    <span>Lances Importantes</span>
+                    <span>Assistir destaques</span>
                   </button>
                   <button
                     type="button"
@@ -2279,7 +2517,7 @@ export function MatchdayView({
                     className="btn-action focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:px-4 sm:py-2.5"
                   >
                     <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Instantâneo</span>
+                    <span>Simular partida</span>
                   </button>
                 </>
               ) : (
@@ -2289,15 +2527,24 @@ export function MatchdayView({
                     onClick={onAdvanceDay}
                     className="btn-action focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[4px] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:px-4 sm:py-2.5"
                   >
-                    <span>Avançar 1 dia</span>
+                    <span>+1 dia</span>
                   </button>
+                  {onAdvanceToNextEvent && (
+                    <button
+                      type="button"
+                      onClick={onAdvanceToNextEvent}
+                      className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[4px] px-3.5 py-2 text-xs font-semibold text-[#6CC4F5] hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
+                    >
+                      <span>Próximo evento</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={onAdvanceToMatchday}
                     className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[4px] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:flex-initial sm:px-4 sm:py-2.5"
                   >
                     <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Ir para Dia de Jogo ({formatCareerDate(activeMatch.day, state.seasonYear)})</span>
+                    <span>Até o jogo ({formatCareerDate(activeMatch.day, state.seasonYear)})</span>
                   </button>
                 </>
               )}

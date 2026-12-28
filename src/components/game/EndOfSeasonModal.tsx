@@ -1,13 +1,17 @@
-import { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Award, ArrowRight, RefreshCw, Sparkles, Trophy } from 'lucide-react';
+import { pickClubCaptainOrStar } from '../../game/ceremonyHelpers';
 import {
   computeSeasonAwardsSummary,
   formatCurrencyBRL,
   getUserClub,
 } from '../../game/simulationLoop';
 import type { GameState } from '../../game/types';
-import { Ceremony3DStage, pickClubCaptainOrStar } from './Ceremony3DStage';
 import { ClubCrest } from './ClubCrest';
+
+const LazyCeremony3DStage = React.lazy(() =>
+  import('./Ceremony3DStage').then((m) => ({ default: m.Ceremony3DStage }))
+);
 
 interface EndOfSeasonModalProps {
   state: GameState;
@@ -215,19 +219,27 @@ export function EndOfSeasonModal({
         </div>
       </div>
       {ceremonyTarget && (
-        <Ceremony3DStage
-          mode="trophy"
-          title={ceremonyTarget.title}
-          competitionOrSubtitle={ceremonyTarget.competition}
-          seasonYear={state.seasonYear}
-          clubName={userClub.name}
-          clubShortName={userClub.shortName}
-          clubPrimary={userClub.colors.primary}
-          clubSecondary={userClub.colors.secondary}
-          isUserClub={true}
-          player={pickClubCaptainOrStar(userClub)}
-          onClose={() => setCeremonyTarget(null)}
-        />
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 text-xs font-semibold text-white">
+              Carregando cerimônia 3D...
+            </div>
+          }
+        >
+          <LazyCeremony3DStage
+            mode="trophy"
+            title={ceremonyTarget.title}
+            competitionOrSubtitle={ceremonyTarget.competition}
+            seasonYear={state.seasonYear}
+            clubName={userClub.name}
+            clubShortName={userClub.shortName}
+            clubPrimary={userClub.colors.primary}
+            clubSecondary={userClub.colors.secondary}
+            isUserClub={true}
+            player={pickClubCaptainOrStar(userClub)}
+            onClose={() => setCeremonyTarget(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

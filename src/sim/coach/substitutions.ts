@@ -138,15 +138,23 @@ export function evaluateLiveCoachAdjustment(
     }
   }
 
-  // 2. Red card tactical reaction: sacrifice attacker, close lines
+  const coachDetails = side.club.aiCoachDetails;
+  const reactionMinute =
+    coachDetails?.subPattern === 'cedo' ? 50 : coachDetails?.subPattern === 'tardio' ? 70 : 60;
+  const winHoldMinute =
+    coachDetails?.subPattern === 'cedo' ? 70 : coachDetails?.subPattern === 'tardio' ? 80 : 75;
+
+  // 2. Red card tactical reaction: sacrifice attacker, close lines (respecting redCardResponse)
   if (side.redCardedIds.size > 0 && (triggerReason === 'red_card' || side.tactics.mentality === 'ofensiva')) {
-    if (side.tactics.mentality !== 'defensiva') {
+    const redPlan = coachDetails?.redCardResponse ?? 'fechar_linhas';
+    if (side.tactics.mentality !== 'defensiva' && redPlan !== 'arriscar') {
       nextTactics.mentality = 'defensiva';
       nextTactics.defensiveLine = 'baixa';
-      nextTactics.pressing = 'medio';
+      nextTactics.pressing = redPlan === 'contra_ataque' ? 'baixo' : 'medio';
+      if (redPlan === 'contra_ataque') nextTactics.tacticalStyle = 'contra-ataque';
       reasons.push(`Com um a menos aos ${minute}', ${side.club.shortName} fecha as linhas e baixa a marcação.`);
     }
-    if (slotsLeftThisStop > 0 && triggerReason === 'red_card') {
+    if (slotsLeftThisStop > 0 && triggerReason === 'red_card' && redPlan !== 'arriscar') {
       const fwdIdx = side.onPitchIds.findIndex((id, i) => {
         if (side.redCardedIds.has(id)) return false;
         const p = playerMap.get(id);
@@ -162,12 +170,14 @@ export function evaluateLiveCoachAdjustment(
     }
   }
 
-  // 3. Losing after 60': raise mentality & put on an attacker
-  if (goalDiff < 0 && minute >= 60 && side.redCardedIds.size === 0) {
-    if (side.tactics.mentality !== 'ofensiva') {
+  // 3. Losing after reactionMinute: raise mentality & put on an attacker according to whenLosing
+  if (goalDiff < 0 && minute >= reactionMinute && side.redCardedIds.size === 0) {
+    const losingPlan = coachDetails?.whenLosing ?? 'pressionar';
+    if (losingPlan !== 'manter_estrutura' && side.tactics.mentality !== 'ofensiva') {
       nextTactics.mentality = 'ofensiva';
       nextTactics.pressing = 'alto';
-      nextTactics.tempo = 'rapido';
+      nextTactics.tempo = losingPlan === 'abafar' ? 'rapido' : side.tactics.tempo;
+      if (losingPlan === 'abafar') nextTactics.defensiveLine = 'alta';
       reasons.push(`Perdendo aos ${minute}', ${side.club.shortName} sobe a mentalidade e acelera o ritmo.`);
     }
     if (slotsLeftThisStop > 0) {
@@ -177,7 +187,7 @@ export function evaluateLiveCoachAdjustment(
         if (!p || side.redCardedIds.has(id)) return false;
         const g = getSimPositionGroup(slots[i] ?? p.position);
         const stam = side.staminaById[id] ?? p.stamina;
-        return (g === 'MID' || g === 'DEF') && stam < 80;
+        return (g === 'MID' || g === 'DEF') && stam < 82;
       });
       if (replaceIdx !== -1) {
         tryQueueSub(
@@ -189,15 +199,25 @@ export function evaluateLiveCoachAdjustment(
     }
   }
 
-  // 4. Winning after 75': pull back and reinforce midfield/defense
-  if (goalDiff > 0 && minute >= 75) {
-    if (side.tactics.mentality !== 'defensiva') {
+  // 4. Winning after winHoldMinute: pull back or control according to whenWinning
+  if (goalDiff > 0 && minute >= winHoldMinute) {
+    const winPlan = coachDetails?.whenWinning ?? 'retrancar';
+    if (winPlan === 'retrancar' && side.tactics.mentality !== 'defensiva') {
       nextTactics.mentality = 'defensiva';
       nextTactics.defensiveLine = 'baixa';
       nextTactics.tempo = 'lento';
       reasons.push(`Vencendo aos ${minute}', ${side.club.shortName} segura o resultado e reforça o bloco.`);
+    } else if (winPlan === 'controlar' && side.tactics.tempo !== 'lento') {
+      nextTactics.mentality = 'equilibrada';
+      nextTactics.tempo = 'lento';
+      nextTactics.tacticalStyle = 'posse';
+      reasons.push(`Vencendo aos ${minute}', ${side.club.shortName} cadencia o jogo com posse controlada.`);
+    } else if (winPlan === 'contra_atacar' && side.tactics.tacticalStyle !== 'contra-ataque') {
+      nextTactics.defensiveLine = 'baixa';
+      nextTactics.tacticalStyle = 'contra-ataque';
+      reasons.push(`Vencendo aos ${minute}', ${side.club.shortName} recua a linha para explorar contra-ataques.`);
     }
-    if (slotsLeftThisStop > 0) {
+    if (slotsLeftThisStop > 0 && winPlan !== 'controlar') {
       const atkIdx = side.onPitchIds.findIndex((id, i) => {
         const p = playerMap.get(id);
         if (!p || side.redCardedIds.has(id)) return false;

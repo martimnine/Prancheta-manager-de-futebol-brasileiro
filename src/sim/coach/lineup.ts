@@ -21,18 +21,27 @@ export interface LineupPlan {
 
 function getProfileSlotBias(
   player: SimPlayer,
-  profile: OpponentCoachProfile
+  profile: OpponentCoachProfile,
+  club: SimClub
 ): number {
-  if (profile === 'formador' && player.age <= 22) {
-    return 1.06; // Prioritizes youth development slightly
+  let bias = 1.0;
+  const youthPref = club.aiCoachDetails?.youthPreference ?? 50;
+  const clubArchetypes = club.clubProfile?.archetypes ?? [];
+  const isYouthFriendlyClub =
+    clubArchetypes.includes('formador') || clubArchetypes.includes('dependente_base');
+
+  if ((profile === 'formador' || isYouthFriendlyClub || youthPref >= 72) && player.age <= 22) {
+    const extraYouth = youthPref >= 78 ? 0.04 : 0;
+    const clubBoost = isYouthFriendlyClub ? 0.04 : 0;
+    bias += 0.06 + extraYouth + clubBoost;
   }
   if (profile === 'ofensivo' && (player.position === 'AM' || player.position === 'LW' || player.position === 'RW' || player.position === 'ST')) {
-    return 1.02;
+    bias += 0.02;
   }
   if (profile === 'reativo' && (player.position === 'CB' || player.position === 'DM')) {
-    return 1.02;
+    bias += 0.02;
   }
-  return 1.0;
+  return bias;
 }
 
 /**
@@ -66,13 +75,14 @@ export function selectOpponentLineup(
   const chosen = new Set<string>();
   const restingIds: string[] = [];
   const startingIds: string[] = [];
+  const staminaThreshold = club.clubProfile?.priorityCompetition === 'copa' && (club.tier === 'grande') ? 74 : 70;
 
   for (const slotPos of slots) {
     const candidates = availablePool.filter((p) => !chosen.has(p.id));
     if (candidates.length === 0) break;
 
-    // Separate rested candidates (stamina >= 70) from fatigued ones (< 70)
-    const restedCandidates = candidates.filter((p) => p.stamina >= 70);
+    // Separate rested candidates from fatigued ones
+    const restedCandidates = candidates.filter((p) => p.stamina >= staminaThreshold);
     const searchPool = restedCandidates.length > 0 ? restedCandidates : candidates;
 
     let bestPlayer = searchPool[0];
@@ -80,7 +90,7 @@ export function selectOpponentLineup(
 
     for (const p of searchPool) {
       const { effective } = computePlayerEffective(p, slotPos);
-      const profileBias = getProfileSlotBias(p, profile);
+      const profileBias = getProfileSlotBias(p, profile, club);
       const score = effective * profileBias;
       if (score > bestScore) {
         bestScore = score;

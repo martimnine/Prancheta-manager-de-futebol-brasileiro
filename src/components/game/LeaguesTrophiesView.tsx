@@ -1,10 +1,14 @@
-import { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { BookOpen, Globe, History, Shield, Sparkles, Trophy } from 'lucide-react';
+import { pickClubCaptainOrStar } from '../../game/ceremonyHelpers';
 import { formatCurrencyShortBRL } from '../../game/simulationLoop';
 import type { Club, CompetitionState, GameState, TrophyRecord } from '../../game/types';
 import { POSITION_LABEL_PT } from '../../game/worldGenerator';
-import { Ceremony3DStage, pickClubCaptainOrStar } from './Ceremony3DStage';
 import { ClubCrest } from './ClubCrest';
+
+const LazyCeremony3DStage = React.lazy(() =>
+  import('./Ceremony3DStage').then((m) => ({ default: m.Ceremony3DStage }))
+);
 
 interface LeaguesTrophiesViewProps {
   state: GameState;
@@ -575,19 +579,27 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
         if (!ceremonyClub) return null;
 
         return (
-          <Ceremony3DStage
-            mode="trophy"
-            title={activeTrophyCeremony.title}
-            competitionOrSubtitle={activeTrophyCeremony.competition}
-            seasonYear={activeTrophyCeremony.year}
-            clubName={ceremonyClub.name}
-            clubShortName={ceremonyClub.shortName}
-            clubPrimary={ceremonyClub.colors.primary}
-            clubSecondary={ceremonyClub.colors.secondary}
-            isUserClub={ceremonyClub.id === state.userClubId}
-            player={pickClubCaptainOrStar(ceremonyClub)}
-            onClose={() => setActiveTrophyCeremony(null)}
-          />
+          <Suspense
+            fallback={
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 text-xs font-semibold text-white">
+                Carregando cerimônia 3D...
+              </div>
+            }
+          >
+            <LazyCeremony3DStage
+              mode="trophy"
+              title={activeTrophyCeremony.title}
+              competitionOrSubtitle={activeTrophyCeremony.competition}
+              seasonYear={activeTrophyCeremony.year}
+              clubName={ceremonyClub.name}
+              clubShortName={ceremonyClub.shortName}
+              clubPrimary={ceremonyClub.colors.primary}
+              clubSecondary={ceremonyClub.colors.secondary}
+              isUserClub={ceremonyClub.id === state.userClubId}
+              player={pickClubCaptainOrStar(ceremonyClub)}
+              onClose={() => setActiveTrophyCeremony(null)}
+            />
+          </Suspense>
         );
       })()}
     </div>

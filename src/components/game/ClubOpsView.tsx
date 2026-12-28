@@ -36,6 +36,7 @@ import type {
   BoardFavorKind,
   GameState,
   NewsCategory,
+  OnboardingProgressState,
   Player,
   PlayerPosition,
   ScoutingAssignmentId,
@@ -49,6 +50,13 @@ import {
 } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
 import { ClubEditorModal } from './ClubEditorModal';
+import {
+  FinanceDataPanel,
+  ManagerMarketDataTable,
+  ScoutingDataTable,
+  TrainingDataTable,
+} from './ClubOpsDataTables';
+import { MarketComparisonCenter } from './MarketComparisonCenter';
 import { MercadoRaizSection } from './MercadoRaizSection';
 import { NegotiationModal } from './NegotiationModal';
 import {
@@ -98,6 +106,8 @@ interface ClubOpsViewProps {
   onAnswerPress: (optionId: string) => void;
   onMarkNewsRead: () => void;
   onAcceptManagerJob?: (openingId: string) => void;
+  onApplyManagerJob?: (openingId: string) => void;
+  onCompleteManagerInterview?: (openingId: string, selectedOptionIds: string[]) => void;
   onRefreshManagerMarket?: () => void;
   onApplyEditorState?: (nextState: GameState, feedback: string) => void;
   onSignBosman?: (fromClubId: string, playerId: string, weeklyWage?: number) => string;
@@ -108,6 +118,7 @@ interface ClubOpsViewProps {
   ) => string;
   onExerciseLoanOption?: (loanId: string) => string;
   onRenewOwnPlayer?: (playerId: string) => void;
+  onOnboardingEvent?: (patch: Partial<OnboardingProgressState>) => void;
   actionFeedback: string | null;
   economyMode?: boolean;
 }
@@ -138,12 +149,15 @@ export function ClubOpsView({
   onAnswerPress,
   onMarkNewsRead,
   onAcceptManagerJob,
+  onApplyManagerJob,
+  onCompleteManagerInterview,
   onRefreshManagerMarket,
   onApplyEditorState,
   onSignBosman,
   onSignLoanWithOption,
   onExerciseLoanOption,
   onRenewOwnPlayer,
+  onOnboardingEvent,
   actionFeedback,
   economyMode = false,
 }: ClubOpsViewProps) {
@@ -195,6 +209,18 @@ export function ClubOpsView({
       setNegTarget(null);
     }
   }, [state.clubs, negTarget]);
+
+  useEffect(() => {
+    if (marketTab === 'scouting' || search.trim().length > 0) {
+      onOnboardingEvent?.({ marketNeedIdentified: true, marketSearched: true });
+    }
+  }, [marketTab, search, onOnboardingEvent]);
+
+  useEffect(() => {
+    if (scoutTarget || negTarget) {
+      onOnboardingEvent?.({ costAnalyzed: true });
+    }
+  }, [scoutTarget, negTarget, onOnboardingEvent]);
 
   const rivalClubs = useMemo(
     () => state.clubs.filter((c) => c.id !== userClub.id),
@@ -592,6 +618,19 @@ export function ClubOpsView({
                 })}
               </div>
             )}
+          </div>
+
+          {/* Central de Comparação do Mercado com Compatibilidade com o Projeto (Prioridade 2) */}
+          <div className="mt-3">
+            <MarketComparisonCenter
+              state={state}
+              userClub={userClub}
+              onNegotiate={(clubId, player) => setNegTarget({ clubId, player })}
+              onSignFreeAgent={onSignFreeAgent}
+              onSignBosman={onSignBosman}
+              onToggleShortlist={onToggleShortlist}
+              onBuyDirect={onBuyPlayer}
+            />
           </div>
 
           {/* Mercado Raiz: Lei Bosman & Opções de Compra */}
@@ -1268,11 +1307,78 @@ export function ClubOpsView({
               </table>
             </div>
           )}
+
+          {(state.aiTransferLedger ?? []).length > 0 && (
+            <div className="mt-4 rounded-[10px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
+                <span className="font-display text-sm font-bold uppercase tracking-wide text-[#6CC4F5]">
+                  Pulso do Mercado IA
+                </span>
+                <span className="text-[11px] text-white/50">
+                  Últimas movimentações e recusas entre clubes
+                </span>
+              </div>
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {(state.aiTransferLedger ?? []).slice(0, 6).map((entry) => {
+                  const badgeStyle =
+                    entry.decision === 'accepted'
+                      ? 'bg-[#10B981]/15 text-[#36D399]'
+                      : entry.decision === 'loan'
+                        ? 'bg-[#6CC4F5]/15 text-[#6CC4F5]'
+                        : 'bg-[#F87171]/15 text-[#F87171]';
+                  const badgeLabel =
+                    entry.decision === 'accepted'
+                      ? 'Aceito'
+                      : entry.decision === 'loan'
+                        ? 'Empréstimo'
+                        : 'Recusado';
+                  return (
+                    <div
+                      key={entry.id}
+                      className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-white">
+                          {entry.playerName}{' '}
+                          <span className="text-[11px] font-normal text-white/55">
+                            ({POSITION_LABEL_PT[entry.position]} · {entry.overall})
+                          </span>
+                        </span>
+                        <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${badgeStyle}`}>
+                          {badgeLabel}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between text-[11px] tabular-nums text-white/65">
+                        <span>
+                          {entry.sellerShortName} → {entry.buyerShortName}
+                        </span>
+                        <span className="font-semibold text-white">
+                          {formatCurrencyShortBRL(entry.fee)}
+                        </span>
+                      </div>
+                      {entry.reasons[0] && (
+                        <p className="mt-1 text-[11px] text-white/50">
+                          {sanitizeUiText(entry.reasons[0])}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
       {/* 3. Training and Youth Academy */}
       {sectionTab === 'training_youth' && (
+        <div className="space-y-4">
+          <TrainingDataTable
+            state={state}
+            userClub={userClub}
+            onSetTrainingFocus={onSetTrainingFocus}
+          />
+          <ScoutingDataTable state={state} userClub={userClub} />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
           <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
@@ -1618,6 +1724,7 @@ export function ClubOpsView({
             </div>
           </section>
         </div>
+        </div>
       )}
 
       {/* 3b. Comissão Técnica */}
@@ -1764,6 +1871,8 @@ export function ClubOpsView({
               </div>
             </div>
           </div>
+
+          <FinanceDataPanel state={state} userClub={userClub} />
 
           {userClub.sponsor && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5 text-xs">
@@ -2144,26 +2253,7 @@ export function ClubOpsView({
           </section>
 
           {/* Mercado de Técnicos · Vagas em Aberto & Convites Diretos */}
-          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-12">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
-              <div className="flex items-center gap-2">
-                <Briefcase className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
-                <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
-                  Mercado de Técnicos · Vagas e Convites
-                </h2>
-              </div>
-              {onRefreshManagerMarket && (
-                <button
-                  type="button"
-                  onClick={onRefreshManagerMarket}
-                  className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Atualizar Vagas</span>
-                </button>
-              )}
-            </div>
-
+          <div className="lg:col-span-12 space-y-3">
             {state.sackedAlert && (
               <div className="rounded-[10px] border border-[#EF4444]/45 bg-[#EF4444]/12 p-3 text-xs text-[#FCA5A5]">
                 <div className="font-bold text-white">
@@ -2172,85 +2262,14 @@ export function ClubOpsView({
                 <p className="mt-0.5">{state.sackedAlert.reason}</p>
               </div>
             )}
-
-            {(state.managerJobOpenings ?? []).length === 0 ? (
-              <p className="text-xs text-white/55">
-                Nenhuma proposta oficial na mesa hoje. Clique em &ldquo;Atualizar Vagas&rdquo; ou avance dias na temporada para receber convites de outros clubes.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 gap-2.5 text-xs md:grid-cols-2">
-                {(state.managerJobOpenings ?? []).map((job) => {
-                  const targetClub = state.clubs.find((c) => c.id === job.clubId);
-                  const coachRep = state.coachHistory?.reputation ?? 62;
-                  const eligible = job.kind !== 'vaga_aberta' || coachRep >= job.minReputation;
-                  return (
-                    <div
-                      key={job.id}
-                      className="flex flex-col justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-white/[0.025] p-3.5"
-                    >
-                      <div className="flex items-start gap-3">
-                        {targetClub && (
-                          <ClubCrest
-                            shortName={targetClub.shortName}
-                            colors={targetClub.colors}
-                            pattern={targetClub.badgePattern}
-                            tier={targetClub.tier}
-                            size="sm"
-                          />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center justify-between gap-1">
-                            <span
-                              className="text-[10px] font-bold uppercase tracking-[0.1em]"
-                              style={{
-                                color:
-                                  job.kind === 'convite_direto'
-                                    ? '#10B981'
-                                    : job.kind === 'resgate'
-                                      ? '#FFC53D'
-                                      : '#6CC4F5',
-                              }}
-                            >
-                              {job.kind === 'convite_direto'
-                                ? 'Convite Direto'
-                                : job.kind === 'resgate'
-                                  ? 'Oferta de Resgate'
-                                  : 'Vaga Aberta'}
-                            </span>
-                            <span className="tabular-nums text-[11px] text-white/55">
-                              {job.leagueName} · {job.currentPosition}º lugar
-                            </span>
-                          </div>
-                          <div className="mt-0.5 truncate font-display text-base font-bold uppercase text-white">
-                            {job.clubName}
-                          </div>
-                          <p className="mt-1 text-[11px] leading-snug text-white/60">
-                            {job.reason}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
-                        <span className="tabular-nums text-[11px] text-white/65">
-                          Caixa: <strong className="text-white">{formatCurrencyShortBRL(job.budget)}</strong> · Rep {job.reputation}
-                        </span>
-                        {onAcceptManagerJob && (
-                          <button
-                            type="button"
-                            disabled={!eligible}
-                            onClick={() => onAcceptManagerJob(job.id)}
-                            className="btn-action focus-ring min-h-[38px] rounded-[9px] px-3 py-1.5 text-xs font-bold disabled:opacity-45 sm:min-h-0"
-                          >
-                            {eligible ? 'Assumir Clube' : `Requer Rep ${job.minReputation}`}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+            <ManagerMarketDataTable
+              state={state}
+              onAcceptManagerJob={onAcceptManagerJob}
+              onApplyManagerJob={onApplyManagerJob}
+              onCompleteManagerInterview={onCompleteManagerInterview}
+              onRefreshManagerMarket={onRefreshManagerMarket}
+            />
+          </div>
         </div>
       )}
 

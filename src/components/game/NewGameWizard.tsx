@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -25,8 +25,11 @@ import { FICTIONAL_NATIONAL_TEAM_SEEDS } from '../../game/nationalTeamsEngine';
 import { formatCurrencyShortBRL } from '../../game/simulationLoop';
 import type { CareerMode, CoachAppearance, CoachProfile, RegionId } from '../../game/types';
 import { ClubCrest } from './ClubCrest';
-import { Coach3DPreview } from './Coach3DPreview';
 import { StadiumBackdrop } from './StadiumBackdrop';
+
+const LazyCoach3DPreview = React.lazy(() =>
+  import('./Coach3DPreview').then((m) => ({ default: m.Coach3DPreview }))
+);
 
 export type WizardStepId =
   | 'profile'
@@ -1185,13 +1188,21 @@ export function NewGameWizard({
                 <div className="stadium-panel-alt grid grid-cols-1 gap-5 rounded-[6px] p-4 md:grid-cols-[290px_1fr]">
                   {/* Preview interativo 3D */}
                   <div className="flex flex-col items-center justify-between gap-3 border-b border-white/10 pb-4 md:border-b-0 md:border-r md:pb-0 md:pr-5">
-                    <Coach3DPreview
-                      appearance={currentAppearance}
-                      clubPrimary={selectedClub.colors.primary}
-                      seed={coachDraft.avatarSeed ?? 12}
-                      name={coachDraft.name}
-                      className="h-[300px] w-full"
-                    />
+                    <Suspense
+                      fallback={
+                        <div className="flex h-[300px] w-full items-center justify-center rounded bg-[#0B1220] text-xs text-[#9EB2C9]">
+                          Carregando prévia 3D do treinador...
+                        </div>
+                      }
+                    >
+                      <LazyCoach3DPreview
+                        appearance={currentAppearance}
+                        clubPrimary={selectedClub.colors.primary}
+                        seed={coachDraft.avatarSeed ?? 12}
+                        name={coachDraft.name}
+                        className="h-[300px] w-full"
+                      />
+                    </Suspense>
 
                     <div className="flex w-full flex-col gap-1.5">
                       <button

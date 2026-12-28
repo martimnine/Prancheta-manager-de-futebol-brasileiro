@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
 import {
   resolveEffectivePresentationTier,
@@ -19,11 +19,14 @@ import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
 import { PortraitAvatar, type PortraitAppearance } from './PortraitAvatar';
 import {
-  PressConference3DStage,
   isWebGLAvailable,
   resolvePlayerAppearanceByMeta,
   type StageActionCue,
-} from './PressConference3DStage';
+} from './stageAppearance';
+
+const LazyPressConference3DStage = lazy(() =>
+  import('./PressConference3DStage').then((m) => ({ default: m.PressConference3DStage }))
+);
 
 export type InteractiveSceneEnvironment = 'coletiva' | 'vestiario' | 'ct' | 'estadio';
 
@@ -687,24 +690,26 @@ export function InteractiveSceneStage({
         {/* ================= BACKDROP LAYER ================= */}
         {use3DStage ? (
           <>
-            <PressConference3DStage
-              clubPrimary={clubPrimary}
-              clubSecondary={userClub.colors.secondary || '#FFFFFF'}
-              clubShortName={userClub.shortName}
-              clubName={userClub.name}
-              sceneMode={
-                isCoachPresentation && stageCue === 'sign' ? 'signing' : 'press'
-              }
-              actionCue={stageCue}
-              cameraShot={cameraShot}
-              coachSeed={state.coach.avatarSeed ?? 12}
-              coachAppearance={coachAppearance}
-              interlocutorSeed={interlocutorSeed}
-              interlocutorRole={interlocutorRole}
-              interlocutorAppearance={interlocutorAppearance}
-              triggerFlashKey={`${sceneKey}-${cameraShot}`}
-              onWebGLError={() => setWebglFailed(true)}
-            />
+            <Suspense fallback={null}>
+              <LazyPressConference3DStage
+                clubPrimary={clubPrimary}
+                clubSecondary={userClub.colors.secondary || '#FFFFFF'}
+                clubShortName={userClub.shortName}
+                clubName={userClub.name}
+                sceneMode={
+                  isCoachPresentation && stageCue === 'sign' ? 'signing' : 'press'
+                }
+                actionCue={stageCue}
+                cameraShot={cameraShot}
+                coachSeed={state.coach.avatarSeed ?? 12}
+                coachAppearance={coachAppearance}
+                interlocutorSeed={interlocutorSeed}
+                interlocutorRole={interlocutorRole}
+                interlocutorAppearance={interlocutorAppearance}
+                triggerFlashKey={`${sceneKey}-${cameraShot}`}
+                onWebGLError={() => setWebglFailed(true)}
+              />
+            </Suspense>
             {/* Subtle cinema vignette preserving full 3D stage visibility */}
             <div
               className="pointer-events-none absolute inset-0 z-10 select-none"
@@ -1518,21 +1523,23 @@ export function TransferPresentationOverlay({
         {/* ================= 3D STAGE BACKDROP (player_3d.glb IN CLUB COLORS) ================= */}
         {use3DStage ? (
           <>
-            <PressConference3DStage
-              modeKind="scene"
-              sceneMode={isSigningContract ? 'signing' : 'press'}
-              actionCue={transferCue}
-              speakerRole="player"
-              cameraShot="speaker"
-              clubPrimary={clubPrimary}
-              clubSecondary={clubSecondary}
-              clubShortName={payload.clubShortName}
-              clubName={payload.clubName}
-              interlocutorSeed={effectivePlayerId ?? payload.playerName}
-              interlocutorAppearance={playerAppearance}
-              triggerFlashKey={`transfer-${event.id}`}
-              onWebGLError={() => setWebglFailed(true)}
-            />
+            <Suspense fallback={null}>
+              <LazyPressConference3DStage
+                modeKind="scene"
+                sceneMode={isSigningContract ? 'signing' : 'press'}
+                actionCue={transferCue}
+                speakerRole="player"
+                cameraShot="speaker"
+                clubPrimary={clubPrimary}
+                clubSecondary={clubSecondary}
+                clubShortName={payload.clubShortName}
+                clubName={payload.clubName}
+                interlocutorSeed={effectivePlayerId ?? payload.playerName}
+                interlocutorAppearance={playerAppearance}
+                triggerFlashKey={`transfer-${event.id}`}
+                onWebGLError={() => setWebglFailed(true)}
+              />
+            </Suspense>
             <div
               className="pointer-events-none absolute inset-0 z-10 select-none"
               style={{
@@ -1946,21 +1953,23 @@ export function PlayerFarewellOverlay({
         {/* ================= 3D STAGE BACKDROP (player_3d.glb IN CLUB COLORS) ================= */}
         {use3DStage ? (
           <>
-            <PressConference3DStage
-              clubPrimary={clubPrimary}
-              clubSecondary={clubSecondary}
-              clubShortName={payload.clubShortName}
-              clubName={payload.clubName}
-              modeKind="scene"
-              sceneMode="farewell"
-              actionCue="enter"
-              speakerRole="player"
-              cameraShot="speaker"
-              interlocutorSeed={event.playerId ?? payload.playerName}
-              interlocutorAppearance={farewellAppearance}
-              triggerFlashKey={`farewell-${event.id}`}
-              onWebGLError={() => setWebglFailed(true)}
-            />
+            <Suspense fallback={null}>
+              <LazyPressConference3DStage
+                clubPrimary={clubPrimary}
+                clubSecondary={clubSecondary}
+                clubShortName={payload.clubShortName}
+                clubName={payload.clubName}
+                modeKind="scene"
+                sceneMode="farewell"
+                actionCue="enter"
+                speakerRole="player"
+                cameraShot="speaker"
+                interlocutorSeed={event.playerId ?? payload.playerName}
+                interlocutorAppearance={farewellAppearance}
+                triggerFlashKey={`farewell-${event.id}`}
+                onWebGLError={() => setWebglFailed(true)}
+              />
+            </Suspense>
             <div
               className="pointer-events-none absolute inset-0 z-10 select-none"
               style={{

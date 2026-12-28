@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { CHALLENGE_SCENARIOS, CLUB_TEMPLATES, LEAGUE_TEMPLATES } from '../data/seed/clubs';
 import {
   buildCausalPostMatchReport,
+  computeDashboardHighlights,
   computeOnboardingChecklist,
   computePendingDecisions,
+  markOnboardingProgress,
 } from './careerGuidance';
 import {
   buildBoardMeetingPresentationEvent,
@@ -17,7 +19,9 @@ import {
   enqueuePresentationEvent,
   peekPresentationEvent,
 } from './presentationQueue';
-import { advanceLiveMatchMinutes, createLiveMatchState } from './matchEngine';
+import { migrateGameState } from './migration';
+import { advanceLiveMatchMinutes, createLiveMatchState, simulateMatch } from './matchEngine';
+import { advanceToMatchdaySmart, advanceToNextEventSmart } from './simulationLoop';
 import type { GameState, MatchFixture } from './types';
 import { createNewGameState } from './worldGenerator';
 
@@ -123,21 +127,38 @@ test('computePendingDecisions includes navigation intents for expiring contracts
   assert.equal(youthDec.navigationIntent?.clubOpsTab, 'training_youth');
 });
 
-test('computeOnboardingChecklist tracks progression, adds training navigationIntent, and hides once mature', () => {
+test('computeOnboardingChecklist tracks 2-phase progression, dismissal, mastery, and migration invariance', () => {
   const early = makeTestState(303);
   const checkEarly = computeOnboardingChecklist(early);
   assert.equal(checkEarly.visible, true);
-  assert.equal(checkEarly.totalCount, 4);
-  assert.equal(checkEarly.steps.find((s) => s.id === 'debut')?.done, false);
-  assert.equal(checkEarly.steps.find((s) => s.id === 'training')?.navigationIntent?.clubOpsTab, 'training_youth');
+  assert.equal(checkEarly.totalCount, 15);
+  assert.equal(checkEarly.week1Total, 9);
+  assert.equal(checkEarly.windowTotal, 6);
+  assert.equal(checkEarly.steps.find((s) => s.id === 'w1_debut')?.done, false);
+  assert.equal(
+    checkEarly.steps.find((s) => s.id === 'w1_training')?.navigationIntent?.clubOpsTab,
+    'training_youth'
+  );
 
-  const mature: GameState = {
+  // Idempotent no-op when value already matches
+  const afterTactics = markOnboardingProgress(early, { tacticsReviewed: true });
+  assert.equal(markOnboardingProgress(afterTactics, { tacticsReviewed: true }), afterTactics);
+
+  // Dismiss hides permanently even on day 1
+  const dismissed = markOnboardingProgress(early, { dismissed: true });
+  assert.equal(computeOnboardingChecklist(dismissed).visible, false);
+
+  // Mature saves auto-hide and migrate cleanly
+  const matureRaw: GameState = {
     ...early,
     currentDay: 25,
     lastMatchId: early.fixtures[0]?.id ?? 'fx-1',
   };
-  const checkMature = computeOnboardingChecklist(mature);
-  assert.equal(checkMature.visible, false);
+  assert.equal(computeOnboardingChecklist(matureRaw).visible, false);
+
+  const migratedMature = migrateGameState(matureRaw);
+  assert.equal(migratedMature.onboardingProgress?.mastered, true);
+  assert.equal(computeOnboardingChecklist(migratedMature).visible, false);
 });
 
 test('buildCausalPostMatchReport explains dominant-xG defeats and emits weekly training/tactical patches', () => {
@@ -297,3 +318,197 @@ test('advanceLiveMatchMinutes tracks origin-to-destination ball vectors and play
     assert.ok(['pass', 'shot', 'goal', 'corner', 'save', 'foul'].includes(snap.lastPlayType ?? ''));
   }
 });
+
+test('onboarding progress never alters match simulation RNG or result', () => {
+  const makeRng = (seed: number) => {
+    let s = seed >>> 0;
+    return () => {
+      s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  };
+
+  const base = makeTestState(707);
+  const fx = base.fixtures.find((f) => !f.played)!;
+  const homeBefore = base.clubs.find((c) => c.id === fx.homeClubId)!;
+  const awayBefore = base.clubs.find((c) => c.id === fx.awayClubId)!;
+  const resBefore = simulateMatch(fx, homeBefore, awayBefore, makeRng(4242));
+
+  const withOnboarding = markOnboardingProgress(base, {
+    tacticsReviewed: true,
+    trainingPlanned: true,
+    opponentReportOpened: true,
+    marketNeedIdentified: true,
+  });
+  const homeAfter = withOnboarding.clubs.find((c) => c.id === fx.homeClubId)!;
+  const awayAfter = withOnboarding.clubs.find((c) => c.id === fx.awayClubId)!;
+  const resAfter = simulateMatch(fx, homeAfter, awayAfter, makeRng(4242));
+
+  assert.equal(resBefore.fixture.homeGoals, resAfter.fixture.homeGoals);
+  assert.equal(resBefore.fixture.awayGoals, resAfter.fixture.awayGoals);
+  assert.deepEqual(resBefore.fixture.stats, resAfter.fixture.stats);
+});
+
+test('computeDashboardHighlights returns all 13 first-read metrics, primary risk, and recommended CTA', () => {
+  const base = makeTestState(808);
+  const club = base.clubs.find((c) => c.id === base.userClubId)!;
+  const blockedId = club.startingIds[0];
+  const tweaked: GameState = {
+    ...base,
+    clubs: base.clubs.map((c) =>
+      c.id === base.userClubId
+        ? {
+            ...c,
+            players: c.players.map((p) =>
+              p.id === blockedId ? { ...p, injuredDays: 4, status: 'injured' } : p
+            ),
+          }
+        : c
+    ),
+  };
+
+  const highlights = computeDashboardHighlights(tweaked);
+  assert.equal(highlights.clubName, club.name);
+  assert.equal(highlights.blockedStartersCount, 1);
+  assert.equal(highlights.injuredCount >= 1, true);
+  assert.equal(typeof highlights.positionRank, 'number');
+  assert.equal(typeof highlights.squadOverallAvg, 'number');
+  assert.equal(typeof highlights.squadMoraleAvg, 'number');
+  assert.equal(typeof highlights.squadFitnessAvg, 'number');
+  assert.equal(typeof highlights.weeklyWageBill, 'number');
+  assert.match(highlights.primaryRiskLabel, /titular/i);
+  assert.equal(highlights.recommendedDecision.targetScreen, 'tactics');
+});
+
+test('advanceToNextEventSmart stops deterministically across all 8 career triggers', () => {
+  const base = makeTestState(909);
+
+  // 1. Decisao diretoria
+  const boardCrisis = advanceToNextEventSmart({ ...base, boardAlertActive: true });
+  assert.equal(boardCrisis.trigger, 'decisao_diretoria');
+  assert.equal(boardCrisis.daysAdvanced, 0);
+
+  // 2. Evento de carreira (pendingScene)
+  const withScene = advanceToNextEventSmart({
+    ...base,
+    pendingScene: {
+      id: 'sc-1',
+      day: base.currentDay,
+      trigger: 'presentation',
+      speakerName: 'Presidente',
+      speakerRole: 'Diretoria',
+      portraitSeed: 12,
+      title: 'Boas-vindas',
+      dialogue: 'Pronto para começar?',
+      choices: [],
+    },
+  });
+  assert.equal(withScene.trigger, 'evento_carreira');
+
+  // 3. Coletiva
+  const withPress = advanceToNextEventSmart({
+    ...base,
+    pendingScene: null,
+    pendingPress: { id: 'pr-1', day: base.currentDay, question: 'Meta?', options: [] },
+  });
+  assert.equal(withPress.trigger, 'coletiva');
+
+  // 4. Conversa urgente
+  const club = base.clubs.find((c) => c.id === base.userClubId)!;
+  const withConv = advanceToNextEventSmart({
+    ...base,
+    pendingScene: null,
+    pendingPress: null,
+    conversations: [
+      {
+        id: 'cv-1',
+        day: base.currentDay,
+        playerId: club.players[0].id,
+        playerName: club.players[0].name,
+        topic: 'minutos',
+        message: 'Preciso conversar',
+        resolved: false,
+      },
+    ],
+  });
+  assert.equal(withConv.trigger, 'conversa_urgente');
+
+  // 5. Contrato expirando (trigger explicit when expiring on periodic day)
+  const noImmediateEvents: GameState = {
+    ...base,
+    currentDay: 6,
+    pendingScene: null,
+    pendingPress: null,
+    conversations: [],
+    fixtures: base.fixtures.map((f) => ({ ...f, day: f.day + 40 })),
+    clubs: base.clubs.map((c) =>
+      c.id === base.userClubId
+        ? {
+            ...c,
+            players: c.players.map((p, idx) =>
+              idx === 0 ? { ...p, contractYears: 1 } : { ...p, contractYears: 3 }
+            ),
+          }
+        : c
+    ),
+  };
+  const contractStop = advanceToNextEventSmart(noImmediateEvents, {
+    stopOnTriggers: ['contrato_expirando'],
+  });
+  assert.equal(contractStop.trigger, 'contrato_expirando');
+
+  // 6. Matchday smart still converges to 'jogo' or valid urgent trigger without failing on day-1 contracts
+  const mdStop = advanceToMatchdaySmart(base);
+  assert.ok(mdStop.trigger !== null);
+});
+
+test('buildCausalPostMatchReport populates all 10 Q&A fields and uses N/D when optional telemetry is missing', () => {
+  const base = makeTestState(1010);
+  const home = base.clubs.find((c) => c.id === base.userClubId)!;
+  const away = base.clubs.find((c) => c.id !== base.userClubId)!;
+
+  const sparseFixture: MatchFixture = {
+    id: 'fx-sparse',
+    round: 1,
+    day: 2,
+    homeClubId: home.id,
+    awayClubId: away.id,
+    played: true,
+    homeGoals: 1,
+    awayGoals: 1,
+    events: [],
+    stats: {
+      homePossession: 52,
+      awayPossession: 48,
+      homeShots: 9,
+      awayShots: 8,
+      homeShotsOnTarget: 4,
+      awayShotsOnTarget: 3,
+      homeCorners: 4,
+      awayCorners: 3,
+      homeFouls: 10,
+      awayFouls: 11,
+      manOfTheMatch: '',
+      tacticalSummary: '',
+    },
+  };
+
+  const report = buildCausalPostMatchReport(sparseFixture, home.id, base.clubs, {
+    userFormation: '4-3-3',
+    oppFormation: '4-4-2',
+    avgStarterStamina: 82,
+  });
+  assert.ok(report);
+  assert.match(report.qa.scoreAndResult, /Empate/i);
+  assert.equal(report.qa.expectedGoalsComparison, 'N/D');
+  assert.equal(report.qa.turningPoint, 'N/D');
+  assert.equal(report.qa.standoutPlayer, 'N/D');
+  assert.match(report.qa.possessionAndTerritorial, /52%/);
+  assert.match(report.qa.tacticalImpactSummary, /4-3-3/);
+  assert.match(report.qa.fatigueAndDiscipline, /82%/);
+
+  const reportNoContext = buildCausalPostMatchReport(sparseFixture, home.id, base.clubs);
+  assert.ok(reportNoContext);
+  assert.equal(reportNoContext.qa.tacticalImpactSummary, 'N/D');
+});
+

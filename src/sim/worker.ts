@@ -1,5 +1,9 @@
-import { createSeededRng } from './rng';
-import { runMatchSimulation, type SimulateMatchOptions } from './match/engine';
+import {
+  deriveFixtureMatchSeed,
+  runMatchSimulation,
+  type MatchSectorAdjustments,
+  type SimulateMatchOptions,
+} from './match/engine';
 import type {
   SimClub,
   SimMatchFixture,
@@ -25,6 +29,7 @@ export type SimWorkerRequest =
         clubs: SimClub[];
         seed: number;
         userClubId?: string;
+        sectorAdjustmentsByFixtureId?: Record<string, MatchSectorAdjustments>;
       };
     };
 
@@ -50,14 +55,13 @@ export type SimWorkerResponse =
 export function handleSimWorkerRequest(req: SimWorkerRequest): SimWorkerResponse {
   try {
     if (req.type === 'SIMULATE_MATCH') {
-      const rng = createSeededRng(req.payload.options?.seed ?? 2026);
       const result = runMatchSimulation(
         req.payload.fixture,
         req.payload.homeClub,
         req.payload.awayClub,
         {
           ...req.payload.options,
-          rng,
+          seed: req.payload.options?.seed ?? 2026,
         }
       );
       return { id: req.id, ok: true, type: 'SIMULATE_MATCH', result };
@@ -65,7 +69,6 @@ export function handleSimWorkerRequest(req: SimWorkerRequest): SimWorkerResponse
 
     if (req.type === 'SIMULATE_ROUND') {
       const clubMap = new Map(req.payload.clubs.map((c) => [c.id, c]));
-      const rng = createSeededRng(req.payload.seed);
       const results: SimMatchResult[] = [];
       for (const fix of req.payload.fixtures) {
         const home = clubMap.get(fix.homeClubId);
@@ -73,8 +76,9 @@ export function handleSimWorkerRequest(req: SimWorkerRequest): SimWorkerResponse
         if (!home || !away) continue;
         results.push(
           runMatchSimulation(fix, home, away, {
-            rng: rng.fork(fix.id),
+            seed: deriveFixtureMatchSeed(req.payload.seed, fix.id),
             userClubId: req.payload.userClubId,
+            sectorAdjustments: req.payload.sectorAdjustmentsByFixtureId?.[fix.id],
           })
         );
       }

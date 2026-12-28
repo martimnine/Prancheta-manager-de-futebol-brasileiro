@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -33,7 +33,11 @@ import {
   getPositionGroup,
 } from '../../game/worldGenerator';
 import { ClubLifePanel } from './ClubLifePanel';
-import { Player3DPreview } from './Player3DPreview';
+import { SquadDataCenter } from './SquadDataCenter';
+
+const Player3DPreview = lazy(() =>
+  import('./Player3DPreview').then((m) => ({ default: m.Player3DPreview }))
+);
 import {
   ContractPenIcon,
   MedicalCrossIcon,
@@ -62,6 +66,8 @@ interface SquadViewProps {
   onMedicalRiskDecision?: (playerId: string, mode: 'poupar' | 'intensivo' | 'sacrificio') => string;
   onRegisterPromise?: (playerId: string, kind: PlayerPromise['kind']) => string;
   onHoldTeamMeeting?: (tone: TeamMeetingTone) => string;
+  onPraisePlayer?: (playerId: string) => void;
+  onCriticizePlayer?: (playerId: string) => void;
 }
 
 const POS_MAP_COORDS: Record<PlayerPosition, { x: number; y: number }> = {
@@ -204,6 +210,8 @@ export function SquadView({
   onMedicalRiskDecision,
   onRegisterPromise,
   onHoldTeamMeeting,
+  onPraisePlayer,
+  onCriticizePlayer,
 }: SquadViewProps) {
   const userClub = getUserClub(state);
   const clubAvgOverall = useMemo(
@@ -360,6 +368,20 @@ export function SquadView({
             onHoldTeamMeeting={onHoldTeamMeeting}
           />
         )}
+
+      {/* Central de Dados Configurável e Contratos (Prioridades 1 e 3) */}
+      <SquadDataCenter
+        state={state}
+        club={userClub}
+        selectedPlayerId={selectedId}
+        onSelectPlayer={(p) => setSelectedId(p.id)}
+        onRenewContract={(pid) => onRenewContract(pid)}
+        onSellPlayer={onSellPlayer}
+        onToggleLoanList={onToggleLoanList}
+        onStartPlayerConversation={onStartPlayerConversation}
+        onSetIndividualTraining={onSetIndividualTraining}
+        initialExpiringOnly={initialIntent?.squadFilter === 'EXPIRING'}
+      />
 
       {/* Header e Filtros */}
       <div className="flex flex-col gap-2.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
@@ -644,12 +666,20 @@ export function SquadView({
               </div>
 
               <div className="mt-3">
-                <Player3DPreview
-                  player={selectedPlayer}
-                  clubPrimary={userClub.colors.primary}
-                  clubSecondary={userClub.colors.secondary}
-                  isCaptain={userClub.captainId === selectedPlayer.id}
-                />
+                <Suspense
+                  fallback={
+                    <div className="flex h-44 items-center justify-center rounded-lg border border-white/10 bg-[#081222] text-xs text-[#9EB2C9]">
+                      Carregando modelo 3D opcional...
+                    </div>
+                  }
+                >
+                  <Player3DPreview
+                    player={selectedPlayer}
+                    clubPrimary={userClub.colors.primary}
+                    clubSecondary={userClub.colors.secondary}
+                    isCaptain={userClub.captainId === selectedPlayer.id}
+                  />
+                </Suspense>
               </div>
 
               {/* CM16 CA / PA Stars + Set pieces summary */}
@@ -980,7 +1010,7 @@ export function SquadView({
                     <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3">
                       <div className="flex items-center justify-between border-b border-white/[0.06] pb-1.5">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6CC4F5]">
-                          Personalidade e Perfil Mental
+                          Personalidade e Relação
                         </span>
                         <span className="text-[11px] font-semibold text-[#FFC53D]">
                           {selectedPersonality.archetype}
@@ -995,7 +1025,34 @@ export function SquadView({
                         <div className="flex justify-between"><span className="text-white/55">Disciplina</span><strong className="text-white">{selectedPersonality.discipline}</strong></div>
                         <div className="flex justify-between"><span className="text-white/55">Toler. Banco</span><strong className="text-white">{selectedPersonality.benchTolerance}</strong></div>
                         <div className="flex justify-between"><span className="text-white/55">Pressão</span><strong className="text-white">{selectedPersonality.pressureResistance}</strong></div>
+                        <div className="flex justify-between"><span className="text-white/55">Paciência</span><strong className="text-white">{selectedPersonality.patience ?? 60}</strong></div>
+                        <div className="flex justify-between"><span className="text-white/55">Adaptação</span><strong className="text-white">{selectedPersonality.adaptation ?? 65}</strong></div>
+                        <div className="flex justify-between"><span className="text-white/55">Relação Técnico</span><strong className="text-[#6CC4F5]">{selectedPersonality.coachRelation ?? 68}</strong></div>
+                        <div className="flex justify-between"><span className="text-white/55">Química</span><strong className="text-[#10B981]">{selectedPersonality.teammateChemistry ?? 66}</strong></div>
                       </div>
+
+                      {(onPraisePlayer || onCriticizePlayer) && (
+                        <div className="mt-3 flex gap-2 border-t border-white/[0.06] pt-2.5">
+                          {onPraisePlayer && (
+                            <button
+                              type="button"
+                              onClick={() => onPraisePlayer(selectedPlayer.id)}
+                              className="focus-ring min-h-[36px] flex-1 rounded-[8px] border border-[#10B981]/35 bg-[#10B981]/12 px-2.5 py-1.5 text-[11px] font-bold text-[#86EFAC] hover:bg-[#10B981]/20 sm:min-h-0"
+                            >
+                              Elogiar na Imprensa
+                            </button>
+                          )}
+                          {onCriticizePlayer && (
+                            <button
+                              type="button"
+                              onClick={() => onCriticizePlayer(selectedPlayer.id)}
+                              className="focus-ring min-h-[36px] flex-1 rounded-[8px] border border-[#FFC53D]/35 bg-[#FFC53D]/10 px-2.5 py-1.5 text-[11px] font-bold text-[#FFC53D] hover:bg-[#FFC53D]/20 sm:min-h-0"
+                            >
+                              Criticar na Imprensa
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
