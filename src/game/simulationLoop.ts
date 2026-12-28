@@ -3328,6 +3328,16 @@ export function skipCareerScene(state: GameState): GameState {
   };
 }
 
+/** Pular a coletiva encerra a pendência sem aplicar resposta, para o calendário voltar a avançar. */
+export function skipPressConference(state: GameState): GameState {
+  if (!state.pendingPress) return state;
+  return {
+    ...state,
+    pendingPress: null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function answerPlayerConversation(
   state: GameState,
   conversationId: string,

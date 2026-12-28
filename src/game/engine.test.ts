@@ -11,6 +11,7 @@ import {
   advanceDay,
   answerPlayerConversation,
   answerPressConference,
+  skipPressConference,
   buyPlayerFromClub,
   commitLiveUserMatchResult,
   getNextUserFixture,
@@ -170,6 +171,9 @@ test('transfers, youth academy promotion, press conference, and quick match work
 
   // Press conference
   assert.ok(state.pendingPress);
+  const skippedPress = skipPressConference(state);
+  assert.equal(skippedPress.pendingPress, null);
+  assert.equal(skippedPress.boardConfidence, state.boardConfidence);
   state = answerPressConference(state, state.pendingPress!.options[0].id);
   assert.equal(state.pendingPress, null);
 
