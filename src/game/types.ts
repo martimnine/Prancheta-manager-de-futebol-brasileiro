@@ -395,6 +395,7 @@ export interface Club {
   reputation: number; // 1-100
   fanBase: number; // 1-100
   ticketPrice?: number;
+  debt?: number;
   formation: FormationId;
   customSlots?: CustomTacticSlot[] | null;
   mentality: Mentality;
@@ -563,7 +564,8 @@ export interface FinanceEntry {
     | 'base'
     | 'premiacao'
     | 'transmissao'
-    | 'operacional';
+    | 'operacional'
+    | 'divida';
 }
 
 export type NewsCategory =

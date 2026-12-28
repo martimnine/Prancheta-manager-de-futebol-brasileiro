@@ -10,7 +10,8 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { evaluateSquadNeeds, type SimClub } from '../../sim';
+import { computeMatchdayGateRevenue, evaluateSquadNeeds, type SimClub } from '../../sim';
+import { evaluateCareerClubFinances } from '../../game/clubFinanceCycle';
 import {
   SCOUTING_ASSIGNMENTS,
   runScoutingAssignment,
@@ -78,6 +79,8 @@ interface ClubOpsViewProps {
   onSetTrainingFocus: (focus: TrainingFocus) => void;
   onSetTrainingIntensity?: (intensity: 'leve' | 'media' | 'alta') => void;
   onSetTicketPrice?: (price: number) => void;
+  onRepayDebt?: (amount: number) => void;
+  onTakeCredit?: (amount: number) => void;
   onSignFreeAgent: (playerId: string) => void;
   onBuyPlayer: (fromClubId: string, playerId: string, offerOverride?: number) => void;
   onNegotiateTransfer?: (params: {
@@ -134,6 +137,8 @@ export function ClubOpsView({
   onSetTrainingFocus,
   onSetTrainingIntensity,
   onSetTicketPrice,
+  onRepayDebt,
+  onTakeCredit,
   onSignFreeAgent,
   onBuyPlayer,
   onNegotiateTransfer,
@@ -283,6 +288,7 @@ export function ClubOpsView({
   );
 
   const weeklyWages = userClub.players.reduce((s, p) => s + p.weeklyWage, 0);
+  const financeBooks = useMemo(() => evaluateCareerClubFinances(userClub), [userClub]);
   const squadNeeds = useMemo(
     () => evaluateSquadNeeds(userClub as unknown as SimClub),
     [userClub]
@@ -1831,43 +1837,82 @@ export function ClubOpsView({
 
           <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="text-white/55">Saldo Atual em Caixa</div>
+              <div className="text-white/55">Caixa</div>
               <div className="mt-1 font-display text-2xl font-bold tabular-nums text-white">
-                {formatCurrencyShortBRL(userClub.budget)}
+                {formatCurrencyShortBRL(financeBooks.cash)}
               </div>
             </div>
             <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="text-white/55">Folha Mensal Projetada (4 sem.)</div>
+              <div className="text-white/55">Dívida</div>
               <div className="mt-1 font-display text-2xl font-bold tabular-nums text-[#EF4444]">
-                -{formatCurrencyShortBRL(weeklyWages * 4)}
+                {formatCurrencyShortBRL(financeBooks.debt)}
               </div>
             </div>
             <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="text-white/55">Cota Mensal TV + Patrocínio</div>
+              <div className="text-white/55">Receita mensal do clube</div>
               <div className="mt-1 font-display text-2xl font-bold tabular-nums text-[#10B981]">
-                +
-                {formatCurrencyShortBRL(
-                  (userClub.sponsor?.monthlyIncome ?? 0) +
-                    (userClub.leagueId.includes('serie-d')
-                      ? Math.round(75_000 + userClub.reputation * 1_800)
-                      : userClub.leagueId.includes('serie-c')
-                        ? Math.round(160_000 + userClub.reputation * 3_500)
-                        : userClub.leagueId.includes('serie-b')
-                          ? Math.round(360_000 + userClub.reputation * 7_500)
-                          : Math.round(950_000 + userClub.reputation * 18_000))
-                )}
+                +{formatCurrencyShortBRL(financeBooks.monthlyRevenue)}
               </div>
             </div>
             <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="text-white/55">Folga Salarial Semanal</div>
+              <div className="text-white/55">Situação financeira</div>
               <div
                 className="mt-1 font-display text-2xl font-bold tabular-nums"
                 style={{
                   color:
-                    userClub.weeklyWageBudget - weeklyWages >= 0 ? '#10B981' : '#EF4444',
+                    financeBooks.situation === 'saudavel' || financeBooks.situation === 'estavel'
+                      ? '#10B981'
+                      : financeBooks.situation === 'apertado'
+                        ? '#FFC53D'
+                        : '#EF4444',
                 }}
               >
-                {formatCurrencyShortBRL(userClub.weeklyWageBudget - weeklyWages)}
+                {financeBooks.situationLabel}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
+              <div className="font-bold text-white">Receitas ligadas ao clube</div>
+              <div className="mt-2 space-y-1 text-white/70">
+                <div>Patrocínio: {formatCurrencyShortBRL(financeBooks.sponsorMonthly)}</div>
+                <div>TV: {formatCurrencyShortBRL(financeBooks.tvMonthly)}</div>
+                <div>
+                  Sócios ({(userClub.socioCount ?? 0).toLocaleString('pt-BR')}):{' '}
+                  {formatCurrencyShortBRL(financeBooks.socioMonthly)}
+                </div>
+                <div>
+                  Bilheteria esperada em 2 jogos em casa ({userClub.stadium}, {financeBooks.stadiumCapacity.toLocaleString('pt-BR')} lugares,{' '}
+                  {financeBooks.expectedHomeAttendance.toLocaleString('pt-BR')} pagantes por jogo):{' '}
+                  {formatCurrencyShortBRL(financeBooks.expectedGateMonthly)}
+                </div>
+              </div>
+            </div>
+            <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
+              <div className="font-bold text-white">Custos do elenco e da estrutura</div>
+              <div className="mt-2 space-y-1 text-white/70">
+                <div>
+                  Folha do elenco ({userClub.players.length} atletas):{' '}
+                  {formatCurrencyShortBRL(financeBooks.monthlyWageBill)}
+                </div>
+                <div>Comissão técnica: {formatCurrencyShortBRL(financeBooks.staffMonthly)}</div>
+                <div>Estádio e estrutura: {formatCurrencyShortBRL(financeBooks.stadiumOpsMonthly)}</div>
+                <div>Juros da dívida: {formatCurrencyShortBRL(financeBooks.debtServiceMonthly)}</div>
+              </div>
+            </div>
+            <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
+              <div className="font-bold text-white">Resultado operacional mensal</div>
+              <div
+                className="mt-2 font-display text-2xl font-bold tabular-nums"
+                style={{ color: financeBooks.operatingResult >= 0 ? '#10B981' : '#EF4444' }}
+              >
+                {financeBooks.operatingResult >= 0 ? '+' : ''}
+                {formatCurrencyShortBRL(financeBooks.operatingResult)}
+              </div>
+              <div className="mt-2 text-white/55">
+                Folha semanal real {formatCurrencyShortBRL(weeklyWages)} · teto{' '}
+                {formatCurrencyShortBRL(userClub.weeklyWageBudget)}
               </div>
             </div>
           </div>
@@ -1984,16 +2029,34 @@ export function ClubOpsView({
               <div>
                 <div className="font-bold text-white">Política de Ingresso ({userClub.stadium})</div>
                 <div className="text-white/55">
-                  Atual: R$ {userClub.ticketPrice ?? 55}. Preços populares atraem público e elevam humor da torcida.
+                  Atual: R$ {userClub.ticketPrice ?? 55}. O público e a bilheteria saem da capacidade real do estádio e da torcida.
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {[
-                  { price: 40, label: 'Popular (R$ 40)' },
-                  { price: 55, label: 'Padrão (R$ 55)' },
-                  { price: 85, label: 'Premium (R$ 85)' },
-                ].map((tier) => {
+                {Array.from(
+                  new Set([25, 35, 40, 55, 85, userClub.ticketPrice ?? 55].filter((price) => price >= 25 && price <= 180))
+                )
+                  .sort((a, b) => a - b)
+                  .map((price) => ({
+                    price,
+                    label:
+                      price <= 25
+                        ? 'Popular (R$ 25)'
+                        : price <= 35
+                          ? 'Acessível (R$ 35)'
+                          : price <= 40
+                            ? 'Intermediário (R$ 40)'
+                            : price <= 55
+                              ? 'Padrão (R$ 55)'
+                              : `Premium (R$ ${price})`,
+                  }))
+                  .map((tier) => {
                   const active = (userClub.ticketPrice ?? 55) === tier.price;
+                  const preview = computeMatchdayGateRevenue({
+                    homeClub: { ...userClub, ticketPrice: tier.price } as unknown as SimClub,
+                    awayClub: { reputation: Math.max(60, userClub.reputation - 4) } as SimClub,
+                    supporterConfidence: userClub.fanBase,
+                  }).value;
                   return (
                     <button
                       key={tier.price}
@@ -2006,10 +2069,45 @@ export function ClubOpsView({
                           : { backgroundColor: 'rgba(255, 255, 255, 0.05)', color: 'rgba(255, 255, 255, 0.7)' }
                       }
                     >
-                      {tier.label}
+                      {tier.label} · {preview.attendance.toLocaleString('pt-BR')} · {formatCurrencyShortBRL(preview.grossRevenue)}
                     </button>
                   );
                 })}
+              </div>
+            </div>
+          )}
+
+          {(onRepayDebt || onTakeCredit) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5 text-xs">
+              <div>
+                <div className="font-bold text-white">Dívida e crédito</div>
+                <div className="text-white/55">
+                  Limite disponível: {formatCurrencyShortBRL(financeBooks.creditLimit)}. Amortizar reduz juros; tomar crédito aumenta o caixa e a dívida.
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {onRepayDebt && (
+                  <button
+                    type="button"
+                    disabled={financeBooks.debt <= 0 || financeBooks.cash <= 0}
+                    onClick={() =>
+                      onRepayDebt(Math.min(financeBooks.debt, Math.max(0, Math.round(financeBooks.cash * 0.25))))
+                    }
+                    className="btn-action focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45 sm:min-h-0"
+                  >
+                    Amortizar 25% do caixa
+                  </button>
+                )}
+                {onTakeCredit && (
+                  <button
+                    type="button"
+                    disabled={financeBooks.creditLimit < 100_000}
+                    onClick={() => onTakeCredit(Math.min(financeBooks.creditLimit, Math.max(100_000, Math.round(financeBooks.monthlyRevenue))))}
+                    className="focus-ring min-h-[40px] rounded-[9px] bg-white/[0.06] px-3 py-1.5 font-semibold text-white disabled:opacity-45 sm:min-h-0"
+                  >
+                    Tomar crédito
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -2025,6 +2123,7 @@ export function ClubOpsView({
                 premiacao: 'Premiação',
                 transmissao: 'TV',
                 operacional: 'Operacional',
+                divida: 'Dívida',
               };
               return (
                 <div key={fin.id} className="flex items-center justify-between gap-3 py-2.5">

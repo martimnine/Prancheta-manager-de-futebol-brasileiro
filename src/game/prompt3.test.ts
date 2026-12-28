@@ -33,7 +33,7 @@ import {
   deriveDefaultAiCoachDetails,
   deriveDefaultClubProfile,
   evaluateBoardConfidence,
-  computeWeeklyClubFinances,
+  evaluateClubFinanceBooks,
   recordHeadToHeadCoachMemory,
   selectOpponentLineup,
   type SimClub,
@@ -72,11 +72,13 @@ test('Club profiles and AI coach details differentiate finances, board tolerance
       wageDiscipline: 0.85,
     },
   } as unknown as SimClub;
+  const smallerClub = [...state.clubs].sort((a, b) => a.stadiumCapacity - b.stadiumCapacity)[0];
 
   assert.ok(
-    computeWeeklyClubFinances(richClub).value.commercialInflow >
-      computeWeeklyClubFinances(indebtedClub).value.commercialInflow
+    evaluateClubFinanceBooks(richClub).monthlyRevenue >
+      evaluateClubFinanceBooks(smallerClub).monthlyRevenue
   );
+  assert.ok((indebtedClub.budget ?? 0) < (richClub.budget ?? 0));
 
   // Board patience differs between troca_muito_treinador and protege_treinador on loss
   const impatientBoard = evaluateBoardConfidence({

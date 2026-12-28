@@ -23,6 +23,7 @@ import {
   type ClubSquadIdentity,
 } from './squadPopulation';
 import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
+import { deriveClubOpeningDebt } from '../sim/club/finance';
 import type {
   BoardObjective,
   CareerMode,
@@ -683,6 +684,7 @@ export function createNewGameState(params: {
     extended.aiCoachDetails = deriveDefaultAiCoachDetails(
       extended as unknown as Parameters<typeof deriveDefaultAiCoachDetails>[0]
     );
+    extended.debt = deriveClubOpeningDebt(extended);
   }
 
   const freeAgentRoles: PlayerPosition[] = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];

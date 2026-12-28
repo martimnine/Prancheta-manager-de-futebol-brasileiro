@@ -99,7 +99,9 @@ import {
   setScoutingAssignment,
   setTrainingFocus,
   setTrainingIntensity,
+  repayClubDebt,
   setUserTicketPrice,
+  takeClubCredit,
   signBosmanPreContract,
   signFreeAgent,
   signLoanWithBuyOption,
@@ -1297,6 +1299,28 @@ export default function App() {
     commitGameState(setUserTicketPrice(gameState, price), `Ingresso: R$ ${price}`);
   };
 
+  const handleRepayDebt = (amount: number) => {
+    if (!gameState) return;
+    const res = repayClubDebt(gameState, amount);
+    if (res.error) {
+      setClubOpsFeedback(res.error);
+    } else {
+      setClubOpsFeedback('Dívida amortizada com o caixa do clube.');
+      commitGameState(res.state);
+    }
+  };
+
+  const handleTakeCredit = (amount: number) => {
+    if (!gameState) return;
+    const res = takeClubCredit(gameState, amount);
+    if (res.error) {
+      setClubOpsFeedback(res.error);
+    } else {
+      setClubOpsFeedback('Crédito contratado: o caixa sobe e a dívida também.');
+      commitGameState(res.state);
+    }
+  };
+
   const handlePromoteYouth = (youthId: string) => {
     if (!gameState) return;
     const res = promoteYouthPlayer(gameState, youthId);
@@ -1723,6 +1747,8 @@ export default function App() {
             onSetTrainingFocus={handleSetTraining}
             onSetTrainingIntensity={handleSetTrainingIntensity}
             onSetTicketPrice={handleSetTicketPrice}
+            onRepayDebt={handleRepayDebt}
+            onTakeCredit={handleTakeCredit}
             onSignFreeAgent={handleSignFreeAgent}
             onBuyPlayer={handleBuyPlayer}
             onNegotiateTransfer={handleNegotiateTransfer}
