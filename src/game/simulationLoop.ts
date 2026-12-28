@@ -113,12 +113,21 @@ import type {
   Pressing,
   ScoutingAssignmentId,
   SlotRoleAssignment,
-  SocialPost,
   TacticalStyle,
   TrainingFocus,
   TrophyRecord,
 } from './types';
 import { createNewGameState, pickBestLineup, buildGeneratedPlayer } from './worldGenerator';
+import {
+  buildDailySocialPosts,
+  buildFarewellSocialPosts,
+  buildLoanSocialPost,
+  buildMatchSocialPosts,
+  buildPressSocialPosts,
+  buildShirtSalesSocialPost,
+  buildSigningSocialPosts,
+  prependSocialPosts,
+} from './socialNetwork';
 import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCatalog';
 import { rolloverCareerPlayers } from './playerRollover';
 import {
@@ -167,591 +176,7 @@ function hashDeterministic(input: string): number {
   return Math.abs(h >>> 0);
 }
 
-function makeClubHandle(shortName: string): string {
-  const clean = shortName
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9]/g, '')
-    .toLowerCase();
-  return `@${clean || 'clube'}oficial`;
-}
-
-export function buildCoachSocialHandle(coachName: string): string {
-  const clean = (coachName ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9]/g, '')
-    .toLowerCase();
-  return `@tec${clean || 'tecnico'}`;
-}
-
-const MEDIA_CARD_CHANNELS = [
-  'PranchetaTV',
-  'Futebol ao Vivo',
-  'Central da Bola',
-] as const;
-
-const POSITIVE_REPLY_KEYWORDS = [
-  'obrigad',
-  'torcida',
-  'juntos',
-  'vamos',
-  'trabalho',
-  'foco',
-  'garra',
-  'raca',
-  'evoluir',
-  'apoio',
-  'forca',
-  'honra',
-  'parabens',
-  'orgulho',
-  'dedicacao',
-  'vitoria',
-  'grupo',
-  'elenco',
-  'entrega',
-  'seguimos',
-];
-
-const HOSTILE_REPLY_KEYWORDS = [
-  'cala boca',
-  'calem',
-  'idiota',
-  'burro',
-  'lixo',
-  'tanto faz',
-  'nao ligo',
-];
-
-function evaluateReplySupporterDelta(replyText: string): number {
-  const normalized = replyText
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
-  if (HOSTILE_REPLY_KEYWORDS.some((kw) => normalized.includes(kw))) {
-    return -1;
-  }
-
-  let positiveHits = 0;
-  for (const kw of POSITIVE_REPLY_KEYWORDS) {
-    if (normalized.includes(kw)) positiveHits += 1;
-  }
-
-  if (positiveHits >= 2 || (positiveHits >= 1 && replyText.length >= 18)) {
-    return 2;
-  }
-  return 1;
-}
-
-export function interactSocialPost(
-  state: GameState,
-  postId: string,
-  action: 'like' | 'save' | 'repost' | 'reply',
-  replyText?: string,
-): GameState {
-  const feed = state.socialFeed ?? [];
-  const targetIndex = feed.findIndex((p) => p.id === postId);
-  if (targetIndex < 0) return state;
-
-  const post = feed[targetIndex];
-  let updatedPost: SocialPost = post;
-  let supporterDelta = 0;
-
-  if (action === 'like') {
-    const nextLiked = !post.likedByUser;
-    updatedPost = {
-      ...post,
-      likedByUser: nextLiked,
-      likes: Math.max(0, post.likes + (nextLiked ? 1 : -1)),
-    };
-  } else if (action === 'save') {
-    updatedPost = {
-      ...post,
-      savedByUser: !post.savedByUser,
-    };
-  } else if (action === 'repost') {
-    const nextReposted = !post.repostedByUser;
-    const delta = nextReposted ? 1 : -1;
-    updatedPost = {
-      ...post,
-      repostedByUser: nextReposted,
-      likes: Math.max(0, post.likes + delta),
-      replies: Math.max(0, post.replies + delta),
-    };
-  } else if (action === 'reply') {
-    const cleanReply = (replyText ?? '').trim();
-    if (!cleanReply) return state;
-    const isFirstReply = !post.userReply;
-    updatedPost = {
-      ...post,
-      userReply: cleanReply,
-      userReplyHandle: buildCoachSocialHandle(state.coach.name),
-      replies: isFirstReply ? post.replies + 1 : post.replies,
-    };
-    if (isFirstReply) {
-      supporterDelta = evaluateReplySupporterDelta(cleanReply);
-    }
-  }
-
-  const nextFeed = feed.map((item, idx) => (idx === targetIndex ? updatedPost : item));
-  const nextSupporterConfidence =
-    supporterDelta !== 0
-      ? Math.max(0, Math.min(100, state.supporterConfidence + supporterDelta))
-      : state.supporterConfidence;
-
-  return {
-    ...state,
-    socialFeed: nextFeed,
-    supporterConfidence: nextSupporterConfidence,
-  };
-}
-
-function prependSocialPosts(
-  existing: SocialPost[] | undefined,
-  incoming: SocialPost[]
-): SocialPost[] {
-  if (incoming.length === 0) return (existing ?? []).slice(0, 25);
-  const seen = new Set<string>();
-  const merged: SocialPost[] = [];
-  for (const post of [...incoming, ...(existing ?? [])]) {
-    if (seen.has(post.id)) continue;
-    seen.add(post.id);
-    merged.push(post);
-    if (merged.length >= 25) break;
-  }
-  return merged;
-}
-
-const FAN_ACCOUNTS: Array<{ name: string; handle: string }> = [
-  { name: 'Arquibancada Raiz', handle: '@arquibancadaraiz' },
-  { name: 'Camisa 12 Depressão', handle: '@camisa12dep' },
-  { name: 'Setor Norte FC', handle: '@setornortefc' },
-  { name: 'Tático de Sofá', handle: '@taticodesofa' },
-  { name: 'Bola na Rede BR', handle: '@bolanarede_br' },
-  { name: 'Corneta Fiel', handle: '@cornetafiel' },
-];
-
-const MEDIA_ACCOUNTS: Array<{ name: string; handle: string }> = [
-  { name: 'Central do Mercado BR', handle: '@centralmercadobr' },
-  { name: 'Prancheta Esporte', handle: '@pranchetaesporte' },
-  { name: 'Radar da Bola', handle: '@radardabola' },
-  { name: 'Plantão Futebol', handle: '@plantaofutebol' },
-];
-
-function buildMatchSocialPosts(params: {
-  fixtureId: string;
-  day: number;
-  club: Club;
-  opp: Club;
-  coachName: string;
-  userGoals: number;
-  oppGoals: number;
-  won: boolean;
-  lost: boolean;
-  isDerby: boolean;
-  rank: number;
-  starPlayer?: string;
-}): SocialPost[] {
-  const seed = hashDeterministic(`${params.fixtureId}-${params.day}-${params.club.id}`);
-  const fan = FAN_ACCOUNTS[seed % FAN_ACCOUNTS.length];
-  const media = MEDIA_ACCOUNTS[(seed + 2) % MEDIA_ACCOUNTS.length];
-  const channel = MEDIA_CARD_CHANNELS[seed % MEDIA_CARD_CHANNELS.length];
-  const score = `${params.userGoals}x${params.oppGoals}`;
-  const clubTag = `#${params.club.shortName}`;
-
-  const posts: SocialPost[] = [];
-
-  if (params.won) {
-    const bigWin = params.userGoals - params.oppGoals >= 2;
-    posts.push({
-      id: `soc-match-${params.fixtureId}-clube`,
-      day: params.day,
-      authorName: params.club.name,
-      handle: makeClubHandle(params.club.shortName),
-      authorType: 'clube',
-      verified: true,
-      text: params.isDerby
-        ? `VITÓRIA NO CLÁSSICO! ${params.club.shortName} vence o ${params.opp.shortName} por ${score} com entrega total em campo! ${clubTag}`
-        : `Fim de jogo! ${params.club.shortName} ${score} ${params.opp.shortName}. Mais 3 pontos na conta do grupo! ${clubTag}`,
-      likes: 1800 + (seed % 4200) + (params.isDerby ? 2500 : 0),
-      replies: 140 + (seed % 380),
-      sentiment: 'positivo',
-      tag: 'Pós-Jogo',
-      mediaCard: {
-        kind: 'match',
-        channel,
-        headline: params.isDerby
-          ? `VITÓRIA NO CLÁSSICO!`
-          : `${params.club.shortName} VENCE EM CAMPO`,
-        subline: `${params.club.name} x ${params.opp.name} • ${params.rank}º na tabela`,
-        primaryColor: params.club.colors.primary,
-        secondaryColor: params.opp.colors.primary,
-        badgeLeft: params.club.shortName,
-        badgeRight: params.opp.shortName,
-        score,
-      },
-    });
-    posts.push({
-      id: `soc-match-${params.fixtureId}-fan`,
-      day: params.day,
-      authorName: fan.name,
-      handle: fan.handle,
-      authorType: 'torcedor',
-      text: bigWin
-        ? `Que atuação absurda do time do ${params.coachName}! ${score} no ${params.opp.shortName} jogando bonito. Assim dá pra sonhar alto!`
-        : `Vitória suada contra o ${params.opp.shortName}, ${params.club.shortName} em ${params.rank}º lugar. O trabalho do ${params.coachName} está encaixando!`,
-      likes: 420 + (seed % 1400),
-      replies: 48 + (seed % 160),
-      sentiment: 'positivo',
-      tag: 'Torcida',
-    });
-    if (params.starPlayer) {
-      const playerHandle = `@${params.starPlayer.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14)}`;
-      posts.push({
-        id: `soc-match-${params.fixtureId}-plr`,
-        day: params.day,
-        authorName: params.starPlayer,
-        handle: playerHandle,
-        authorType: 'jogador',
-        verified: true,
-        text: `Feliz demais pelo gol e pelos 3 pontos hoje! Obrigado à torcida do ${params.club.shortName} pelo apoio até o último minuto.`,
-        likes: 2200 + (seed % 3900),
-        replies: 190 + (seed % 420),
-        sentiment: 'positivo',
-        tag: 'Destaque',
-      });
-    }
-  } else if (params.lost) {
-    posts.push({
-      id: `soc-match-${params.fixtureId}-midia`,
-      day: params.day,
-      authorName: media.name,
-      handle: media.handle,
-      authorType: 'midia',
-      verified: true,
-      text: `${params.club.shortName} perde por ${score} para o ${params.opp.shortName} e liga o sinal de alerta. Pressão sobre ${params.coachName} cresce nas redes.`,
-      likes: 950 + (seed % 2600),
-      replies: 210 + (seed % 520),
-      sentiment: 'critico',
-      tag: 'Análise',
-      mediaCard: {
-        kind: 'match',
-        channel,
-        headline: params.isDerby
-          ? `TROPEÇO DURO NO CLÁSSICO`
-          : `${params.opp.shortName} LEVA A MELHOR`,
-        subline: `${params.club.name} x ${params.opp.name} • ${params.rank}º na tabela`,
-        primaryColor: params.opp.colors.primary,
-        secondaryColor: params.club.colors.primary,
-        badgeLeft: params.club.shortName,
-        badgeRight: params.opp.shortName,
-        score,
-      },
-    });
-    posts.push({
-      id: `soc-match-${params.fixtureId}-fan`,
-      day: params.day,
-      authorName: fan.name,
-      handle: fan.handle,
-      authorType: 'torcedor',
-      text: params.isDerby
-        ? `Perder clássico pro ${params.opp.shortName} desse jeito não dá! Precisa ajustar a marcação urgente, ${params.coachName}.`
-        : `Derrota dura contra o ${params.opp.shortName} (${score}). Time precisa reagir já na próxima rodada! ${clubTag}`,
-      likes: 310 + (seed % 980),
-      replies: 95 + (seed % 290),
-      sentiment: 'critico',
-      tag: 'Torcida',
-    });
-  } else {
-    posts.push({
-      id: `soc-match-${params.fixtureId}-midia`,
-      day: params.day,
-      authorName: media.name,
-      handle: media.handle,
-      authorType: 'midia',
-      verified: true,
-      text: `Tudo igual: ${params.club.shortName} ${score} ${params.opp.shortName}. Equipe de ${params.coachName} segue em ${params.rank}º na tabela.`,
-      likes: 640 + (seed % 1500),
-      replies: 85 + (seed % 210),
-      sentiment: 'neutro',
-      tag: 'Placar',
-      mediaCard: {
-        kind: 'match',
-        channel,
-        headline: `TUDO IGUAL NO PLACAR`,
-        subline: `${params.club.name} x ${params.opp.name} • ${params.rank}º na tabela`,
-        primaryColor: params.club.colors.primary,
-        secondaryColor: params.opp.colors.primary,
-        badgeLeft: params.club.shortName,
-        badgeRight: params.opp.shortName,
-        score,
-      },
-    });
-    posts.push({
-      id: `soc-match-${params.fixtureId}-fan`,
-      day: params.day,
-      authorName: fan.name,
-      handle: fan.handle,
-      authorType: 'torcedor',
-      text: `Empate em ${score} com o ${params.opp.shortName}. Faltou caprichar um pouco mais na finalização, mas o ponto soma.`,
-      likes: 190 + (seed % 620),
-      replies: 32 + (seed % 110),
-      sentiment: 'neutro',
-      tag: 'Torcida',
-    });
-  }
-
-  return posts;
-}
-
-function buildSigningSocialPosts(params: {
-  day: number;
-  club: Club;
-  player: Player;
-  kind: 'compra' | 'livre' | 'base';
-  fee?: number;
-}): SocialPost[] {
-  const seed = hashDeterministic(`sign-${params.day}-${params.player.id}-${params.kind}`);
-  const fan = FAN_ACCOUNTS[seed % FAN_ACCOUNTS.length];
-  const media = MEDIA_ACCOUNTS[(seed + 1) % MEDIA_ACCOUNTS.length];
-  const channel = MEDIA_CARD_CHANNELS[seed % MEDIA_CARD_CHANNELS.length];
-  const isYouth = params.kind === 'base';
-
-  const officialPost: SocialPost = {
-    id: `soc-sign-${params.day}-${params.player.id}-clube`,
-    day: params.day,
-    authorName: params.club.name,
-    handle: makeClubHandle(params.club.shortName),
-    authorType: 'clube',
-    verified: true,
-    text: isYouth
-      ? `CRIADO EM CASA! ${params.player.name} (${params.player.position}, ${params.player.age} anos) sobe oficialmente ao elenco profissional! #${params.club.shortName}`
-      : `BEM-VINDO, ${params.player.shortName.toUpperCase()}! ${params.player.name} (${params.player.position}, OVR ${params.player.overall}) é o novo reforço do ${params.club.name}! #${params.club.shortName}`,
-    likes: 2100 + (seed % 5400),
-    replies: 240 + (seed % 610),
-    sentiment: 'positivo',
-    tag: isYouth ? 'Base' : 'Mercado',
-    mediaCard: {
-      kind: 'signing',
-      channel,
-      headline: isYouth
-        ? `JOIA DA BASE: ${params.player.shortName.toUpperCase()}`
-        : `FECHADO! ${params.player.shortName.toUpperCase()} NO ${params.club.shortName}`,
-      subline: isYouth
-        ? `${params.player.position} • ${params.player.age} anos • POT ${params.player.potential}`
-        : `${params.player.position} • OVR ${params.player.overall}${params.fee ? ` • ${formatCurrencyShortBRL(params.fee)}` : ' • Passe Livre'}`,
-      primaryColor: params.club.colors.primary,
-      secondaryColor: params.club.colors.secondary,
-      badgeLeft: params.club.shortName,
-      badgeRight: params.player.shirtNumber ? `#${params.player.shirtNumber}` : params.player.position,
-    },
-  };
-
-  const reactionPost: SocialPost =
-    params.player.overall >= 76
-      ? {
-          id: `soc-sign-${params.day}-${params.player.id}-midia`,
-          day: params.day,
-          authorName: media.name,
-          handle: media.handle,
-          authorType: 'midia',
-          verified: true,
-          text: `Contratação de peso! ${params.player.name} chega ao ${params.club.shortName} com status de titular${params.fee ? ` por ${formatCurrencyShortBRL(params.fee)}` : ' sem custos de transferência'}.`,
-          likes: 1350 + (seed % 3100),
-          replies: 145 + (seed % 380),
-          sentiment: 'positivo',
-          tag: 'Mercado',
-        }
-      : {
-          id: `soc-sign-${params.day}-${params.player.id}-fan`,
-          day: params.day,
-          authorName: fan.name,
-          handle: fan.handle,
-          authorType: 'torcedor',
-          text: isYouth
-            ? `Boa! ${params.player.name} tem muito potencial (POT ${params.player.potential}). Tem que dar minutagem pro garoto!`
-            : `Curti a aposta em ${params.player.name} (${params.player.position}). Boa composição de elenco pro ${params.club.shortName}!`,
-          likes: 340 + (seed % 1100),
-          replies: 40 + (seed % 130),
-          sentiment: 'positivo',
-          tag: isYouth ? 'Base' : 'Torcida',
-        };
-
-  return [officialPost, reactionPost];
-}
-
-function buildFarewellSocialPosts(params: {
-  season: number;
-  day: number;
-  club: Club;
-  player: Player;
-  identificationTier: ClubIdentificationTier;
-  transferFee: number;
-}): SocialPost[] {
-  if (params.identificationTier === 'profissional') return [];
-
-  const seed = hashDeterministic(
-    `farewell-${params.season}-${params.day}-${params.club.id}-${params.player.id}`,
-  );
-  const fan = FAN_ACCOUNTS[seed % FAN_ACCOUNTS.length];
-  const clubTag = `#${params.club.shortName}`;
-
-  if (params.identificationTier === 'idolo') {
-    const playerHandle = `@${params.player.shortName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14) || 'atleta'}`;
-    const playerPost: SocialPost = {
-      id: `soc-farewell-${params.season}-${params.day}-${params.player.id}-plr`,
-      day: params.day,
-      authorName: params.player.name,
-      handle: playerHandle,
-      authorType: 'jogador',
-      verified: true,
-      text: params.player.isYouthProspect
-        ? `Chegou a hora de me despedir da minha casa. Obrigado por tudo, nação do ${params.club.shortName}. Um dia eu volto! ${clubTag}`
-        : `Levo o ${params.club.shortName} para sempre no coração. Obrigado por cada grito na arquibancada. Isso é um até logo! ${clubTag}`,
-      likes: 4200 + (seed % 6800),
-      replies: 680 + (seed % 1100),
-      sentiment: 'neutro',
-      tag: 'Despedida',
-    };
-
-    const fanBacklashPost: SocialPost = {
-      id: `soc-farewell-${params.season}-${params.day}-${params.player.id}-fan`,
-      day: params.day,
-      authorName: fan.name,
-      handle: fan.handle,
-      authorType: 'torcedor',
-      text: `Absurdo a diretoria vender o ${params.player.name} por ${formatCurrencyShortBRL(params.transferFee)}! Ídolo que ama a camisa do ${params.club.shortName} não se negocia assim. Torcida revoltada! ${clubTag}`,
-      likes: 1850 + (seed % 3400),
-      replies: 390 + (seed % 780),
-      sentiment: 'critico',
-      tag: 'Torcida',
-    };
-
-    return [playerPost, fanBacklashPost];
-  }
-
-  // 'identificado'
-  const fanEmotionalPost: SocialPost = {
-    id: `soc-farewell-${params.season}-${params.day}-${params.player.id}-fan`,
-    day: params.day,
-    authorName: fan.name,
-    handle: fan.handle,
-    authorType: 'torcedor',
-    text: params.player.isYouthProspect
-      ? `Dói ver um cria da base como o ${params.player.name} saindo do ${params.club.shortName}, mas sempre honrou o manto. Obrigado e sucesso! ${clubTag}`
-      : `Vai deixar saudade, ${params.player.name}! Sempre se entregou pelo ${params.club.shortName} (${params.player.appearances} jogos). Boa sorte na nova caminhada! ${clubTag}`,
-    likes: 920 + (seed % 2100),
-    replies: 145 + (seed % 360),
-    sentiment: 'neutro',
-    tag: 'Despedida',
-  };
-
-  return [fanEmotionalPost];
-}
-
-function buildPressSocialPosts(params: {
-  day: number;
-  club: Club;
-  coachName: string;
-  optionId: string;
-  headline: string;
-  supporterDelta: number;
-}): SocialPost[] {
-  const seed = hashDeterministic(`press-${params.day}-${params.optionId}`);
-  const media = MEDIA_ACCOUNTS[seed % MEDIA_ACCOUNTS.length];
-  const fan = FAN_ACCOUNTS[(seed + 3) % FAN_ACCOUNTS.length];
-  const sentiment: SocialPost['sentiment'] =
-    params.supporterDelta > 0 ? 'positivo' : params.supporterDelta < 0 ? 'critico' : 'neutro';
-
-  return [
-    {
-      id: `soc-press-${params.day}-${params.optionId}-midia`,
-      day: params.day,
-      authorName: media.name,
-      handle: media.handle,
-      authorType: 'midia',
-      verified: true,
-      text: `COLETIVA: ${params.headline} — declaração de ${params.coachName} repercute nos bastidores do ${params.club.shortName}.`,
-      likes: 820 + (seed % 1900),
-      replies: 110 + (seed % 320),
-      sentiment,
-      tag: 'Coletiva',
-    },
-    {
-      id: `soc-press-${params.day}-${params.optionId}-fan`,
-      day: params.day,
-      authorName: fan.name,
-      handle: fan.handle,
-      authorType: 'torcedor',
-      text:
-        sentiment === 'positivo'
-          ? `Gostei da postura do ${params.coachName} na coletiva! Falou o que a torcida do ${params.club.shortName} precisava ouvir.`
-          : sentiment === 'critico'
-            ? `Não pegou bem essa fala do ${params.coachName} na coletiva... agora é responder dentro de campo.`
-            : `Coletiva protocolar do ${params.coachName}. Foco total no próximo compromisso do ${params.club.shortName}.`,
-      likes: 260 + (seed % 840),
-      replies: 42 + (seed % 150),
-      sentiment,
-      tag: 'Torcida',
-    },
-  ];
-}
-
-function buildDailySocialPost(params: {
-  day: number;
-  club: Club;
-  coachName: string;
-  trainingFocus: TrainingFocus;
-  supporterConfidence: number;
-  injuryName?: string;
-  injuryLabel?: string;
-}): SocialPost | null {
-  const seed = hashDeterministic(`day-${params.day}-${params.club.id}`);
-
-  if (params.injuryName && params.injuryLabel) {
-    const media = MEDIA_ACCOUNTS[seed % MEDIA_ACCOUNTS.length];
-    return {
-      id: `soc-day-${params.day}-inj-${hashDeterministic(params.injuryName) % 9999}`,
-      day: params.day,
-      authorName: media.name,
-      handle: media.handle,
-      authorType: 'midia',
-      verified: true,
-      text: `DM do ${params.club.shortName}: ${params.injuryName} sofre ${params.injuryLabel} no treino e vira preocupação para ${params.coachName}.`,
-      likes: 510 + (seed % 1300),
-      replies: 80 + (seed % 240),
-      sentiment: 'critico',
-      tag: 'DM',
-    };
-  }
-
-  // Generate an ambient post every 3 days (or on day 2 so feed isn't empty early)
-  if (params.day % 3 !== 0 && params.day !== 2) return null;
-
-  const fan = FAN_ACCOUNTS[seed % FAN_ACCOUNTS.length];
-  const moodPositive = params.supporterConfidence >= 65;
-  const moodCritical = params.supporterConfidence < 45;
-
-  return {
-    id: `soc-day-${params.day}-pulse`,
-    day: params.day,
-    authorName: moodPositive ? params.club.name : fan.name,
-    handle: moodPositive ? makeClubHandle(params.club.shortName) : fan.handle,
-    authorType: moodPositive ? 'clube' : 'torcedor',
-    verified: moodPositive,
-    text: moodPositive
-      ? `Semana de trabalho intenso no CT com foco em "${params.trainingFocus}". Elenco fechado com ${params.coachName} para a sequência! #${params.club.shortName}`
-      : moodCritical
-        ? `Clima tenso no ${params.club.shortName}. A torcida espera mudança de postura já no próximo jogo.`
-        : `Treino forte hoje com foco em ${params.trainingFocus}. Ansioso pra ver como o ${params.club.shortName} vai entrar em campo!`,
-    likes: 320 + (seed % 1600),
-    replies: 35 + (seed % 180),
-    sentiment: moodPositive ? 'positivo' : moodCritical ? 'critico' : 'neutro',
-    tag: 'Dia a Dia',
-  };
-}
+export { buildCoachSocialHandle, interactSocialPost } from './socialNetwork';
 
 function enqueueTransferPresentation(
   state: GameState,
@@ -916,34 +341,16 @@ export function assignSigningShirtNumber(
 
   let nextSocialFeed = state.socialFeed;
   if (satisfiedStar && !alreadyCredited) {
-    const seed = hashDeterministic(
-      `shirt-sales-${state.seasonYear}-${state.currentDay}-${playerId}-${normalizedChosen}`,
-    );
-    const channel = MEDIA_CARD_CHANNELS[seed % MEDIA_CARD_CHANNELS.length];
-    const shirtPost: SocialPost = {
-      id: `soc-shirt-${state.seasonYear}-${state.currentDay}-${playerId}`,
-      day: state.currentDay,
-      authorName: userClub.name,
-      handle: makeClubHandle(userClub.shortName),
-      authorType: 'clube',
-      verified: true,
-      text: `ESTOQUE ESGOTADO! A camisa #${normalizedChosen} de ${targetPlayer.name} virou febre nas lojas do ${userClub.shortName} e rendeu ${formatCurrencyShortBRL(shirtSalesBonus)} em vendas! #${userClub.shortName}`,
-      likes: 3400 + (seed % 6500),
-      replies: 320 + (seed % 780),
-      sentiment: 'positivo',
-      tag: 'Marketing',
-      mediaCard: {
-        kind: 'milestone',
-        channel,
-        headline: `CAMISA #${normalizedChosen} ESGOTADA!`,
-        subline: `${targetPlayer.name} • +${formatCurrencyShortBRL(shirtSalesBonus)} em vendas oficiais`,
-        primaryColor: userClub.colors.primary,
-        secondaryColor: userClub.colors.secondary,
-        badgeLeft: userClub.shortName,
-        badgeRight: `#${normalizedChosen}`,
-      },
-    };
-    nextSocialFeed = prependSocialPosts(state.socialFeed, [shirtPost]);
+    nextSocialFeed = prependSocialPosts(state.socialFeed, [
+      buildShirtSalesSocialPost({
+        seasonYear: state.seasonYear,
+        day: state.currentDay,
+        club: userClub,
+        player: targetPlayer,
+        shirtNumber: normalizedChosen,
+        salesBonus: shirtSalesBonus,
+      }),
+    ]);
   }
 
   return {
@@ -1776,7 +1183,7 @@ function applySimulatedRoundResults(
           : (userFixResult.penaltyAway ?? 0) < (userFixResult.penaltyHome ?? 0))
     );
   const matchSocialPosts = buildMatchSocialPosts({
-    fixtureId: userFixResult.id,
+    fixture: userFixResult,
     day: state.currentDay,
     club: userClub,
     opp: oppClub,
@@ -1787,7 +1194,14 @@ function applySimulatedRoundResults(
     lost: matchLost,
     isDerby,
     rank: userRank,
-    starPlayer,
+    isUserHome,
+    supporterConfidence: nextSupConf,
+    state: {
+      ...state,
+      clubs: cleanedClubs,
+      fixtures: updatedFixtures,
+      supporterConfidence: nextSupConf,
+    },
   });
 
   const baseFinishedState: GameState = {
@@ -2477,12 +1891,13 @@ export function advanceDay(
 
   const userClubAfterDay = nextClubs.find((c) => c.id === state.userClubId) ?? nextClubs[0];
   const userInjuryToday = simOut.value.injuryEvents.find((e) => e.clubId === state.userClubId);
-  const dailySocialPost = buildDailySocialPost({
-    day: nextDay,
-    club: userClubAfterDay,
-    coachName: state.coach.name,
-    trainingFocus: state.trainingFocus,
-    supporterConfidence: state.supporterConfidence,
+  const dailySocialPosts = buildDailySocialPosts({
+    state: {
+      ...state,
+      currentDay: nextDay,
+      clubs: nextClubs,
+      fixtures: nextFixtures,
+    },
     injuryName: userInjuryToday?.playerName,
     injuryLabel: userInjuryToday?.label,
   });
@@ -2519,9 +1934,7 @@ export function advanceDay(
     loanOffers: nextLoanOffers,
     finances: finalFinances.slice(0, 60),
     news: finalNews.slice(0, 40),
-    socialFeed: dailySocialPost
-      ? prependSocialPosts(state.socialFeed, [dailySocialPost])
-      : (state.socialFeed ?? []).slice(0, 25),
+    socialFeed: prependSocialPosts(state.socialFeed, dailySocialPosts),
     trophies: finalTrophies,
     clubHistory: nextClubHistory,
     playerHistory: nextPlayerHistory,
@@ -3223,6 +2636,7 @@ export function signFreeAgent(state: GameState, playerId: string): { state: Game
           player,
           kind: 'livre',
           fee: signingBonus,
+          state: { ...state, clubs, freeAgents },
         })
       ),
       playerHistory: recordPlayerTransferHistory(state.playerHistory, {
@@ -3355,6 +2769,7 @@ export function sellPlayerFromClub(state: GameState, playerId: string): { state:
     player: target,
     identificationTier: identification.tier,
     transferFee: saleAmount,
+    state,
   });
 
   const nextMemory =
@@ -3600,6 +3015,7 @@ export function buyPlayerFromClub(
           player,
           kind: 'compra',
           fee: agreedFee,
+          state: { ...state, clubs },
         })
       ),
       playerHistory: recordPlayerTransferHistory(state.playerHistory, {
@@ -3687,6 +3103,7 @@ export function promoteYouthPlayer(
           club: userClub,
           player: promoted,
           kind: 'base',
+          state: { ...state, clubs },
         })
       ),
       playerHistory: recordPlayerTransferHistory(state.playerHistory, {
@@ -3757,6 +3174,12 @@ export function answerPressConference(state: GameState, optionId: string): GameS
         optionId: opt.id,
         headline: opt.headline,
         supporterDelta: opt.supporterDelta,
+        state: {
+          ...state,
+          clubs,
+          supporterConfidence: Math.min(99, Math.max(10, state.supporterConfidence + opt.supporterDelta)),
+          boardConfidence: Math.min(99, Math.max(10, state.boardConfidence + opt.boardDelta)),
+        },
       })
     ),
     coachHistory: recordCoachDecision(state.coachHistory, state.coach.name, userClubName, {
@@ -4757,19 +4180,16 @@ export function acceptLoanOffer(
 
   const msg = `${target.name} emprestado ao ${offer.fromClubName} (${offer.country}) por ${offer.weeks} semanas — ${offer.wageSharePct}% do salário pagos + ${formatCurrencyBRL(offer.loanFee)}.`;
 
-  const loanPost: SocialPost = {
-    id: `soc-loan-${state.currentDay}-${target.id}`,
+  const loanPost = buildLoanSocialPost({
     day: state.currentDay,
-    authorName: userClub.name,
-    handle: makeClubHandle(userClub.shortName),
-    authorType: 'clube',
-    verified: true,
-    text: `Empréstimo oficializado: ${target.name} defenderá o ${offer.fromClubName} (${offer.tierLabel}) pelas próximas ${offer.weeks} semanas. Boa sorte! #${userClub.shortName}`,
-    likes: 780 + (hashDeterministic(offer.id) % 1600),
-    replies: 65 + (hashDeterministic(offer.id) % 190),
-    sentiment: 'neutro',
-    tag: 'Empréstimo',
-  };
+    club: userClub,
+    player: target,
+    destinationName: offer.fromClubName,
+    destinationShort: offer.fromClubShort,
+    weeks: offer.weeks,
+    tierLabel: offer.tierLabel,
+    offerId: offer.id,
+  });
 
   return {
     message: msg,
@@ -5150,6 +4570,7 @@ export function negotiateTransferOffer(
             player,
             kind: 'compra',
             fee: immediateCashNeeded,
+            state: { ...state, clubs },
           })
         ),
         playerHistory: nextPlayerHistory,

@@ -26,12 +26,13 @@ import { buildDecisionCenterRows, type DecisionCenterRow } from '../../game/deci
 import { DataTable, type DataTableColumn } from '../data/DataTable';
 import { computeStandings } from '../../game/matchEngine';
 import {
-  buildCoachSocialHandle,
   formatCurrencyShortBRL,
   getNextUserFixture,
   getUserClub,
   isMatchDay,
 } from '../../game/simulationLoop';
+import { buildCoachSocialHandle, socialQuickReplies } from '../../game/socialNetwork';
+import { resolvePlayer3DAppearance } from '../../game/playerAppearance';
 import type {
   GameState,
   NewsItem,
@@ -42,7 +43,7 @@ import type {
 } from '../../game/types';
 import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
-import { PortraitAvatar } from './PortraitAvatar';
+import { PortraitAvatar, type PortraitAppearance } from './PortraitAvatar';
 import {
   AdvancePlayIcon,
   ClubOfficeIcon,
@@ -94,6 +95,50 @@ function sanitizeUiText(value?: string | null): string {
   return value.replace(/\s*&\s*/g, ' e ');
 }
 
+function toPortraitHairStyle(hairStyle: string): PortraitAppearance['hairStyle'] {
+  if (hairStyle === 'moicano' || hairStyle === 'topete') return 'moicano';
+  if (hairStyle === 'preso' || hairStyle === 'trancas' || hairStyle === 'longo_faixa') return 'preso';
+  if (hairStyle === 'calvo') return 'calvo';
+  if (hairStyle === 'ondulado' || hairStyle === 'afro' || hairStyle === 'dreads' || hairStyle === 'mullet') {
+    return 'ondulado';
+  }
+  return 'curto';
+}
+
+function toPortraitBeardStyle(beardStyle: string): PortraitAppearance['beardStyle'] {
+  if (beardStyle === 'cheia') return 'cheia';
+  if (beardStyle === 'cavanhaque') return 'cavanhaque';
+  if (beardStyle === 'curta' || beardStyle === 'por_fazer') return 'curta';
+  return 'nenhuma';
+}
+
+function playerPortraitAppearance(player: {
+  id: string;
+  name: string;
+  nationality?: string;
+  age?: number;
+  position?: string;
+  heightCm?: number;
+}): PortraitAppearance {
+  const appearance = resolvePlayer3DAppearance({
+    id: player.id,
+    name: player.name,
+    nationality: player.nationality,
+    age: player.age,
+    position: player.position,
+    heightCm: player.heightCm,
+  });
+  return {
+    skinTone: appearance.skinTone,
+    faceShape: appearance.faceShape === 'afilado' ? 'afilado' : appearance.faceShape === 'quadrado' || appearance.faceShape === 'largo' ? 'quadrado' : 'oval',
+    hairStyle: toPortraitHairStyle(String(appearance.hairStyle)),
+    hairColor: appearance.hairColor,
+    beardStyle: toPortraitBeardStyle(String(appearance.beardStyle)),
+    eyeColor: appearance.eyeColor,
+    outfit: 'camisa',
+  };
+}
+
 export function DashboardView({
   state,
   onNavigate,
@@ -112,6 +157,7 @@ export function DashboardView({
   const [selectedNewsId, setSelectedNewsId] = useState<string | null>(null);
   const [expandedNewsItem, setExpandedNewsItem] = useState<NewsItem | null>(null);
   const [feedTab, setFeedTab] = useState<'mensagens' | 'social'>('mensagens');
+  const [socialFilter, setSocialFilter] = useState<'todos' | 'criticos' | 'salvos'>('todos');
   const [replyingPostId, setReplyingPostId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
@@ -212,6 +258,11 @@ export function DashboardView({
 
   const unreadCount = state.news.filter((n) => !n.read).length;
   const socialFeed: SocialPost[] = state.socialFeed ?? [];
+  const visibleSocialPosts = socialFeed.filter((post) => {
+    if (socialFilter === 'salvos') return Boolean(post.savedByUser);
+    if (socialFilter === 'criticos') return post.sentiment === 'critico';
+    return true;
+  });
 
   const playedMatches = userRow?.played ?? 0;
   const winRatePct =
@@ -1598,13 +1649,45 @@ export function DashboardView({
               </div>
             </div>
 
-            {socialFeed.length === 0 ? (
+            <p className="text-[11px] leading-relaxed text-[#8FA4BE]">
+              Curtir um jogador anima o vestiário. Responder à torcida mexe na confiança.
+              Salve cobranças para responder depois. Repostar crise sem resposta aumenta a pressão.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ['todos', 'Tudo'],
+                  ['criticos', 'Cobranças'],
+                  ['salvos', 'Salvos'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSocialFilter(id)}
+                  className={`focus-ring min-h-[36px] rounded-md border px-2.5 py-1 text-[11px] font-semibold ${
+                    socialFilter === id
+                      ? 'border-white/20 bg-white/[0.08] text-white'
+                      : 'border-white/10 text-[#8FA4BE] hover:text-white'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {visibleSocialPosts.length === 0 ? (
               <div className="py-6 text-center text-xs text-[#8FA4BE]">
-                Nenhuma publicação recente na rede social. Dispute jogos e avance o calendário para acompanhar a repercussão da torcida e da imprensa.
+                {socialFeed.length === 0
+                  ? 'A rede social ainda não publicou nada desta carreira.'
+                  : socialFilter === 'salvos'
+                    ? 'Nenhuma publicação salva. Salve uma cobrança para acompanhar depois.'
+                    : 'Nenhuma cobrança no momento. A torcida está acompanhando o trabalho.'}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {socialFeed.slice(0, 8).map((post) => {
+                {visibleSocialPosts.slice(0, 16).map((post) => {
                   const authorMeta =
                     post.authorType === 'torcedor'
                       ? { label: 'Torcedor', Icon: SquadJerseyIcon }
@@ -1639,18 +1722,25 @@ export function DashboardView({
                   const formattedHandle = post.handle.startsWith('@')
                     ? post.handle
                     : `@${post.handle}`;
-                  const AuthorIcon = authorMeta.Icon;
                   const isReplying = replyingPostId === post.id;
-                  const quickReplies =
-                    post.sentiment === 'critico'
-                      ? [
-                          'Respeito a cobrança da torcida. Vamos dar resposta em campo.',
-                          'Grupo fechado e trabalhando forte para o próximo jogo.',
-                        ]
-                      : [
-                          'Obrigado pelo apoio! Seguimos juntos na temporada.',
-                          'Pés no chão e trabalho diário pelo clube!',
-                        ];
+                  const relatedPlayer =
+                    (post.authorPlayerId
+                      ? userClub.players.find((p) => p.id === post.authorPlayerId)
+                      : undefined) ??
+                    (post.mediaCard?.playerId
+                      ? userClub.players.find((p) => p.id === post.mediaCard?.playerId) ??
+                        state.clubs.flatMap((c) => c.players).find((p) => p.id === post.mediaCard?.playerId)
+                      : undefined);
+                  const authorClub =
+                    (post.authorClubId ? clubMap.get(post.authorClubId) : undefined) ??
+                    (post.authorType === 'clube' ? userClub : undefined);
+                  const homeCardClub = post.mediaCard?.homeClubId
+                    ? clubMap.get(post.mediaCard.homeClubId)
+                    : undefined;
+                  const awayCardClub = post.mediaCard?.awayClubId
+                    ? clubMap.get(post.mediaCard.awayClubId)
+                    : undefined;
+                  const quickReplies = socialQuickReplies(post, userClub, state.coach.name);
 
                   const submitReply = (text: string) => {
                     const trimmed = text.trim();
@@ -1667,13 +1757,41 @@ export function DashboardView({
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <div
-                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-[#CBD5E1]"
-                              aria-hidden="true"
-                            >
-                              <AuthorIcon className="h-4 w-4" />
-                            </div>
+                            <div className="flex min-w-0 items-center gap-2.5">
+                            {post.authorType === 'jogador' && relatedPlayer ? (
+                              <PortraitAvatar
+                                seed={relatedPlayer.id}
+                                name={relatedPlayer.name}
+                                accentColor={userClub.colors.primary}
+                                appearance={playerPortraitAppearance(relatedPlayer)}
+                                size={36}
+                              />
+                            ) : post.authorType === 'clube' && authorClub ? (
+                              <ClubCrest
+                                shortName={authorClub.shortName}
+                                colors={authorClub.colors}
+                                pattern={authorClub.badgePattern}
+                                shape={authorClub.badgeShape}
+                                tier={authorClub.tier}
+                                reputation={authorClub.reputation}
+                                clubName={authorClub.name}
+                                size="sm"
+                              />
+                            ) : post.authorType === 'midia' ? (
+                              <div
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-[#CBD5E1]"
+                                aria-hidden="true"
+                              >
+                                <PressMicIcon className="h-4 w-4" />
+                              </div>
+                            ) : (
+                              <PortraitAvatar
+                                seed={post.authorSeed ?? post.handle}
+                                name={post.authorName}
+                                accentColor={userClub.colors.primary}
+                                size={36}
+                              />
+                            )}
                             <div className="min-w-0">
                               <div className="flex items-center gap-1">
                                 <span className="truncate font-semibold text-white">
@@ -1711,8 +1829,12 @@ export function DashboardView({
                         <p className="mt-2.5 text-xs leading-relaxed text-[#D9E2EA]">
                           {sanitizeUiText(post.text)}
                         </p>
+                        {post.contextLine && (
+                          <p className="mt-1.5 text-[10px] font-medium uppercase tracking-wider text-[#8FA4BE]">
+                            {sanitizeUiText(post.contextLine)}
+                          </p>
+                        )}
 
-                        {/* Card Visual Esportivo estilo CazéTV / Canal de Futebol */}
                         {post.mediaCard && (
                           <div
                             className="relative mt-2.5 overflow-hidden rounded-[10px] border border-white/15 p-3 shadow-lg"
@@ -1720,11 +1842,6 @@ export function DashboardView({
                               background: `linear-gradient(135deg, ${post.mediaCard.primaryColor || userClub.colors.primary} 0%, ${post.mediaCard.secondaryColor || '#0B1220'} 68%, #060A12 100%)`,
                             }}
                           >
-                            <div
-                              className="pointer-events-none absolute -top-8 -right-8 h-28 w-28 rounded-full opacity-25 blur-2xl"
-                              style={{ backgroundColor: '#FFFFFF' }}
-                              aria-hidden="true"
-                            />
                             <div className="relative z-10 flex items-center justify-between gap-2">
                               <span className="inline-flex items-center gap-1 rounded bg-black/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-white">
                                 <Tv className="h-2.5 w-2.5 text-[#10B981]" aria-hidden="true" />
@@ -1732,34 +1849,63 @@ export function DashboardView({
                               </span>
                               <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/75">
                                 {post.mediaCard.kind === 'match'
-                                  ? 'PÓS-JOGO'
+                                  ? 'PARTIDA'
                                   : post.mediaCard.kind === 'signing'
                                     ? 'CONTRATAÇÃO'
                                     : 'DESTAQUE'}
                               </span>
                             </div>
 
-                            {post.mediaCard.score ? (
+                            {post.mediaCard.kind === 'match' && (homeCardClub || awayCardClub || post.mediaCard.score) ? (
                               <div className="relative z-10 mt-2.5 flex items-center justify-between gap-2 rounded-[10px] border border-white/15 bg-black/65 px-3 py-2">
-                                <span className="text-sm font-bold uppercase tracking-wider text-white">
-                                  {post.mediaCard.badgeLeft ?? userClub.shortName}
+                                <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-white">
+                                  {homeCardClub && (
+                                    <ClubCrest
+                                      shortName={homeCardClub.shortName}
+                                      colors={homeCardClub.colors}
+                                      pattern={homeCardClub.badgePattern}
+                                      shape={homeCardClub.badgeShape}
+                                      size="xs"
+                                    />
+                                  )}
+                                  <span className="truncate">{post.mediaCard.badgeLeft ?? userClub.shortName}</span>
                                 </span>
                                 <span className="font-display text-2xl font-bold tracking-[0.12em] text-white tabular-nums drop-shadow">
-                                  {post.mediaCard.score}
+                                  {post.mediaCard.score ?? 'x'}
                                 </span>
-                                <span className="text-sm font-bold uppercase tracking-wider text-white">
-                                  {post.mediaCard.badgeRight ?? 'ADV'}
+                                <span className="flex min-w-0 items-center justify-end gap-1.5 text-sm font-bold uppercase tracking-wider text-white">
+                                  <span className="truncate">{post.mediaCard.badgeRight ?? 'ADV'}</span>
+                                  {awayCardClub && (
+                                    <ClubCrest
+                                      shortName={awayCardClub.shortName}
+                                      colors={awayCardClub.colors}
+                                      pattern={awayCardClub.badgePattern}
+                                      shape={awayCardClub.badgeShape}
+                                      size="xs"
+                                    />
+                                  )}
                                 </span>
                               </div>
                             ) : (
-                              <div className="relative z-10 mt-2">
-                                {post.mediaCard.badgeLeft && (
-                                  <span className="mb-1 inline-block rounded border border-white/25 bg-black/35 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/90">
-                                    {sanitizeUiText(post.mediaCard.badgeLeft)}
-                                  </span>
+                              <div className="relative z-10 mt-2 flex items-start gap-2.5">
+                                {relatedPlayer && (
+                                  <PortraitAvatar
+                                    seed={relatedPlayer.id}
+                                    name={relatedPlayer.name}
+                                    accentColor={userClub.colors.primary}
+                                    appearance={playerPortraitAppearance(relatedPlayer)}
+                                    size={48}
+                                  />
                                 )}
-                                <div className="font-display text-lg font-bold uppercase leading-tight tracking-wide text-white drop-shadow">
-                                  {sanitizeUiText(post.mediaCard.headline)}
+                                <div className="min-w-0">
+                                  {post.mediaCard.badgeLeft && (
+                                    <span className="mb-1 inline-block rounded border border-white/25 bg-black/35 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/90">
+                                      {sanitizeUiText(post.mediaCard.badgeLeft)}
+                                    </span>
+                                  )}
+                                  <div className="font-display text-lg font-bold uppercase leading-tight tracking-wide text-white drop-shadow">
+                                    {sanitizeUiText(post.mediaCard.headline)}
+                                  </div>
                                 </div>
                               </div>
                             )}
@@ -1772,6 +1918,19 @@ export function DashboardView({
                                 </span>
                               )}
                             </div>
+                            {(post.mediaCard.scorers?.length || post.mediaCard.motmName || post.mediaCard.factLine) && (
+                              <p className="relative z-10 mt-1 text-[10px] text-white/80">
+                                {[
+                                  post.mediaCard.scorers && post.mediaCard.scorers.length > 0
+                                    ? `Gols: ${post.mediaCard.scorers.join(', ')}`
+                                    : null,
+                                  post.mediaCard.motmName ? `Destaque: ${post.mediaCard.motmName}` : null,
+                                  post.mediaCard.factLine || null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </p>
+                            )}
                           </div>
                         )}
 

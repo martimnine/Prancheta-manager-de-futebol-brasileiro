@@ -18,6 +18,7 @@ import type {
 } from './types';
 import { normalizePresentationQueue } from './presentationQueue';
 import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
+import { ensureCareerSocialFeed } from './socialNetwork';
 
 function dedupePlayers(players: Player[]): Player[] {
   const seen = new Set<string>();
@@ -319,7 +320,7 @@ export function migrateGameState(rawSave: GameState): GameState {
 
   const normalizedPresentation = normalizePresentationQueue(rawSave);
 
-  return {
+  const migrated: GameState = {
     ...rawSave,
     version: CURRENT_SAVE_VERSION,
     slotKey: rawSave.slotKey ?? 'auto',
@@ -372,5 +373,10 @@ export function migrateGameState(rawSave: GameState): GameState {
     onboardingProgress:
       rawSave.onboardingProgress ??
       (rawSave.currentDay > 21 && rawSave.lastMatchId ? { mastered: true } : undefined),
+  };
+
+  return {
+    ...migrated,
+    socialFeed: ensureCareerSocialFeed(migrated),
   };
 }
