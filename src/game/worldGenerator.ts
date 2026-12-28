@@ -11,6 +11,7 @@ import {
   buildInternationalSchedule,
 } from './nationalTeamsEngine';
 import { computeWorldRankings } from './awardsAndRankingsEngine';
+import { pickUniqueBrazilianName } from './nameGenerator';
 import type {
   BoardObjective,
   CareerMode,
@@ -62,18 +63,7 @@ export function generateStaffMember(
   rng: () => number,
   usedNames: Set<string>
 ): StaffMember {
-  let name = '';
-  for (let i = 0; i < 20; i++) {
-    const f = FIRST_NAMES[Math.floor(rng() * FIRST_NAMES.length)];
-    const l = LAST_NAMES[Math.floor(rng() * LAST_NAMES.length)];
-    const cand = `${f} ${l}`;
-    if (!usedNames.has(cand)) {
-      name = cand;
-      usedNames.add(cand);
-      break;
-    }
-  }
-  if (!name) name = `Prof. ${id}`;
+  const name = pickUniqueBrazilianName(rng, usedNames, id);
   const rating = clamp(targetRating + (rng() * 10 - 5), 58, 92);
   const salaryMonthly = Math.round(((rating - 40) ** 1.7) * 850 + 18_000);
   const pool = STAFF_SPECIALTIES[role];
@@ -153,22 +143,6 @@ export function getPlayerImportance(player: Player, club: Club): PlayerImportanc
   return 'Rodízio';
 }
 
-const FIRST_NAMES = [
-  'Lucas', 'Matheus', 'Gabriel', 'Rafael', 'Bruno', 'Felipe', 'Gustavo', 'Rodrigo',
-  'Thiago', 'Leonardo', 'Diego', 'Danilo', 'Henrique', 'Caio', 'Igor', 'Vinícius',
-  'Pedro', 'João', 'Eduardo', 'Marcelo', 'André', 'Cauã', 'Murilo', 'Enzo',
-  'Breno', 'Nicolas', 'Arthur', 'Fernando', 'Guilherme', 'Samuel', 'Vítor', 'Renan',
-  'Luan', 'Yuri', 'Otávio', 'Heitor', 'Ruan', 'Kauan', 'Sávio', 'Wallace',
-];
-
-const LAST_NAMES = [
-  'Silva', 'Santos', 'Oliveira', 'Souza', 'Pereira', 'Costa', 'Rodrigues', 'Almeida',
-  'Nascimento', 'Lima', 'Araújo', 'Fernandes', 'Carvalho', 'Gomes', 'Martins', 'Rocha',
-  'Ribeiro', 'Alves', 'Monteiro', 'Mendes', 'Barros', 'Freitas', 'Barbosa', 'Cardoso',
-  'Teixeira', 'Correia', 'Dias', 'Moreira', 'Nogueira', 'Campos', 'Farias', 'Pinto',
-  'Batista', 'Machado', 'Vieira', 'Cavalcanti', 'Lopes', 'Rezende', 'Peixoto', 'Borges',
-];
-
 const NATIONALITIES = [
   'Brasil', 'Brasil', 'Brasil', 'Brasil', 'Brasil',
   'Argentina', 'Uruguai', 'Colômbia', 'Paraguai',
@@ -241,18 +215,7 @@ export function buildGeneratedPlayer(
   usedNames: Set<string>,
   options?: { isYouth?: boolean; squadRole?: Player['squadRole'] }
 ): Player {
-  let fullName = '';
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const f = FIRST_NAMES[Math.floor(rng() * FIRST_NAMES.length)];
-    const l = LAST_NAMES[Math.floor(rng() * LAST_NAMES.length)];
-    const candidate = `${f} ${l}`;
-    if (!usedNames.has(candidate)) {
-      fullName = candidate;
-      usedNames.add(candidate);
-      break;
-    }
-  }
-  if (!fullName) fullName = `Atleta ${id}`;
+  const fullName = pickUniqueBrazilianName(rng, usedNames, id);
 
   const isYouth = Boolean(options?.isYouth);
   const variance = Math.floor(rng() * 11) - 5;

@@ -1,6 +1,7 @@
 import { CLUB_TEMPLATES, LEAGUE_TEMPLATES } from '../seed/clubs';
 import type { ClubSeed, CompetitionSeed, DataPack, PlayerSeed, StaffSeed } from './types';
 import type { PlayerPosition, StaffRole } from '../../game/types';
+import { pickUniqueBrazilianName } from '../../game/nameGenerator';
 
 export const FICTIONAL_DATAPACK_ID = 'prancheta-fictional-2026';
 
@@ -9,22 +10,6 @@ export const STANDARD_SENIOR_SQUAD_POSITIONS: PlayerPosition[] = [
   'LB', 'CB', 'CB', 'CB', 'CB', 'RB', 'LB',
   'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM',
   'LW', 'LW', 'RW', 'RW', 'ST', 'ST',
-];
-
-const FIRST_NAMES = [
-  'Lucas', 'Matheus', 'Gabriel', 'Rafael', 'Bruno', 'Felipe', 'Gustavo', 'Rodrigo',
-  'Thiago', 'Leonardo', 'Diego', 'Danilo', 'Henrique', 'Caio', 'Igor', 'Vinícius',
-  'Pedro', 'João', 'Eduardo', 'Marcelo', 'André', 'Cauã', 'Murilo', 'Enzo',
-  'Breno', 'Nicolas', 'Arthur', 'Fernando', 'Guilherme', 'Samuel', 'Vítor', 'Renan',
-  'Luan', 'Yuri', 'Otávio', 'Heitor', 'Ruan', 'Kauan', 'Sávio', 'Wallace',
-];
-
-const LAST_NAMES = [
-  'Silva', 'Santos', 'Oliveira', 'Souza', 'Pereira', 'Costa', 'Rodrigues', 'Almeida',
-  'Nascimento', 'Lima', 'Araújo', 'Fernandes', 'Carvalho', 'Gomes', 'Martins', 'Rocha',
-  'Ribeiro', 'Alves', 'Monteiro', 'Mendes', 'Barros', 'Freitas', 'Barbosa', 'Cardoso',
-  'Teixeira', 'Correia', 'Dias', 'Moreira', 'Nogueira', 'Campos', 'Farias', 'Pinto',
-  'Batista', 'Machado', 'Vieira', 'Cavalcanti', 'Lopes', 'Rezende', 'Peixoto', 'Borges',
 ];
 
 function createSeedRng(seed: number) {
@@ -36,16 +21,7 @@ function createSeedRng(seed: number) {
 }
 
 function pickUniqueName(rng: () => number, used: Set<string>, fallbackId: string): string {
-  for (let i = 0; i < 30; i++) {
-    const f = FIRST_NAMES[Math.floor(rng() * FIRST_NAMES.length)];
-    const l = LAST_NAMES[Math.floor(rng() * LAST_NAMES.length)];
-    const candidate = `${f} ${l}`;
-    if (!used.has(candidate)) {
-      used.add(candidate);
-      return candidate;
-    }
-  }
-  return `Atleta ${fallbackId}`;
+  return pickUniqueBrazilianName(rng, used, fallbackId);
 }
 
 /**

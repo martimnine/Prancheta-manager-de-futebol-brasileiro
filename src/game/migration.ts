@@ -1,4 +1,9 @@
 import { CURRENT_SAVE_VERSION } from './constants';
+import {
+  formatShortPersonName,
+  isPlaceholderPersonName,
+  repairPlaceholderName,
+} from './nameGenerator';
 import type {
   Club,
   ClubExtended,
@@ -143,6 +148,8 @@ function buildInitialPlayerHistory(
           overallProgression: [{ season: seasonYear, overall: p.overall }],
           seasons: [],
         };
+      } else if (isPlaceholderPersonName(out[p.id].playerName)) {
+        out[p.id] = { ...out[p.id], playerName: p.name };
       }
     }
   }
@@ -158,6 +165,8 @@ function buildInitialPlayerHistory(
         overallProgression: [{ season: seasonYear, overall: fa.overall }],
         seasons: [],
       };
+    } else if (isPlaceholderPersonName(out[fa.id].playerName)) {
+      out[fa.id] = { ...out[fa.id], playerName: fa.name };
     }
   }
   return out;
@@ -189,11 +198,44 @@ export function migrateGameState(rawSave: GameState): GameState {
   const fallbackLeagueId = rawSave.leagueId || 'br-serie-a-2026';
   const dataProfile: DataProfileId = rawSave.dataProfile ?? 'fictional';
 
+  const usedPersonNames = new Set<string>();
+  const registerKnownNames = (players: Player[]) => {
+    for (const p of players) {
+      if (p?.name && !isPlaceholderPersonName(p.name)) usedPersonNames.add(p.name);
+    }
+  };
+  for (const c of rawSave.clubs ?? []) {
+    registerKnownNames(c.players ?? []);
+    registerKnownNames(c.youthAcademy ?? []);
+    for (const st of c.staff ?? []) {
+      if (st?.name && !isPlaceholderPersonName(st.name)) usedPersonNames.add(st.name);
+    }
+  }
+  registerKnownNames(rawSave.freeAgents ?? []);
+  for (const st of rawSave.staffMarket ?? []) {
+    if (st?.name && !isPlaceholderPersonName(st.name)) usedPersonNames.add(st.name);
+  }
+
+  const sanitizePlayerName = (p: Player): Player => {
+    if (!isPlaceholderPersonName(p.name)) return p;
+    const fixed = repairPlaceholderName(p.name, p.id, usedPersonNames);
+    return {
+      ...p,
+      name: fixed,
+      shortName: formatShortPersonName(fixed),
+    };
+  };
+
   const normalizedClubs = dedupeClubs(rawSave.clubs ?? []).map((c) => {
-    const cleanPlayers = dedupePlayers(c.players ?? []);
-    const cleanYouth = dedupePlayers(c.youthAcademy ?? []);
+    const cleanPlayers = dedupePlayers(c.players ?? []).map(sanitizePlayerName);
+    const cleanYouth = dedupePlayers(c.youthAcademy ?? []).map(sanitizePlayerName);
     const validIds = new Set(cleanPlayers.map((p) => p.id));
     const cleanStarters = Array.from(new Set(c.startingIds ?? [])).filter((id) => validIds.has(id));
+    const cleanStaff = (c.staff ?? []).map((st) =>
+      isPlaceholderPersonName(st.name)
+        ? { ...st, name: repairPlaceholderName(st.name, st.id, usedPersonNames) }
+        : st
+    );
     return {
       ...c,
       leagueId: c.leagueId || fallbackLeagueId,
@@ -222,12 +264,17 @@ export function migrateGameState(rawSave: GameState): GameState {
         remainingMonths: 10,
       },
       socioCount: c.socioCount ?? Math.round((c.fanBase ?? 70) * 420),
-      staff: c.staff ?? [],
+      staff: cleanStaff,
     };
   });
 
   const cleanFixtures = dedupeFixtures(rawSave.fixtures ?? [], fallbackLeagueId);
-  const cleanFreeAgents = dedupePlayers(rawSave.freeAgents ?? []);
+  const cleanFreeAgents = dedupePlayers(rawSave.freeAgents ?? []).map(sanitizePlayerName);
+  const cleanStaffMarket = (rawSave.staffMarket ?? []).map((st) =>
+    isPlaceholderPersonName(st.name)
+      ? { ...st, name: repairPlaceholderName(st.name, st.id, usedPersonNames) }
+      : st
+  );
   const competitions = buildDefaultCompetitionsFromLegacy(rawSave, normalizedClubs, cleanFixtures);
 
   const normalizedPresentation = normalizePresentationQueue(rawSave);
@@ -269,7 +316,7 @@ export function migrateGameState(rawSave: GameState): GameState {
     worldRankings: rawSave.worldRankings ?? undefined,
     recentMediaHistory: rawSave.recentMediaHistory ?? [],
     loans: rawSave.loans ?? [],
-    staffMarket: rawSave.staffMarket ?? [],
+    staffMarket: cleanStaffMarket,
     ultimatumRemaining: rawSave.ultimatumRemaining ?? null,
     boardAlertActive: rawSave.boardAlertActive ?? rawSave.boardConfidence < 35,
     pendingPresentationEvents: normalizedPresentation.pendingPresentationEvents,
