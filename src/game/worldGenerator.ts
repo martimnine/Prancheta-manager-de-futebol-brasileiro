@@ -12,6 +12,15 @@ import {
 } from './nationalTeamsEngine';
 import { computeWorldRankings } from './awardsAndRankingsEngine';
 import { pickUniqueBrazilianName } from './nameGenerator';
+import {
+  clubNameFlavor,
+  contractYearsForAge,
+  generatedSeniorAge,
+  generatedYouthAge,
+  marketValueFor,
+  pickClubPlayerName,
+  type ClubSquadIdentity,
+} from './squadPopulation';
 import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
 import type {
   BoardObjective,
@@ -214,17 +223,22 @@ export function buildGeneratedPlayer(
   baseTarget: number,
   rng: () => number,
   usedNames: Set<string>,
-  options?: { isYouth?: boolean; squadRole?: Player['squadRole'] }
+  options?: { isYouth?: boolean; squadRole?: Player['squadRole']; club?: ClubSquadIdentity }
 ): Player {
-  const fullName = pickUniqueBrazilianName(rng, usedNames, id);
-
   const isYouth = Boolean(options?.isYouth);
+  const club = options?.club;
+  const fullName = club
+    ? pickClubPlayerName(rng, usedNames, id, club, position, isYouth)
+    : pickUniqueBrazilianName(rng, usedNames, id, clubNameFlavor({ country: 'Brasil' }, position, isYouth));
+
   const variance = Math.floor(rng() * 11) - 5;
   const minOverall = baseTarget < 55 ? (isYouth ? 48 : 52) : (isYouth ? 54 : 60);
   const overall = clamp(baseTarget + variance, minOverall, 90);
   const age = isYouth
-    ? clamp(16 + Math.floor(rng() * 4), 16, 19)
-    : clamp(19 + Math.floor(rng() * 15), 19, 34);
+    ? generatedYouthAge(rng)
+    : club
+      ? generatedSeniorAge(club, rng)
+      : clamp(19 + Math.floor(rng() * 15), 19, 34);
   const potential = clamp(
     overall + (age <= 21 ? Math.floor(rng() * 12) + 5 : age <= 24 ? Math.floor(rng() * 6) + 2 : 1),
     overall,
@@ -291,7 +305,7 @@ export function buildGeneratedPlayer(
     96
   );
 
-  const marketValue = Math.round(((overall - 48) ** 2.32) * 1900 * (age <= 23 ? 1.28 : 0.92));
+  const marketValue = marketValueFor(overall, age);
   const weeklyWage = Math.round(marketValue * 0.0052 + (isYouth ? 1800 : 4800));
   const secPool = SECONDARY_MAP[position];
   const secondaryPositions = secPool.length > 0 && rng() > 0.3 ? [secPool[0]] : [];
@@ -309,7 +323,10 @@ export function buildGeneratedPlayer(
     name: fullName,
     shortName: makeShortName(fullName),
     age,
-    nationality: NATIONALITIES[Math.floor(rng() * NATIONALITIES.length)],
+    nationality:
+      club && club.country && club.country !== 'Brasil'
+        ? club.country
+        : NATIONALITIES[Math.floor(rng() * NATIONALITIES.length)],
     position,
     secondaryPositions,
     preferredFoot,
@@ -326,7 +343,7 @@ export function buildGeneratedPlayer(
     redCards: 0,
     injuredDays: 0,
     suspensionMatches: 0,
-    contractYears: isYouth ? 3 : clamp(1 + Math.floor(rng() * 4), 1, 5),
+    contractYears: contractYearsForAge(age, isYouth, rng),
     weeklyWage,
     marketValue,
     squadRole: options?.squadRole ?? (isYouth ? 'Jovem' : 'Rodízio'),
@@ -513,6 +530,16 @@ export function createNewGameState(params: {
 
   const clubs: Club[] = leagueClubTemplates.map((tpl) => {
     const baseOverall = tpl.reputation - 8;
+    const clubIdentity: ClubSquadIdentity = {
+      id: tpl.id,
+      name: tpl.name,
+      shortName: tpl.shortName,
+      city: tpl.city,
+      state: tpl.state,
+      country: tpl.country,
+      reputation: tpl.reputation,
+      formation: tpl.formation,
+    };
     const players = squadPositions.map((pos, idx) =>
       buildGeneratedPlayer(
         `${tpl.id}-p${idx + 1}`,
@@ -520,7 +547,7 @@ export function createNewGameState(params: {
         idx < 11 ? baseOverall + 2 : baseOverall - 4,
         rng,
         usedNames,
-        { squadRole: idx < 11 ? 'Titular' : 'Reserva' }
+        { squadRole: idx < 11 ? 'Titular' : 'Reserva', club: clubIdentity }
       )
     );
     const youthAcademy = youthPositions.map((pos, idx) =>
@@ -530,7 +557,7 @@ export function createNewGameState(params: {
         baseOverall - 12,
         rng,
         usedNames,
-        { isYouth: true, squadRole: 'Jovem' }
+        { isYouth: true, squadRole: 'Jovem', club: clubIdentity }
       )
     );
 

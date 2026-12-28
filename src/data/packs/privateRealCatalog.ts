@@ -1,4 +1,18 @@
 import type { PlayerPosition, RegionId } from '../../game/types';
+import {
+  STANDARD_YOUTH_SQUAD_POSITIONS,
+  YOUTH_SQUAD_SIZE,
+  buildPlayableSeedStats,
+  createSeededRng,
+  generatedYouthAge,
+  hashStringToUint32,
+  missingSeniorPositions,
+  nationalityForClub,
+  pickClubPlayerName,
+  seniorOverallBand,
+  youthOverallBand,
+  type ClubSquadIdentity,
+} from '../../game/squadPopulation';
 import { computeDerivedRating } from './derivedRatings';
 import type { ClubSeed, CompetitionSeed, DataPack, NationalTeamSeed, PlayerSeed } from './types';
 
@@ -3105,36 +3119,55 @@ export function buildPrivateRealBlueprintPack(
 
   const players: PlayerSeed[] = [];
   const usedIds = new Set<string>();
+  const usedNames = new Set<string>();
+  for (const bp of selectedBlueprints) {
+    for (const [name] of bp.stars) usedNames.add(name);
+  }
+  for (const [name] of EXTRA_INTERNATIONAL_STARS) usedNames.add(name);
 
-  const STANDARD_QUOTA: PlayerPosition[] = [
-    'GK', 'GK', 'GK',
-    'CB', 'CB', 'CB', 'CB', 'LB', 'LB', 'RB', 'RB',
-    'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM',
-    'LW', 'LW', 'RW', 'ST', 'ST',
-  ];
-  const DEPTH_FIRST_NAMES: Record<string, string[]> = {
-    Brasil: ['Lucas', 'Gabriel', 'Matheus', 'Rafael', 'Caio', 'Bruno', 'João', 'Diego', 'Thiago', 'Murilo', 'Igor', 'Vinícius', 'Gustavo', 'Eduardo', 'Henrique', 'Danilo'],
-    Argentina: ['Facundo', 'Nicolás', 'Tomás', 'Matías', 'Santiago', 'Agustín', 'Ezequiel', 'Gonzalo', 'Leandro', 'Nahuel'],
-    Uruguai: ['Rodrigo', 'Emiliano', 'Joaquín', 'Maximiliano', 'Sebastián', 'Federico', 'Ignacio', 'Lucas'],
-    Espanha: ['Alejandro', 'Álvaro', 'Carlos', 'Hugo', 'Sergio', 'Javier', 'Pablo', 'Adrián'],
-    Inglaterra: ['Jack', 'Oliver', 'Harry', 'Ben', 'Charlie', 'Callum', 'Mason', 'Lewis'],
-    Alemanha: ['Jonas', 'Lukas', 'Niklas', 'Maximilian', 'Timo', 'Julian', 'Moritz', 'Felix'],
-    França: ['Théo', 'Romain', 'Julien', 'Hugo', 'Adrien', 'Mathis', 'Enzo', 'Clément'],
-    Itália: ['Marco', 'Andrea', 'Lorenzo', 'Matteo', 'Davide', 'Simone', 'Filippo', 'Riccardo'],
-  };
-  const DEPTH_LAST_NAMES: Record<string, string[]> = {
-    Brasil: ['Silva', 'Oliveira', 'Santos', 'Souza', 'Pereira', 'Costa', 'Almeida', 'Nascimento', 'Carvalho', 'Ferreira', 'Ribeiro', 'Teixeira', 'Mendes', 'Barbosa', 'Cardoso', 'Moraes'],
-    Argentina: ['Gómez', 'Fernández', 'Martínez', 'López', 'Romero', 'Sosa', 'Acosta', 'Benítez', 'Medina', 'Herrera'],
-    Uruguai: ['Rodríguez', 'González', 'Pereira', 'Suárez', 'Silva', 'Cabrera', 'Núñez', 'Olivera'],
-    Espanha: ['García', 'Martín', 'Sánchez', 'Ruiz', 'Torres', 'Navarro', 'Moreno', 'Serrano'],
-    Inglaterra: ['Taylor', 'Walker', 'Clarke', 'Wright', 'Green', 'Lewis', 'Hall', 'Turner'],
-    Alemanha: ['Weber', 'Wagner', 'Becker', 'Hoffmann', 'Schäfer', 'Koch', 'Richter', 'Klein'],
-    França: ['Martin', 'Bernard', 'Thomas', 'Robert', 'Petit', 'Durand', 'Moreau', 'Laurent'],
-    Itália: ['Rossi', 'Russo', 'Ferrari', 'Esposito', 'Bianchi', 'Conti', 'Ricci', 'Greco'],
+  const toIdentity = (bp: RealClubBlueprint): ClubSquadIdentity => ({
+    id: bp.id,
+    name: bp.name,
+    shortName: bp.shortName,
+    city: bp.city,
+    state: bp.state,
+    country: bp.country,
+    reputation: bp.reputation,
+    youthStrength: bp.youthStrength,
+    formation: '4-3-3',
+  });
+
+  const withPlayableStats = (
+    seed: PlayerSeed,
+    club: ClubSquadIdentity,
+    isYouth = false
+  ): PlayerSeed => {
+    const stats = buildPlayableSeedStats({
+      id: seed.id,
+      position: seed.position,
+      overall: seed.overall,
+      age: seed.age,
+      isYouth,
+      potential: seed.potential,
+      club,
+    });
+    return {
+      ...seed,
+      potential: seed.potential ?? stats.potential,
+      attributes: stats.attributes,
+      weeklyWage: stats.weeklyWage,
+      marketValue: stats.marketValue,
+      contractYears: stats.contractYears,
+      preferredFoot: stats.preferredFoot,
+      secondaryPositions: stats.secondaryPositions,
+      isYouthProspect: isYouth,
+      status: isYouth ? 'active' : seed.status ?? 'active',
+    };
   };
 
-  for (let clubIdx = 0; clubIdx < selectedBlueprints.length; clubIdx++) {
-    const bp = selectedBlueprints[clubIdx];
+  for (const bp of selectedBlueprints) {
+    const identity = toIdentity(bp);
+    const rng = createSeededRng(hashStringToUint32(`${bp.id}:${season}:squad`));
     const leagueStrength =
       bp.leagueId.includes('eng-premier') || bp.leagueId.includes('esp-laliga')
         ? 92
@@ -3157,6 +3190,7 @@ export function buildPrivateRealBlueprintPack(
       const id = `real-pl-${bp.shortName.toLowerCase()}-${slugifyId(name)}`;
       if (usedIds.has(id)) return;
       usedIds.add(id);
+      usedNames.add(name);
 
       const provenance = computeDerivedRating({
         sources: [
@@ -3185,43 +3219,38 @@ export function buildPrivateRealBlueprintPack(
         origin: 'private-local',
       });
 
-      const seed: PlayerSeed = {
-        id,
-        name,
-        age,
-        nationality,
-        position,
-        overall: provenance.finalRating,
-        potential: Math.min(96, Math.max(provenance.finalRating, provenance.finalRating + (age <= 22 ? 6 : 2))),
-        clubId: bp.id,
-        shirtNumber: idx + 1,
-        ratingProvenance: provenance,
-      };
+      const seed = withPlayableStats(
+        {
+          id,
+          name,
+          age,
+          nationality,
+          position,
+          overall: provenance.finalRating,
+          potential: Math.min(96, Math.max(provenance.finalRating, provenance.finalRating + (age <= 22 ? 6 : 2))),
+          clubId: bp.id,
+          shirtNumber: idx + 1,
+          ratingProvenance: provenance,
+        },
+        identity
+      );
       clubPlayers.push(seed);
       players.push(seed);
     });
 
-    // Complete senior squad depth deterministically up to 23 players with >= 2 GKs
-    const neededPositions: PlayerPosition[] = [...STANDARD_QUOTA];
-    for (const existing of clubPlayers) {
-      const matchIdx = neededPositions.indexOf(existing.position);
-      if (matchIdx >= 0) neededPositions.splice(matchIdx, 1);
-    }
-    const firstPool = DEPTH_FIRST_NAMES[bp.country] ?? DEPTH_FIRST_NAMES.Brasil;
-    const lastPool = DEPTH_LAST_NAMES[bp.country] ?? DEPTH_LAST_NAMES.Brasil;
+    const neededPositions = missingSeniorPositions(clubPlayers.map((p) => p.position));
     let depthIdx = 0;
-    while (clubPlayers.length < 23 && neededPositions.length > 0) {
-      const position = neededPositions.shift()!;
-      const fName = firstPool[(clubIdx * 7 + depthIdx * 3) % firstPool.length];
-      const lName = lastPool[(clubIdx * 5 + depthIdx * 7 + 2) % lastPool.length];
-      const name = `${fName} ${lName}`;
+    while (clubPlayers.length < 23) {
+      const position = neededPositions.shift() ?? (clubPlayers.filter((p) => p.position === 'GK').length < 3 ? 'GK' : 'CM');
+      const name = pickClubPlayerName(rng, usedNames, `${bp.id}-depth-${depthIdx + 1}`, identity, position, false);
       const id = `real-pl-${bp.shortName.toLowerCase()}-depth-${depthIdx + 1}-${slugifyId(name)}`;
       depthIdx++;
       if (usedIds.has(id)) continue;
       usedIds.add(id);
 
-      const age = 19 + ((clubIdx * 3 + depthIdx * 5) % 14);
-      const baseOvr = Math.max(54, Math.min(84, bp.reputation - 8 + ((depthIdx % 5) - 2)));
+      const band = seniorOverallBand(identity, false);
+      const age = Math.max(18, Math.min(36, 19 + Math.floor(rng() * 16)));
+      const baseOvr = Math.max(band.min, Math.min(band.max, band.target + ((depthIdx % 5) - 2)));
       const provenance = computeDerivedRating({
         sources: [
           {
@@ -3247,19 +3276,48 @@ export function buildPrivateRealBlueprintPack(
         origin: 'private-local',
       });
 
-      const seed: PlayerSeed = {
-        id,
-        name,
-        age,
-        nationality: bp.country,
-        position,
-        overall: provenance.finalRating,
-        potential: Math.min(92, Math.max(provenance.finalRating, provenance.finalRating + (age <= 22 ? 6 : 2))),
-        clubId: bp.id,
-        shirtNumber: clubPlayers.length + 1,
-        ratingProvenance: provenance,
-      };
+      const seed = withPlayableStats(
+        {
+          id,
+          name,
+          age,
+          nationality: nationalityForClub(identity, rng),
+          position,
+          overall: provenance.finalRating,
+          potential: Math.min(92, Math.max(provenance.finalRating, provenance.finalRating + (age <= 22 ? 6 : 2))),
+          clubId: bp.id,
+          shirtNumber: clubPlayers.length + 1,
+          ratingProvenance: provenance,
+        },
+        identity
+      );
       clubPlayers.push(seed);
+      players.push(seed);
+    }
+
+    for (let yIdx = 0; yIdx < YOUTH_SQUAD_SIZE; yIdx++) {
+      const position = STANDARD_YOUTH_SQUAD_POSITIONS[yIdx];
+      const band = youthOverallBand(identity);
+      const age = generatedYouthAge(rng);
+      const overall = Math.max(band.min, Math.min(band.max, band.target + Math.floor(rng() * 5) - 2));
+      const name = pickClubPlayerName(rng, usedNames, `${bp.id}-y${yIdx + 1}`, identity, position, true);
+      const id = `real-pl-${bp.shortName.toLowerCase()}-youth-${yIdx + 1}-${slugifyId(name)}`;
+      if (usedIds.has(id)) continue;
+      usedIds.add(id);
+      const seed = withPlayableStats(
+        {
+          id,
+          name,
+          age,
+          nationality: bp.country,
+          position,
+          overall,
+          potential: Math.min(91, overall + 12 + Math.round((bp.youthStrength - 70) * 0.08)),
+          clubId: bp.id,
+        },
+        identity,
+        true
+      );
       players.push(seed);
     }
   }
@@ -3268,6 +3326,7 @@ export function buildPrivateRealBlueprintPack(
   const existingNames = new Set(players.map((p) => p.name.toLowerCase()));
   EXTRA_INTERNATIONAL_STARS.forEach(([name, position, age, nationality, openBase, formBase]) => {
     if (existingNames.has(name.toLowerCase())) return;
+    usedNames.add(name);
     const id = `real-intl-${slugifyId(name)}`;
     const provenance = computeDerivedRating({
       sources: [
@@ -3294,15 +3353,30 @@ export function buildPrivateRealBlueprintPack(
       origin: 'private-local',
     });
 
+    const overall = provenance.finalRating;
+    const stats = buildPlayableSeedStats({
+      id,
+      position,
+      overall,
+      age,
+      potential: Math.min(96, Math.max(overall, overall + (age <= 23 ? 5 : 1))),
+    });
     players.push({
       id,
       name,
       age,
       nationality,
       position,
-      overall: provenance.finalRating,
-      potential: Math.min(96, Math.max(provenance.finalRating, provenance.finalRating + (age <= 23 ? 5 : 1))),
+      overall,
+      potential: Math.min(96, Math.max(overall, overall + (age <= 23 ? 5 : 1))),
+      attributes: stats.attributes,
+      weeklyWage: stats.weeklyWage,
+      marketValue: stats.marketValue,
+      contractYears: stats.contractYears,
+      preferredFoot: stats.preferredFoot,
+      secondaryPositions: stats.secondaryPositions,
       clubId: null,
+      status: 'free_agent',
       ratingProvenance: provenance,
     });
   });

@@ -3,7 +3,28 @@ import assert from 'node:assert/strict';
 import { buildFictionalDataPack } from '../data/packs/fictionalPack';
 import { createNewGameState } from './worldGenerator';
 import { migrateGameState } from './migration';
-import { isPlaceholderPersonName } from './nameGenerator';
+import { isPlaceholderPersonName, pickUniqueClubPlayerName } from './nameGenerator';
+
+test('club-flavored generator stays unique and never emits placeholders', () => {
+  const used = new Set<string>();
+  let state = 2026;
+  const rng = () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  const names = [
+    pickUniqueClubPlayerName(rng, used, 'gk-rj', { country: 'Brasil', state: 'RJ', position: 'GK' }),
+    pickUniqueClubPlayerName(rng, used, 'st-rs', { country: 'Brasil', state: 'RS', position: 'ST' }),
+    pickUniqueClubPlayerName(rng, used, 'youth-pe', { country: 'Brasil', state: 'PE', position: 'LW', youth: true }),
+    pickUniqueClubPlayerName(rng, used, 'ar-cm', { country: 'Argentina', position: 'CM' }),
+    pickUniqueClubPlayerName(rng, used, 'es-cb', { country: 'Espanha', position: 'CB' }),
+  ];
+  assert.equal(new Set(names).size, names.length);
+  for (const name of names) {
+    assert.equal(isPlaceholderPersonName(name), false);
+    assert.ok(name.trim().split(/\s+/).length >= 2);
+  }
+});
 
 test('fictional data pack (all 4 divisions + free agents + staff) never emits placeholder names', () => {
   const pack = buildFictionalDataPack(2026, { includeLowerDivisions: true });

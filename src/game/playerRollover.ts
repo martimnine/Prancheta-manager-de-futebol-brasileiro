@@ -1,6 +1,7 @@
 import { createSeededRng, type SeededRng } from '../sim';
 import type { Club, Player, PlayerAttributes, PlayerPosition } from './types';
 import { buildGeneratedPlayer, pickBestLineup } from './worldGenerator';
+import type { ClubSquadIdentity } from './squadPopulation';
 
 const SENIOR_POSITIONS: PlayerPosition[] = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
 const YOUTH_POSITIONS: PlayerPosition[] = ['GK', 'CB', 'CM', 'LW', 'ST'];
@@ -123,11 +124,13 @@ function makeRegen(
   baseTarget: number,
   rng: () => number,
   usedNames: Set<string>,
-  isYouth: boolean
+  isYouth: boolean,
+  club?: ClubSquadIdentity
 ): Player {
   return buildGeneratedPlayer(id, position, baseTarget, rng, usedNames, {
     isYouth,
     squadRole: isYouth ? 'Jovem' : 'Reserva',
+    club,
   });
 }
 
@@ -166,6 +169,16 @@ export function rolloverCareerPlayers(params: {
     const previousSquadSize = club.players.length;
     const previousYouthSize = club.youthAcademy?.length ?? 0;
     const previousGkCount = club.players.filter((p) => p.position === 'GK').length;
+    const clubIdentity: ClubSquadIdentity = {
+      id: club.id,
+      name: club.name,
+      shortName: club.shortName,
+      city: club.city,
+      state: club.state,
+      country: club.country,
+      reputation: club.reputation,
+      formation: club.formation,
+    };
 
     const retained: Player[] = [];
     for (const player of club.players) {
@@ -207,7 +220,8 @@ export function rolloverCareerPlayers(params: {
           Math.max(50, club.reputation - 16),
           () => rng.next(),
           usedNames,
-          true
+          true,
+          clubIdentity
         )
       );
     }
@@ -217,7 +231,7 @@ export function rolloverCareerPlayers(params: {
     const gkTarget = previousGkCount >= 2 ? 2 : previousGkCount >= 1 || refillTarget >= 11 ? 1 : 0;
     const gkCount = () => retained.filter((p) => p.position === 'GK').length;
     const spawnSenior = (position: PlayerPosition, id: string) =>
-      makeRegen(id, position, Math.max(52, club.reputation - 12), () => rng.next(), usedNames, false);
+      makeRegen(id, position, Math.max(52, club.reputation - 12), () => rng.next(), usedNames, false, clubIdentity);
 
     while (retained.length < refillTarget && retained.length < 35) {
       const pos = gkCount() < gkTarget ? 'GK' : SENIOR_POSITIONS[(retained.length + rSeq) % SENIOR_POSITIONS.length];

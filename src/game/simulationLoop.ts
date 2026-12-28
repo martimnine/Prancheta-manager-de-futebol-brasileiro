@@ -5224,7 +5224,20 @@ export function scoutNewYouthProspect(
       baseTarget,
       rng,
       usedNames,
-      { isYouth: true, squadRole: 'Jovem' }
+      {
+        isYouth: true,
+        squadRole: 'Jovem',
+        club: {
+          id: userClub.id,
+          name: userClub.name,
+          shortName: userClub.shortName,
+          city: userClub.city,
+          state: userClub.state,
+          country: userClub.country,
+          reputation: userClub.reputation,
+          formation: userClub.formation,
+        },
+      }
     ),
     contractYears: 3,
     weeklyWage: 2400,
