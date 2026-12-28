@@ -6,6 +6,7 @@ export * from './match/ratings';
 export * from './match/chances';
 export * from './match/events';
 export * from './match/engine';
+export * from './match/setPieces';
 export * from './coach/lineup';
 export * from './coach/tactics';
 export * from './coach/substitutions';

@@ -101,6 +101,8 @@ export function evaluateMatchMinute(params: {
   environment?: MatchEnvironment;
   minute?: number;
   matchImportance?: MatchImportance;
+  homePenaltyTakerId?: string | null;
+  awayPenaltyTakerId?: string | null;
 }): MinuteChanceEvaluation {
   const { homeStr, awayStr, homeTactics, awayTactics, homeOnPitch, awayOnPitch, rng } = params;
   const environment = params.environment ?? NEUTRAL_MATCH_ENVIRONMENT;
@@ -245,7 +247,14 @@ export function evaluateMatchMinute(params: {
   const penaltyChance = defTactics.pressing === 'alto' ? 0.017 : 0.012;
   const isPenalty = rng.chance(penaltyChance);
 
-  const shooter = pickShooter(atkPlayers, rng);
+  const rolledShooter = pickShooter(atkPlayers, rng);
+  const designatedTakerId =
+    attackingSide === 'home' ? params.homePenaltyTakerId : params.awayPenaltyTakerId;
+  const designatedTaker =
+    isPenalty && designatedTakerId
+      ? atkPlayers.find((p) => p.id === designatedTakerId) ?? null
+      : null;
+  const shooter = designatedTaker ?? rolledShooter;
   const goalkeeper = defPlayers.find((p) => p.position === 'GK') ?? defPlayers[0] ?? null;
 
   // Does dangerous attack become a shot?
