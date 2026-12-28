@@ -533,7 +533,7 @@ export function NewGameWizard({
             <button
               type="button"
               onClick={onBack}
-              className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-[4px] border border-white/15 bg-[#132536] px-3 py-1.5 text-xs font-bold text-[#D9E2EA] hover:bg-[#1A3043]"
+              className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/15 bg-[#132536] px-3 py-1.5 text-xs font-bold text-[#D9E2EA] hover:bg-[#1A3043]"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Voltar</span>
@@ -552,7 +552,7 @@ export function NewGameWizard({
             <button
               type="button"
               onClick={onOpenDataPacks}
-              className="focus-ring hidden min-h-11 items-center gap-1.5 rounded-[4px] border border-white/15 bg-[#132536] px-2.5 py-1.5 text-xs font-bold text-[#D9E2EA] hover:bg-[#1A3043] sm:inline-flex"
+              className="focus-ring hidden min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/15 bg-[#132536] px-2.5 py-1.5 text-xs font-bold text-[#D9E2EA] hover:bg-[#1A3043] sm:inline-flex"
             >
               <Database className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{DATA_PROFILE_LABELS[activeDataProfile]}</span>
@@ -562,7 +562,7 @@ export function NewGameWizard({
                 type="button"
                 disabled={!canAdvance}
                 onClick={onNextStep}
-                className="btn-action focus-ring inline-flex min-h-11 items-center gap-2 rounded-[4px] px-4 py-2 text-xs font-bold whitespace-nowrap disabled:opacity-45"
+                className="btn-action focus-ring inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-4 py-2 text-xs font-bold whitespace-nowrap disabled:opacity-70"
               >
                 <span>
                   {step === 'club' && selectedClub

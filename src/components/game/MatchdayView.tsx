@@ -258,6 +258,22 @@ export function MatchdayView({
     return () => motionPreference.removeEventListener('change', updateMotionPreference);
   }, []);
 
+  useEffect(() => {
+    if (!liveSim || liveSim.phase === 'halftime') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' && event.key !== ' ') return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON' || target?.isContentEditable) {
+        return;
+      }
+      event.preventDefault();
+      setLiveSim((prev) => (prev ? { ...prev, paused: !prev.paused, pendingAlert: null } : null));
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [liveSim]);
+
   const [pauseOnDecisiveMoments, setPauseOnDecisiveMoments] = useState<boolean>(true);
   const fatigueAlertedIdsRef = useRef<Set<string>>(new Set());
 
@@ -1118,7 +1134,7 @@ export function MatchdayView({
           <button
             type="button"
             onClick={() => onNavigate('standings')}
-            className="btn-confirm focus-ring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[4px] px-4 py-2 text-xs font-bold sm:min-h-0"
+            className="btn-confirm focus-ring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2 text-xs font-bold sm:min-h-0"
           >
             <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Ver Classificação</span>
@@ -1128,7 +1144,7 @@ export function MatchdayView({
             <button
               type="button"
               onClick={() => onCommitSimulatedState(advanceDay(state))}
-              className="btn-action focus-ring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[4px] px-4 py-2 text-xs font-bold sm:min-h-0"
+              className="btn-action focus-ring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2 text-xs font-bold sm:min-h-0"
             >
               <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Próximo dia</span>
@@ -1217,12 +1233,12 @@ export function MatchdayView({
               </div>
             </div>
 
-            {/* Mobile immediate action bar so 2nd half CTA is reachable without scrolling past all 3 panels */}
-            <div className="mb-3.5 flex items-center gap-2 sm:hidden">
+            {/* Immediate action bar so 2nd half CTA stays reachable without scrolling past the locker room */}
+            <div className="sticky top-0 z-20 mb-3.5 flex items-center gap-2 bg-[rgba(6,13,26,0.94)] py-1">
               <button
                 type="button"
                 onClick={handleStartSecondHalf}
-                className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[4px] px-3.5 py-2 text-xs font-bold"
+                className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-bold"
               >
                 <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 <span>Iniciar 2º Tempo</span>
@@ -1230,7 +1246,7 @@ export function MatchdayView({
               <button
                 type="button"
                 onClick={handleSkipLive}
-                className="stadium-panel-alt focus-ring min-h-[44px] rounded-[4px] px-3 py-2 text-xs font-semibold"
+                className="stadium-panel-alt focus-ring min-h-[44px] rounded-[var(--radius-control)] px-3 py-2 text-xs font-semibold"
               >
                 Simular 90&apos;
               </button>
@@ -1254,7 +1270,7 @@ export function MatchdayView({
                         key={talk.id}
                         type="button"
                         onClick={() => setHalftimeTalk(talk.id)}
-                        className="focus-ring w-full rounded-[4px] border px-3 py-2 text-left"
+                        className="focus-ring w-full rounded-[var(--radius-control)] border px-3 py-2 text-left"
                         style={{
                           borderColor: halftimeTalk === talk.id ? 'var(--color-info)' : 'rgba(255,255,255,0.1)',
                           backgroundColor: halftimeTalk === talk.id ? 'rgba(108,196,245,0.16)' : 'rgba(11,18,32,0.55)',
@@ -1412,7 +1428,7 @@ export function MatchdayView({
                             setHalftimeSubOut(nextPair.outPlayerId);
                             setHalftimeSubIn(nextPair.inPlayerId);
                           }}
-                          className="stadium-panel focus-ring mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 py-1.5 font-bold hover:brightness-110 disabled:opacity-45 sm:min-h-0"
+                          className="stadium-panel focus-ring mt-2.5 inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-1.5 font-bold hover:brightness-110 disabled:opacity-45 sm:min-h-0"
                         >
                           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Confirmar Troca no Intervalo</span>
@@ -1450,14 +1466,14 @@ export function MatchdayView({
                   <button
                     type="button"
                     onClick={handleSkipLive}
-                    className="stadium-panel focus-ring min-h-[44px] w-full rounded-[4px] px-4 py-2 font-semibold sm:min-h-0 sm:w-auto"
+                    className="stadium-panel focus-ring min-h-[44px] w-full rounded-[var(--radius-control)] px-4 py-2 font-semibold sm:min-h-0 sm:w-auto"
                   >
                     Simular Direto até 90&apos;
                   </button>
                   <button
                     type="button"
                     onClick={handleStartSecondHalf}
-                    className="btn-confirm focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] px-5 py-2.5 font-bold sm:min-h-0 sm:w-auto"
+                    className="btn-confirm focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] px-5 py-2.5 font-bold sm:min-h-0 sm:w-auto"
                   >
                     <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                     <span>Iniciar 2º Tempo</span>
@@ -1468,6 +1484,7 @@ export function MatchdayView({
           </section>
         ) : (
         <section className="stadium-panel cut-corner-card p-3.5 sm:p-5" aria-live="polite">
+          <div className="sticky top-0 z-20 -mx-3.5 mb-3 border-b border-white/10 bg-[rgba(6,13,26,0.96)] px-3.5 pb-3 pt-1 sm:-mx-5 sm:px-5">
           {/* Broadcast Top Scoreboard */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5 text-xs sm:pb-3">
             <span className="font-bold uppercase tabular-nums" style={{ color: 'var(--color-info)' }}>
@@ -1483,7 +1500,7 @@ export function MatchdayView({
                   aria-label={settings.soundEnabled ? 'Silenciar áudio da partida' : 'Ativar áudio da partida'}
                   title={settings.soundEnabled ? 'Silenciar áudio da partida' : 'Ativar áudio da partida'}
                   onClick={onToggleSound}
-                  className={`focus-ring inline-flex min-h-[36px] items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[10px] font-bold uppercase transition-colors sm:min-h-0 ${
+                  className={`focus-ring inline-flex min-h-[36px] items-center gap-1 rounded-[var(--radius-control)] border px-2 py-0.5 text-[10px] font-bold uppercase transition-colors sm:min-h-0 ${
                     settings.soundEnabled
                       ? 'border-[#6CC4F5]/55 bg-[#12293D] text-[#E2F4FF]'
                       : 'border-white/15 bg-[#0B1220]/75 text-[#9EB2C9] hover:border-white/35'
@@ -1513,7 +1530,7 @@ export function MatchdayView({
                     return next;
                   });
                 }}
-                className={`focus-ring min-h-[36px] rounded-[4px] border px-2 py-0.5 text-[10px] font-bold uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 ${
+                className={`focus-ring min-h-[36px] rounded-[var(--radius-control)] border px-2 py-0.5 text-[10px] font-bold uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 ${
                   show3DHighlights && !settings.economyMode
                     ? 'border-[#4ADE80]/60 bg-[#0F2D1F] text-[#4ADE80]'
                     : 'border-white/15 bg-[#0B1220]/75 text-[#9EB2C9] hover:border-white/35'
@@ -1552,7 +1569,11 @@ export function MatchdayView({
             </div>
 
             <div className="px-1 text-center sm:px-0">
-              <div className="font-display text-3xl font-bold tabular-nums sm:text-4xl">
+              <div
+                className="font-display font-bold leading-none tabular-nums"
+                style={{ fontSize: 'var(--text-score)' }}
+                aria-label={`Placar ${liveHomeGoals} a ${liveAwayGoals}`}
+              >
                 {liveHomeGoals} - {liveAwayGoals}
               </div>
               <div className="mt-1 flex h-1.5 w-full overflow-hidden rounded-full bg-black/40 sm:mt-1.5">
@@ -1581,6 +1602,85 @@ export function MatchdayView({
             </div>
           </div>
 
+              {liveSim.pendingAlert && (
+                <div
+                  role="alert"
+                  className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border px-3 py-2 text-xs font-bold"
+                  style={{
+                    borderColor: 'rgba(214,102,102,0.55)',
+                    backgroundColor: 'rgba(155,28,28,0.28)',
+                    color: '#FECACA',
+                  }}
+                >
+                  <span>{liveSim.pendingAlert}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLiveSim((prev) => (prev ? { ...prev, paused: false, pendingAlert: null } : null))
+                    }
+                    className="btn-action min-h-[40px] rounded-[var(--radius-control)] px-3 py-1 text-[11px] font-bold sm:min-h-0"
+                  >
+                    Ciente · Retomar
+                  </button>
+                </div>
+              )}
+
+              <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div className="grid grid-cols-4 gap-1.5 text-xs sm:flex sm:flex-wrap">
+                  <button
+                    type="button"
+                    aria-pressed={liveSim.paused}
+                    onClick={() =>
+                      setLiveSim((prev) =>
+                        prev ? { ...prev, paused: !prev.paused, pendingAlert: null } : null
+                      )
+                    }
+                    className="stadium-panel-alt focus-ring col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[var(--radius-control)] px-3 py-1.5 font-bold sm:min-h-0"
+                  >
+                    {liveSim.paused ? (
+                      <>
+                        <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                        <span>Retomar</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Pausar</span>
+                      </>
+                    )}
+                  </button>
+                  {(['1x', '2x', '4x', '8x', 'highlights', 'summary'] as const).map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      aria-pressed={liveSim.speed === sp}
+                      onClick={() => setLiveSim((prev) => (prev ? { ...prev, speed: sp } : null))}
+                      className="focus-ring min-h-[44px] rounded-[var(--radius-control)] px-2.5 py-1.5 font-bold tabular-nums sm:min-h-0"
+                      style={
+                        liveSim.speed === sp
+                          ? { backgroundColor: 'var(--color-action)', color: 'var(--color-on-action)' }
+                          : { backgroundColor: 'var(--color-panel-alt)' }
+                      }
+                    >
+                      {sp === 'summary' ? 'Resumo' : sp === 'highlights' ? 'Lances' : sp}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSkipLive}
+                  className="btn-danger focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-4 py-2 text-xs font-bold sm:min-h-0 sm:w-auto"
+                >
+                  <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Ir p/ Fim (90&apos;)</span>
+                </button>
+              </div>
+              <p className="mt-1.5 text-[11px] sm:hidden" style={{ color: 'var(--color-text-secondary)' }}>
+                Espaço pausa ou retoma a partida.
+              </p>
+          </div>
+
           <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
             {/* Left 8 Cols: Animated 2D Pitch + Momentum + Touchline Shouts + Playback Controls */}
             <div className="space-y-3.5 lg:col-span-8">
@@ -1605,7 +1705,7 @@ export function MatchdayView({
                       type="button"
                       aria-pressed={matchVisualProfile === profile}
                       onClick={() => setMatchVisualProfile(profile)}
-                      className={`focus-ring min-h-9 rounded-[4px] border px-2.5 text-[10px] font-bold uppercase ${
+                      className={`focus-ring min-h-9 rounded-[var(--radius-control)] border px-2.5 text-[10px] font-bold uppercase ${
                         matchVisualProfile === profile
                           ? 'border-[#6CC4F5] bg-[#17334A] text-white'
                           : 'border-white/15 bg-[#0B1220]/75 text-[#CBD5E1] hover:border-white/35'
@@ -1804,7 +1904,7 @@ export function MatchdayView({
                               Auxiliar Técnico
                             </span>
                             <span
-                              className="rounded-[4px] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
+                              className="rounded-[var(--radius-control)] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
                               style={{
                                 backgroundColor: 'rgba(255,255,255,0.06)',
                                 color: assistantTip.tagColor,
@@ -1844,7 +1944,7 @@ export function MatchdayView({
                         <button
                           type="button"
                           onClick={() => setBroadcastTab('tabela')}
-                          className="focus-ring rounded-[4px] border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-bold text-[#E2E8F0] hover:bg-white/10"
+                          className="focus-ring rounded-[var(--radius-control)] border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-bold text-[#E2E8F0] hover:bg-white/10"
                         >
                           Tabela: {userLiveTableSummary.rank}º{' '}
                           {userLiveTableSummary.rankDelta > 0
@@ -1901,7 +2001,7 @@ export function MatchdayView({
 
               {/* Live Commentary Ticker */}
               <div
-                className="rounded-[4px] px-3 py-2 text-center text-xs font-bold tabular-nums"
+                className="rounded-[var(--radius-control)] px-3 py-2 text-center text-xs font-bold tabular-nums"
                 style={{
                   backgroundColor:
                     latestEvent?.type === 'goal' || latestEvent?.type === 'penalty'
@@ -2057,7 +2157,7 @@ export function MatchdayView({
                     <div
                       role="region"
                       aria-label="Reorganização após expulsão"
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[#FFC53D]/40 bg-[#FFC53D]/10 px-2.5 py-2 text-[11px]"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[#FFC53D]/40 bg-[#FFC53D]/10 px-2.5 py-2 text-[11px]"
                     >
                       <span className="font-bold text-[#FFC53D]">
                         Time com {Math.max(7, 11 - userLiveSide.redCardedIds.size)} em campo · Reorganizar agora:
@@ -2066,14 +2166,14 @@ export function MatchdayView({
                         <button
                           type="button"
                           onClick={() => handleRedCardReorg('fechar_linha')}
-                          className="focus-ring min-h-[36px] rounded-[4px] border border-white/20 bg-[#0B1220] px-2.5 py-1 font-bold text-white hover:brightness-110 sm:min-h-0"
+                          className="focus-ring min-h-[36px] rounded-[var(--radius-control)] border border-white/20 bg-[#0B1220] px-2.5 py-1 font-bold text-white hover:brightness-110 sm:min-h-0"
                         >
                           Fechar linha (5-4-1)
                         </button>
                         <button
                           type="button"
                           onClick={() => handleRedCardReorg('contra_ataque')}
-                          className="focus-ring min-h-[36px] rounded-[4px] border border-white/20 bg-[#0B1220] px-2.5 py-1 font-bold text-[#6CC4F5] hover:brightness-110 sm:min-h-0"
+                          className="focus-ring min-h-[36px] rounded-[var(--radius-control)] border border-white/20 bg-[#0B1220] px-2.5 py-1 font-bold text-[#6CC4F5] hover:brightness-110 sm:min-h-0"
                         >
                           Contra-ataque (4-4-2)
                         </button>
@@ -2090,7 +2190,7 @@ export function MatchdayView({
                           type="button"
                           title={shout.desc}
                           onClick={() => handleLiveShout(shout.id)}
-                          className="focus-ring min-h-[44px] rounded-[4px] border px-2 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap sm:min-h-0"
+                          className="focus-ring min-h-[44px] rounded-[var(--radius-control)] border px-2 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap sm:min-h-0"
                           style={
                             active
                               ? {
@@ -2113,83 +2213,10 @@ export function MatchdayView({
                 </div>
               )}
 
-              {liveSim.pendingAlert && (
-                <div
-                  role="alert"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border px-3 py-2 text-xs font-bold"
-                  style={{
-                    borderColor: 'rgba(214,102,102,0.55)',
-                    backgroundColor: 'rgba(155,28,28,0.28)',
-                    color: '#FECACA',
-                  }}
-                >
-                  <span>{liveSim.pendingAlert}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setLiveSim((prev) => (prev ? { ...prev, paused: false, pendingAlert: null } : null))
-                    }
-                    className="btn-action min-h-[40px] rounded px-3 py-1 text-[11px] font-bold sm:min-h-0"
-                  >
-                    Ciente · Retomar
-                  </button>
-                </div>
-              )}
-
-              {/* Playback Speed & Controls Row */}
-              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                <div className="grid grid-cols-4 gap-1.5 text-xs sm:flex sm:flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setLiveSim((prev) =>
-                        prev ? { ...prev, paused: !prev.paused, pendingAlert: null } : null
-                      )
-                    }
-                    className="stadium-panel-alt focus-ring col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[4px] px-3 py-1.5 font-bold sm:min-h-0"
-                  >
-                    {liveSim.paused ? (
-                      <>
-                        <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                        <span>Retomar</span>
-                      </>
-                    ) : (
-                      <>
-                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Pausar</span>
-                      </>
-                    )}
-                  </button>
-                  {(['1x', '2x', '4x', '8x', 'highlights', 'summary'] as const).map((sp) => (
-                    <button
-                      key={sp}
-                      type="button"
-                      onClick={() => setLiveSim((prev) => (prev ? { ...prev, speed: sp } : null))}
-                      className="focus-ring min-h-[44px] rounded-[4px] px-2.5 py-1.5 font-bold tabular-nums sm:min-h-0"
-                      style={
-                        liveSim.speed === sp
-                          ? { backgroundColor: 'var(--color-action)', color: 'var(--color-on-action)' }
-                          : { backgroundColor: 'var(--color-panel-alt)' }
-                      }
-                    >
-                      {sp === 'summary' ? 'Resumo' : sp === 'highlights' ? 'Lances' : sp}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleSkipLive}
-                  className="btn-danger focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[4px] px-4 py-2 text-xs font-bold sm:min-h-0 sm:w-auto"
-                >
-                  <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Ir p/ Fim (90&apos;)</span>
-                </button>
-              </div>
             </div>
 
             {/* Right 4 Cols: CM16 Matchday Tabs (Lances, Números, Notas, Subs ao Vivo, Tabela ao Vivo) */}
-            <aside className="stadium-panel-alt flex flex-col p-3 sm:p-3.5 lg:sticky lg:top-16 lg:col-span-4 lg:self-start">
+            <aside className="stadium-panel-alt flex flex-col p-3 sm:p-3.5 lg:sticky lg:top-[15.5rem] lg:col-span-4 lg:self-start">
               <div role="tablist" aria-label="Abas do centro de jogo" className="grid grid-cols-5 gap-1 text-[11px]">
                 {([
                   { id: 'geral', label: 'Lances' },
@@ -2204,7 +2231,7 @@ export function MatchdayView({
                     role="tab"
                     aria-selected={broadcastTab === tab.id}
                     onClick={() => setBroadcastTab(tab.id)}
-                    className="focus-ring min-h-[42px] rounded-[4px] px-1.5 py-1.5 font-bold truncate sm:min-h-0"
+                    className="focus-ring min-h-[42px] rounded-[var(--radius-control)] px-1.5 py-1.5 font-bold truncate sm:min-h-0"
                     style={
                       broadcastTab === tab.id
                         ? { backgroundColor: 'var(--color-info)', color: 'var(--color-on-info)' }
@@ -2323,7 +2350,7 @@ export function MatchdayView({
                               Boolean(liveValidation && !liveValidation.valid)
                             }
                             onClick={handleExecuteLiveSub}
-                            className="btn-confirm focus-ring inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] px-3 py-2 text-xs font-bold disabled:opacity-45"
+                            className="btn-confirm focus-ring inline-flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs font-bold disabled:opacity-45"
                           >
                             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Executar Substituição Agora</span>
@@ -2450,9 +2477,8 @@ export function MatchdayView({
               />
               <div className="min-w-0">
                 <div className="text-[10px] sm:text-xs" style={{ color: 'var(--color-text-secondary)' }}>Mandante</div>
-                <div className="truncate font-display text-base font-bold uppercase sm:text-xl">
-                  <span className="sm:hidden">{activeHome.shortName}</span>
-                  <span className="hidden sm:inline">{activeHome.name}</span>
+                <div className="font-display text-base font-bold uppercase leading-tight sm:text-xl">
+                  {activeHome.name}
                 </div>
                 <div className="text-[11px] tabular-nums sm:text-xs" style={{ color: 'var(--color-text-secondary)' }}>
                   {activeHome.formation}
@@ -2468,9 +2494,8 @@ export function MatchdayView({
             <div className="flex min-w-0 items-center justify-end gap-2 text-right sm:gap-3">
               <div className="min-w-0">
                 <div className="text-[10px] sm:text-xs" style={{ color: 'var(--color-text-secondary)' }}>Visitante</div>
-                <div className="truncate font-display text-base font-bold uppercase sm:text-xl">
-                  <span className="sm:hidden">{activeAway.shortName}</span>
-                  <span className="hidden sm:inline">{activeAway.name}</span>
+                <div className="font-display text-base font-bold uppercase leading-tight sm:text-xl">
+                  {activeAway.name}
                 </div>
                 <div className="text-[11px] tabular-nums sm:text-xs" style={{ color: 'var(--color-text-secondary)' }}>
                   {activeAway.formation}
@@ -2487,14 +2512,14 @@ export function MatchdayView({
           </div>
 
           <div className="flex flex-col">
-            {/* Primary Actions: above briefing on mobile so launch CTAs sit inside first viewport */}
-            <div className="order-1 mt-3 flex flex-wrap items-center gap-2 sm:order-2 sm:mt-5 sm:gap-2.5">
+            {/* Primary Actions stay above the briefing so kickoff is reachable without scrolling */}
+            <div className="order-1 mt-3 flex flex-wrap items-center gap-2 sm:mt-4 sm:gap-2.5">
               {matchToday ? (
                 <>
                   <button
                     type="button"
                     onClick={() => startLiveMatch('1x')}
-                    className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[4px] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:flex-initial sm:px-4 sm:py-2.5"
+                    className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:flex-initial sm:px-4 sm:py-2.5"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                     <span>Acompanhar ao vivo</span>
@@ -2502,7 +2527,7 @@ export function MatchdayView({
                   <button
                     type="button"
                     onClick={() => startLiveMatch('4x')}
-                    className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 py-2 text-xs font-bold hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
+                    className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs font-bold hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
                   >
                     <Zap className="h-3.5 w-3.5" style={{ color: '#6CC4F5' }} aria-hidden="true" />
                     <span>Acelerado (4x/8x)</span>
@@ -2510,21 +2535,21 @@ export function MatchdayView({
                   <button
                     type="button"
                     onClick={() => startLiveMatch('highlights')}
-                    className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 py-2 text-xs font-semibold hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
+                    className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs font-semibold hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
                   >
                     <span>Assistir destaques</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => startLiveMatch('summary')}
-                    className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3 py-2 text-xs font-semibold hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
+                    className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs font-semibold hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
                   >
                     <span>Resumo Rápido</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => startLiveMatch('instant')}
-                    className="btn-action focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[4px] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:px-4 sm:py-2.5"
+                    className="btn-action focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:px-4 sm:py-2.5"
                   >
                     <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Simular partida</span>
@@ -2535,7 +2560,7 @@ export function MatchdayView({
                   <button
                     type="button"
                     onClick={onAdvanceDay}
-                    className="btn-action focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[4px] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:px-4 sm:py-2.5"
+                    className="btn-action focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:px-4 sm:py-2.5"
                   >
                     <span>+1 dia</span>
                   </button>
@@ -2543,7 +2568,7 @@ export function MatchdayView({
                     <button
                       type="button"
                       onClick={onAdvanceToNextEvent}
-                      className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[4px] px-3.5 py-2 text-xs font-semibold text-[#6CC4F5] hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
+                      className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-semibold text-[#6CC4F5] hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
                     >
                       <span>Próximo evento</span>
                     </button>
@@ -2551,7 +2576,7 @@ export function MatchdayView({
                   <button
                     type="button"
                     onClick={onAdvanceToMatchday}
-                    className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[4px] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:flex-initial sm:px-4 sm:py-2.5"
+                    className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:flex-initial sm:px-4 sm:py-2.5"
                   >
                     <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Até o jogo ({formatCareerDate(activeMatch.day, state.seasonYear)})</span>
@@ -2572,7 +2597,7 @@ export function MatchdayView({
               );
               const scout = buildOppositionScoutReport(userClub, oppClub, standings);
               return (
-                <div className="order-2 mt-3 space-y-2.5 text-xs sm:order-1 sm:mt-4 sm:space-y-3">
+                <div className="order-2 mt-3 space-y-2.5 text-xs sm:mt-4 sm:space-y-3">
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
                     <div className="stadium-panel-alt p-2.5 sm:p-3">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-[#6CC4F5]">
@@ -2652,6 +2677,7 @@ export function MatchdayView({
       {!showResultFirst && resultCard}
 
       {/* Unified Multi-Competition Calendar & Friendly Scheduler */}
+      {!liveSim && (
       <section className="stadium-panel p-3.5 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10 pb-3 sm:gap-3">
           <div>
@@ -2662,7 +2688,7 @@ export function MatchdayView({
               <button
                 type="button"
                 onClick={() => setCalendarFilter('all')}
-                className="focus-ring min-h-[36px] rounded-[4px] px-2.5 py-1 font-bold sm:min-h-0"
+                className="focus-ring min-h-[36px] rounded-[var(--radius-control)] px-2.5 py-1 font-bold sm:min-h-0"
                 style={
                   calendarFilter === 'all'
                     ? { backgroundColor: 'var(--color-info)', color: 'var(--color-on-info)' }
@@ -2678,7 +2704,7 @@ export function MatchdayView({
                   key={cid}
                   type="button"
                   onClick={() => setCalendarFilter(cid)}
-                  className="focus-ring min-h-[36px] rounded-[4px] px-2.5 py-1 font-bold sm:min-h-0"
+                  className="focus-ring min-h-[36px] rounded-[var(--radius-control)] px-2.5 py-1 font-bold sm:min-h-0"
                   style={
                     calendarFilter === cid
                       ? { backgroundColor: 'var(--color-info)', color: 'var(--color-on-info)' }
@@ -2720,7 +2746,7 @@ export function MatchdayView({
                     onCommitSimulatedState(res.state);
                   }
                 }}
-                className="stadium-panel-alt focus-ring min-h-[40px] rounded-[4px] px-3 py-1.5 font-bold hover:brightness-110 sm:min-h-0"
+                className="stadium-panel-alt focus-ring min-h-[40px] rounded-[var(--radius-control)] px-3 py-1.5 font-bold hover:brightness-110 sm:min-h-0"
               >
                 + Marcar Amistoso
               </button>
@@ -2781,6 +2807,7 @@ export function MatchdayView({
             })}
         </div>
       </section>
+      )}
     </div>
   );
 }
