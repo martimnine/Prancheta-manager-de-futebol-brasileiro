@@ -47,38 +47,52 @@ import {
 import { NATIONAL_TEAM_SEEDS } from './data/packs/privateRealCatalog';
 import {
   acceptLoanOffer,
+  acceptMidSeasonManagerJob,
   advanceDay,
   advanceToMatchdaySmart,
   answerPlayerConversation,
   answerPressConference,
+  applyMedicalRiskDecision,
   assignSigningShirtNumber,
   buyPlayerFromClub,
+  cancelYouthScoutingMission,
+  createMentoringPair,
   dismissPendingCutscene,
+  exerciseLoanBuyOption,
   getUserClub,
   hireStaffMember,
+  holdTeamMeeting,
   interactSocialPost,
   isMatchDay,
   loanOutPlayer,
   markAllNewsRead,
   negotiateTransferOffer,
   promoteYouthPlayer,
+  refreshMidSeasonJobMarket,
+  registerPlayerPromise,
   rejectLoanOffer,
+  removeMentoringPair,
   renewPlayerContractCustom,
   requestBoardFavor,
   resolveCareerScene,
   scoutNewYouthProspect,
   sellPlayerFromClub,
   setPlayerIndividualTraining,
+  setPlayerPositionRetraining,
   setScoutingAssignment,
   setTrainingFocus,
   setTrainingIntensity,
   setUserTicketPrice,
+  signBosmanPreContract,
   signFreeAgent,
+  signLoanWithBuyOption,
   skipCareerScene,
   startNextSeason,
+  startYouthScoutingMission,
   swapClubPlayersInLineup,
   togglePlayerLoanList,
   toggleShortlistPlayer,
+  updateOpponentInstruction,
   updateUserTactics,
   upgradeClubFacility,
 } from './game/simulationLoop';
@@ -86,27 +100,29 @@ import {
   buildPlayerFarewellEvent,
   buildTransferPresentationEvent,
   computeClubIdentificationTier,
+  type MilestonePresentationPayload,
   type PlayerFarewellPayload,
   type PresentationEvent,
   type TransferPresentationPayload,
 } from './game/presentationEvents';
 import {
   completePresentationEvent,
+  deferPresentationEvent,
   enqueuePresentationEvent,
   peekPresentationEvent,
 } from './game/presentationQueue';
 import {
   exportSaveJson,
   getLatestSave,
-  hydrateSettingsFromIndexedDb,
   listSaveSummaries,
-  loadSettings,
   saveGameState,
-  saveSettings,
-  syncIndexedDbSlotsToLocal,
 } from './game/storage';
+import { MilestonePresentationOverlay } from './components/game/MilestonePresentationOverlay';
+import type { ScreenNavigationIntent } from './game/careerGuidance';
+import { useCareerSession } from './hooks/useCareerSession';
 import type {
   AppPhase,
+  BoardFavorKind,
   CareerMode,
   Cm16TeamInstructions,
   CoachProfile,
@@ -114,19 +130,22 @@ import type {
   DefensiveLine,
   FieldWidth,
   FormationId,
-  GameSettings,
+  SetPieceTactics,
   GameState,
   IndividualTrainingFocus,
   MatchTempo,
   Mentality,
+  OpponentMatchInstruction,
+  PlayerPosition,
+  PlayerPromise,
   Pressing,
   RegionId,
-  SaveSlotSummary,
   ScoutingAssignmentId,
+  ScoutingRegionId,
   ScreenId,
   SlotRoleAssignment,
   TacticalStyle,
-  ThemeMode,
+  TeamMeetingTone,
   TrainingFocus,
 } from './game/types';
 import { createNewGameState, formatCareerDate } from './game/worldGenerator';
@@ -143,20 +162,7 @@ function shouldAutostart(): boolean {
   }
 }
 
-function resolveDocumentTheme(mode: ThemeMode): 'stadium' | 'light' | 'dark' {
-  if (mode === 'system') {
-    if (typeof window !== 'undefined' && window.matchMedia) {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-    return 'stadium';
-  }
-  return mode;
-}
-
 export default function App() {
-  const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
-  const [saveSummaries, setSaveSummaries] = useState<SaveSlotSummary[]>(() => listSaveSummaries());
-
   const [initialBoot] = useState(() => {
     if (shouldAutostart()) {
       const existing = getLatestSave();
@@ -183,10 +189,31 @@ export default function App() {
     return { phase: 'title' as AppPhase, state: null as GameState | null };
   });
 
-  const [phase, setPhase] = useState<AppPhase>(initialBoot.phase);
-  const [gameState, setGameState] = useState<GameState | null>(initialBoot.state);
-  const latestGameStateRef = useRef<GameState | null>(initialBoot.state);
-  latestGameStateRef.current = gameState;
+  const {
+    settings,
+    saveSummaries,
+    setSaveSummaries,
+    phase,
+    setPhase,
+    gameState,
+    setGameState,
+    latestGameStateRef,
+    activeScreen,
+    setActiveScreen,
+    screenHistory,
+    setScreenHistory,
+    paused,
+    setPaused,
+    seasonEndModalOpen,
+    setSeasonEndModalOpen,
+    saveStatus,
+    setSaveStatus,
+    commitGameState,
+    handleUpdateSettings,
+    navigateScreen: sessionNavigateScreen,
+    goBackScreen: sessionGoBackScreen,
+  } = useCareerSession(initialBoot);
+
   const [careerMode, setCareerMode] = useState<CareerMode>('club');
   const [regionId, setRegionId] = useState<RegionId>('brasil');
   const [selectedLeagueId, setSelectedLeagueId] = useState<string>(LEAGUE_TEMPLATES[0].id);
@@ -206,16 +233,12 @@ export default function App() {
   });
   const [dismissedSceneId, setDismissedSceneId] = useState<string | null>(null);
   const [manualStageMode, setManualStageMode] = useState<InteractiveSceneMode | null>(null);
-  const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
-  const [screenHistory, setScreenHistory] = useState<ScreenId[]>([]);
-  const [paused, setPaused] = useState(false);
-  const [seasonEndModalOpen, setSeasonEndModalOpen] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const [advancingInfo, setAdvancingInfo] = useState<AdvancingCalendarInfo | null>(null);
   const advancingLockRef = useRef(false);
   const advanceTimersRef = useRef<number[]>([]);
-  const saveStatusTimerRef = useRef<number | null>(null);
   const [clubOpsFeedback, setClubOpsFeedback] = useState<string | null>(null);
+  const [squadFeedback, setSquadFeedback] = useState<string | null>(null);
+  const [navIntent, setNavIntent] = useState<(ScreenNavigationIntent & { nonce: number }) | null>(null);
   const [nationalTeamFeedback, setNationalTeamFeedback] = useState<string | null>(null);
   const storePublicBuild = isStorePublicBuild();
   const [activeDataProfile, setActiveDataProfile] = useState<DataProfileId>(() =>
@@ -226,114 +249,31 @@ export default function App() {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      if (window.location.hash === '#diagnostico') {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      }
-    } catch {
-      // ignore history errors
-    }
-    setSaveSummaries(listSaveSummaries());
-    void hydrateSettingsFromIndexedDb()
-      .then((idbSettings) => {
-        if (idbSettings) setSettings(idbSettings);
-      })
-      .catch(() => {});
-    void syncIndexedDbSlotsToLocal()
-      .then(() => {
-        setSaveSummaries(listSaveSummaries());
-      })
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
     return () => {
       for (const timerId of advanceTimersRef.current) {
         window.clearTimeout(timerId);
       }
       advanceTimersRef.current = [];
-      if (saveStatusTimerRef.current !== null) {
-        window.clearTimeout(saveStatusTimerRef.current);
-      }
     };
   }, []);
 
-  useEffect(() => {
-    const applyAppearance = () => {
-      const resolved = resolveDocumentTheme(settings.theme);
-      document.documentElement.dataset.theme = resolved;
-      document.documentElement.dataset.textScale = settings.textSize;
-      document.documentElement.dataset.reduceMotion = String(Boolean(settings.reduceMotion));
-      document.documentElement.dataset.oneHand = String(Boolean(settings.oneHandMode));
-      document.documentElement.dataset.economy = String(Boolean(settings.economyMode));
-    };
-    applyAppearance();
-
-    if (settings.theme === 'system' && window.matchMedia) {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)');
-      mq.addEventListener('change', applyAppearance);
-      return () => mq.removeEventListener('change', applyAppearance);
-    }
-    return undefined;
-  }, [settings.theme, settings.textSize, settings.reduceMotion, settings.oneHandMode, settings.economyMode]);
-
-  useEffect(() => {
-    if (phase === 'playing') {
-      document.body.dataset.state = paused ? 'paused' : 'playing';
-    } else {
-      document.body.dataset.state = 'title';
-    }
-  }, [phase, paused]);
-
-  const navigateScreen = useCallback((next: ScreenId) => {
-    setClubOpsFeedback(null);
-    setActiveScreen((prev) => {
-      if (prev !== next) {
-        setScreenHistory((hist) => [...hist.slice(-11), prev]);
+  const navigateScreen = useCallback(
+    (next: ScreenId, intent?: ScreenNavigationIntent) => {
+      setClubOpsFeedback(null);
+      setSquadFeedback(null);
+      if (intent) {
+        setNavIntent({ ...intent, nonce: Date.now() });
       }
-      return next;
-    });
-  }, []);
+      sessionNavigateScreen(next);
+    },
+    [sessionNavigateScreen]
+  );
 
   const goBackScreen = useCallback(() => {
     setClubOpsFeedback(null);
-    setScreenHistory((hist) => {
-      if (hist.length === 0) return hist;
-      const last = hist[hist.length - 1];
-      setActiveScreen(last);
-      return hist.slice(0, -1);
-    });
-  }, []);
-
-  const commitGameState = useCallback(
-    (next: GameState, statusMsg?: string) => {
-      latestGameStateRef.current = next;
-      setGameState((prev) => {
-        if (!prev?.seasonFinished && next.seasonFinished) {
-          setSeasonEndModalOpen(true);
-        }
-        return next;
-      });
-      saveGameState(next);
-      setSaveSummaries(listSaveSummaries());
-      if (statusMsg) {
-        setSaveStatus(statusMsg);
-        if (saveStatusTimerRef.current !== null) {
-          window.clearTimeout(saveStatusTimerRef.current);
-        }
-        saveStatusTimerRef.current = window.setTimeout(() => {
-          setSaveStatus(null);
-          saveStatusTimerRef.current = null;
-        }, 2300);
-      }
-    },
-    []
-  );
-
-  const handleUpdateSettings = (next: GameSettings) => {
-    setSettings(next);
-    saveSettings(next);
-  };
+    setSquadFeedback(null);
+    sessionGoBackScreen();
+  }, [sessionGoBackScreen]);
 
   const handleCompletePresentationEvent = useCallback(
     (eventId: string) => {
@@ -341,7 +281,19 @@ export default function App() {
       if (!current) return;
       commitGameState({ ...current, ...completePresentationEvent(current, eventId) });
     },
-    [commitGameState]
+    [commitGameState, latestGameStateRef]
+  );
+
+  const handleDeferPresentationEvent = useCallback(
+    (eventId: string) => {
+      const current = latestGameStateRef.current;
+      if (!current) return;
+      commitGameState(
+        { ...current, ...deferPresentationEvent(current, eventId) },
+        'Aviso adiado para depois'
+      );
+    },
+    [commitGameState, latestGameStateRef]
   );
 
   const handleConfirmShirtNumber = useCallback(
@@ -607,6 +559,22 @@ export default function App() {
       const immediateMsg =
         res.stopReason ?? (isMatchDay(res.state) ? 'Dia de Jogo!' : undefined);
       commitGameState(res.state, immediateMsg);
+      if (res.stopReason) {
+        if (activeScreen !== 'dashboard') {
+          navigateScreen('dashboard');
+        }
+        if (res.state.pendingScene) {
+          setDismissedSceneId(null);
+          setManualStageMode({ kind: 'scene', scene: res.state.pendingScene });
+        } else if (res.state.pendingPress) {
+          setManualStageMode({ kind: 'press', press: res.state.pendingPress });
+        } else {
+          const urgentConv = (res.state.conversations ?? []).find((c) => !c.resolved);
+          if (urgentConv) {
+            setManualStageMode({ kind: 'conversation', conversation: urgentConv });
+          }
+        }
+      }
       return;
     }
 
@@ -686,6 +654,7 @@ export default function App() {
     penaltyTakerId?: string | null;
     freeKickTakerId?: string | null;
     cornerTakerId?: string | null;
+    setPieceTactics?: SetPieceTactics;
     autoPick?: boolean;
   }) => {
     if (!gameState) return;
@@ -694,6 +663,7 @@ export default function App() {
 
   const handleSetIndividualTraining = (playerId: string, focus: IndividualTrainingFocus) => {
     if (!gameState) return;
+    setSquadFeedback('Treino individual atualizado.');
     commitGameState(setPlayerIndividualTraining(gameState, playerId, focus), 'Treino individual salvo');
   };
 
@@ -715,10 +685,16 @@ export default function App() {
 
   const handleRenewContract = (playerId: string, extraYears = 1, weeklyWage?: number) => {
     if (!gameState) return;
+    const target = getUserClub(gameState).players.find((p) => p.id === playerId);
     const res = renewPlayerContractCustom(gameState, playerId, extraYears, weeklyWage);
     if (res.error) {
+      setSquadFeedback(res.error);
       commitGameState(res.state, res.error);
     } else {
+      const okMsg = target
+        ? `Contrato de ${target.shortName} renovado (+${extraYears} ano${extraYears > 1 ? 's' : ''}).`
+        : 'Contrato renovado com sucesso.';
+      setSquadFeedback(okMsg);
       commitGameState(res.state, 'Contrato renovado');
     }
   };
@@ -727,8 +703,10 @@ export default function App() {
     if (!gameState) return;
     const res = loanOutPlayer(gameState, playerId, targetClubId);
     if (res.error) {
+      setSquadFeedback(res.error);
       commitGameState(res.state, res.error);
     } else {
+      setSquadFeedback('Empréstimo fechado e registrado.');
       commitGameState(res.state, 'Empréstimo fechado');
     }
   };
@@ -737,8 +715,14 @@ export default function App() {
     if (!gameState) return;
     const res = togglePlayerLoanList(gameState, playerId);
     if (res.error) {
+      setSquadFeedback(res.error);
       commitGameState(res.state, res.error);
     } else if (res.listed) {
+      const msg =
+        res.offersGenerated > 0
+          ? `Listado para empréstimo (${res.offersGenerated} proposta(s) recebida(s)).`
+          : 'Atleta listado para empréstimo.';
+      setSquadFeedback(msg);
       commitGameState(
         res.state,
         res.offersGenerated > 0
@@ -746,6 +730,7 @@ export default function App() {
           : 'Listado para empréstimo'
       );
     } else {
+      setSquadFeedback('Removido da lista de empréstimos.');
       commitGameState(res.state, 'Removido da lista de empréstimos');
     }
   };
@@ -754,14 +739,18 @@ export default function App() {
     if (!gameState) return;
     const res = acceptLoanOffer(gameState, offerId);
     if (res.error) {
+      setSquadFeedback(res.error);
       commitGameState(res.state, res.error);
     } else {
-      commitGameState(res.state, res.message ?? 'Proposta de empréstimo aceita');
+      const msg = res.message ?? 'Proposta de empréstimo aceita.';
+      setSquadFeedback(msg);
+      commitGameState(res.state, msg);
     }
   };
 
   const handleRejectLoanOffer = (offerId: string) => {
     if (!gameState) return;
+    setSquadFeedback('Proposta de empréstimo recusada.');
     commitGameState(rejectLoanOffer(gameState, offerId), 'Proposta de empréstimo recusada');
   };
 
@@ -772,7 +761,9 @@ export default function App() {
     const identification = soldPlayer ? computeClubIdentificationTier(soldPlayer) : null;
 
     const res = sellPlayerFromClub(gameState, playerId);
-    if (!res.error) {
+    if (res.error) {
+      setSquadFeedback(res.error);
+    } else {
       let nextState = res.state;
       if (soldPlayer && identification?.shouldPlayFarewellScene) {
         const farewellEvent = buildPlayerFarewellEvent({
@@ -805,6 +796,9 @@ export default function App() {
         });
         nextState = enqueuePresentationEvent(nextState, farewellEvent) as GameState;
       }
+      setSquadFeedback(
+        soldPlayer ? `${soldPlayer.shortName} negociado e liberado do elenco.` : 'Venda concluída.'
+      );
       commitGameState(nextState, 'Venda concluída');
     }
   };
@@ -812,6 +806,7 @@ export default function App() {
   const handleAnswerConversation = (conversationId: string, decision: 'accept' | 'decline') => {
     if (!gameState) return;
     setManualStageMode(null);
+    setSquadFeedback('Resposta registrada no vestiário.');
     commitGameState(answerPlayerConversation(gameState, conversationId, decision), 'Conversa registrada');
   };
 
@@ -837,6 +832,22 @@ export default function App() {
   const handleSetTrainingIntensity = (intensity: 'leve' | 'media' | 'alta') => {
     if (!gameState) return;
     commitGameState(setTrainingIntensity(gameState, intensity), `Intensidade: ${intensity}`);
+  };
+
+  const handleApplyTrainingAdjustment = (patch: {
+    focus?: TrainingFocus;
+    intensity?: 'leve' | 'media' | 'alta';
+  }) => {
+    const current = latestGameStateRef.current;
+    if (!current) return;
+    let next = current;
+    if (patch.focus) {
+      next = setTrainingFocus(next, patch.focus);
+    }
+    if (patch.intensity) {
+      next = setTrainingIntensity(next, patch.intensity);
+    }
+    commitGameState(next, 'Treino da semana atualizado');
   };
 
   const handleSignFreeAgent = (playerId: string) => {
@@ -880,21 +891,157 @@ export default function App() {
     offerAmount: number;
     sellOnRateBps: number;
     releaseClauseAmount: number;
+    installmentCount?: 0 | 2 | 3;
+    installmentTotal?: number;
+    appearanceBonusAmount?: number;
+    appearanceBonusMatches?: number;
+    swapPlayerId?: string | null;
   }) => {
     if (!gameState) return;
     const res = negotiateTransferOffer(gameState, params);
     setClubOpsFeedback(res.message);
+    const totalHeadlineFee =
+      params.offerAmount + (params.installmentTotal ?? 0) + (params.appearanceBonusAmount ?? 0);
     const nextState =
       res.outcome === 'accepted'
         ? attachTransferPresentation(
             res.state,
             params.playerId,
             'compra',
-            params.offerAmount,
+            totalHeadlineFee,
             params.clubId
           )
         : res.state;
     commitGameState(nextState);
+  };
+
+  const handleAcceptManagerJob = (openingId: string) => {
+    if (!gameState) return;
+    const res = acceptMidSeasonManagerJob(gameState, openingId);
+    if (res.error) {
+      setClubOpsFeedback(res.error);
+      return;
+    }
+    const newClub = getUserClub(res.state);
+    setClubOpsFeedback(`Você assumiu o comando do ${newClub.name}!`);
+    commitGameState(res.state, `Novo clube: ${newClub.shortName}`);
+  };
+
+  const handleRefreshManagerMarket = () => {
+    if (!gameState) return;
+    const openings = refreshMidSeasonJobMarket(gameState, {
+      forceEmergency: Boolean(gameState.sackedAlert) || gameState.boardConfidence <= 25,
+    });
+    commitGameState({ ...gameState, managerJobOpenings: openings });
+    setClubOpsFeedback(`${openings.length} vaga(s) ativa(s) no mercado de técnicos.`);
+  };
+
+  const handleApplyEditorState = (nextState: GameState, feedback: string) => {
+    setClubOpsFeedback(feedback);
+    commitGameState(nextState, 'Editor salvo');
+  };
+
+  const handleUpdateOpponentInstruction = (next: OpponentMatchInstruction | null) => {
+    if (!gameState) return;
+    commitGameState(updateOpponentInstruction(gameState, next));
+  };
+
+  const handleSetPositionRetraining = (
+    playerId: string,
+    targetPosition: PlayerPosition | null
+  ): string => {
+    if (!gameState) return '';
+    const res = setPlayerPositionRetraining(gameState, playerId, targetPosition);
+    if (res.error) return res.error;
+    commitGameState(res.state);
+    return res.message;
+  };
+
+  const handleCreateMentoringPair = (mentorId: string, menteeId: string): string => {
+    if (!gameState) return '';
+    const res = createMentoringPair(gameState, mentorId, menteeId);
+    if (res.error) return res.error;
+    commitGameState(res.state);
+    return res.message;
+  };
+
+  const handleRemoveMentoringPair = (pairId: string) => {
+    if (!gameState) return;
+    commitGameState(removeMentoringPair(gameState, pairId));
+  };
+
+  const handleMedicalRiskDecision = (
+    playerId: string,
+    mode: 'poupar' | 'intensivo' | 'sacrificio'
+  ): string => {
+    if (!gameState) return '';
+    const res = applyMedicalRiskDecision(gameState, playerId, mode);
+    if (res.error) return res.error;
+    commitGameState(res.state);
+    return res.message;
+  };
+
+  const handleRegisterPromise = (
+    playerId: string,
+    kind: PlayerPromise['kind']
+  ): string => {
+    if (!gameState) return '';
+    const res = registerPlayerPromise(gameState, playerId, kind);
+    if (res.error) return res.error;
+    commitGameState(res.state);
+    return res.message;
+  };
+
+  const handleHoldTeamMeeting = (tone: TeamMeetingTone): string => {
+    if (!gameState) return '';
+    const res = holdTeamMeeting(gameState, tone);
+    if (res.error) return res.error;
+    commitGameState(res.state);
+    return res.message;
+  };
+
+  const handleSignBosman = (
+    fromClubId: string,
+    playerId: string,
+    weeklyWage?: number
+  ): string => {
+    if (!gameState) return '';
+    const res = signBosmanPreContract(gameState, fromClubId, playerId, weeklyWage);
+    if (res.error) {
+      setClubOpsFeedback(res.error);
+      return res.error;
+    }
+    setClubOpsFeedback(res.message);
+    commitGameState(res.state, 'Pré-contrato fechado');
+    return res.message;
+  };
+
+  const handleSignLoanWithOption = (
+    fromClubId: string,
+    playerId: string,
+    opts: { loanFee: number; buyOptionFee: number }
+  ): string => {
+    if (!gameState) return '';
+    const res = signLoanWithBuyOption(gameState, fromClubId, playerId, opts);
+    if (res.error) {
+      setClubOpsFeedback(res.error);
+      return res.error;
+    }
+    setClubOpsFeedback(res.message);
+    commitGameState(res.state, 'Empréstimo fechado');
+    return res.message;
+  };
+
+  const handleExerciseLoanOption = (loanId: string): string => {
+    if (!gameState) return '';
+    const res = exerciseLoanBuyOption(gameState, loanId);
+    if (res.error) {
+      setClubOpsFeedback(res.error);
+      return res.error;
+    }
+    setClubOpsFeedback(res.message);
+    commitGameState(res.state, 'Compra definitiva');
+    return res.message;
   };
 
   const handleHireStaff = (staffId: string) => {
@@ -921,7 +1068,7 @@ export default function App() {
     }
   };
 
-  const handleRequestBoardFavor = (kind: 'budget' | 'medical' | 'scout') => {
+  const handleRequestBoardFavor = (kind: BoardFavorKind) => {
     if (!gameState) return;
     const res = requestBoardFavor(gameState, kind);
     setClubOpsFeedback(res.message);
@@ -935,6 +1082,28 @@ export default function App() {
       setClubOpsFeedback(res.error);
     } else {
       setClubOpsFeedback('Nova promessa captada pela peneira Sub-20!');
+      commitGameState(res.state);
+    }
+  };
+
+  const handleStartYouthScoutMission = (regionId: ScoutingRegionId) => {
+    if (!gameState) return;
+    const res = startYouthScoutingMission(gameState, regionId);
+    if (res.error) {
+      setClubOpsFeedback(res.error);
+    } else {
+      setClubOpsFeedback('Olheiro enviado para missão regional de base.');
+      commitGameState(res.state, 'Missão regional iniciada');
+    }
+  };
+
+  const handleCancelYouthScoutMission = (assignmentId: string) => {
+    if (!gameState) return;
+    const res = cancelYouthScoutingMission(gameState, assignmentId);
+    if (res.error) {
+      setClubOpsFeedback(res.error);
+    } else {
+      setClubOpsFeedback('Missão regional encerrada.');
       commitGameState(res.state);
     }
   };
@@ -1028,7 +1197,7 @@ export default function App() {
       userNationalTeamId: teamId,
       nationalTeams: nextTeams,
       pendingCutscene: {
-        id: `cut-nt-${teamId}-${Date.now()}`,
+        id: `cut-nt-${gameState.seasonYear}-d${gameState.currentDay}-${teamId}`,
         kind: 'call_up',
         title: `Novo Técnico da ${team.name}`,
         subtitle: `${gameState.coach.name} assume o comando internacional em carreira dupla!`,
@@ -1063,7 +1232,7 @@ export default function App() {
     commitGameState({
       ...gameState,
       pendingCutscene: {
-        id: `cut-awards-${Date.now()}`,
+        id: `cut-awards-${gameState.seasonYear}-d${gameState.currentDay}`,
         kind: 'awards',
         title: `Bola de Ouro ${gameState.seasonYear}: ${winnerName}`,
         subtitle: `Cerimônia oficial de premiação destaca ${winnerName} (${clubName}) pelo desempenho real da temporada.`,
@@ -1296,6 +1465,8 @@ export default function App() {
         {activeScreen === 'squad' && (
           <SquadView
             state={gameState}
+            initialIntent={navIntent}
+            actionFeedback={squadFeedback}
             onRenewContract={handleRenewContract}
             onSellPlayer={handleSellPlayer}
             onLoanPlayer={handleLoanPlayer}
@@ -1304,6 +1475,12 @@ export default function App() {
             onRejectLoanOffer={handleRejectLoanOffer}
             onAnswerConversation={handleAnswerConversation}
             onSetIndividualTraining={handleSetIndividualTraining}
+            onSetPositionRetraining={handleSetPositionRetraining}
+            onCreateMentoringPair={handleCreateMentoringPair}
+            onRemoveMentoringPair={handleRemoveMentoringPair}
+            onMedicalRiskDecision={handleMedicalRiskDecision}
+            onRegisterPromise={handleRegisterPromise}
+            onHoldTeamMeeting={handleHoldTeamMeeting}
           />
         )}
 
@@ -1322,7 +1499,10 @@ export default function App() {
             onCommitSimulatedState={(next) => commitGameState(next, 'Rodada salva')}
             onAdvanceDay={handleAdvanceDay}
             onAdvanceToMatchday={handleAdvanceToMatchday}
+            onUpdateOpponentInstruction={handleUpdateOpponentInstruction}
             onApplyCounterTactic={handleUpdateTactics}
+            onApplyTrainingAdjustment={handleApplyTrainingAdjustment}
+            onToggleSound={() => handleUpdateSettings({ ...settings, soundEnabled: !settings.soundEnabled })}
             onNavigate={navigateScreen}
           />
         )}
@@ -1355,6 +1535,7 @@ export default function App() {
         {activeScreen === 'club_ops' && (
           <ClubOpsView
             state={gameState}
+            initialIntent={navIntent}
             onSetTrainingFocus={handleSetTraining}
             onSetTrainingIntensity={handleSetTrainingIntensity}
             onSetTicketPrice={handleSetTicketPrice}
@@ -1367,9 +1548,18 @@ export default function App() {
             onUpgradeFacility={handleUpgradeFacility}
             onRequestBoardFavor={handleRequestBoardFavor}
             onScoutYouth={handleScoutYouth}
+            onStartYouthScoutMission={handleStartYouthScoutMission}
+            onCancelYouthScoutMission={handleCancelYouthScoutMission}
             onPromoteYouth={handlePromoteYouth}
             onAnswerPress={handleAnswerPress}
             onMarkNewsRead={handleMarkNewsRead}
+            onAcceptManagerJob={handleAcceptManagerJob}
+            onRefreshManagerMarket={handleRefreshManagerMarket}
+            onApplyEditorState={handleApplyEditorState}
+            onSignBosman={handleSignBosman}
+            onSignLoanWithOption={handleSignLoanWithOption}
+            onExerciseLoanOption={handleExerciseLoanOption}
+            onRenewOwnPlayer={(pid) => handleRenewContract(pid)}
             actionFeedback={clubOpsFeedback}
             economyMode={Boolean(settings.economyMode)}
           />
@@ -1416,6 +1606,15 @@ export default function App() {
           pendingPresentation && pendingPresentation.type === 'PlayerFarewell'
             ? (pendingPresentation as PresentationEvent<PlayerFarewellPayload>)
             : null;
+        const activeMilestoneEvent =
+          pendingPresentation &&
+          (pendingPresentation.type === 'DerbyStarted' ||
+            pendingPresentation.type === 'SeasonWon' ||
+            pendingPresentation.type === 'PromotionConfirmed' ||
+            pendingPresentation.type === 'RelegationConfirmed' ||
+            pendingPresentation.type === 'BoardMeetingRequired')
+            ? (pendingPresentation as PresentationEvent<MilestonePresentationPayload>)
+            : null;
         const isEconomyOrReduced = Boolean(settings.economyMode || settings.reduceMotion);
         return (
           <>
@@ -1435,6 +1634,17 @@ export default function App() {
               onComplete={() => {
                 if (activeFarewellEvent) {
                   handleCompletePresentationEvent(activeFarewellEvent.id);
+                }
+              }}
+            />
+            <MilestonePresentationOverlay
+              event={activeMilestoneEvent}
+              economyMode={isEconomyOrReduced}
+              onDefer={handleDeferPresentationEvent}
+              onComplete={(id, nav) => {
+                handleCompletePresentationEvent(id);
+                if (nav) {
+                  navigateScreen(nav);
                 }
               }}
             />

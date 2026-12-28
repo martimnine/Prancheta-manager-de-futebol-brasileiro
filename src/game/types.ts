@@ -96,6 +96,59 @@ export type ScoutingAssignmentId =
   | 'defensores'
   | 'meias_criativos';
 
+export type ScoutingRegionId =
+  | 'sudeste_metropolitano'
+  | 'sul_celeiro'
+  | 'nordeste_litoral'
+  | 'centro_oeste_fronteira'
+  | 'norte_amazonia'
+  | 'cone_sul_mercosul';
+
+export interface ScoutingRegion {
+  id: ScoutingRegionId;
+  name: string;
+  country: string;
+  focusPositions: PlayerPosition[];
+  durationDays: number;
+  costBRL: number;
+  description: string;
+}
+
+export type YouthScoutAssignmentStatus = 'active' | 'completed' | 'cancelled';
+
+export interface YouthScoutAssignment {
+  id: string;
+  regionId: ScoutingRegionId;
+  scoutStaffId: string | null;
+  scoutName: string;
+  scoutRating: number;
+  startedDay: number;
+  lastProcessedDay: number;
+  progressDays: number;
+  durationDays: number;
+  costBRL: number;
+  status: YouthScoutAssignmentStatus;
+  reportIds: string[];
+}
+
+export interface YouthScoutReport {
+  id: string;
+  assignmentId: string;
+  regionId: ScoutingRegionId;
+  playerId: string;
+  playerName: string;
+  position: PlayerPosition;
+  age: number;
+  nationality: string;
+  sourceClubId: string | null;
+  sourceClubName: string;
+  discoveredDay: number;
+  confidencePct: number;
+  estimatedOverallRange: [number, number];
+  estimatedPotentialRange: [number, number];
+  headline: string;
+}
+
 export type TouchlineShoutId =
   | 'pressionar'
   | 'posse'
@@ -283,6 +336,9 @@ export interface Player {
   internationalGoals?: number;
   ratingProvenance?: RatingProvenance;
   individualTraining?: IndividualTrainingFocus;
+  positionRetraining?: { targetPosition: PlayerPosition; progress: number } | null;
+  medicalRiskMode?: 'poupar' | 'intensivo' | 'sacrificio' | null;
+  playingOnInjection?: boolean;
   appearance?: Partial<import('./playerAppearance').Player3DAppearance>;
   attributes: PlayerAttributes;
 }
@@ -340,8 +396,11 @@ export interface Club {
   penaltyTakerId: string | null;
   freeKickTakerId?: string | null;
   cornerTakerId?: string | null;
+  setPieceTactics?: SetPieceTactics;
   slotRoles?: Record<number, SlotRoleAssignment>;
   teamInstructions?: Cm16TeamInstructions;
+  playerPartnerships?: Record<string, number>;
+  mentoringPairs?: MentoringPair[];
   startingIds: string[]; // 11 player IDs in formation order (GK first)
   players: Player[];
   youthAcademy: Player[];
@@ -406,6 +465,8 @@ export interface MatchFixture {
   penaltyAway?: number | null;
   events: MatchEvent[];
   stats: MatchStats | null;
+  playerRatings?: Record<string, number>;
+  shotMap?: MatchShotPoint[];
 }
 
 export type CompetitionType = 'league' | 'cup' | 'state' | 'continental' | 'national' | 'friendly';
@@ -639,6 +700,8 @@ export interface LoanAgreement {
   toClubShort: string;
   weeksRemaining: number;
   feeReceived: number;
+  buyOptionFee?: number;
+  buyOptionExercised?: boolean;
 }
 
 export interface LoanOffer {
@@ -986,8 +1049,76 @@ export interface GameState {
   seasonAwards?: SeasonAwardsSummary | null;
   shortlistPlayerIds?: string[];
   activeScoutingAssignment?: ScoutingAssignmentId;
+  youthScoutAssignments?: YouthScoutAssignment[];
+  youthScoutReports?: YouthScoutReport[];
+  pendingInstallments?: TransferInstallment[];
+  appearanceBonuses?: TransferAppearanceBonus[];
+  managerJobOpenings?: ManagerJobOpening[];
+  sackedAlert?: {
+    clubName: string;
+    reason: string;
+    day: number;
+  } | null;
+  opponentInstruction?: OpponentMatchInstruction | null;
+  activePromises?: PlayerPromise[];
+  lastTeamMeetingDay?: number | null;
+  pendingPreContracts?: PreContractDeal[];
   lastMatchId: string | null;
   seasonFinished: boolean;
+}
+
+export type CornerAttackRoutine = 'primeiro_pau' | 'segundo_pau' | 'curto' | 'area';
+export type FreeKickAttackRoutine = 'direto' | 'cruzamento' | 'ensaiada';
+export type SetPieceDefenseMarking = 'zona' | 'individual' | 'mista';
+
+export interface SetPieceTactics {
+  cornerAttack: CornerAttackRoutine;
+  freeKickAttack: FreeKickAttackRoutine;
+  defensiveMarking: SetPieceDefenseMarking;
+}
+
+export interface TransferInstallment {
+  id: string;
+  transferId: string;
+  playerName: string;
+  payerClubId: string;
+  receiverClubId: string;
+  amount: number;
+  dueDay: number;
+  seasonYear: number;
+  installmentIndex: number;
+  totalInstallments: number;
+  paid: boolean;
+}
+
+export interface TransferAppearanceBonus {
+  id: string;
+  transferId: string;
+  playerId: string;
+  playerName: string;
+  payerClubId: string;
+  receiverClubId: string;
+  amount: number;
+  targetMatches: number;
+  startingMatchesCount: number;
+  settled: boolean;
+}
+
+export interface ManagerJobOpening {
+  id: string;
+  clubId: string;
+  clubName: string;
+  shortName: string;
+  leagueName: string;
+  tier: LeagueTier;
+  reputation: number;
+  budget: number;
+  currentPosition: number;
+  reason: string;
+  kind: 'vaga_aberta' | 'convite_direto' | 'resgate';
+  minReputation: number;
+  createdDay: number;
+  expiresDay: number;
 }
 
 export interface NationalTeam {
@@ -1113,3 +1244,70 @@ export interface SaveSlotSummary {
   seasonYear?: number;
   updatedAt: string;
 }
+
+export interface OpponentMatchInstruction {
+  targetFixtureId?: string | null;
+  markTargetPlayerId: string | null;
+  targetPressing: 'normal' | 'duro';
+  blockFlank: 'nenhum' | 'esquerdo' | 'direito' | 'centro';
+}
+
+export interface MatchShotPoint {
+  id: string;
+  minute: number;
+  side: 'home' | 'away';
+  playerName: string;
+  x: number; // 0..100 horizontal pitch percentage (home attacks right, away attacks left)
+  y: number; // 0..100 vertical pitch percentage
+  xg: number; // 0.03..0.85
+  isGoal: boolean;
+  onTarget: boolean;
+}
+
+export interface MentoringPair {
+  id: string;
+  mentorId: string;
+  menteeId: string;
+  startedDay: number;
+  progress: number; // 0..100
+}
+
+export interface PlayerPromise {
+  id: string;
+  playerId: string;
+  playerName: string;
+  kind: 'titularidade' | 'minutos' | 'renovacao';
+  label: string;
+  targetMatches: number;
+  matchesFulfilled: number;
+  createdDay: number;
+  deadlineDay: number;
+  status: 'ativa' | 'cumprida' | 'quebrada';
+}
+
+export type TeamMeetingTone = 'cobrar' | 'apoiar' | 'unir_decisao';
+
+export interface PreContractDeal {
+  id: string;
+  playerId: string;
+  playerName: string;
+  position: PlayerPosition;
+  overall: number;
+  fromClubId: string;
+  fromClubName: string;
+  toClubId: string;
+  agreedWeeklyWage: number;
+  signedDay: number;
+  arrivalSeasonYear: number;
+  settled?: boolean;
+}
+
+export interface BiddingWarState {
+  rivalClubId: string;
+  rivalClubName: string;
+  rivalShortName: string;
+  rivalBid: number;
+  round: number;
+  status: 'active' | 'won' | 'lost';
+}
+

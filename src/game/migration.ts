@@ -274,5 +274,11 @@ export function migrateGameState(rawSave: GameState): GameState {
     boardAlertActive: rawSave.boardAlertActive ?? rawSave.boardConfidence < 35,
     pendingPresentationEvents: normalizedPresentation.pendingPresentationEvents,
     completedPresentationEventIds: normalizedPresentation.completedPresentationEventIds,
+    youthScoutAssignments: Array.isArray(rawSave.youthScoutAssignments)
+      ? rawSave.youthScoutAssignments
+      : [],
+    youthScoutReports: Array.isArray(rawSave.youthScoutReports)
+      ? rawSave.youthScoutReports
+      : [],
   };
 }

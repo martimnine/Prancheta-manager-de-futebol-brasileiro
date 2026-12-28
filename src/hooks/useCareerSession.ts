@@ -1,0 +1,167 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  hydrateSettingsFromIndexedDb,
+  listSaveSummaries,
+  loadSettings,
+  saveGameState,
+  saveSettings,
+  syncIndexedDbSlotsToLocal,
+} from '../game/storage';
+import type {
+  AppPhase,
+  GameSettings,
+  GameState,
+  SaveSlotSummary,
+  ScreenId,
+  ThemeMode,
+} from '../game/types';
+
+function resolveDocumentTheme(mode: ThemeMode): 'stadium' | 'light' | 'dark' {
+  if (mode === 'system') {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return 'stadium';
+  }
+  return mode;
+}
+
+export function useCareerSession(initialBoot: { phase: AppPhase; state: GameState | null }) {
+  const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
+  const [saveSummaries, setSaveSummaries] = useState<SaveSlotSummary[]>(() => listSaveSummaries());
+  const [phase, setPhase] = useState<AppPhase>(initialBoot.phase);
+  const [gameState, setGameState] = useState<GameState | null>(initialBoot.state);
+  const latestGameStateRef = useRef<GameState | null>(initialBoot.state);
+  latestGameStateRef.current = gameState;
+
+  const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
+  const [screenHistory, setScreenHistory] = useState<ScreenId[]>([]);
+  const [paused, setPaused] = useState(false);
+  const [seasonEndModalOpen, setSeasonEndModalOpen] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const saveStatusTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    try {
+      if (window.location.hash === '#diagnostico') {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    } catch {
+      // ignore history errors
+    }
+    setSaveSummaries(listSaveSummaries());
+    void hydrateSettingsFromIndexedDb()
+      .then((idbSettings) => {
+        if (idbSettings) setSettings(idbSettings);
+      })
+      .catch(() => {});
+    void syncIndexedDbSlotsToLocal()
+      .then(() => {
+        setSaveSummaries(listSaveSummaries());
+      })
+      .catch(() => {});
+
+    return () => {
+      if (saveStatusTimerRef.current !== null) {
+        window.clearTimeout(saveStatusTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const applyAppearance = () => {
+      const resolved = resolveDocumentTheme(settings.theme);
+      document.documentElement.dataset.theme = resolved;
+      document.documentElement.dataset.textScale = settings.textSize;
+      document.documentElement.dataset.reduceMotion = String(Boolean(settings.reduceMotion));
+      document.documentElement.dataset.oneHand = String(Boolean(settings.oneHandMode));
+      document.documentElement.dataset.economy = String(Boolean(settings.economyMode));
+    };
+    applyAppearance();
+
+    if (settings.theme === 'system' && window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      mq.addEventListener('change', applyAppearance);
+      return () => mq.removeEventListener('change', applyAppearance);
+    }
+    return undefined;
+  }, [settings.theme, settings.textSize, settings.reduceMotion, settings.oneHandMode, settings.economyMode]);
+
+  useEffect(() => {
+    if (phase === 'playing') {
+      document.body.dataset.state = paused ? 'paused' : 'playing';
+    } else {
+      document.body.dataset.state = 'title';
+    }
+  }, [phase, paused]);
+
+  const commitGameState = useCallback((next: GameState, statusMsg?: string) => {
+    latestGameStateRef.current = next;
+    setGameState((prev) => {
+      if (!prev?.seasonFinished && next.seasonFinished) {
+        setSeasonEndModalOpen(true);
+      }
+      return next;
+    });
+    saveGameState(next);
+    setSaveSummaries(listSaveSummaries());
+    if (statusMsg) {
+      setSaveStatus(statusMsg);
+      if (saveStatusTimerRef.current !== null) {
+        window.clearTimeout(saveStatusTimerRef.current);
+      }
+      saveStatusTimerRef.current = window.setTimeout(() => {
+        setSaveStatus(null);
+        saveStatusTimerRef.current = null;
+      }, 2300);
+    }
+  }, []);
+
+  const handleUpdateSettings = useCallback((next: GameSettings) => {
+    setSettings(next);
+    saveSettings(next);
+  }, []);
+
+  const navigateScreen = useCallback((next: ScreenId) => {
+    setActiveScreen((prev) => {
+      if (prev !== next) {
+        setScreenHistory((hist) => [...hist.slice(-11), prev]);
+      }
+      return next;
+    });
+  }, []);
+
+  const goBackScreen = useCallback(() => {
+    setScreenHistory((hist) => {
+      if (hist.length === 0) return hist;
+      const last = hist[hist.length - 1];
+      setActiveScreen(last);
+      return hist.slice(0, -1);
+    });
+  }, []);
+
+  return {
+    settings,
+    saveSummaries,
+    setSaveSummaries,
+    phase,
+    setPhase,
+    gameState,
+    setGameState,
+    latestGameStateRef,
+    activeScreen,
+    setActiveScreen,
+    screenHistory,
+    setScreenHistory,
+    paused,
+    setPaused,
+    seasonEndModalOpen,
+    setSeasonEndModalOpen,
+    saveStatus,
+    setSaveStatus,
+    commitGameState,
+    handleUpdateSettings,
+    navigateScreen,
+    goBackScreen,
+  };
+}

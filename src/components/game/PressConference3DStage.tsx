@@ -2399,7 +2399,7 @@ export function PressConference3DStage({
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -2699,14 +2699,15 @@ export function PressConference3DStage({
 
     // ================= 7. ANIMATION LOOP =================
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
     let elapsed = 0;
 
     const animate = () => {
       if (disposed) return;
       rafId = window.requestAnimationFrame(animate);
 
-      const delta = Math.min(clock.getDelta(), 0.05);
+      timer.update();
+      const delta = Math.min(Math.max(0, timer.getDelta()), 0.05);
       elapsed += delta;
 
       // Clean 2-shot broadcast visibility: isolate active subject per camera cut (PES 2021 style)
@@ -3095,7 +3096,7 @@ export function Negotiation3DStage({
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -3398,7 +3399,7 @@ export function Negotiation3DStage({
 
     // ================= 7. MOOD-REACTIVE ANIMATION LOOP =================
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
     let elapsed = 0;
 
     const colorNeutral = new THREE.Color('#FFE4B8');
@@ -3410,7 +3411,8 @@ export function Negotiation3DStage({
       if (disposed) return;
       rafId = window.requestAnimationFrame(animate);
 
-      const delta = Math.min(clock.getDelta(), 0.05);
+      timer.update();
+      const delta = Math.min(Math.max(0, timer.getDelta()), 0.05);
       elapsed += delta;
 
       const mood = moodRef.current;

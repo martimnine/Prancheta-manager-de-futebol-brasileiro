@@ -435,6 +435,162 @@ export function buildPlayerFarewellEvent(
   return event;
 }
 
+export interface MilestonePresentationPayload {
+  headline: string;
+  subheadline: string;
+  clubName: string;
+  clubShortName: string;
+  clubColors: { primary: string; secondary: string };
+  badgeText: string;
+  stats: Array<{ label: string; value: string }>;
+  opponentShortName?: string;
+  opponentColors?: { primary: string; secondary: string };
+  targetScreen?: 'dashboard' | 'matchday' | 'standings' | 'awards' | 'club_ops' | 'tactics';
+}
+
+export function buildDerbyPresentationEvent(input: {
+  careerId: string;
+  season: number;
+  day: number;
+  clubId: string;
+  opponentClubId: string;
+  clubName: string;
+  clubShortName: string;
+  clubColors: { primary: string; secondary: string };
+  opponentName: string;
+  opponentShortName: string;
+  opponentColors: { primary: string; secondary: string };
+  competitionName: string;
+  stageLabel: string;
+}): PresentationEvent<MilestonePresentationPayload> {
+  return {
+    id: `evt-derby-${input.season}-${input.day}-${input.clubId}-${input.opponentClubId}`,
+    type: 'DerbyStarted',
+    priority: 'high',
+    tier: 'showcase',
+    careerId: input.careerId,
+    season: input.season,
+    day: input.day,
+    clubId: input.clubId,
+    opponentClubId: input.opponentClubId,
+    title: `Dia de Clássico: ${input.clubShortName} x ${input.opponentShortName}`,
+    context: `${input.competitionName} · ${input.stageLabel}`,
+    payload: {
+      headline: `${input.clubName} x ${input.opponentName}`,
+      subheadline: 'Rivalidade histórica em campo. Torcida e diretoria cobram entrega máxima.',
+      clubName: input.clubName,
+      clubShortName: input.clubShortName,
+      clubColors: input.clubColors,
+      opponentShortName: input.opponentShortName,
+      opponentColors: input.opponentColors,
+      badgeText: 'CLÁSSICO',
+      stats: [
+        { label: 'Competição', value: input.competitionName },
+        { label: 'Etapa', value: input.stageLabel },
+      ],
+      targetScreen: 'matchday',
+    },
+  };
+}
+
+export function buildSeasonOutcomePresentationEvent(input: {
+  type: 'SeasonWon' | 'PromotionConfirmed' | 'RelegationConfirmed';
+  careerId: string;
+  season: number;
+  day: number;
+  clubId: string;
+  clubName: string;
+  clubShortName: string;
+  clubColors: { primary: string; secondary: string };
+  leagueName: string;
+  finalRank: number;
+  points: number;
+}): PresentationEvent<MilestonePresentationPayload> {
+  const isTitle = input.type === 'SeasonWon';
+  const isPromo = input.type === 'PromotionConfirmed';
+  return {
+    id: `evt-outcome-${input.type}-${input.season}-${input.clubId}`,
+    type: input.type,
+    priority: isTitle || isPromo ? 'historic' : 'high',
+    tier: isTitle ? 'showcase' : 'animated',
+    careerId: input.careerId,
+    season: input.season,
+    day: input.day,
+    clubId: input.clubId,
+    title: isTitle
+      ? `Campeão da ${input.leagueName}!`
+      : isPromo
+        ? `Acesso Garantido na ${input.leagueName}!`
+        : `Queda Confirmada na ${input.leagueName}`,
+    context: `Temporada ${input.season} encerrada em ${input.finalRank}º lugar com ${input.points} pontos.`,
+    payload: {
+      headline: isTitle
+        ? `${input.clubName} levanta a taça!`
+        : isPromo
+          ? `${input.clubName} conquista o acesso!`
+          : `${input.clubName} termina na zona de rebaixamento`,
+      subheadline: isTitle
+        ? `Campanha histórica coroando o elenco e a comissão técnica na ${input.leagueName}.`
+        : isPromo
+          ? `Vaga assegurada entre os melhores da ${input.leagueName} com direito a festa da torcida.`
+          : `Momento de reconstrução no clube após terminar em ${input.finalRank}º.`,
+      clubName: input.clubName,
+      clubShortName: input.clubShortName,
+      clubColors: input.clubColors,
+      badgeText: isTitle ? 'TÍTULO' : isPromo ? 'ACESSO' : 'REBAIXAMENTO',
+      stats: [
+        { label: 'Posição Final', value: `${input.finalRank}º` },
+        { label: 'Pontuação', value: `${input.points} pts` },
+      ],
+      targetScreen: isTitle ? 'awards' : 'standings',
+    },
+  };
+}
+
+export function buildBoardMeetingPresentationEvent(input: {
+  careerId: string;
+  season: number;
+  day: number;
+  clubId: string;
+  clubName: string;
+  clubShortName: string;
+  clubColors: { primary: string; secondary: string };
+  boardConfidence: number;
+  ultimatumRemaining: number | null;
+}): PresentationEvent<MilestonePresentationPayload> {
+  return {
+    id: `evt-board-${input.season}-${input.day}-${input.clubId}`,
+    type: 'BoardMeetingRequired',
+    priority: 'high',
+    tier: 'animated',
+    careerId: input.careerId,
+    season: input.season,
+    day: input.day,
+    clubId: input.clubId,
+    title: 'Reunião Extraordinária com a Diretoria',
+    context: `Confiança do conselho em ${input.boardConfidence}%.`,
+    payload: {
+      headline: 'Pressão no Conselho Gestor',
+      subheadline:
+        input.ultimatumRemaining !== null
+          ? `Ultimato ativo: você tem ${input.ultimatumRemaining} jogo(s) para reagir na tabela.`
+          : 'A diretoria exige resposta imediata em campo e no relacionamento com o vestiário.',
+      clubName: input.clubName,
+      clubShortName: input.clubShortName,
+      clubColors: input.clubColors,
+      badgeText: 'DIRETORIA',
+      stats: [
+        { label: 'Confiança', value: `${input.boardConfidence}%` },
+        {
+          label: 'Prazo',
+          value: input.ultimatumRemaining !== null ? `${input.ultimatumRemaining} jogo(s)` : 'Em alerta',
+        },
+      ],
+      targetScreen: 'club_ops',
+    },
+  };
+}
+
 /**
  * Resolve o nível efetivo de apresentação respeitando modo econômico e redução de movimento.
  * Quando `economyMode` ou `reduceMotion` estiver ativo, rebaixa automaticamente para `'basic'`.

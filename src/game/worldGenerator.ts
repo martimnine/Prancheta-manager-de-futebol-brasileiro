@@ -783,7 +783,7 @@ export function createNewGameState(params: {
   const initialState: GameState = {
     version: CURRENT_SAVE_VERSION,
     slotKey: 'auto',
-    saveId: `save-${Date.now()}`,
+    saveId: params.seed !== undefined ? `save-${params.seed}` : `save-${Date.now()}`,
     createdAt: nowIso,
     updatedAt: nowIso,
     dataProfile: 'fictional',

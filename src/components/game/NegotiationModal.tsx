@@ -2,7 +2,14 @@ import { useEffect, useState } from 'react';
 import { Briefcase, Handshake, Minus, Plus, X } from 'lucide-react';
 import { formatCurrencyBRL, formatCurrencyShortBRL } from '../../game/simulationLoop';
 import { DEFAULT_TRANSFER_CLAUSE_CONFIG } from '../../game/transferClauses';
-import type { Club, CoachAppearance, NegotiationSession, Player } from '../../game/types';
+import type {
+  BiddingWarState,
+  Club,
+  CoachAppearance,
+  GameState,
+  NegotiationSession,
+  Player,
+} from '../../game/types';
 import { POSITION_LABEL_PT } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
 import {
@@ -11,8 +18,15 @@ import {
   type NegotiationMood,
 } from './PressConference3DStage';
 
+import {
+  evaluateStructuredOfferValue,
+  evaluateSwapPlayerForClub,
+} from '../../game/marketDealsEngine';
+import { evaluateBiddingWarEntry } from '../../game/mercadoRaizEngine';
+
 interface NegotiationModalProps {
   isOpen: boolean;
+  allState?: GameState;
   userClub: Club;
   sellerClub: Club | null;
   player: Player | null;
@@ -26,12 +40,23 @@ interface NegotiationModalProps {
     offerAmount: number;
     sellOnRateBps: number;
     releaseClauseAmount: number;
+    installmentCount?: 0 | 2 | 3;
+    installmentTotal?: number;
+    appearanceBonusAmount?: number;
+    appearanceBonusMatches?: number;
+    swapPlayerId?: string | null;
   }) => void;
+  onSignLoanWithOption?: (
+    clubId: string,
+    playerId: string,
+    opts: { loanFee: number; buyOptionFee: number }
+  ) => string | void;
   onClose: () => void;
 }
 
 export function NegotiationModal({
   isOpen,
+  allState,
   userClub,
   sellerClub,
   player,
@@ -40,6 +65,7 @@ export function NegotiationModal({
   clubPrimary,
   economyMode = false,
   onSubmitOffer,
+  onSignLoanWithOption,
   onClose,
 }: NegotiationModalProps) {
   const baseAsking = player ? Math.round(player.marketValue * 1.15) : 1_000_000;
@@ -50,9 +76,15 @@ export function NegotiationModal({
     activeSession.clubId === sellerClub.id &&
     activeSession.playerId === player.id;
 
+  const [dealMode, setDealMode] = useState<'buy' | 'loan_option'>('buy');
   const [offerAmount, setOfferAmount] = useState<number>(baseAsking);
   const [sellOnRateBps, setSellOnRateBps] = useState<number>(0);
   const [releaseClauseAmount, setReleaseClauseAmount] = useState<number>(0);
+  const [installmentCount, setInstallmentCount] = useState<0 | 2 | 3>(0);
+  const [appearanceBonusAmount, setAppearanceBonusAmount] = useState<number>(0);
+  const [swapPlayerId, setSwapPlayerId] = useState<string>('');
+  const [biddingWar, setBiddingWar] = useState<BiddingWarState | null>(null);
+  const [biddingWarResolved, setBiddingWarResolved] = useState<boolean>(false);
 
   useEffect(() => {
     if (!player) return;
@@ -61,9 +93,24 @@ export function NegotiationModal({
     } else {
       setOfferAmount(Math.round(player.marketValue * 1.05));
     }
+    setDealMode('buy');
     setSellOnRateBps(0);
     setReleaseClauseAmount(0);
+    setInstallmentCount(0);
+    setAppearanceBonusAmount(0);
+    setSwapPlayerId('');
+    setBiddingWar(null);
+    setBiddingWarResolved(false);
   }, [player?.id, sellerClub?.id]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !sellerClub || !player) return null;
 
@@ -93,21 +140,37 @@ export function NegotiationModal({
     amount: Math.round(player.marketValue * multiple),
     multiple,
   }));
-  const cashOutlay = offerAmount;
+  const swapEval = evaluateSwapPlayerForClub(userClub, swapPlayerId || null);
+  const installmentTotal =
+    installmentCount > 0 ? Math.round((offerAmount * 0.4) / 50_000) * 50_000 : 0;
+  const upfrontCash = Math.max(0, offerAmount - installmentTotal);
+  const structuredSummary = evaluateStructuredOfferValue({
+    upfrontCash,
+    installmentCount,
+    installmentTotal,
+    appearanceBonusAmount,
+    swapCreditValue: swapEval.creditValue,
+  });
+  const cashOutlay = structuredSummary.immediateCashOutlay;
   const remainingBudget = userClub.budget - cashOutlay;
+  const eligibleSwapPlayers = userClub.players
+    .filter((p) => p.status === 'active' && p.position !== 'GK')
+    .sort((a, b) => b.marketValue - a.marketValue);
+  const bonusOptionSmall = Math.max(250_000, Math.round((baseAsking * 0.12) / 50_000) * 50_000);
+  const bonusOptionMed = Math.max(500_000, Math.round((baseAsking * 0.22) / 50_000) * 50_000);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="neg-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2.5 sm:p-4"
     >
       <div
-        className="stadium-panel cut-corner-card max-h-[92dvh] w-full max-w-xl overflow-y-auto p-5"
+        className="stadium-panel cut-corner-card flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden"
         style={{ boxShadow: 'var(--shadow-float)' }}
       >
-        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-3.5 py-3 sm:px-5">
           <div className="flex items-center gap-2">
             <Handshake className="h-4 w-4" style={{ color: 'var(--color-info)' }} aria-hidden="true" />
             <h2 id="neg-modal-title" className="font-display text-lg font-bold uppercase tracking-wide">
@@ -118,12 +181,13 @@ export function NegotiationModal({
             type="button"
             aria-label="Fechar negociação"
             onClick={onClose}
-            className="focus-ring rounded p-1.5 hover:bg-white/10"
+            className="focus-ring flex h-10 w-10 items-center justify-center rounded hover:bg-white/10 sm:h-auto sm:w-auto sm:p-1.5"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
+        <div className="flex-1 overflow-y-auto px-3.5 py-3 sm:px-5">
         {/* FIFA-style 3D Executive Negotiation Room */}
         {show3DRoom && (
           <div className="relative mt-3 overflow-hidden rounded border border-white/10 bg-[#0B101A]">
@@ -157,11 +221,11 @@ export function NegotiationModal({
         )}
 
         {/* 3-Step Indicator */}
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center font-mono text-[11px] font-bold uppercase">
+        <div className="mt-3 grid grid-cols-3 gap-1.5 text-center font-mono text-[10px] font-bold uppercase sm:gap-2 sm:text-[11px]">
           {[
-            { step: 1, label: '1. Proposta' },
-            { step: 2, label: '2. Contraproposta' },
-            { step: 3, label: '3. Fechamento' },
+            { step: 1, shortLabel: '1. Proposta', label: '1. Proposta' },
+            { step: 2, shortLabel: '2. Contraprop.', label: '2. Contraproposta' },
+            { step: 3, shortLabel: '3. Fechar', label: '3. Fechamento' },
           ].map((s) => {
             const active =
               (s.step === 1 && currentRound === 0) ||
@@ -170,17 +234,116 @@ export function NegotiationModal({
             return (
               <div
                 key={s.step}
-                className="rounded px-2 py-1"
+                className="flex min-w-0 items-center justify-center truncate rounded px-1.5 py-1.5 sm:px-2 sm:py-1"
                 style={{
                   backgroundColor: active ? 'var(--color-info)' : 'var(--color-panel-alt)',
                   color: active ? 'var(--color-on-info)' : 'var(--color-text-secondary)',
                 }}
               >
-                {s.label}
+                <span className="truncate sm:hidden">{s.shortLabel}</span>
+                <span className="hidden truncate sm:inline">{s.label}</span>
               </div>
             );
           })}
         </div>
+
+        {/* Deal Mode Switch: Permanent Buy vs Loan with Fixed Buy Option */}
+        {onSignLoanWithOption && (
+          <div className="mt-3 flex items-center gap-1 rounded-lg bg-black/30 p-1 border border-white/10">
+            <button
+              type="button"
+              onClick={() => setDealMode('buy')}
+              className={`min-h-[38px] flex-1 rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                dealMode === 'buy'
+                  ? 'bg-[#2E7CF6] text-white'
+                  : 'text-[#9EB2C9] hover:text-white'
+              }`}
+            >
+              Compra Definitiva
+            </button>
+            <button
+              type="button"
+              onClick={() => setDealMode('loan_option')}
+              className={`min-h-[38px] flex-1 rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                dealMode === 'loan_option'
+                  ? 'bg-[#1D6F52] text-white'
+                  : 'text-[#9EB2C9] hover:text-white'
+              }`}
+            >
+              Empréstimo c/ Opção de Compra
+            </button>
+          </div>
+        )}
+
+        {/* Bidding War Live Rival Alert */}
+        {biddingWar && biddingWar.status === 'active' && (
+          <div
+            role="alert"
+            className="mt-3 rounded-lg border border-[#F59E0B]/50 bg-[#2A1907] p-3 text-xs space-y-2"
+          >
+            <div className="font-bold text-[#FFC53D]">
+              Guerra de Propostas! {biddingWar.rivalClubName} ({biddingWar.rivalShortName}) entrou no leilão
+            </div>
+            <p className="text-[#FDE68A] tabular-nums">
+              O rival colocou <strong>{formatCurrencyBRL(biddingWar.rivalBid)}</strong> na mesa por{' '}
+              <strong>{player.shortName}</strong>. Você cobre a oferta para vencer o leilão ou recua?
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const matched = Math.round((biddingWar.rivalBid * 1.04) / 50_000) * 50_000;
+                  setOfferAmount(matched);
+                  setBiddingWar({ ...biddingWar, status: 'won' });
+                  setBiddingWarResolved(true);
+                }}
+                className="min-h-[38px] rounded-md bg-[#D97706] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#F59E0B]"
+              >
+                Cobrir Leilão ({formatCurrencyShortBRL(Math.round((biddingWar.rivalBid * 1.04) / 50_000) * 50_000)})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBiddingWar({ ...biddingWar, status: 'lost' });
+                  onClose();
+                }}
+                className="min-h-[38px] rounded-md border border-white/20 bg-black/30 px-3 py-1.5 text-xs font-semibold text-white hover:bg-black/50"
+              >
+                Recuar do Leilão
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Loan with Buy Option Summary Box */}
+        {dealMode === 'loan_option' && (
+          <div className="mt-3 rounded-lg border border-[#36D399]/35 bg-[#0A221B] p-3 text-xs space-y-2">
+            <div className="font-bold text-[#36D399]">
+              Proposta de Empréstimo com Opção de Compra Fixada (26 semanas)
+            </div>
+            <div className="grid grid-cols-2 gap-2 tabular-nums">
+              <div>
+                <div className="text-[11px] text-[#9EB2C9]">Taxa de empréstimo hoje</div>
+                <div className="font-mono text-sm font-bold text-white">
+                  {formatCurrencyBRL(
+                    Math.max(100_000, Math.round((player.marketValue * 0.14) / 25_000) * 25_000)
+                  )}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-[#9EB2C9]">Opção de compra travada</div>
+                <div className="font-mono text-sm font-bold text-[#FFC53D]">
+                  {formatCurrencyBRL(
+                    Math.max(250_000, Math.round((player.marketValue * 1.15) / 50_000) * 50_000)
+                  )}
+                </div>
+              </div>
+            </div>
+            <p className="text-[11px] text-[#C6D4E5]">
+              Você traz o atleta agora pagando só a taxa de empréstimo e pode exercer a compra definitiva quando quiser em Clube → Mercado.
+            </p>
+          </div>
+        )}
 
         {/* Player & Seller Club Header */}
         <div className="stadium-panel-alt mt-4 flex flex-wrap items-center justify-between gap-3 p-3.5 text-xs">
@@ -240,7 +403,10 @@ export function NegotiationModal({
         </div>
 
         {sessionMatches && activeSession!.lastReasons.length > 0 && (
-          <div className="stadium-panel-alt mt-3 border-l-4 p-3 text-xs" style={{ borderLeftColor: isRejected ? 'var(--color-danger)' : 'var(--color-action)' }}>
+          <div
+            className="stadium-panel-alt mt-3 rounded-[5px] border p-3 text-xs"
+            style={{ borderColor: isRejected ? 'rgba(239,68,68,0.45)' : 'rgba(255,197,61,0.45)' }}
+          >
             <div className="font-bold">
               {isRejected
                 ? 'Negociação encerrada'
@@ -255,7 +421,7 @@ export function NegotiationModal({
               <button
                 type="button"
                 onClick={() => setOfferAmount(activeSession!.counterOffer!)}
-                className="mt-2 font-bold underline"
+                className="focus-ring mt-2 inline-flex min-h-[38px] items-center rounded px-1 text-left font-bold underline sm:min-h-0"
                 style={{ color: 'var(--color-info)' }}
               >
                 Ajustar oferta para contraproposta ({formatCurrencyBRL(activeSession!.counterOffer)})
@@ -280,7 +446,7 @@ export function NegotiationModal({
                 type="button"
                 aria-label="Diminuir oferta"
                 onClick={() => setOfferAmount((v) => Math.max(200_000, v - stepDelta))}
-                className="stadium-panel focus-ring rounded p-2 hover:brightness-110"
+                className="stadium-panel focus-ring flex min-h-[42px] min-w-[42px] items-center justify-center rounded p-2 hover:brightness-110 sm:min-h-0 sm:min-w-0"
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -291,13 +457,13 @@ export function NegotiationModal({
                 step={50_000}
                 value={offerAmount}
                 onChange={(e) => setOfferAmount(Number(e.target.value))}
-                className="flex-1 accent-[#6CC4F5]"
+                className="h-7 flex-1 accent-[#6CC4F5] sm:h-auto"
               />
               <button
                 type="button"
                 aria-label="Aumentar oferta"
                 onClick={() => setOfferAmount((v) => v + stepDelta)}
-                className="stadium-panel focus-ring rounded p-2 hover:brightness-110"
+                className="stadium-panel focus-ring flex min-h-[42px] min-w-[42px] items-center justify-center rounded p-2 hover:brightness-110 sm:min-h-0 sm:min-w-0"
               >
                 <Plus className="h-4 w-4" />
               </button>
@@ -312,7 +478,7 @@ export function NegotiationModal({
               <select
                 value={sellOnRateBps}
                 onChange={(e) => setSellOnRateBps(Number(e.target.value))}
-                className="mt-1 w-full rounded bg-black/30 px-2 py-1 text-xs"
+                className="focus-ring mt-1 min-h-[40px] w-full rounded bg-black/30 px-2 py-1 text-xs sm:min-h-0"
               >
                 <option value={0}>Sem direito</option>
                 {DEFAULT_TRANSFER_CLAUSE_CONFIG.allowedSellOnRatesBps.filter((rate) => rate > 0).map((rate) => (
@@ -331,7 +497,7 @@ export function NegotiationModal({
               <select
                 value={releaseClauseAmount}
                 onChange={(e) => setReleaseClauseAmount(Number(e.target.value))}
-                className="mt-1 w-full rounded bg-black/30 px-2 py-1 text-xs"
+                className="focus-ring mt-1 min-h-[40px] w-full rounded bg-black/30 px-2 py-1 text-xs sm:min-h-0"
               >
                 <option value={0}>Sem multa de liberação</option>
                 {releaseClauseOptions.map(({ amount, multiple }) => (
@@ -346,41 +512,192 @@ export function NegotiationModal({
             </label>}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 bg-black/25 px-3 py-2 font-mono tabular-nums">
-            <span style={{ color: 'var(--color-text-secondary)' }}>
-              Impacto imediato: <strong>-{formatCurrencyShortBRL(cashOutlay)}</strong>
-            </span>
-            <span style={{ color: remainingBudget >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
-              Saldo pós-acordo: {formatCurrencyShortBRL(remainingBudget)}
-            </span>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <label className="stadium-panel-alt block p-2.5">
+              <span className="block font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
+                Pagamento
+              </span>
+              <select
+                aria-label="Forma de pagamento da transferência"
+                value={installmentCount}
+                onChange={(e) => setInstallmentCount(Number(e.target.value) as 0 | 2 | 3)}
+                className="focus-ring mt-1 min-h-[40px] w-full rounded bg-black/30 px-2 py-1 text-xs sm:min-h-0"
+              >
+                <option value={0}>100% à vista</option>
+                <option value={2}>60% entrada + 2× (30/60d)</option>
+                <option value={3}>60% entrada + 3× (30/60/90d)</option>
+              </select>
+              <span className="mt-1 block text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
+                {installmentCount > 0
+                  ? `Entrada ${formatCurrencyShortBRL(upfrontCash)} + ${installmentCount}× de ${formatCurrencyShortBRL(Math.round(installmentTotal / installmentCount))}`
+                  : 'Liquidação imediata em caixa.'}
+              </span>
+            </label>
+
+            <label className="stadium-panel-alt block p-2.5">
+              <span className="block font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
+                Bônus por 15 jogos
+              </span>
+              <select
+                aria-label="Bônus por aparições"
+                value={appearanceBonusAmount}
+                onChange={(e) => setAppearanceBonusAmount(Number(e.target.value))}
+                className="focus-ring mt-1 min-h-[40px] w-full rounded bg-black/30 px-2 py-1 text-xs sm:min-h-0"
+              >
+                <option value={0}>Sem bônus por jogos</option>
+                <option value={bonusOptionSmall}>+{formatCurrencyShortBRL(bonusOptionSmall)} (15 jogos)</option>
+                <option value={bonusOptionMed}>+{formatCurrencyShortBRL(bonusOptionMed)} (15 jogos)</option>
+              </select>
+              <span className="mt-1 block text-[10px]" style={{ color: 'var(--color-text-secondary)' }}>
+                Pago automaticamente quando o atleta completar 15 partidas.
+              </span>
+            </label>
+
+            <label className="stadium-panel-alt block p-2.5">
+              <span className="block font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
+                Incluir troca de atleta
+              </span>
+              <select
+                aria-label="Jogador oferecido na troca"
+                value={swapPlayerId}
+                onChange={(e) => setSwapPlayerId(e.target.value)}
+                className="focus-ring mt-1 min-h-[40px] w-full rounded bg-black/30 px-2 py-1 text-xs sm:min-h-0"
+              >
+                <option value="">Somente dinheiro</option>
+                {eligibleSwapPlayers.slice(0, 14).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {POSITION_LABEL_PT[p.position]} · {p.shortName} (OVR {p.overall} · {formatCurrencyShortBRL(Math.round(p.marketValue * 0.88))})
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-[10px]" style={{ color: swapEval.error ? 'var(--color-danger)' : 'var(--color-text-secondary)' }}>
+                {swapEval.error
+                  ? swapEval.error
+                  : swapEval.player
+                    ? `Crédito de troca: +${formatCurrencyShortBRL(swapEval.creditValue)}`
+                    : 'Abate o valor em dinheiro enviando atleta do elenco.'}
+              </span>
+            </label>
           </div>
+
+        </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="stadium-panel-alt focus-ring rounded-[4px] px-4 py-2 text-xs font-semibold hover:brightness-110"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            disabled={isRejected || remainingBudget < 0}
-            onClick={() =>
-              onSubmitOffer({
-                clubId: sellerClub.id,
-                playerId: player.id,
-                offerAmount,
-                sellOnRateBps,
-                releaseClauseAmount,
-              })
-            }
-            className="btn-confirm focus-ring inline-flex items-center gap-1.5 rounded-[4px] px-5 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Enviar Proposta Oficial</span>
-          </button>
+        <div className="shrink-0 space-y-2.5 border-t border-white/10 bg-[#081222]/95 px-3.5 py-3 sm:px-5">
+          {dealMode === 'loan_option' && onSignLoanWithOption ? (
+            (() => {
+              const loanFee = Math.max(
+                100_000,
+                Math.round((player.marketValue * 0.14) / 25_000) * 25_000
+              );
+              const buyOptionFee = Math.max(
+                250_000,
+                Math.round((player.marketValue * 1.15) / 50_000) * 50_000
+              );
+              const afterLoanBudget = userClub.budget - loanFee;
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                  <span style={{ color: 'var(--color-text-secondary)' }}>
+                    Taxa hoje: <strong>-{formatCurrencyShortBRL(loanFee)}</strong> · Opção fixada:{' '}
+                    <strong style={{ color: 'var(--color-warning)' }}>
+                      {formatCurrencyShortBRL(buyOptionFee)}
+                    </strong>
+                  </span>
+                  <span style={{ color: afterLoanBudget >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
+                    Saldo pós-acordo: {formatCurrencyShortBRL(afterLoanBudget)}
+                  </span>
+                </div>
+              );
+            })()
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+              <span style={{ color: 'var(--color-text-secondary)' }}>
+                Entrada hoje: <strong>-{formatCurrencyShortBRL(cashOutlay)}</strong> · Pacote na mesa:{' '}
+                <strong style={{ color: 'var(--color-info)' }}>
+                  {formatCurrencyShortBRL(structuredSummary.effectiveOfferValue)}
+                </strong>
+              </span>
+              <span style={{ color: remainingBudget >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
+                Saldo pós-acordo: {formatCurrencyShortBRL(remainingBudget)}
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="stadium-panel-alt focus-ring min-h-[44px] flex-1 rounded-[4px] px-4 py-2 text-xs font-semibold hover:brightness-110 sm:min-h-0 sm:flex-initial"
+            >
+              Cancelar
+            </button>
+            {dealMode === 'loan_option' && onSignLoanWithOption ? (
+              <button
+                type="button"
+                disabled={
+                  userClub.budget <
+                  Math.max(100_000, Math.round((player.marketValue * 0.14) / 25_000) * 25_000)
+                }
+                onClick={() => {
+                  const loanFee = Math.max(
+                    100_000,
+                    Math.round((player.marketValue * 0.14) / 25_000) * 25_000
+                  );
+                  const buyOptionFee = Math.max(
+                    250_000,
+                    Math.round((player.marketValue * 1.15) / 50_000) * 50_000
+                  );
+                  onSignLoanWithOption(sellerClub.id, player.id, { loanFee, buyOptionFee });
+                  onClose();
+                }}
+                className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[4px] px-5 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:flex-initial"
+              >
+                <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Fechar Empréstimo c/ Opção</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={
+                  isRejected ||
+                  remainingBudget < 0 ||
+                  Boolean(swapEval.error) ||
+                  biddingWar?.status === 'active'
+                }
+                onClick={() => {
+                  if (allState && !biddingWarResolved && !biddingWar) {
+                    const war = evaluateBiddingWarEntry(
+                      allState,
+                      sellerClub.id,
+                      player,
+                      structuredSummary.effectiveOfferValue,
+                      currentRound + 1
+                    );
+                    if (war) {
+                      setBiddingWar(war);
+                      return;
+                    }
+                  }
+                  onSubmitOffer({
+                    clubId: sellerClub.id,
+                    playerId: player.id,
+                    offerAmount: upfrontCash,
+                    sellOnRateBps,
+                    releaseClauseAmount,
+                    installmentCount,
+                    installmentTotal,
+                    appearanceBonusAmount,
+                    appearanceBonusMatches: appearanceBonusAmount > 0 ? 15 : 0,
+                    swapPlayerId: swapPlayerId || null,
+                  });
+                }}
+                className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[4px] px-5 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:flex-initial"
+              >
+                <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Enviar Proposta Oficial</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

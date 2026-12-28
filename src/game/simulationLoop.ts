@@ -1,5 +1,34 @@
 import { computeStandings, mapSimResultToLegacy, simulateMatch } from './matchEngine';
 import {
+  buildAppearanceBonusRecord,
+  buildInstallmentSchedule,
+  evaluateStructuredOfferValue,
+  evaluateSwapPlayerForClub,
+  settlePendingMarketCommitments,
+} from './marketDealsEngine';
+import {
+  acceptMidSeasonManagerJob,
+  refreshMidSeasonJobMarket,
+} from './managerMarketEngine';
+import { recordMatchPartnershipsForClub } from './pranchetaProEngine';
+import {
+  applyMedicalRiskDecision,
+  createMentoringPair,
+  holdTeamMeeting,
+  processDailyClubLife,
+  recordMatchPromisesProgress,
+  registerPlayerPromise,
+  removeMentoringPair,
+  resolvePostMatchInjectionRisks,
+  setPlayerPositionRetraining,
+} from './clubLifeEngine';
+import {
+  exerciseLoanBuyOption,
+  settleSeasonPreContracts,
+  signBosmanPreContract,
+  signLoanWithBuyOption,
+} from './mercadoRaizEngine';
+import {
   TRAINING_INTENSITY_EFFECTS,
   TRAINING_MICROCYCLE_CATALOG,
 } from './deepSystems';
@@ -77,7 +106,10 @@ import type {
 } from './types';
 import { createNewGameState, pickBestLineup } from './worldGenerator';
 import {
+  buildBoardMeetingPresentationEvent,
+  buildDerbyPresentationEvent,
   buildPlayerFarewellEvent,
+  buildSeasonOutcomePresentationEvent,
   buildTransferPresentationEvent,
   computeClubIdentificationTier,
   type ClubIdentificationTier,
@@ -90,8 +122,20 @@ import {
   validReleaseClauseAmount,
 } from './transferClauses';
 import { processLoanCycle, withLoanSnapshot } from './loanCycle';
+import {
+  YOUTH_SCOUTING_REGIONS,
+  advanceYouthScoutingDay,
+  cancelYouthScoutingMission,
+  startYouthScoutingMission,
+} from './youthScoutingNetwork';
 
-export { scheduleFriendlyMatch };
+export {
+  YOUTH_SCOUTING_REGIONS,
+  advanceYouthScoutingDay,
+  cancelYouthScoutingMission,
+  scheduleFriendlyMatch,
+  startYouthScoutingMission,
+};
 
 export function getUserClub(state: GameState): Club {
   return state.clubs.find((c) => c.id === state.userClubId) ?? state.clubs[0];
@@ -1006,6 +1050,7 @@ export function updateUserTactics(
     penaltyTakerId?: string | null;
     freeKickTakerId?: string | null;
     cornerTakerId?: string | null;
+    setPieceTactics?: Club['setPieceTactics'];
     slotRoles?: Record<number, SlotRoleAssignment>;
     teamInstructions?: Cm16TeamInstructions;
     autoPick?: boolean;
@@ -1042,6 +1087,8 @@ export function updateUserTactics(
         patch.freeKickTakerId !== undefined ? patch.freeKickTakerId : club.freeKickTakerId,
       cornerTakerId:
         patch.cornerTakerId !== undefined ? patch.cornerTakerId : club.cornerTakerId,
+      setPieceTactics:
+        patch.setPieceTactics !== undefined ? patch.setPieceTactics : club.setPieceTactics,
       slotRoles:
         patch.slotRoles !== undefined
           ? patch.slotRoles
@@ -1428,6 +1475,18 @@ function applySimulatedRoundResults(
       boardConfidence: nextBoardConf,
       supporterConfidence: nextSupConf,
       starPlayerName: starPlayer,
+      formation: userClub.formation,
+      tacticalStyle: userClub.tacticalStyle,
+      userPossession: userFixResult.stats
+        ? isUserHome
+          ? userFixResult.stats.homePossession
+          : userFixResult.stats.awayPossession
+        : undefined,
+      userShots: userFixResult.stats
+        ? isUserHome
+          ? userFixResult.stats.homeShots
+          : userFixResult.stats.awayShots
+        : undefined,
       recentMediaHistory: state.recentMediaHistory ?? [],
     },
     seeded
@@ -1744,14 +1803,86 @@ function applySimulatedRoundResults(
 
   baseFinishedState.worldRankings = computeWorldRankings(baseFinishedState, state.worldRankings);
 
-  if (seasonDone) {
-    baseFinishedState.seasonAwards = computeSeasonAwardsSummary(baseFinishedState);
-    const fullAwardsReport = computeSeasonAwardsReport(baseFinishedState);
-    const prevAwards = (state.awardsHistory ?? []).filter((a) => a.seasonYear !== state.seasonYear);
-    baseFinishedState.awardsHistory = [fullAwardsReport, ...prevAwards].slice(0, 15);
+  let enrichedState: GameState = baseFinishedState;
+
+  if (boardEval.value.ultimatumRemaining !== null && !boardEval.value.fired && nextBoardConf <= 38) {
+    enrichedState = enqueuePresentationEvent(
+      enrichedState,
+      buildBoardMeetingPresentationEvent({
+        careerId: state.saveId,
+        season: state.seasonYear,
+        day: state.currentDay,
+        clubId: userClub.id,
+        clubName: userClub.name,
+        clubShortName: userClub.shortName,
+        clubColors: userClub.colors,
+        boardConfidence: nextBoardConf,
+        ultimatumRemaining: boardEval.value.ultimatumRemaining,
+      })
+    ) as GameState;
   }
 
-  return baseFinishedState;
+  if (seasonDone) {
+    enrichedState.seasonAwards = computeSeasonAwardsSummary(enrichedState);
+    const fullAwardsReport = computeSeasonAwardsReport(enrichedState);
+    const prevAwards = (state.awardsHistory ?? []).filter((a) => a.seasonYear !== state.seasonYear);
+    enrichedState.awardsHistory = [fullAwardsReport, ...prevAwards].slice(0, 15);
+
+    const userStandingsRow = standings.find((s) => s.clubId === userClub.id);
+    const userPoints = userStandingsRow?.points ?? 0;
+    const clubTier = getLeagueTierFromId(state.leagueId);
+    const outcomeType =
+      userRank === 1
+        ? 'SeasonWon'
+        : clubTier >= 2 && userRank <= 4
+          ? 'PromotionConfirmed'
+          : clubTier <= 3 && userRank >= Math.max(17, standings.length - 3)
+            ? 'RelegationConfirmed'
+            : null;
+
+    if (outcomeType) {
+      enrichedState = enqueuePresentationEvent(
+        enrichedState,
+        buildSeasonOutcomePresentationEvent({
+          type: outcomeType,
+          careerId: state.saveId,
+          season: state.seasonYear,
+          day: state.currentDay,
+          clubId: userClub.id,
+          clubName: userClub.name,
+          clubShortName: userClub.shortName,
+          clubColors: userClub.colors,
+          leagueName: state.leagueName,
+          finalRank: userRank,
+          points: userPoints,
+        })
+      ) as GameState;
+    }
+  }
+
+  // Prancheta Pro + Club Life post-match progression: partnerships, promises, injection risks
+  const userResForHooks = resultsByFixtureId.get(nextUserFix.id);
+  if (userResForHooks) {
+    const startedIds = isUserHome ? userResForHooks.homeStarterIds : userResForHooks.awayStarterIds;
+    const subInIds = isUserHome ? userResForHooks.homeSubInIds : userResForHooks.awaySubInIds;
+    const playedIds = Array.from(new Set([...startedIds, ...subInIds]));
+    enrichedState = {
+      ...enrichedState,
+      clubs: enrichedState.clubs.map((c) =>
+        c.id === enrichedState.userClubId
+          ? { ...c, playerPartnerships: recordMatchPartnershipsForClub(c, startedIds) }
+          : c
+      ),
+      opponentInstruction:
+        enrichedState.opponentInstruction?.targetFixtureId === nextUserFix.id
+          ? null
+          : enrichedState.opponentInstruction ?? null,
+    };
+    enrichedState = recordMatchPromisesProgress(enrichedState, startedIds, playedIds);
+    enrichedState = resolvePostMatchInjectionRisks(enrichedState, nextUserFix.id, playedIds);
+  }
+
+  return enrichedState;
 }
 
 export function simulateCurrentRound(
@@ -1796,20 +1927,23 @@ export function simulateCurrentRound(
  */
 export async function simulateCurrentRoundAsync(
   state: GameState,
-  seed = Date.now()
+  seed?: number
 ): Promise<GameState> {
+  const resolvedSeed =
+    seed ??
+    hashDeterministic(`${state.saveId}:${state.seasonYear}:${state.currentDay}:${state.currentRound}`);
   const nextUserFix = getNextUserFixture(state);
   if (!nextUserFix) return state;
 
   const targetDay = Math.max(state.currentDay, nextUserFix.day);
   const dayFixtures = state.fixtures.filter((f) => f.day <= targetDay && !f.played);
   const clubMap = new Map(state.clubs.map((c) => [c.id, c]));
-  const seeded = createSeededRng(seed);
+  const seeded = createSeededRng(resolvedSeed);
 
   const workerResults: SimMatchResult[] = await simulateRoundAsync({
     fixtures: dayFixtures as unknown as SimMatchFixture[],
     clubs: state.clubs as unknown as SimClub[],
-    seed,
+    seed: resolvedSeed,
     userClubId: state.userClubId,
   });
 
@@ -2234,6 +2368,94 @@ export function advanceDay(
   // Evaluate merit-based national team invitations
   advancedState = evaluateNationalTeamInvites(advancedState);
 
+  // Advance active regional youth scouting missions (idempotent per day)
+  advancedState = advanceYouthScoutingDay(advancedState);
+
+  // Process daily CT position retraining, veteran mentoring pairs, and tracked player promises
+  advancedState = processDailyClubLife(advancedState);
+
+  // Settle due transfer installments & reached appearance bonuses (idempotent)
+  const marketSettled = settlePendingMarketCommitments({
+    clubs: advancedState.clubs,
+    finances: advancedState.finances,
+    news: advancedState.news,
+    pendingInstallments: advancedState.pendingInstallments,
+    appearanceBonuses: advancedState.appearanceBonuses,
+    currentDay: advancedState.currentDay,
+    seasonYear: advancedState.seasonYear,
+    userClubId: advancedState.userClubId,
+  });
+  advancedState = {
+    ...advancedState,
+    clubs: marketSettled.clubs,
+    finances: marketSettled.finances,
+    news: marketSettled.news,
+    pendingInstallments: marketSettled.pendingInstallments,
+    appearanceBonuses: marketSettled.appearanceBonuses,
+  };
+
+  // Refresh mid-season managerial job market & playable sacking rescue when confidence collapses
+  const criticalBoardCrisis = advancedState.boardConfidence <= 14;
+  if (
+    criticalBoardCrisis ||
+    advancedState.currentDay % 10 === 0 ||
+    !(advancedState.managerJobOpenings && advancedState.managerJobOpenings.length > 0)
+  ) {
+    const refreshedOpenings = refreshMidSeasonJobMarket(advancedState, {
+      forceEmergency: criticalBoardCrisis,
+    });
+    const currentUserClub = advancedState.clubs.find((c) => c.id === advancedState.userClubId);
+    advancedState = {
+      ...advancedState,
+      managerJobOpenings: refreshedOpenings,
+      sackedAlert:
+        criticalBoardCrisis && !advancedState.sackedAlert && currentUserClub
+          ? {
+              clubName: currentUserClub.name,
+              reason: 'A diretoria comunicou rompimento de confiança e liberou você para negociar com outros clubes imediatamente.',
+              day: advancedState.currentDay,
+            }
+          : advancedState.sackedAlert ?? null,
+    };
+  }
+
+  // Enqueue DerbyStarted presentation event when arriving on a rivalry matchday
+  if (isMatchDay(advancedState)) {
+    const nextFix = getNextUserFixture(advancedState);
+    if (nextFix) {
+      const userClubToday = getUserClub(advancedState);
+      const oppId = nextFix.homeClubId === userClubToday.id ? nextFix.awayClubId : nextFix.homeClubId;
+      const oppClubToday = advancedState.clubs.find((c) => c.id === oppId);
+      const isRivalryDay =
+        oppClubToday &&
+        (userClubToday.state === oppClubToday.state ||
+          (userClubToday.reputation >= 80 && oppClubToday.reputation >= 80));
+      if (oppClubToday && isRivalryDay) {
+        const compName =
+          advancedState.competitions?.find((c) => c.id === nextFix.competitionId)?.name ??
+          advancedState.leagueName;
+        advancedState = enqueuePresentationEvent(
+          advancedState,
+          buildDerbyPresentationEvent({
+            careerId: advancedState.saveId,
+            season: advancedState.seasonYear,
+            day: advancedState.currentDay,
+            clubId: userClubToday.id,
+            opponentClubId: oppClubToday.id,
+            clubName: userClubToday.name,
+            clubShortName: userClubToday.shortName,
+            clubColors: userClubToday.colors,
+            opponentName: oppClubToday.name,
+            opponentShortName: oppClubToday.shortName,
+            opponentColors: oppClubToday.colors,
+            competitionName: compName,
+            stageLabel: nextFix.stageLabel ?? `Rodada ${nextFix.round}`,
+          })
+        ) as GameState;
+      }
+    }
+  }
+
   return advancedState;
 }
 
@@ -2579,7 +2801,7 @@ export function signFreeAgent(state: GameState, playerId: string): { state: Game
   const freeAgents = state.freeAgents.filter((p) => p.id !== playerId);
   const finances = [
     {
-      id: `fin-sign-${Date.now()}`,
+      id: `fin-sign-${state.seasonYear}-d${state.currentDay}-${player.id}-${state.finances.length + 1}`,
       day: state.currentDay,
       label: `Luvas por contratação livre: ${player.name}`,
       amount: -signingBonus,
@@ -2590,7 +2812,7 @@ export function signFreeAgent(state: GameState, playerId: string): { state: Game
 
   const news: NewsItem[] = [
     {
-      id: `news-sign-${Date.now()}`,
+      id: `news-sign-${state.seasonYear}-d${state.currentDay}-${player.id}-${state.news.length + 1}`,
       day: state.currentDay,
       category: 'transferencias' as const,
       title: `${userClub.shortName} anuncia chegada de ${player.name}`,
@@ -2929,7 +3151,7 @@ export function buyPlayerFromClub(
 
   const news: NewsItem[] = [
     {
-      id: `news-buy-${Date.now()}`,
+      id: `news-buy-${state.seasonYear}-d${state.currentDay}-${player.id}-${state.news.length + 1}`,
       day: state.currentDay,
       category: 'transferencias' as const,
       title: `Fechado! ${player.name} deixa o ${sellerClub.shortName} rumo ao ${userClub.shortName}`,
@@ -3015,7 +3237,7 @@ export function promoteYouthPlayer(
 
   const news: NewsItem[] = [
     {
-      id: `news-youth-${Date.now()}`,
+      id: `news-youth-${state.seasonYear}-d${state.currentDay}-${promoted.id}-${state.news.length + 1}`,
       day: state.currentDay,
       category: 'clube' as const,
       title: `Base em alta: ${promoted.name} sobe ao profissional`,
@@ -3074,7 +3296,7 @@ export function answerPressConference(state: GameState, optionId: string): GameS
 
   const news: NewsItem[] = [
     {
-      id: `news-press-${Date.now()}`,
+      id: `news-press-${state.seasonYear}-d${state.currentDay}-${opt.id}-${state.news.length + 1}`,
       day: state.currentDay,
       category: 'imprensa' as const,
       title: opt.headline,
@@ -3139,7 +3361,7 @@ export function resolveCareerScene(state: GameState, choiceId: string): GameStat
 
   const news: NewsItem[] = [
     {
-      id: `news-scene-${Date.now()}`,
+      id: `news-scene-${state.seasonYear}-d${state.currentDay}-${choice.id}-${state.news.length + 1}`,
       day: state.currentDay,
       category: 'diretoria' as const,
       title: choice.headline,
@@ -3220,15 +3442,20 @@ export function answerPlayerConversation(
   };
 }
 
-export function simulateQuickFriendly(homeClubId: string, awayClubId: string): {
+export function simulateQuickFriendly(
+  homeClubId: string,
+  awayClubId: string,
+  seed?: number
+): {
   homeClub: Club;
   awayClub: Club;
   fixture: MatchFixture;
 } {
+  const baseSeed = seed ?? hashDeterministic(`${homeClubId}:${awayClubId}`);
   const tempState = createNewGameState({
     userClubId: homeClubId,
     coach: { name: 'Amistoso Rápido', nationality: 'Brasil', philosophy: 'equilibrado' },
-    seed: Date.now(),
+    seed: baseSeed,
   });
   const tempState2 =
     tempState.clubs.some((c) => c.id === awayClubId)
@@ -3236,7 +3463,7 @@ export function simulateQuickFriendly(homeClubId: string, awayClubId: string): {
       : createNewGameState({
           userClubId: awayClubId,
           coach: { name: 'Amistoso Rápido', nationality: 'Brasil', philosophy: 'equilibrado' },
-          seed: Date.now() + 7,
+          seed: baseSeed + 7,
         });
 
   const homeClub = tempState.clubs.find((c) => c.id === homeClubId) ?? tempState.clubs[0];
@@ -3246,7 +3473,7 @@ export function simulateQuickFriendly(homeClubId: string, awayClubId: string): {
     tempState.clubs[1];
 
   const fixture: MatchFixture = {
-    id: `quick-${Date.now()}`,
+    id: `quick-${homeClub.id}-${awayClub.id}-${baseSeed}`,
     round: 1,
     day: 1,
     homeClubId: homeClub.id,
@@ -3258,7 +3485,8 @@ export function simulateQuickFriendly(homeClubId: string, awayClubId: string): {
     stats: null,
   };
 
-  const sim = simulateMatch(fixture, homeClub, awayClub);
+  const rng = createSeededRng(baseSeed + 17);
+  const sim = simulateMatch(fixture, homeClub, awayClub, () => rng.next());
   return {
     homeClub,
     awayClub,
@@ -3340,7 +3568,7 @@ export function upgradeClubFacility(
 
   const finances = [
     {
-      id: `fin-fac-${Date.now()}`,
+      id: `fin-fac-${state.seasonYear}-d${state.currentDay}-${facilityKey}-${currLevel + 1}-${state.finances.length + 1}`,
       day: state.currentDay,
       label: `Ampliação: ${labelMap[facilityKey]} (Nível ${currLevel + 1})`,
       amount: -cost,
@@ -3351,7 +3579,7 @@ export function upgradeClubFacility(
 
   const news: NewsItem[] = [
     {
-      id: `news-fac-${Date.now()}`,
+      id: `news-fac-${state.seasonYear}-d${state.currentDay}-${facilityKey}-${currLevel + 1}-${state.news.length + 1}`,
       day: state.currentDay,
       category: 'clube' as const,
       title: `${userClub.shortName} aprova obra em ${labelMap[facilityKey]}`,
@@ -3409,7 +3637,7 @@ export function hireStaffMember(
 
   const finances = [
     {
-      id: `fin-staff-${Date.now()}`,
+      id: `fin-staff-${state.seasonYear}-d${state.currentDay}-${staffId}-${state.finances.length + 1}`,
       day: state.currentDay,
       label: `Contratação na comissão: ${candidate.name}`,
       amount: -fee,
@@ -3781,8 +4009,9 @@ export function loanOutPlayer(
     return c;
   });
 
+  const loanSeq = (state.loans ?? []).length + 1;
   const loanRecord = {
-    id: `loan-${Date.now()}`,
+    id: `loan-${state.seasonYear}-d${state.currentDay}-${target.id}-${destClub.id}-${loanSeq}`,
     playerId: target.id,
     playerName: target.name,
     fromClubId: userClub.id,
@@ -3799,7 +4028,7 @@ export function loanOutPlayer(
       loans: [loanRecord, ...(state.loans ?? [])],
       finances: [
         {
-          id: `fin-loan-${Date.now()}`,
+          id: `fin-loan-${state.seasonYear}-d${state.currentDay}-${target.id}-${state.finances.length + 1}`,
           day: state.currentDay,
           label: `Empréstimo de ${target.shortName} ao ${destClub.shortName}`,
           amount: loanFee,
@@ -4150,6 +4379,8 @@ export function rejectLoanOffer(state: GameState, offerId: string): GameState {
   };
 }
 
+export { acceptMidSeasonManagerJob, refreshMidSeasonJobMarket };
+
 export function negotiateTransferOffer(
   state: GameState,
   params: {
@@ -4160,6 +4391,11 @@ export function negotiateTransferOffer(
     sellOnRateBps?: number;
     sellOnPct?: 0 | 10 | 15;
     releaseClauseAmount: number;
+    installmentCount?: 0 | 2 | 3;
+    installmentTotal?: number;
+    appearanceBonusAmount?: number;
+    appearanceBonusMatches?: number;
+    swapPlayerId?: string | null;
   }
 ): { state: GameState; outcome: 'accepted' | 'counter' | 'rejected'; message: string } {
   const userClub = getUserClub(state);
@@ -4206,9 +4442,20 @@ export function negotiateTransferOffer(
     ? undefined
     : validReleaseClauseAmount(params.releaseClauseAmount);
   const sellOnRateBps = params.sellOnRateBps ?? (params.sellOnPct ?? 0) * 100;
+  const installmentCount = params.installmentCount ?? 0;
+  const installmentTotal = installmentCount > 0 ? Math.max(0, Math.round(params.installmentTotal ?? 0)) : 0;
+  const appearanceBonusAmount = Math.max(0, Math.round(params.appearanceBonusAmount ?? 0));
+  const appearanceBonusMatches = appearanceBonusAmount > 0 ? Math.max(5, Math.round(params.appearanceBonusMatches ?? 15)) : 0;
+
+  const swapEval = evaluateSwapPlayerForClub(userClub, params.swapPlayerId);
+  if (swapEval.error) {
+    return { state, outcome: 'rejected', message: swapEval.error };
+  }
+
   if (
     !Number.isSafeInteger(params.offerAmount) ||
-    params.offerAmount <= 0 ||
+    params.offerAmount < 0 ||
+    (params.offerAmount === 0 && swapEval.creditValue === 0 && installmentTotal === 0) ||
     !Number.isSafeInteger(sellOnRateBps) ||
     !DEFAULT_TRANSFER_CLAUSE_CONFIG.allowedSellOnRatesBps.includes(sellOnRateBps) ||
     !DEFAULT_TRANSFER_CLAUSE_CONFIG.enabled.sell_on ||
@@ -4231,13 +4478,20 @@ export function negotiateTransferOffer(
   const olheiro = userClub.staff?.find((s) => s.role === 'olheiro');
   const scoutBonusMult = olheiro && olheiro.rating >= 75 ? 1.05 : 1.0;
   const sellOnMult = 1 + (sellOnRateBps / 100) * 0.008;
+  const structuredEval = evaluateStructuredOfferValue({
+    upfrontCash: params.offerAmount,
+    installmentCount,
+    installmentTotal,
+    appearanceBonusAmount,
+    swapCreditValue: swapEval.creditValue,
+  });
   const effectiveOffer = Math.round(
-    params.offerAmount * sellOnMult * scoutBonusMult
+    structuredEval.effectiveOfferValue * sellOnMult * scoutBonusMult
   );
-  const immediateCashNeeded = params.offerAmount;
+  const immediateCashNeeded = structuredEval.immediateCashOutlay;
 
   if (userClub.budget < immediateCashNeeded) {
-    const msg = `Saldo em caixa (${formatCurrencyBRL(userClub.budget)}) insuficiente para a proposta à vista de ${formatCurrencyBRL(immediateCashNeeded)}.`;
+    const msg = `Saldo em caixa (${formatCurrencyBRL(userClub.budget)}) insuficiente para a entrada à vista de ${formatCurrencyBRL(immediateCashNeeded)}.`;
     return {
       state: { ...state, lastAiReasons: [msg] },
       outcome: 'rejected',
@@ -4260,11 +4514,12 @@ export function negotiateTransferOffer(
 
   if (evalRes.value.outcome === 'accepted') {
     const transferId = makeTransferSettlementId(state.currentDay, player.id, sellerClub.id, userClub.id);
+    const totalFeeForRecords = params.offerAmount + installmentTotal + swapEval.creditValue;
     const settlement = settleSellOnTransfer({
       player,
       sellerClubId: sellerClub.id,
       buyerClubId: userClub.id,
-      transferFee: params.offerAmount,
+      transferFee: params.offerAmount + installmentTotal,
       transferId,
       day: state.currentDay,
       clubs: state.clubs,
@@ -4273,7 +4528,7 @@ export function negotiateTransferOffer(
     const sellOn = sellOnRateBps > 0 && DEFAULT_TRANSFER_CLAUSE_CONFIG.enabled.sell_on
       ? {
           beneficiaryClubId: sellerClub.id,
-          baseAmount: params.offerAmount,
+          baseAmount: params.offerAmount + installmentTotal,
           rateBps: sellOnRateBps,
           trigger: 'permanent_transfer' as const,
           status: 'pending' as const,
@@ -4291,30 +4546,93 @@ export function negotiateTransferOffer(
       status: 'active',
       contractClauses,
     };
+    const swappedOut = swapEval.player;
     const clubs = settlement.clubs.map((c) => {
       if (c.id === state.userClubId) {
+        const basePlayers = swappedOut
+          ? c.players.filter((p) => p.id !== swappedOut.id)
+          : c.players;
+        const nextPlayers = [...basePlayers, incomingPlayer];
+        const nextStarting =
+          swappedOut && c.startingIds.includes(swappedOut.id)
+            ? pickBestLineup(nextPlayers, c.formation)
+            : c.startingIds;
         return {
           ...c,
           budget: c.budget - immediateCashNeeded,
-          players: [
-          ...c.players,
-            incomingPlayer,
-          ],
+          players: nextPlayers,
+          startingIds: nextStarting,
         };
       }
       if (c.id === sellerClub.id) {
         const remaining = c.players.filter((p) => p.id !== player.id);
+        const withSwap = swappedOut
+          ? [...remaining, { ...swappedOut, morale: 78, status: 'active' as const }]
+          : remaining;
         return {
           ...c,
           budget: c.budget + immediateCashNeeded,
-          players: remaining,
-          startingIds: c.startingIds.includes(player.id) ? pickBestLineup(remaining, c.formation) : c.startingIds,
+          players: withSwap,
+          startingIds: c.startingIds.includes(player.id)
+            ? pickBestLineup(withSwap, c.formation)
+            : c.startingIds,
         };
       }
       return c;
     });
 
-    const msg = `Acordo fechado! ${player.name} assina com o ${userClub.shortName} por ${formatCurrencyBRL(params.offerAmount)} à vista.`;
+    const newInstallments = buildInstallmentSchedule({
+      transferId,
+      playerName: player.name,
+      payerClubId: userClub.id,
+      receiverClubId: sellerClub.id,
+      installmentCount,
+      installmentTotal,
+      currentDay: state.currentDay,
+      seasonYear: state.seasonYear,
+    });
+    const newBonus = buildAppearanceBonusRecord({
+      transferId,
+      player: incomingPlayer,
+      payerClubId: userClub.id,
+      receiverClubId: sellerClub.id,
+      amount: appearanceBonusAmount,
+      targetMatches: appearanceBonusMatches,
+    });
+
+    const dealParts: string[] = [`${formatCurrencyBRL(immediateCashNeeded)} à vista`];
+    if (installmentCount > 0 && installmentTotal > 0) {
+      dealParts.push(`${installmentCount}× (${formatCurrencyBRL(installmentTotal)})`);
+    }
+    if (appearanceBonusAmount > 0) {
+      dealParts.push(`bônus ${formatCurrencyBRL(appearanceBonusAmount)}/${appearanceBonusMatches}j`);
+    }
+    if (swappedOut) {
+      dealParts.push(`troca por ${swappedOut.shortName}`);
+    }
+    const msg = `Acordo fechado! ${player.name} assina com o ${userClub.shortName} (${dealParts.join(' + ')}).`;
+
+    let nextPlayerHistory = recordPlayerTransferHistory(state.playerHistory, {
+      player,
+      season: state.seasonYear,
+      day: state.currentDay,
+      fromClub: sellerClub.name,
+      toClub: userClub.name,
+      fee: totalFeeForRecords,
+      kind: 'transfer',
+    });
+    if (swappedOut) {
+      nextPlayerHistory = recordPlayerTransferHistory(nextPlayerHistory, {
+        player: swappedOut,
+        season: state.seasonYear,
+        day: state.currentDay,
+        fromClub: userClub.name,
+        toClub: sellerClub.name,
+        fee: swapEval.creditValue,
+        kind: 'transfer',
+      });
+    }
+
     return {
       outcome: 'accepted',
       message: msg,
@@ -4323,11 +4641,17 @@ export function negotiateTransferOffer(
         clubs,
         transferSession: null,
         transferNegotiation: null,
+        pendingInstallments: [...(state.pendingInstallments ?? []), ...newInstallments],
+        appearanceBonuses: newBonus
+          ? [...(state.appearanceBonuses ?? []), newBonus]
+          : state.appearanceBonuses ?? [],
         finances: [
           {
             id: `fin-neg-${transferId}`,
             day: state.currentDay,
-            label: `Contratação de ${player.name} (${sellerClub.shortName})`,
+            label: swappedOut
+              ? `Contratação de ${player.name} + troca ${swappedOut.shortName} (${sellerClub.shortName})`
+              : `Contratação de ${player.name} (${sellerClub.shortName})`,
             amount: -immediateCashNeeded,
             clubId: userClub.id,
             sourceRef: transferId,
@@ -4337,7 +4661,7 @@ export function negotiateTransferOffer(
         ].slice(0, 60),
         news: [
           {
-            id: `news-neg-${Date.now()}`,
+            id: `news-neg-${transferId}-${state.news.length + 1}`,
             day: state.currentDay,
             category: 'transferencias' as const,
             title: `Reforço fechado: ${player.name} no ${userClub.shortName}`,
@@ -4356,15 +4680,7 @@ export function negotiateTransferOffer(
             fee: immediateCashNeeded,
           })
         ),
-        playerHistory: recordPlayerTransferHistory(state.playerHistory, {
-          player,
-          season: state.seasonYear,
-          day: state.currentDay,
-          fromClub: sellerClub.name,
-          toClub: userClub.name,
-          fee: immediateCashNeeded,
-          kind: 'transfer',
-        }),
+        playerHistory: nextPlayerHistory,
         lastAiReasons: evalRes.reasons,
         updatedAt: new Date().toISOString(),
       },
@@ -4427,8 +4743,9 @@ export function scoutNewYouthProspect(
   const ovr = Math.max(58, Math.min(76, baseTarget + Math.floor(rng() * 5 - 2)));
   const pot = Math.min(94, ovr + 12 + Math.floor(rng() * 7));
 
+  const prospectSeq = userClub.youthAcademy.length + state.promotedYouthCount + 1;
   const newProspect: Player = {
-    id: `${userClub.id}-y-${Date.now()}`,
+    id: `${userClub.id}-y-${state.seasonYear}-d${state.currentDay}-${prospectSeq}`,
     name,
     shortName: `${name.split(' ')[0][0]}. ${name.split(' ')[1]}`,
     age: 16 + Math.floor(rng() * 3),
@@ -4482,7 +4799,7 @@ export function scoutNewYouthProspect(
       clubs,
       finances: [
         {
-          id: `fin-scout-youth-${Date.now()}`,
+          id: `fin-scout-youth-${state.seasonYear}-d${state.currentDay}-${prospectSeq}-${state.finances.length + 1}`,
           day: state.currentDay,
           label: `Peneira e captação Sub-20 (${newProspect.shortName})`,
           amount: -cost,
@@ -4499,15 +4816,18 @@ export function scoutNewYouthProspect(
 export function commitLiveUserMatchResult(
   state: GameState,
   userMatchResult: ReturnType<typeof mapSimResultToLegacy>,
-  seed = Date.now(),
+  seed?: number,
   aiDifficultyMult = 1
 ): GameState {
+  const resolvedSeed =
+    seed ??
+    hashDeterministic(`${state.saveId}:${state.seasonYear}:${state.currentDay}:${userMatchResult.fixture.id}`);
   const nextUserFix = getNextUserFixture(state);
   if (!nextUserFix) return state;
 
   const targetDay = Math.max(state.currentDay, nextUserFix.day);
   const clubMap = new Map(state.clubs.map((c) => [c.id, c]));
-  const seeded = createSeededRng(seed);
+  const seeded = createSeededRng(resolvedSeed);
   const resultsByFixtureId = new Map<string, ReturnType<typeof mapSimResultToLegacy>>();
 
   const liveHome = clubMap.get(userMatchResult.fixture.homeClubId);
@@ -5053,6 +5373,30 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     updatedAt: new Date().toISOString(),
   };
 
-  rolledState.worldRankings = computeWorldRankings(rolledState, closingState.worldRankings);
-  return rolledState;
+  const rolledWithBosman = settleSeasonPreContracts(rolledState);
+  rolledWithBosman.worldRankings = computeWorldRankings(rolledWithBosman, closingState.worldRankings);
+  return rolledWithBosman;
 }
+
+export function updateOpponentInstruction(
+  state: GameState,
+  instruction: GameState['opponentInstruction']
+): GameState {
+  return {
+    ...state,
+    opponentInstruction: instruction ?? null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export {
+  applyMedicalRiskDecision,
+  createMentoringPair,
+  exerciseLoanBuyOption,
+  holdTeamMeeting,
+  registerPlayerPromise,
+  removeMentoringPair,
+  setPlayerPositionRetraining,
+  signBosmanPreContract,
+  signLoanWithBuyOption,
+};

@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Briefcase,
   CheckCheck,
+  Clock,
   GraduationCap,
+  Pencil,
+  RefreshCw,
   Star,
   UserPlus,
   Users,
@@ -13,12 +16,18 @@ import {
   runScoutingAssignment,
   searchGlobalTransferMarket,
 } from '../../game/cm16Systems';
+import type { ScreenNavigationIntent } from '../../game/careerGuidance';
 import {
   TRAINING_INTENSITY_EFFECTS,
   TRAINING_MICROCYCLE_CATALOG,
   generateScoutReport,
 } from '../../game/deepSystems';
 import {
+  buildDeadlineDayOpportunities,
+  getTransferWindowStatus,
+} from '../../game/marketDealsEngine';
+import {
+  YOUTH_SCOUTING_REGIONS,
   formatCurrencyShortBRL,
   getFacilityUpgradeCost,
   getUserClub,
@@ -30,6 +39,7 @@ import type {
   Player,
   PlayerPosition,
   ScoutingAssignmentId,
+  ScoutingRegionId,
   TrainingFocus,
 } from '../../game/types';
 import {
@@ -38,6 +48,8 @@ import {
   formatCareerDate,
 } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
+import { ClubEditorModal } from './ClubEditorModal';
+import { MercadoRaizSection } from './MercadoRaizSection';
 import { NegotiationModal } from './NegotiationModal';
 import {
   BoardTableIcon,
@@ -54,6 +66,7 @@ import {
 
 interface ClubOpsViewProps {
   state: GameState;
+  initialIntent?: (ScreenNavigationIntent & { nonce: number }) | null;
   onSetTrainingFocus: (focus: TrainingFocus) => void;
   onSetTrainingIntensity?: (intensity: 'leve' | 'media' | 'alta') => void;
   onSetTicketPrice?: (price: number) => void;
@@ -65,6 +78,11 @@ interface ClubOpsViewProps {
     offerAmount: number;
     sellOnRateBps: number;
     releaseClauseAmount: number;
+    installmentCount?: 0 | 2 | 3;
+    installmentTotal?: number;
+    appearanceBonusAmount?: number;
+    appearanceBonusMatches?: number;
+    swapPlayerId?: string | null;
   }) => void;
   onToggleShortlist?: (playerId: string) => void;
   onSetScoutingAssignment?: (assignmentId: ScoutingAssignmentId) => void;
@@ -74,9 +92,22 @@ interface ClubOpsViewProps {
     | ((kind: BoardFavorKind) => void)
     | ((kind: 'budget' | 'medical' | 'scout') => void);
   onScoutYouth?: () => void;
+  onStartYouthScoutMission?: (regionId: ScoutingRegionId) => void;
+  onCancelYouthScoutMission?: (assignmentId: string) => void;
   onPromoteYouth: (youthId: string) => void;
   onAnswerPress: (optionId: string) => void;
   onMarkNewsRead: () => void;
+  onAcceptManagerJob?: (openingId: string) => void;
+  onRefreshManagerMarket?: () => void;
+  onApplyEditorState?: (nextState: GameState, feedback: string) => void;
+  onSignBosman?: (fromClubId: string, playerId: string, weeklyWage?: number) => string;
+  onSignLoanWithOption?: (
+    fromClubId: string,
+    playerId: string,
+    opts: { loanFee: number; buyOptionFee: number }
+  ) => string;
+  onExerciseLoanOption?: (loanId: string) => string;
+  onRenewOwnPlayer?: (playerId: string) => void;
   actionFeedback: string | null;
   economyMode?: boolean;
 }
@@ -88,6 +119,7 @@ function sanitizeUiText(value?: string | null): string {
 
 export function ClubOpsView({
   state,
+  initialIntent,
   onSetTrainingFocus,
   onSetTrainingIntensity,
   onSetTicketPrice,
@@ -100,9 +132,18 @@ export function ClubOpsView({
   onUpgradeFacility,
   onRequestBoardFavor,
   onScoutYouth,
+  onStartYouthScoutMission,
+  onCancelYouthScoutMission,
   onPromoteYouth,
   onAnswerPress,
   onMarkNewsRead,
+  onAcceptManagerJob,
+  onRefreshManagerMarket,
+  onApplyEditorState,
+  onSignBosman,
+  onSignLoanWithOption,
+  onExerciseLoanOption,
+  onRenewOwnPlayer,
   actionFeedback,
   economyMode = false,
 }: ClubOpsViewProps) {
@@ -124,10 +165,26 @@ export function ClubOpsView({
   const [globalSort, setGlobalSort] = useState<'overall' | 'potential' | 'price_asc' | 'age_asc'>('overall');
   const [negTarget, setNegTarget] = useState<{ clubId: string; player: Player } | null>(null);
   const [scoutTarget, setScoutTarget] = useState<Player | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const transferWindow = useMemo(
+    () => getTransferWindowStatus(state.currentDay),
+    [state.currentDay]
+  );
+  const deadlineDeals = useMemo(() => buildDeadlineDayOpportunities(state), [state]);
   const clubScoutRating = userClub.staff?.find((s) => s.role === 'olheiro')?.rating ?? 68;
   const activeAssignmentId: ScoutingAssignmentId =
     state.activeScoutingAssignment ?? 'promessas_sub21';
   const shortlistCount = (state.shortlistPlayerIds ?? []).length;
+
+  useEffect(() => {
+    if (!initialIntent) return;
+    if (initialIntent.clubOpsTab) {
+      setSectionTab(initialIntent.clubOpsTab);
+    }
+    if (initialIntent.clubOpsMarketTab) {
+      setMarketTab(initialIntent.clubOpsMarketTab);
+    }
+  }, [initialIntent?.nonce]);
 
   useEffect(() => {
     if (!negTarget) return;
@@ -213,13 +270,13 @@ export function ClubOpsView({
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5 sm:space-y-5">
       {/* Sub-navigation tabs — EA FC / Console Clean */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] px-1 pb-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.08] px-1 pb-1 sm:gap-4 sm:pb-0">
         <nav
           role="tablist"
           aria-label="Áreas de gestão do clube"
-          className="flex items-center gap-6 overflow-x-auto"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:flex-nowrap sm:gap-6 sm:overflow-x-auto"
         >
           {([
             { id: 'news', label: `Notícias (${state.news.filter((n) => !n.read).length})` },
@@ -237,36 +294,42 @@ export function ClubOpsView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSectionTab(t.id)}
-                className={`focus-ring relative shrink-0 whitespace-nowrap pb-1 text-sm transition-colors ${
+                className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-[36px] sm:pb-2 sm:text-sm ${
                   active
-                    ? 'font-bold text-white'
-                    : 'font-medium text-white/45 hover:text-white/80'
+                    ? 'border-white font-bold text-white'
+                    : 'border-transparent font-medium text-white/45 hover:text-white/80'
                 }`}
               >
                 {t.label}
-                {active && (
-                  <span
-                    className="absolute right-0 -bottom-[11px] left-0 h-[2px] rounded-full bg-white"
-                    aria-hidden="true"
-                  />
-                )}
               </button>
             );
           })}
         </nav>
 
-        <div className="shrink-0 text-xs tabular-nums text-white/55">
-          Saldo:{' '}
-          <strong className="font-display text-base font-bold text-white">
-            {formatCurrencyShortBRL(userClub.budget)}
-          </strong>
+        <div className="flex shrink-0 items-center gap-3 pb-1.5 sm:pb-2">
+          {onApplyEditorState && (
+            <button
+              type="button"
+              onClick={() => setEditorOpen(true)}
+              className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/35 bg-[#FFC53D]/10 px-2.5 py-1 text-xs font-bold text-[#FFC53D] hover:bg-[#FFC53D]/20 sm:min-h-[32px]"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Editor Prancheta</span>
+            </button>
+          )}
+          <div className="hidden text-xs tabular-nums text-white/55 sm:block">
+            Saldo:{' '}
+            <strong className="font-display text-base font-bold text-white">
+              {formatCurrencyShortBRL(userClub.budget)}
+            </strong>
+          </div>
         </div>
       </div>
 
       {actionFeedback && (
         <div
           role="status"
-          className="rounded-[10px] border border-[#6CC4F5]/30 bg-[#6CC4F5]/10 px-4 py-2.5 text-xs font-semibold text-[#6CC4F5]"
+          className="rounded-[10px] border border-[#6CC4F5]/30 bg-[#6CC4F5]/10 px-3.5 py-2 text-xs font-semibold text-[#6CC4F5] sm:px-4 sm:py-2.5"
         >
           {sanitizeUiText(actionFeedback)}
         </div>
@@ -274,7 +337,7 @@ export function ClubOpsView({
 
       {/* 1. News Inbox */}
       {sectionTab === 'news' && (
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center gap-2">
               <InboxEnvelopeIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
@@ -288,7 +351,7 @@ export function ClubOpsView({
                 aria-label="Filtrar notícias por categoria"
                 value={newsFilter}
                 onChange={(e) => setNewsFilter(e.target.value as 'ALL' | NewsCategory)}
-                className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-3 py-1.5 text-xs font-semibold text-white"
+                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-3 py-1.5 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value="ALL">Todas as categorias</option>
                 <option value="clube">Clube</option>
@@ -301,7 +364,7 @@ export function ClubOpsView({
               <button
                 type="button"
                 onClick={onMarkNewsRead}
-                className="focus-ring inline-flex items-center gap-1.5 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/[0.08]"
+                className="focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0"
               >
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Marcar lidas</span>
@@ -346,18 +409,18 @@ export function ClubOpsView({
 
       {/* 2. Global Transfer Market, Shortlist and Scouting Network */}
       {sectionTab === 'transfers' && (
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 sm:gap-3 sm:pb-3">
             <div className="flex items-center gap-2">
               <TransferArrowsIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
-              <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
-                Mercado Global e Rede de Olheiros
+              <h2 className="font-display text-base font-bold uppercase tracking-wide text-white sm:text-lg">
+                Mercado Global e Olheiros
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {marketTab === 'clubs' && (
-                <div className="flex items-center gap-2">
+                <div className="flex w-full items-center gap-2 sm:w-auto">
                   {selectedRival && (
                     <ClubCrest
                       shortName={selectedRival.shortName}
@@ -371,7 +434,7 @@ export function ClubOpsView({
                     aria-label="Selecionar clube vendedor"
                     value={selectedRival?.id ?? ''}
                     onChange={(e) => setRivalClubId(e.target.value)}
-                    className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-semibold text-white"
+                    className="focus-ring min-h-[44px] flex-1 rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-semibold text-white sm:min-h-0 sm:flex-initial"
                   >
                     {rivalClubs.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -383,9 +446,9 @@ export function ClubOpsView({
               )}
 
               {marketTab !== 'scouting' && (
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <ScoutGlassIcon
-                    className="pointer-events-none absolute top-2 left-3 h-3.5 w-3.5 text-white/45"
+                    className="pointer-events-none absolute top-3.5 left-3 h-3.5 w-3.5 text-white/45 sm:top-2"
                     aria-hidden
                   />
                   <input
@@ -394,7 +457,7 @@ export function ClubOpsView({
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Buscar atleta, clube ou pos..."
                     aria-label="Filtrar atleta no mercado"
-                    className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40"
+                    className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:min-h-0 sm:w-52"
                   />
                 </div>
               )}
@@ -405,7 +468,7 @@ export function ClubOpsView({
           <div
             role="tablist"
             aria-label="Modo do mercado"
-            className="flex items-center gap-5 overflow-x-auto border-b border-white/[0.08] pb-2"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/[0.08] pb-1 sm:flex-nowrap sm:gap-5 sm:overflow-x-auto sm:pb-0"
           >
             {([
               { id: 'global', label: 'Busca Global' },
@@ -422,44 +485,135 @@ export function ClubOpsView({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setMarketTab(tab.id)}
-                  className={`focus-ring relative shrink-0 whitespace-nowrap pb-1 text-xs transition-colors ${
+                  className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-[32px] sm:pb-2 ${
                     active
-                      ? 'font-bold text-white'
-                      : 'font-medium text-white/45 hover:text-white/80'
+                      ? 'border-white font-bold text-white'
+                      : 'border-transparent font-medium text-white/45 hover:text-white/80'
                   }`}
                 >
                   {tab.label}
-                  {active && (
-                    <span
-                      className="absolute right-0 -bottom-[9px] left-0 h-[2px] rounded-full bg-white"
-                      aria-hidden="true"
-                    />
-                  )}
                 </button>
               );
             })}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:mt-3">
             <div className="text-white/55">
-              Carências detectadas:{' '}
+              Carências:{' '}
               <strong className="text-white">
                 {sanitizeUiText(squadNeeds.reasons[0] ?? 'Elenco equilibrado em todos os setores.')}
               </strong>
             </div>
             <div className="tabular-nums text-white/55">
-              Elenco: {userClub.players.length}/35 · Lista de Observação: {shortlistCount}
+              Elenco: {userClub.players.length}/35 · Obs: {shortlistCount}
             </div>
           </div>
 
+          {/* Transfer Window & Deadline Day Strip */}
+          <div
+            className={`mt-2.5 rounded-[10px] border p-3 text-xs ${
+              transferWindow.isDeadlineDay
+                ? 'border-[#FFC53D]/45 bg-[#FFC53D]/10'
+                : transferWindow.isOpen
+                  ? 'border-[#10B981]/30 bg-[#10B981]/8'
+                  : 'border-white/[0.08] bg-white/[0.025]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-white">
+                <Clock
+                  className="h-3.5 w-3.5 shrink-0"
+                  style={{
+                    color: transferWindow.isDeadlineDay
+                      ? '#FFC53D'
+                      : transferWindow.isOpen
+                        ? '#10B981'
+                        : 'rgba(255,255,255,0.55)',
+                  }}
+                  aria-hidden="true"
+                />
+                <span>
+                  {transferWindow.isDeadlineDay
+                    ? `ÚLTIMO DIA DA JANELA · ${transferWindow.windowName}`
+                    : transferWindow.windowName}
+                </span>
+              </div>
+              <span className="tabular-nums text-[11px] font-semibold text-white/70">
+                {transferWindow.isOpen
+                  ? transferWindow.daysRemaining === 0
+                    ? 'Fecha hoje às 23:59'
+                    : `${transferWindow.daysRemaining} dia(s) restante(s)`
+                  : transferWindow.nextOpenDay
+                    ? `Reabre no Dia ${transferWindow.nextOpenDay}`
+                    : 'Próxima janela na temporada seguinte'}
+              </span>
+            </div>
+
+            {deadlineDeals.length > 0 && (
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {deadlineDeals.map((deal) => {
+                  const seller = state.clubs.find((c) => c.id === deal.clubId);
+                  const player = seller?.players.find((p) => p.id === deal.playerId);
+                  if (!seller || !player) return null;
+                  return (
+                    <div
+                      key={deal.id}
+                      className="flex flex-col justify-between gap-2 rounded-[9px] border border-white/[0.08] bg-[#071120] p-2.5"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-[#FFC53D]">
+                          <span>{POSITION_LABEL_PT[deal.position]} · {deal.clubShortName}</span>
+                          <span className="tabular-nums">-{deal.discountPct}%</span>
+                        </div>
+                        <div className="mt-0.5 truncate font-bold text-white">
+                          {deal.playerName}{' '}
+                          <span className="font-normal tabular-nums text-white/60">
+                            ({deal.overall}/{deal.potential} · {deal.age}a)
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-white/55">{deal.headline}</div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-sm font-bold tabular-nums text-[#10B981]">
+                          {formatCurrencyShortBRL(deal.askingPrice)}
+                        </span>
+                        {onNegotiateTransfer && (
+                          <button
+                            type="button"
+                            onClick={() => setNegTarget({ clubId: seller.id, player })}
+                            className="btn-action focus-ring min-h-[36px] rounded-[8px] px-2.5 py-1 text-[11px] font-bold sm:min-h-0"
+                          >
+                            Negociar
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Mercado Raiz: Lei Bosman & Opções de Compra */}
+          {onSignBosman && onExerciseLoanOption && (
+            <div className="mt-3">
+              <MercadoRaizSection
+                state={state}
+                onSignBosman={onSignBosman}
+                onExerciseLoanOption={onExerciseLoanOption}
+                onRenewOwnPlayer={onRenewOwnPlayer}
+              />
+            </div>
+          )}
+
           {/* Multi-Criteria Global Filter Bar */}
           {(marketTab === 'global' || marketTab === 'shortlist') && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-2.5 text-xs">
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-2.5 text-xs sm:mt-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
               <select
                 aria-label="Filtrar por posição"
                 value={posFilter}
                 onChange={(e) => setPosFilter(e.target.value as PlayerPosition | 'ALL')}
-                className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white"
+                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value="ALL">Todas Posições</option>
                 {(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as PlayerPosition[]).map((pos) => (
@@ -473,7 +627,7 @@ export function ClubOpsView({
                 aria-label="Overall mínimo"
                 value={minOvrFilter}
                 onChange={(e) => setMinOvrFilter(Number(e.target.value))}
-                className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white"
+                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value={0}>OVR: Qualquer</option>
                 <option value={70}>OVR 70+</option>
@@ -485,7 +639,7 @@ export function ClubOpsView({
                 aria-label="Idade máxima"
                 value={maxAgeFilter}
                 onChange={(e) => setMaxAgeFilter(Number(e.target.value))}
-                className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white"
+                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value={0}>Idade: Todas</option>
                 <option value={21}>Sub-21</option>
@@ -497,7 +651,7 @@ export function ClubOpsView({
                 aria-label="Preço máximo"
                 value={maxPriceFilter}
                 onChange={(e) => setMaxPriceFilter(Number(e.target.value))}
-                className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white"
+                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value={0}>Valor: Qualquer</option>
                 <option value={userClub.budget}>Cabe no Caixa ({formatCurrencyShortBRL(userClub.budget)})</option>
@@ -509,7 +663,7 @@ export function ClubOpsView({
                 aria-label="Ordenar busca global"
                 value={globalSort}
                 onChange={(e) => setGlobalSort(e.target.value as 'overall' | 'potential' | 'price_asc' | 'age_asc')}
-                className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white"
+                className="focus-ring col-span-2 min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white sm:col-span-1 sm:min-h-0"
               >
                 <option value="overall">Ordenar: Maior OVR</option>
                 <option value="potential">Ordenar: Maior Potencial</option>
@@ -517,17 +671,17 @@ export function ClubOpsView({
                 <option value="age_asc">Ordenar: Mais Jovem</option>
               </select>
 
-              <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold whitespace-nowrap text-white/80">
+              <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 font-semibold whitespace-nowrap text-white/80 sm:min-h-0">
                 <input
                   type="checkbox"
                   checked={expiringOnly}
                   onChange={(e) => setExpiringOnly(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-[#FFC53D]"
+                  className="h-4 w-4 accent-[#FFC53D] sm:h-3.5 sm:w-3.5"
                 />
                 <span>Contrato ≤ 1a / Livre</span>
               </label>
 
-              <span className="ml-auto text-[11px] tabular-nums text-white/50">
+              <span className="flex items-center justify-end text-[11px] tabular-nums text-white/50 sm:ml-auto">
                 {globalMarketRows.length} encontrado(s)
               </span>
             </div>
@@ -549,13 +703,71 @@ export function ClubOpsView({
                 <button
                   type="button"
                   onClick={() => onBuyPlayer(activeNeg.clubId, activeNeg.playerId, activeNeg.counterOffer!)}
-                  className="btn-confirm focus-ring rounded-[9px] px-3 py-1.5 font-bold whitespace-nowrap"
+                  className="btn-confirm focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold whitespace-nowrap sm:min-h-0"
                 >
                   Aceitar contraproposta ({formatCurrencyShortBRL(activeNeg.counterOffer)})
                 </button>
               )}
             </div>
           )}
+
+          {scoutTarget && (() => {
+            const report = generateScoutReport(
+              scoutTarget,
+              clubScoutRating,
+              userClub.reputation,
+              state.currentDay
+            );
+            return (
+              <div className="mt-3 rounded-[10px] border border-[#6CC4F5]/35 bg-[#081322] p-3.5 text-xs sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+                  <div>
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6CC4F5]">
+                      Relatório Progressivo de Olheiro (Qualidade {clubScoutRating} · Confiança {report.confidencePct}%)
+                    </span>
+                    <div className="font-display text-base font-bold uppercase text-white">
+                      {scoutTarget.name} · {POSITION_LABEL_PT[scoutTarget.position]}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setScoutTarget(null)}
+                    className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.12] bg-white/[0.06] px-3 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.12] sm:min-h-0"
+                  >
+                    Fechar dossiê
+                  </button>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/60 p-2.5">
+                    <div className="text-white/50">OVR / POT Estimado</div>
+                    <div className="mt-0.5 font-bold tabular-nums text-white">
+                      {report.estimatedOverallRange[0]}-{report.estimatedOverallRange[1]} /{' '}
+                      {report.estimatedPotentialRange[0]}-{report.estimatedPotentialRange[1]}
+                    </div>
+                  </div>
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/60 p-2.5">
+                    <div className="text-white/50">Faixa de Valor</div>
+                    <div className="mt-0.5 font-bold tabular-nums text-white">
+                      {formatCurrencyShortBRL(report.estimatedValueRange[0])} –{' '}
+                      {formatCurrencyShortBRL(report.estimatedValueRange[1])}
+                    </div>
+                  </div>
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/60 p-2.5">
+                    <div className="text-white/50">Encaixe e Perfil</div>
+                    <div className="mt-0.5 font-semibold text-white">
+                      {report.tacticalFit}% · {sanitizeUiText(report.personalityHint)}
+                    </div>
+                  </div>
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/60 p-2.5">
+                    <div className="text-white/50">Interesse / Risco Lesão</div>
+                    <div className="mt-0.5 font-bold uppercase text-white">
+                      {report.interestLevel} · {report.injuryRisk}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Scouting Network Assignments View */}
           {marketTab === 'scouting' ? (
@@ -598,16 +810,16 @@ export function ClubOpsView({
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-[13px]">
                   <thead>
-                    <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
-                      <th scope="col" className="px-2 py-3" aria-label="Lista de observação">
+                    <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
+                      <th scope="col" className="hidden px-2 py-3 sm:table-cell" aria-label="Lista de observação">
                         <Star className="h-3.5 w-3.5" aria-hidden="true" />
                       </th>
-                      <th scope="col" className="px-2 py-3">Pos</th>
-                      <th scope="col" className="px-2 py-3">Relatório do Olheiro</th>
-                      <th scope="col" className="px-2 py-3">Veredito</th>
-                      <th scope="col" className="px-2 py-3 text-right">CA / PA</th>
-                      <th scope="col" className="px-2 py-3 text-right">Pedida</th>
-                      <th scope="col" className="px-2 py-3 text-right">Ação</th>
+                      <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Pos</th>
+                      <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Relatório</th>
+                      <th scope="col" className="hidden px-2 py-3 sm:table-cell">Veredito</th>
+                      <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">CA/PA</th>
+                      <th scope="col" className="hidden px-2 py-3 text-right sm:table-cell">Pedida</th>
+                      <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">Ação</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -618,7 +830,7 @@ export function ClubOpsView({
                           key={hit.player.id}
                           className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
                         >
-                          <td className="px-2 py-3">
+                          <td className="hidden px-2 py-3 sm:table-cell">
                             <button
                               type="button"
                               aria-label={
@@ -633,21 +845,39 @@ export function ClubOpsView({
                               <Star className={`h-3.5 w-3.5 ${hit.isShortlisted ? 'fill-current' : ''}`} />
                             </button>
                           </td>
-                          <td className="px-2 py-3 text-xs font-semibold text-[#6CC4F5]">
+                          <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2 sm:py-3">
                             {POSITION_LABEL_PT[hit.player.position]}
                           </td>
-                          <td className="px-2 py-3">
-                            <div className="font-semibold text-white">
-                              {hit.player.name}{' '}
-                              <span className="text-[11px] font-normal tabular-nums text-white/50">
-                                ({hit.clubShortName} · {hit.player.age}a)
+                          <td className="max-w-[140px] px-1.5 py-2.5 sm:max-w-none sm:px-2 sm:py-3">
+                            <div className="flex items-center gap-1 font-semibold text-white">
+                              <button
+                                type="button"
+                                aria-label={
+                                  hit.isShortlisted
+                                    ? `Remover ${hit.player.name} da lista`
+                                    : `Favoritar ${hit.player.name} na lista`
+                                }
+                                onClick={() => onToggleShortlist?.(hit.player.id)}
+                                className="focus-ring inline-flex min-h-[30px] min-w-[26px] shrink-0 items-center justify-center rounded sm:hidden"
+                                style={{ color: hit.isShortlisted ? '#FFC53D' : '#64748B' }}
+                              >
+                                <Star className={`h-3.5 w-3.5 ${hit.isShortlisted ? 'fill-current' : ''}`} />
+                              </button>
+                              <span className="truncate">
+                                {hit.player.name}{' '}
+                                <span className="text-[11px] font-normal tabular-nums text-white/50">
+                                  ({hit.clubShortName} · {hit.player.age}a)
+                                </span>
                               </span>
                             </div>
-                            <div className="text-[11px] text-white/55">
+                            <div className="truncate text-[11px] text-white/55">
                               {sanitizeUiText(hit.reason)}
                             </div>
+                            <div className="text-[10px] font-semibold tabular-nums text-white/65 sm:hidden">
+                              {hit.verdict} · {formatCurrencyShortBRL(hit.askingPrice)}
+                            </div>
                           </td>
-                          <td className="px-2 py-3 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap">
+                          <td className="hidden px-2 py-3 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap sm:table-cell">
                             <span
                               style={{
                                 color:
@@ -661,50 +891,52 @@ export function ClubOpsView({
                               {hit.verdict}
                             </span>
                           </td>
-                          <td className="px-2 py-3 text-right tabular-nums whitespace-nowrap">
-                            <div className="text-[11px] text-[#FFC53D]">{hit.currentStarsLabel}</div>
+                          <td className="px-1.5 py-2.5 text-right tabular-nums whitespace-nowrap sm:px-2 sm:py-3">
+                            <div className="hidden text-[11px] text-[#FFC53D] sm:block">{hit.currentStarsLabel}</div>
                             <div className="font-display text-sm font-bold text-[#6CC4F5]">
                               {hit.player.overall}/{hit.player.potential}
                             </div>
                           </td>
-                          <td className="px-2 py-3 text-right tabular-nums whitespace-nowrap text-white/80">
+                          <td className="hidden px-2 py-3 text-right tabular-nums whitespace-nowrap text-white/80 sm:table-cell">
                             {formatCurrencyShortBRL(hit.askingPrice)}
                           </td>
-                          <td className="space-x-1.5 px-2 py-3 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => setScoutTarget(hit.player)}
-                              className="focus-ring rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-xs font-semibold text-white/80 hover:bg-white/[0.08]"
-                            >
-                              Dossiê
-                            </button>
-                            {hit.clubId === null ? (
+                          <td className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3 sm:whitespace-nowrap">
+                            <div className="flex flex-wrap justify-end gap-1 sm:inline-flex sm:gap-1.5">
                               <button
                                 type="button"
-                                disabled={!canAfford}
-                                onClick={() => onSignFreeAgent(hit.player.id)}
-                                className="btn-confirm focus-ring rounded-[9px] px-2.5 py-1 text-xs font-bold disabled:opacity-45"
+                                onClick={() => setScoutTarget(hit.player)}
+                                className="focus-ring min-h-[36px] rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-2.5 sm:text-xs"
                               >
-                                Contratar
+                                Dossiê
                               </button>
-                            ) : onNegotiateTransfer ? (
-                              <button
-                                type="button"
-                                onClick={() => setNegTarget({ clubId: hit.clubId!, player: hit.player })}
-                                className="btn-action focus-ring rounded-[9px] px-2.5 py-1 text-xs font-bold"
-                              >
-                                Negociar
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={!canAfford}
-                                onClick={() => onBuyPlayer(hit.clubId!, hit.player.id)}
-                                className="btn-confirm focus-ring rounded-[9px] px-2.5 py-1 text-xs font-bold disabled:opacity-45"
-                              >
-                                Comprar
-                              </button>
-                            )}
+                              {hit.clubId === null ? (
+                                <button
+                                  type="button"
+                                  disabled={!canAfford}
+                                  onClick={() => onSignFreeAgent(hit.player.id)}
+                                  className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:text-xs"
+                                >
+                                  Contratar
+                                </button>
+                              ) : onNegotiateTransfer ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setNegTarget({ clubId: hit.clubId!, player: hit.player })}
+                                  className="btn-action focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold sm:min-h-0 sm:text-xs"
+                                >
+                                  Negociar
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={!canAfford}
+                                  onClick={() => onBuyPlayer(hit.clubId!, hit.player.id)}
+                                  className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:text-xs"
+                                >
+                                  Comprar
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -717,24 +949,24 @@ export function ClubOpsView({
             <div className="mt-3 overflow-x-auto">
               <table className="w-full border-collapse text-left text-[13px]">
                 <thead>
-                  <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
-                    <th scope="col" className="px-2 py-3" aria-label="Lista de observação">
+                  <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
+                    <th scope="col" className="hidden px-2 py-3 sm:table-cell" aria-label="Lista de observação">
                       <Star className="h-3.5 w-3.5" aria-hidden="true" />
                     </th>
-                    <th scope="col" className="px-2 py-3">Pos</th>
-                    <th scope="col" className="px-2 py-3">Atleta</th>
+                    <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Pos</th>
+                    <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Atleta</th>
                     {(marketTab === 'global' || marketTab === 'shortlist') && (
-                      <th scope="col" className="px-2 py-3">Clube</th>
+                      <th scope="col" className="hidden px-2 py-3 sm:table-cell">Clube</th>
                     )}
-                    <th scope="col" className="px-2 py-3 text-right">Id</th>
+                    <th scope="col" className="hidden px-2 py-3 text-right sm:table-cell">Id</th>
                     {(marketTab === 'global' || marketTab === 'shortlist') && (
-                      <th scope="col" className="px-2 py-3 text-right">Estrelas</th>
+                      <th scope="col" className="hidden px-2 py-3 text-right md:table-cell">Estrelas</th>
                     )}
-                    <th scope="col" className="px-2 py-3 text-right">OVR / POT</th>
-                    <th scope="col" className="px-2 py-3 text-right">
+                    <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">OVR</th>
+                    <th scope="col" className="hidden px-1.5 py-2.5 text-right sm:table-cell sm:px-2 sm:py-3">
                       {marketTab === 'free' ? 'Luvas' : 'Pedida'}
                     </th>
-                    <th scope="col" className="px-2 py-3 text-right">Ação</th>
+                    <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">Ação</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -760,7 +992,7 @@ export function ClubOpsView({
                             key={p.id}
                             className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
                           >
-                            <td className="px-2 py-2.5">
+                            <td className="hidden px-2 py-2.5 sm:table-cell">
                               <button
                                 type="button"
                                 aria-label={
@@ -775,69 +1007,90 @@ export function ClubOpsView({
                                 <Star className={`h-3.5 w-3.5 ${row.isShortlisted ? 'fill-current' : ''}`} />
                               </button>
                             </td>
-                            <td className="px-2 py-2.5 text-xs font-semibold text-[#6CC4F5]">
+                            <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2">
                               {POSITION_LABEL_PT[p.position]}
                             </td>
-                            <td className="px-2 py-2.5">
-                              <div className="font-semibold text-white">{p.name}</div>
-                              <div className="text-[11px] tabular-nums text-white/50">
-                                {row.clubId === null
-                                  ? 'Livre'
-                                  : `Contrato: ${p.contractYears}a · ${formatCurrencyShortBRL(p.weeklyWage)}/sem`}
-                              </div>
-                            </td>
-                            <td className="px-2 py-2.5 text-xs whitespace-nowrap text-white/70">
-                              {row.clubShortName}
-                            </td>
-                            <td className="px-2 py-2.5 text-right tabular-nums text-white/65">{p.age}</td>
-                            <td className="px-2 py-2.5 text-right text-[11px] whitespace-nowrap text-[#FFC53D]">
-                              {row.currentStarsLabel}
-                            </td>
-                            <td className="px-2 py-2.5 text-right font-display text-base font-bold tabular-nums whitespace-nowrap text-white">
-                              {p.overall} / {p.potential}
-                            </td>
-                            <td className="px-2 py-2.5 text-right tabular-nums whitespace-nowrap text-white/80">
-                              {formatCurrencyShortBRL(row.askingPrice)}
-                            </td>
-                            <td className="space-x-1.5 px-2 py-2.5 text-right whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => setScoutTarget(p)}
-                                className="focus-ring rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-xs font-semibold text-white/80 hover:bg-white/[0.08]"
-                              >
-                                Olheiro
-                              </button>
-                              {row.clubId === null ? (
+                            <td className="max-w-[140px] px-1.5 py-2.5 sm:max-w-none sm:px-2">
+                              <div className="flex items-center gap-1 font-semibold text-white">
                                 <button
                                   type="button"
-                                  disabled={!canAfford}
-                                  onClick={() => onSignFreeAgent(p.id)}
-                                  className="btn-confirm focus-ring rounded-[9px] px-2.5 py-1 text-xs font-bold disabled:opacity-45"
+                                  aria-label={
+                                    row.isShortlisted
+                                      ? `Remover ${p.name} da lista`
+                                      : `Favoritar ${p.name} na lista`
+                                  }
+                                  onClick={() => onToggleShortlist?.(p.id)}
+                                  className="focus-ring inline-flex min-h-[30px] min-w-[26px] shrink-0 items-center justify-center rounded sm:hidden"
+                                  style={{ color: row.isShortlisted ? '#FFC53D' : '#64748B' }}
                                 >
-                                  Contratar
+                                  <Star className={`h-3.5 w-3.5 ${row.isShortlisted ? 'fill-current' : ''}`} />
                                 </button>
-                              ) : (
-                                <>
-                                  {onNegotiateTransfer && (
-                                    <button
-                                      type="button"
-                                      disabled={!sellerCanSell}
-                                      onClick={() => setNegTarget({ clubId: row.clubId!, player: p })}
-                                      className="btn-action focus-ring rounded-[9px] px-2.5 py-1 text-xs font-bold disabled:opacity-45"
-                                    >
-                                      Negociar
-                                    </button>
-                                  )}
+                                <span className="truncate">{p.name}</span>
+                              </div>
+                              <div className="truncate text-[10px] tabular-nums text-white/50 sm:text-[11px]">
+                                <span className="sm:hidden">
+                                  {row.clubShortName} · {p.age}a · {formatCurrencyShortBRL(row.askingPrice)} ·{' '}
+                                </span>
+                                {row.clubId === null
+                                  ? 'Livre'
+                                  : `${p.contractYears}a · ${formatCurrencyShortBRL(p.weeklyWage)}/s`}
+                              </div>
+                            </td>
+                            <td className="hidden px-2 py-2.5 text-xs whitespace-nowrap text-white/70 sm:table-cell">
+                              {row.clubShortName}
+                            </td>
+                            <td className="hidden px-2 py-2.5 text-right tabular-nums text-white/65 sm:table-cell">{p.age}</td>
+                            <td className="hidden px-2 py-2.5 text-right text-[11px] whitespace-nowrap text-[#FFC53D] md:table-cell">
+                              {row.currentStarsLabel}
+                            </td>
+                            <td className="px-1.5 py-2.5 text-right font-display text-sm font-bold tabular-nums whitespace-nowrap text-white sm:px-2 sm:text-base">
+                              {p.overall}
+                              <span className="hidden sm:inline"> / {p.potential}</span>
+                            </td>
+                            <td className="hidden px-1.5 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-white/80 sm:table-cell sm:px-2 sm:text-[13px]">
+                              {formatCurrencyShortBRL(row.askingPrice)}
+                            </td>
+                            <td className="px-1.5 py-2.5 text-right sm:px-2 sm:whitespace-nowrap">
+                              <div className="flex flex-wrap justify-end gap-1 sm:inline-flex sm:gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setScoutTarget(p)}
+                                  className="focus-ring min-h-[36px] rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-2.5 sm:text-xs"
+                                >
+                                  Olheiro
+                                </button>
+                                {row.clubId === null ? (
                                   <button
                                     type="button"
-                                    disabled={!canAfford || !sellerCanSell}
-                                    onClick={() => onBuyPlayer(row.clubId!, p.id, row.askingPrice)}
-                                    className="btn-confirm focus-ring rounded-[9px] px-2.5 py-1 text-xs font-bold disabled:opacity-45"
+                                    disabled={!canAfford}
+                                    onClick={() => onSignFreeAgent(p.id)}
+                                    className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:text-xs"
                                   >
-                                    Pagar
+                                    Contratar
                                   </button>
-                                </>
-                              )}
+                                ) : (
+                                  <>
+                                    {onNegotiateTransfer && (
+                                      <button
+                                        type="button"
+                                        disabled={!sellerCanSell}
+                                        onClick={() => setNegTarget({ clubId: row.clubId!, player: p })}
+                                        className="btn-action focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:text-xs"
+                                      >
+                                        Negociar
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={!canAfford || !sellerCanSell}
+                                      onClick={() => onBuyPlayer(row.clubId!, p.id, row.askingPrice)}
+                                      className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:text-xs"
+                                    >
+                                      Pagar
+                                    </button>
+                                  </>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );
@@ -853,9 +1106,10 @@ export function ClubOpsView({
                           key={p.id}
                           className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
                         >
-                          <td className="px-2 py-2.5">
+                          <td className="hidden px-2 py-2.5 sm:table-cell">
                             <button
                               type="button"
+                              aria-label={isShort ? `Remover ${p.name} da lista` : `Favoritar ${p.name} na lista`}
                               onClick={() => onToggleShortlist?.(p.id)}
                               className="focus-ring rounded p-1 hover:bg-white/10"
                               style={{ color: isShort ? '#FFC53D' : '#64748B' }}
@@ -863,26 +1117,52 @@ export function ClubOpsView({
                               <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
                             </button>
                           </td>
-                          <td className="px-2 py-2.5 text-xs font-semibold text-[#6CC4F5]">
+                          <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2">
                             {POSITION_LABEL_PT[p.position]}
                           </td>
-                          <td className="px-2 py-2.5 font-semibold text-white">{p.name}</td>
-                          <td className="px-2 py-2.5 text-right tabular-nums text-white/65">{p.age}</td>
-                          <td className="px-2 py-2.5 text-right font-display text-base font-bold tabular-nums text-white">
-                            {p.overall} / {p.potential}
+                          <td className="max-w-[140px] px-1.5 py-2.5 sm:max-w-none sm:px-2">
+                            <div className="flex items-center gap-1 font-semibold text-white">
+                              <button
+                                type="button"
+                                aria-label={isShort ? `Remover ${p.name} da lista` : `Favoritar ${p.name} na lista`}
+                                onClick={() => onToggleShortlist?.(p.id)}
+                                className="focus-ring inline-flex min-h-[30px] min-w-[26px] shrink-0 items-center justify-center rounded sm:hidden"
+                                style={{ color: isShort ? '#FFC53D' : '#64748B' }}
+                              >
+                                <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
+                              </button>
+                              <span className="truncate">{p.name}</span>
+                            </div>
+                            <div className="truncate text-[10px] tabular-nums text-white/50 sm:hidden">
+                              {p.age}a · POT {p.potential} · {formatCurrencyShortBRL(bonus)}
+                            </div>
                           </td>
-                          <td className="px-2 py-2.5 text-right tabular-nums text-white/80">
+                          <td className="hidden px-2 py-2.5 text-right tabular-nums text-white/65 sm:table-cell">{p.age}</td>
+                          <td className="px-1.5 py-2.5 text-right font-display text-sm font-bold tabular-nums whitespace-nowrap text-white sm:px-2 sm:text-base">
+                            {p.overall}
+                            <span className="hidden sm:inline"> / {p.potential}</span>
+                          </td>
+                          <td className="hidden px-1.5 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-white/80 sm:table-cell sm:px-2 sm:text-[13px]">
                             {formatCurrencyShortBRL(bonus)}
                           </td>
-                          <td className="px-2 py-2.5 text-right">
-                            <button
-                              type="button"
-                              disabled={!canAfford}
-                              onClick={() => onSignFreeAgent(p.id)}
-                              className="btn-confirm focus-ring rounded-[9px] px-3 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              Contratar
-                            </button>
+                          <td className="px-1.5 py-2.5 text-right sm:px-2">
+                            <div className="flex flex-wrap justify-end gap-1 sm:inline-flex sm:gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setScoutTarget(p)}
+                                className="focus-ring min-h-[36px] rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-2.5 sm:text-xs"
+                              >
+                                Olheiro
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canAfford}
+                                onClick={() => onSignFreeAgent(p.id)}
+                                className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1.5 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:px-3 sm:text-xs"
+                              >
+                                Contratar
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -899,9 +1179,10 @@ export function ClubOpsView({
                           key={p.id}
                           className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
                         >
-                          <td className="px-2 py-2.5">
+                          <td className="hidden px-2 py-2.5 sm:table-cell">
                             <button
                               type="button"
+                              aria-label={isShort ? `Remover ${p.name} da lista` : `Favoritar ${p.name} na lista`}
                               onClick={() => onToggleShortlist?.(p.id)}
                               className="focus-ring rounded p-1 hover:bg-white/10"
                               style={{ color: isShort ? '#FFC53D' : '#64748B' }}
@@ -909,55 +1190,75 @@ export function ClubOpsView({
                               <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
                             </button>
                           </td>
-                          <td className="px-2 py-2.5 text-xs font-semibold text-[#6CC4F5]">
+                          <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2">
                             {POSITION_LABEL_PT[p.position]}
                           </td>
-                          <td className="px-2 py-2.5 font-semibold text-white">{p.name}</td>
-                          <td className="px-2 py-2.5 text-right tabular-nums text-white/65">{p.age}</td>
-                          <td className="px-2 py-2.5 text-right font-display text-base font-bold tabular-nums text-white">
-                            {p.overall} / {p.potential}
-                          </td>
-                          <td className="px-2 py-2.5 text-right tabular-nums text-white/80">
-                            {formatCurrencyShortBRL(asking)}
-                          </td>
-                          <td className="space-x-1.5 px-2 py-2.5 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => setScoutTarget(p)}
-                              className="focus-ring rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/[0.08]"
-                            >
-                              Olheiro
-                            </button>
-                            {onNegotiateTransfer && (
+                          <td className="max-w-[135px] px-1.5 py-2.5 sm:max-w-none sm:px-2">
+                            <div className="flex items-center gap-1 font-semibold text-white">
                               <button
                                 type="button"
-                                disabled={(selectedRival?.players.length ?? 0) <= 13}
-                                onClick={() =>
-                                  selectedRival && setNegTarget({ clubId: selectedRival.id, player: p })
-                                }
-                                className="btn-action focus-ring rounded-[9px] px-2.5 py-1.5 text-xs font-bold disabled:opacity-45"
+                                aria-label={isShort ? `Remover ${p.name} da lista` : `Favoritar ${p.name} na lista`}
+                                onClick={() => onToggleShortlist?.(p.id)}
+                                className="focus-ring inline-flex min-h-[30px] min-w-[26px] shrink-0 items-center justify-center rounded sm:hidden"
+                                style={{ color: isShort ? '#FFC53D' : '#64748B' }}
                               >
-                                Negociar
+                                <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={!canBuy}
-                              onClick={() =>
-                                selectedRival && onBuyPlayer(selectedRival.id, p.id, discountOffer)
-                              }
-                              className="focus-ring rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/[0.08] disabled:opacity-45"
-                            >
-                              Ofertar -15%
-                            </button>
-                            <button
-                              type="button"
-                              disabled={!canBuy}
-                              onClick={() => selectedRival && onBuyPlayer(selectedRival.id, p.id)}
-                              className="btn-confirm focus-ring rounded-[9px] px-3 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
-                            >
-                              Pagar Pedida
-                            </button>
+                              <span className="truncate">{p.name}</span>
+                            </div>
+                            <div className="truncate text-[10px] tabular-nums text-white/50 sm:hidden">
+                              {p.age}a · POT {p.potential} · {formatCurrencyShortBRL(asking)}
+                            </div>
+                          </td>
+                          <td className="hidden px-2 py-2.5 text-right tabular-nums text-white/65 sm:table-cell">{p.age}</td>
+                          <td className="px-1.5 py-2.5 text-right font-display text-sm font-bold tabular-nums whitespace-nowrap text-white sm:px-2 sm:text-base">
+                            {p.overall}
+                            <span className="hidden sm:inline"> / {p.potential}</span>
+                          </td>
+                          <td className="hidden px-1.5 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-white/80 sm:table-cell sm:px-2 sm:text-[13px]">
+                            {formatCurrencyShortBRL(asking)}
+                          </td>
+                          <td className="px-1.5 py-2.5 text-right sm:px-2 sm:whitespace-nowrap">
+                            <div className="flex flex-wrap justify-end gap-1 sm:inline-flex sm:gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setScoutTarget(p)}
+                                className="focus-ring min-h-[36px] rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-2.5 sm:py-1.5 sm:text-xs"
+                              >
+                                Olheiro
+                              </button>
+                              {onNegotiateTransfer && (
+                                <button
+                                  type="button"
+                                  disabled={(selectedRival?.players.length ?? 0) <= 13}
+                                  onClick={() =>
+                                    selectedRival && setNegTarget({ clubId: selectedRival.id, player: p })
+                                  }
+                                  className="btn-action focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:py-1.5 sm:text-xs"
+                                >
+                                  Negociar
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={!canBuy}
+                                onClick={() =>
+                                  selectedRival && onBuyPlayer(selectedRival.id, p.id, discountOffer)
+                                }
+                                className="focus-ring hidden rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/[0.08] disabled:opacity-45 md:inline-block"
+                              >
+                                Ofertar -15%
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canBuy}
+                                onClick={() => selectedRival && onBuyPlayer(selectedRival.id, p.id)}
+                                className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:px-3 sm:py-1.5 sm:text-xs"
+                              >
+                                <span className="sm:hidden">Pagar</span>
+                                <span className="hidden sm:inline">Pagar Pedida</span>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -967,71 +1268,13 @@ export function ClubOpsView({
               </table>
             </div>
           )}
-
-          {scoutTarget && (() => {
-            const report = generateScoutReport(
-              scoutTarget,
-              clubScoutRating,
-              userClub.reputation,
-              state.currentDay
-            );
-            return (
-              <div className="mt-4 rounded-[10px] border border-white/[0.08] bg-white/[0.025] p-4 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
-                  <div>
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6CC4F5]">
-                      Relatório Progressivo de Olheiro (Qualidade {clubScoutRating} · Confiança {report.confidencePct}%)
-                    </span>
-                    <div className="font-display text-base font-bold uppercase text-white">
-                      {scoutTarget.name} · {POSITION_LABEL_PT[scoutTarget.position]}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setScoutTarget(null)}
-                    className="focus-ring rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-white/80 hover:bg-white/[0.08]"
-                  >
-                    Fechar dossiê
-                  </button>
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/50 p-2.5">
-                    <div className="text-white/50">OVR / POT Estimado</div>
-                    <div className="mt-0.5 font-bold tabular-nums text-white">
-                      {report.estimatedOverallRange[0]}-{report.estimatedOverallRange[1]} /{' '}
-                      {report.estimatedPotentialRange[0]}-{report.estimatedPotentialRange[1]}
-                    </div>
-                  </div>
-                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/50 p-2.5">
-                    <div className="text-white/50">Faixa de Valor</div>
-                    <div className="mt-0.5 font-bold tabular-nums text-white">
-                      {formatCurrencyShortBRL(report.estimatedValueRange[0])} –{' '}
-                      {formatCurrencyShortBRL(report.estimatedValueRange[1])}
-                    </div>
-                  </div>
-                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/50 p-2.5">
-                    <div className="text-white/50">Encaixe e Perfil</div>
-                    <div className="mt-0.5 font-semibold text-white">
-                      {report.tacticalFit}% · {sanitizeUiText(report.personalityHint)}
-                    </div>
-                  </div>
-                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/50 p-2.5">
-                    <div className="text-white/50">Interesse / Risco Lesão</div>
-                    <div className="mt-0.5 font-bold uppercase text-white">
-                      {report.interestLevel} · {report.injuryRisk}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
         </section>
       )}
 
       {/* 3. Training and Youth Academy */}
       {sectionTab === 'training_youth' && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md lg:col-span-6">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <TrainingConeIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
@@ -1048,7 +1291,7 @@ export function ClubOpsView({
                         key={lvl}
                         type="button"
                         onClick={() => onSetTrainingIntensity(lvl)}
-                        className="focus-ring rounded-[9px] px-2.5 py-1 font-bold uppercase transition-colors"
+                        className="focus-ring min-h-[38px] rounded-[9px] px-2.5 py-1 font-bold uppercase transition-colors sm:min-h-0"
                         style={
                           active
                             ? { backgroundColor: '#FFC53D', color: '#0B1220' }
@@ -1095,7 +1338,7 @@ export function ClubOpsView({
             </div>
           </section>
 
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md lg:col-span-6">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <GraduationCap className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
@@ -1111,7 +1354,7 @@ export function ClubOpsView({
                   <button
                     type="button"
                     onClick={onScoutYouth}
-                    className="btn-action focus-ring inline-flex items-center gap-1 rounded-[9px] px-3 py-1.5 text-xs font-bold"
+                    className="btn-action focus-ring inline-flex min-h-[40px] items-center gap-1 rounded-[9px] px-3 py-1.5 text-xs font-bold sm:min-h-0"
                   >
                     <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Peneira Sub-20 (-R$ 280 mil)</span>
@@ -1143,7 +1386,7 @@ export function ClubOpsView({
                     <button
                       type="button"
                       onClick={() => onPromoteYouth(y.id)}
-                      className="btn-confirm focus-ring rounded-[9px] px-3 py-1.5 font-bold whitespace-nowrap"
+                      className="btn-confirm focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold whitespace-nowrap sm:min-h-0"
                     >
                       Promover
                     </button>
@@ -1152,13 +1395,235 @@ export function ClubOpsView({
               </div>
             )}
           </section>
+
+          {/* BASE-01: Rede Regional de Olheiros (Base) */}
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-12">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
+              <div className="flex items-center gap-2">
+                <ScoutGlassIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
+                <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
+                  Rede Regional de Olheiros (Base)
+                </h2>
+              </div>
+              <span className="text-xs tabular-nums text-white/60">
+                Missões ativas:{' '}
+                <strong className="text-white">
+                  {(state.youthScoutAssignments ?? []).filter((a) => a.status === 'active').length}/2
+                </strong>{' '}
+                · Relatórios: <strong className="text-white">{(state.youthScoutReports ?? []).length}</strong>
+              </span>
+            </div>
+
+            {/* Active Missions */}
+            {(state.youthScoutAssignments ?? []).some((a) => a.status === 'active') && (
+              <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                {(state.youthScoutAssignments ?? [])
+                  .filter((a) => a.status === 'active')
+                  .map((assignment) => {
+                    const reg = YOUTH_SCOUTING_REGIONS.find((r) => r.id === assignment.regionId);
+                    const pct = Math.min(
+                      100,
+                      Math.round((assignment.progressDays / Math.max(1, assignment.durationDays)) * 100)
+                    );
+                    return (
+                      <div
+                        key={assignment.id}
+                        className="rounded-[10px] border border-[#6CC4F5]/35 bg-[#6CC4F5]/10 p-3.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-white">
+                              {reg?.name ?? assignment.regionId} · {assignment.scoutName}
+                            </div>
+                            <div className="text-[11px] text-white/65">
+                              Progresso: {assignment.progressDays}/{assignment.durationDays} dias (Olheiro OVR{' '}
+                              {assignment.scoutRating})
+                            </div>
+                          </div>
+                          {onCancelYouthScoutMission && (
+                            <button
+                              type="button"
+                              onClick={() => onCancelYouthScoutMission(assignment.id)}
+                              className="focus-ring min-h-[44px] rounded-[9px] border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-white/85 hover:bg-white/[0.12] sm:min-h-0"
+                            >
+                              Cancelar
+                            </button>
+                          )}
+                        </div>
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/35">
+                          <div
+                            className="h-full rounded-full bg-[#6CC4F5] transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+
+            {/* Regional Dispatch Grid */}
+            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {YOUTH_SCOUTING_REGIONS.map((region) => {
+                const activeList = (state.youthScoutAssignments ?? []).filter(
+                  (a) => a.status === 'active'
+                );
+                const isActiveHere = activeList.some((a) => a.regionId === region.id);
+                const maxReached = activeList.length >= 2;
+                const canAfford = userClub.budget >= region.costBRL;
+                const disabled = isActiveHere || maxReached || !canAfford || !onStartYouthScoutMission;
+
+                return (
+                  <div
+                    key={region.id}
+                    className="flex flex-col justify-between rounded-[10px] border border-white/[0.08] bg-white/[0.025] p-3.5 text-xs"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-bold text-white">{region.name}</div>
+                          <div className="text-[11px] text-[#6CC4F5]">
+                            {region.country} · Foco:{' '}
+                            {region.focusPositions.map((p) => POSITION_LABEL_PT[p]).join(', ')}
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-[5px] border border-white/10 bg-black/30 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-white/75">
+                          {region.durationDays}d
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-white/55">
+                        {sanitizeUiText(region.description)}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
+                      <span className="font-semibold tabular-nums text-white/80">
+                        {formatCurrencyShortBRL(region.costBRL)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => onStartYouthScoutMission?.(region.id)}
+                        className="btn-action focus-ring min-h-[44px] rounded-[9px] px-3 py-1.5 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0"
+                      >
+                        {isActiveHere ? 'Em missão' : 'Enviar olheiro'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Discovered Regional Reports */}
+            <div className="mt-4 border-t border-white/[0.08] pt-3.5">
+              <div className="mb-2 text-xs font-semibold uppercase tracking-[0.1em] text-white/70">
+                Talentos Mapeados pela Rede Regional
+              </div>
+              {(state.youthScoutReports ?? []).length === 0 ? (
+                <p className="text-xs text-white/50">
+                  Envie um olheiro regional e avance os dias no calendário para receber relatórios Sub-21.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                  {(state.youthScoutReports ?? []).slice(0, 10).map((report) => {
+                    const reg = YOUTH_SCOUTING_REGIONS.find((r) => r.id === report.regionId);
+                    const inUserSquad = userClub.players.some((p) => p.id === report.playerId);
+                    const inUserYouth = userClub.youthAcademy.some((y) => y.id === report.playerId);
+                    const freeAgentMatch = state.freeAgents.find((f) => f.id === report.playerId);
+                    const clubOwner = !freeAgentMatch
+                      ? state.clubs.find(
+                          (c) =>
+                            c.id !== userClub.id && c.players.some((p) => p.id === report.playerId)
+                        )
+                      : null;
+                    const persistedTarget =
+                      freeAgentMatch ?? clubOwner?.players.find((p) => p.id === report.playerId) ?? null;
+                    const isShort = (state.shortlistPlayerIds ?? []).includes(report.playerId);
+
+                    return (
+                      <div
+                        key={report.id}
+                        className="flex items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#060D1A]/60 p-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 font-semibold text-white">
+                            <span className="text-[#6CC4F5]">
+                              {POSITION_LABEL_PT[report.position]}
+                            </span>
+                            <span className="truncate">{report.playerName}</span>
+                            <span className="text-[10px] text-white/50">
+                              ({report.age}a · {report.nationality})
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[11px] tabular-nums text-white/60">
+                            {clubOwner?.shortName ?? report.sourceClubName} ·{' '}
+                            {reg?.name ?? report.regionId} · Confiança {report.confidencePct}%
+                          </div>
+                          <div className="mt-0.5 text-[11px] font-semibold tabular-nums text-[#10B981]">
+                            OVR est. {report.estimatedOverallRange[0]}–{report.estimatedOverallRange[1]} ·
+                            POT est. {report.estimatedPotentialRange[0]}–{report.estimatedPotentialRange[1]}
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {persistedTarget && (
+                            <button
+                              type="button"
+                              aria-label={
+                                isShort
+                                  ? `Remover ${report.playerName} da lista`
+                                  : `Favoritar ${report.playerName} na lista`
+                              }
+                              onClick={() => onToggleShortlist?.(report.playerId)}
+                              className="focus-ring min-h-[44px] rounded p-1.5 hover:bg-white/10 sm:min-h-0"
+                              style={{ color: isShort ? '#FFC53D' : '#64748B' }}
+                            >
+                              <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
+                            </button>
+                          )}
+                          {inUserSquad ? (
+                            <span className="rounded-[9px] border border-[#10B981]/35 bg-[#10B981]/15 px-2.5 py-1 text-[11px] font-semibold text-[#10B981]">
+                              No elenco
+                            </span>
+                          ) : inUserYouth ? (
+                            <span className="rounded-[9px] border border-[#6CC4F5]/35 bg-[#6CC4F5]/15 px-2.5 py-1 text-[11px] font-semibold text-[#6CC4F5]">
+                              Na base Sub-20
+                            </span>
+                          ) : freeAgentMatch ? (
+                            <button
+                              type="button"
+                              onClick={() => onSignFreeAgent(freeAgentMatch.id)}
+                              className="btn-confirm focus-ring min-h-[44px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold sm:min-h-0"
+                            >
+                              Contratar
+                            </button>
+                          ) : clubOwner && persistedTarget && onNegotiateTransfer ? (
+                            <button
+                              type="button"
+                              disabled={clubOwner.players.length <= 13}
+                              onClick={() =>
+                                setNegTarget({ clubId: clubOwner.id, player: persistedTarget })
+                              }
+                              className="btn-action focus-ring min-h-[44px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0"
+                            >
+                              Negociar
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
         </div>
       )}
 
       {/* 3b. Comissão Técnica */}
       {sectionTab === 'staff' && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md lg:col-span-6">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3.5">
               <Users className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
@@ -1200,8 +1665,8 @@ export function ClubOpsView({
             </div>
           </section>
 
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md lg:col-span-6">
-            <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3.5">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
+            <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
               <Briefcase className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                 Profissionais Disponíveis no Mercado
@@ -1227,7 +1692,7 @@ export function ClubOpsView({
                       type="button"
                       disabled={!canAfford || !onHireStaff}
                       onClick={() => onHireStaff?.(cand.id)}
-                      className="btn-confirm focus-ring shrink-0 rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45"
+                      className="btn-confirm focus-ring min-h-[40px] shrink-0 rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45 sm:min-h-0"
                     >
                       Contratar
                     </button>
@@ -1241,7 +1706,7 @@ export function ClubOpsView({
 
       {/* 4. Finances */}
       {sectionTab === 'finance' && (
-        <section className="space-y-4 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
+        <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center gap-2">
               <FinanceVaultIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden />
@@ -1317,6 +1782,40 @@ export function ClubOpsView({
             </div>
           )}
 
+          {((state.pendingInstallments?.length ?? 0) > 0 || (state.appearanceBonuses?.length ?? 0) > 0) && (
+            <div className="space-y-2 rounded-[10px] border border-[#6CC4F5]/25 bg-[#081322] p-3.5 text-xs">
+              <div className="font-bold uppercase tracking-[0.08em] text-[#6CC4F5]">
+                Compromissos de Mercado (Parcelas e Metas)
+              </div>
+              <div className="divide-y divide-white/[0.06]">
+                {(state.pendingInstallments ?? []).map((inst) => (
+                  <div key={inst.id} className="flex items-center justify-between gap-2 py-1.5">
+                    <span className="text-white/80">
+                      Parcela {inst.installmentIndex}/{inst.totalInstallments} · {inst.playerName} (Dia {inst.dueDay})
+                    </span>
+                    <span className="font-bold tabular-nums text-[#EF4444]">
+                      -{formatCurrencyShortBRL(inst.amount)}
+                    </span>
+                  </div>
+                ))}
+                {(state.appearanceBonuses ?? []).map((bonus) => {
+                  const p = userClub.players.find((pl) => pl.id === bonus.playerId);
+                  const played = Math.max(0, (p?.appearances ?? 0) - bonus.startingMatchesCount);
+                  return (
+                    <div key={bonus.id} className="flex items-center justify-between gap-2 py-1.5">
+                      <span className="text-white/80">
+                        Bônus {bonus.playerName} · {played}/{bonus.targetMatches} jogos
+                      </span>
+                      <span className="font-bold tabular-nums text-[#FFC53D]">
+                        {formatCurrencyShortBRL(bonus.amount)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Facility Upgrades */}
           {onUpgradeFacility && (
             <div className="space-y-2.5">
@@ -1360,7 +1859,7 @@ export function ClubOpsView({
                         type="button"
                         disabled={maxed || userClub.budget < cost}
                         onClick={() => onUpgradeFacility(item.key)}
-                        className="btn-action focus-ring rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45"
+                        className="btn-action focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45 sm:min-h-0"
                       >
                         {maxed ? 'Nível Máximo' : `Ampliar (${formatCurrencyShortBRL(cost)})`}
                       </button>
@@ -1391,7 +1890,7 @@ export function ClubOpsView({
                       key={tier.price}
                       type="button"
                       onClick={() => onSetTicketPrice(tier.price)}
-                      className="focus-ring rounded-[9px] px-3 py-1.5 font-semibold transition-colors"
+                      className="focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-semibold transition-colors sm:min-h-0"
                       style={
                         active
                           ? { backgroundColor: '#6CC4F5', color: '#060D1A' }
@@ -1424,7 +1923,7 @@ export function ClubOpsView({
                     <span className="text-[11px] tabular-nums text-white/45">
                       {formatCareerDate(fin.day, state.seasonYear)}
                     </span>
-                    <span className="rounded-full bg-[#6CC4F5]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6CC4F5]">
+                    <span className="rounded-[4px] border border-[#6CC4F5]/25 bg-[#6CC4F5]/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6CC4F5]">
                       {catLabel[fin.category] ?? fin.category}
                     </span>
                     <span className="text-white/85">{sanitizeUiText(fin.label)}</span>
@@ -1446,9 +1945,9 @@ export function ClubOpsView({
 
       {/* 5. Board, Supporters and Press */}
       {sectionTab === 'board_press' && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <section className="space-y-4 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md lg:col-span-6">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-4 sm:p-5 lg:col-span-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <BoardTableIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
                 <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
@@ -1465,11 +1964,11 @@ export function ClubOpsView({
             </div>
 
             {(state.ultimatumRemaining !== null && state.ultimatumRemaining !== undefined) ? (
-              <div className="rounded-[10px] border-l-4 border-[#EF4444] bg-[#EF4444]/10 p-3 text-xs font-semibold text-[#FCA5A5]">
+              <div className="rounded-[10px] border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-xs font-semibold text-[#FCA5A5]">
                 Ultimato ativo: {state.ultimatumRemaining} jogo(s) para recuperar a confiança da diretoria!
               </div>
             ) : state.boardAlertActive ? (
-              <div className="rounded-[10px] border-l-4 border-[#FFC53D] bg-[#FFC53D]/10 p-3 text-xs font-semibold text-[#FFC53D]">
+              <div className="rounded-[10px] border border-[#FFC53D]/40 bg-[#FFC53D]/10 p-3 text-xs font-semibold text-[#FFC53D]">
                 Alerta formal: confiança da diretoria abaixo de 35%.
               </div>
             ) : null}
@@ -1581,11 +2080,19 @@ export function ClubOpsView({
                             {req.title}
                           </span>
                           <span
-                            className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums"
+                            className="shrink-0 rounded-[4px] border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums"
                             style={
                               eligible
-                                ? { backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#10B981' }
-                                : { backgroundColor: 'rgba(255, 197, 61, 0.14)', color: '#FFC53D' }
+                                ? {
+                                    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                                    borderColor: 'rgba(16, 185, 129, 0.35)',
+                                    color: '#10B981',
+                                  }
+                                : {
+                                    backgroundColor: 'rgba(255, 197, 61, 0.12)',
+                                    borderColor: 'rgba(255, 197, 61, 0.3)',
+                                    color: '#FFC53D',
+                                  }
                             }
                           >
                             Mín. {req.minConfidence}%
@@ -1602,7 +2109,7 @@ export function ClubOpsView({
             )}
           </section>
 
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md lg:col-span-6">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3.5">
               <PressMicIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
@@ -1635,12 +2142,122 @@ export function ClubOpsView({
               </p>
             )}
           </section>
+
+          {/* Mercado de Técnicos · Vagas em Aberto & Convites Diretos */}
+          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-12">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+              <div className="flex items-center gap-2">
+                <Briefcase className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+                <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
+                  Mercado de Técnicos · Vagas e Convites
+                </h2>
+              </div>
+              {onRefreshManagerMarket && (
+                <button
+                  type="button"
+                  onClick={onRefreshManagerMarket}
+                  className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Atualizar Vagas</span>
+                </button>
+              )}
+            </div>
+
+            {state.sackedAlert && (
+              <div className="rounded-[10px] border border-[#EF4444]/45 bg-[#EF4444]/12 p-3 text-xs text-[#FCA5A5]">
+                <div className="font-bold text-white">
+                  Pressão extrema no {state.sackedAlert.clubName}
+                </div>
+                <p className="mt-0.5">{state.sackedAlert.reason}</p>
+              </div>
+            )}
+
+            {(state.managerJobOpenings ?? []).length === 0 ? (
+              <p className="text-xs text-white/55">
+                Nenhuma proposta oficial na mesa hoje. Clique em &ldquo;Atualizar Vagas&rdquo; ou avance dias na temporada para receber convites de outros clubes.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2.5 text-xs md:grid-cols-2">
+                {(state.managerJobOpenings ?? []).map((job) => {
+                  const targetClub = state.clubs.find((c) => c.id === job.clubId);
+                  const coachRep = state.coachHistory?.reputation ?? 62;
+                  const eligible = job.kind !== 'vaga_aberta' || coachRep >= job.minReputation;
+                  return (
+                    <div
+                      key={job.id}
+                      className="flex flex-col justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-white/[0.025] p-3.5"
+                    >
+                      <div className="flex items-start gap-3">
+                        {targetClub && (
+                          <ClubCrest
+                            shortName={targetClub.shortName}
+                            colors={targetClub.colors}
+                            pattern={targetClub.badgePattern}
+                            tier={targetClub.tier}
+                            size="sm"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span
+                              className="text-[10px] font-bold uppercase tracking-[0.1em]"
+                              style={{
+                                color:
+                                  job.kind === 'convite_direto'
+                                    ? '#10B981'
+                                    : job.kind === 'resgate'
+                                      ? '#FFC53D'
+                                      : '#6CC4F5',
+                              }}
+                            >
+                              {job.kind === 'convite_direto'
+                                ? 'Convite Direto'
+                                : job.kind === 'resgate'
+                                  ? 'Oferta de Resgate'
+                                  : 'Vaga Aberta'}
+                            </span>
+                            <span className="tabular-nums text-[11px] text-white/55">
+                              {job.leagueName} · {job.currentPosition}º lugar
+                            </span>
+                          </div>
+                          <div className="mt-0.5 truncate font-display text-base font-bold uppercase text-white">
+                            {job.clubName}
+                          </div>
+                          <p className="mt-1 text-[11px] leading-snug text-white/60">
+                            {job.reason}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
+                        <span className="tabular-nums text-[11px] text-white/65">
+                          Caixa: <strong className="text-white">{formatCurrencyShortBRL(job.budget)}</strong> · Rep {job.reputation}
+                        </span>
+                        {onAcceptManagerJob && (
+                          <button
+                            type="button"
+                            disabled={!eligible}
+                            onClick={() => onAcceptManagerJob(job.id)}
+                            className="btn-action focus-ring min-h-[38px] rounded-[9px] px-3 py-1.5 text-xs font-bold disabled:opacity-45 sm:min-h-0"
+                          >
+                            {eligible ? 'Assumir Clube' : `Requer Rep ${job.minReputation}`}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
       {onNegotiateTransfer && (
         <NegotiationModal
           isOpen={Boolean(negTarget)}
+          allState={state}
           userClub={userClub}
           sellerClub={
             negTarget ? state.clubs.find((c) => c.id === negTarget.clubId) ?? null : null
@@ -1651,7 +2268,17 @@ export function ClubOpsView({
           clubPrimary={userClub.colors.primary}
           economyMode={economyMode}
           onSubmitOffer={(params) => onNegotiateTransfer(params)}
+          onSignLoanWithOption={onSignLoanWithOption}
           onClose={() => setNegTarget(null)}
+        />
+      )}
+
+      {onApplyEditorState && (
+        <ClubEditorModal
+          isOpen={editorOpen}
+          state={state}
+          onApplyState={onApplyEditorState}
+          onClose={() => setEditorOpen(false)}
         />
       )}
     </div>

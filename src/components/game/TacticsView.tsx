@@ -3,8 +3,11 @@ import {
   AlertCircle,
   ArrowLeftRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Move,
   RotateCcw,
+  SlidersHorizontal,
   Wand2,
 } from 'lucide-react';
 import {
@@ -16,13 +19,23 @@ import {
   getRoleDefById,
 } from '../../game/cm16Systems';
 import { evaluateClubTacticalStrength } from '../../game/matchEngine';
+import { computeClubPitchPartnerships } from '../../game/pranchetaProEngine';
+import {
+  CORNER_ATTACK_OPTIONS,
+  FREE_KICK_ATTACK_OPTIONS,
+  SET_PIECE_DEFENSE_OPTIONS,
+  computeSetPieceModifiers,
+  resolveClubSetPieceTactics,
+} from '../../game/setPieceTactics';
 import { getNextUserFixture, getUserClub } from '../../game/simulationLoop';
 import type {
   Cm16TeamInstructions,
+  CornerAttackRoutine,
   CustomTacticSlot,
   DefensiveLine,
   FieldWidth,
   FormationId,
+  FreeKickAttackRoutine,
   GameState,
   MatchTempo,
   Mentality,
@@ -30,6 +43,8 @@ import type {
   PlayerDuty,
   PlayerPosition,
   Pressing,
+  SetPieceDefenseMarking,
+  SetPieceTactics,
   SlotRoleAssignment,
   TacticalStyle,
 } from '../../game/types';
@@ -59,6 +74,7 @@ interface TacticsViewProps {
     penaltyTakerId?: string | null;
     freeKickTakerId?: string | null;
     cornerTakerId?: string | null;
+    setPieceTactics?: SetPieceTactics;
     autoPick?: boolean;
   }) => void;
   onSwapPlayers: (playerIdA: string, playerIdB: string) => void;
@@ -151,6 +167,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
   const [boardMode, setBoardMode] = useState<'swap' | 'free'>(
     userClub.customSlots && userClub.customSlots.length === 11 ? 'free' : 'swap'
   );
+  const [showInstructionsDrawer, setShowInstructionsDrawer] = useState<boolean>(false);
   const [extraInstructions, setExtraInstructions] = useState<ExtraGameInstructions>(() =>
     loadExtraGameInstructions(userClub.id)
   );
@@ -421,31 +438,31 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-3.5">
       {/* Top Controls Bar */}
-      <div className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-4 backdrop-blur-md">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold uppercase tracking-wide text-white">
-              Escalação e Prancheta {oppClub ? `· vs ${oppClub.shortName}` : ''} ·{' '}
+      <div className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
+          <div className="min-w-0">
+            <h1 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-2xl">
+              Prancheta {oppClub ? `· vs ${oppClub.shortName}` : ''} ·{' '}
               {isCustomActive
                 ? `${sectorCount.def}-${sectorCount.mid}-${sectorCount.fwd} (Livre)`
                 : userClub.formation}
             </h1>
-            <p className="text-xs text-white/55">
+            <p className="hidden text-xs text-white/55 sm:block">
               {boardMode === 'free'
                 ? 'Arraste qualquer jogador pelo campo para ajustar seu setor e função livremente.'
                 : 'Arraste do banco ao campo ou toque em dois atletas para trocar de vaga.'}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <div className="inline-flex rounded-[10px] border border-white/[0.08] bg-[#0B1526] p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => handleToggleBoardMode('swap')}
                 aria-pressed={boardMode === 'swap'}
-                className="focus-ring inline-flex items-center gap-1 rounded-[9px] px-2.5 py-1.5 font-semibold transition-colors"
+                className="focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] px-2 py-1.5 font-semibold transition-colors sm:min-h-0 sm:px-2.5"
                 style={
                   boardMode === 'swap'
                     ? { backgroundColor: 'var(--color-accent)', color: '#0B1220' }
@@ -453,13 +470,14 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                 }
               >
                 <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Trocar vagas</span>
+                <span className="sm:hidden">Trocar</span>
+                <span className="hidden sm:inline">Trocar vagas</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleToggleBoardMode('free')}
                 aria-pressed={boardMode === 'free'}
-                className="focus-ring inline-flex items-center gap-1 rounded-[9px] px-2.5 py-1.5 font-semibold transition-colors"
+                className="focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] px-2 py-1.5 font-semibold transition-colors sm:min-h-0 sm:px-2.5"
                 style={
                   boardMode === 'free'
                     ? { backgroundColor: 'var(--color-accent)', color: '#0B1220' }
@@ -467,7 +485,8 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                 }
               >
                 <Move className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Prancheta Livre</span>
+                <span className="sm:hidden">Livre</span>
+                <span className="hidden sm:inline">Prancheta Livre</span>
               </button>
             </div>
 
@@ -475,7 +494,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               <button
                 type="button"
                 onClick={handleResetCustomShape}
-                className="focus-ring inline-flex items-center gap-1.5 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08]"
+                className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-3"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Restaurar</span>
@@ -485,7 +504,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             <button
               type="button"
               onClick={() => onUpdateTactics({ autoPick: true })}
-              className="focus-ring inline-flex items-center gap-1.5 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08]"
+              className="focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:gap-1.5 sm:px-3"
             >
               <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Auto</span>
@@ -493,67 +512,23 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             <button
               type="button"
               onClick={handleConfirmLineup}
-              className="btn-confirm focus-ring inline-flex items-center gap-1.5 rounded-[9px] px-4 py-2 text-xs font-bold"
+              className="btn-confirm focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] px-3 py-2 text-xs font-bold sm:min-h-0 sm:gap-1.5 sm:px-4"
             >
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Confirmar escalação</span>
+              <span className="sm:hidden">Confirmar</span>
+              <span className="hidden sm:inline">Confirmar escalação</span>
             </button>
           </div>
         </div>
 
-        {/* 10 Quick Formation Presets */}
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {ALL_FORMATIONS.map((fmt) => {
-            const active = !isCustomActive && userClub.formation === fmt;
-            return (
-              <button
-                key={fmt}
-                type="button"
-                onClick={() => {
-                  setDraftCustomSlots(null);
-                  setBoardMode('swap');
-                  onUpdateTactics({ formation: fmt, customSlots: null });
-                }}
-                aria-pressed={active}
-                className="focus-ring rounded-[9px] border px-2.5 py-1 text-xs font-bold tabular-nums transition-colors"
-                style={
-                  active
-                    ? {
-                        backgroundColor: 'var(--color-accent)',
-                        color: '#0B1220',
-                        borderColor: 'var(--color-accent)',
-                      }
-                    : {
-                        backgroundColor: 'rgba(11, 21, 38, 0.7)',
-                        borderColor: 'rgba(255, 255, 255, 0.1)',
-                        color: 'rgba(255, 255, 255, 0.8)',
-                      }
-                }
-              >
-                {fmt}
-              </button>
-            );
-          })}
-        </div>
-
-        {confirmNotice && (
-          <div
-            role="status"
-            className="mt-3 flex items-center gap-2 rounded-[10px] border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs font-semibold"
-            style={{
-              color: blockedStarters.length > 0 ? '#EF4444' : '#FFC53D',
-            }}
-          >
-            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{confirmNotice}</span>
-          </div>
-        )}
-
-        {/* Tactical Parameters and Set Pieces */}
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-10">
+        {/* Mobile Compact Row: Formação (<select>) + Estilo (<select>) + Instruções toggle (keeps pitch above fold!) */}
+        <div className="mt-2 grid grid-cols-2 gap-1.5 sm:hidden">
           <label className="block text-xs">
-            <span className="text-white/55">Esquema</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+              Formação
+            </span>
             <select
+              aria-label="Formação tática"
               value={userClub.formation}
               onChange={(e) => {
                 setDraftCustomSlots(null);
@@ -563,7 +538,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                   customSlots: null,
                 });
               }}
-              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
+              className="focus-ring mt-0.5 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-bold tabular-nums text-white"
             >
               {ALL_FORMATIONS.map((fmt) => (
                 <option key={fmt} value={fmt}>
@@ -574,11 +549,112 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
           </label>
 
           <label className="block text-xs">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+              Estilo
+            </span>
+            <select
+              aria-label="Estilo tático"
+              value={userClub.tacticalStyle}
+              onChange={(e) => onUpdateTactics({ tacticalStyle: e.target.value as TacticalStyle })}
+              className="focus-ring mt-0.5 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
+            >
+              <option value="equilibrado">Equilíbrio</option>
+              <option value="posse">Posse de Bola</option>
+              <option value="contra-ataque">Contra-ataque</option>
+              <option value="pressao_alta">Pressão Alta</option>
+              <option value="bloco_baixo">Bloco Baixo</option>
+              <option value="pelas_laterais">Pelas Laterais</option>
+              <option value="jogo_direto">Jogo Direto</option>
+            </select>
+          </label>
+        </div>
+
+        {/* Desktop 10 Quick Formation Presets + Collapsible Instructions Toggle */}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 sm:mt-2.5">
+          <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
+            {ALL_FORMATIONS.map((fmt) => {
+              const active = !isCustomActive && userClub.formation === fmt;
+              return (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => {
+                    setDraftCustomSlots(null);
+                    setBoardMode('swap');
+                    onUpdateTactics({ formation: fmt, customSlots: null });
+                  }}
+                  aria-pressed={active}
+                  className="focus-ring min-h-[44px] rounded-[9px] border px-2.5 py-1 text-xs font-bold tabular-nums transition-colors sm:min-h-0"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--color-accent)',
+                          color: '#0B1220',
+                          borderColor: 'var(--color-accent)',
+                        }
+                      : {
+                          backgroundColor: 'rgba(11, 21, 38, 0.7)',
+                          borderColor: 'rgba(255, 255, 255, 0.1)',
+                          color: 'rgba(255, 255, 255, 0.8)',
+                        }
+                  }
+                >
+                  {fmt}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+            <span className="rounded-[9px] border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white/75">
+              Fam.{' '}
+              <strong style={{ color: cm16Overview.familiarity >= 78 ? '#10B981' : '#FFC53D' }}>
+                {cm16Overview.familiarity}%
+              </strong>
+            </span>
+            <button
+              type="button"
+              aria-expanded={showInstructionsDrawer}
+              onClick={() => setShowInstructionsDrawer((prev) => !prev)}
+              className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-[#0B1526] px-3 py-1.5 text-xs font-semibold text-[#6CC4F5] transition-colors hover:bg-white/[0.08] sm:min-h-0"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sm:hidden">Ajustes e Bolas Paradas</span>
+              <span className="hidden sm:inline">Instruções e Bolas Paradas</span>
+              {showInstructionsDrawer ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {confirmNotice && (
+          <div
+            role="status"
+            className="mt-2.5 flex items-center gap-2 rounded-[10px] border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs font-semibold"
+            style={{
+              color: blockedStarters.length > 0 ? '#EF4444' : '#FFC53D',
+            }}
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{confirmNotice}</span>
+          </div>
+        )}
+
+        {/* Core 5 Match Tactical Parameters (Always visible on sm+; folded under drawer on mobile) */}
+        <div
+          className={`mt-2.5 gap-2 sm:grid sm:grid-cols-5 ${
+            showInstructionsDrawer ? 'grid grid-cols-2 border-t border-white/[0.08] pt-2.5 sm:border-t-0 sm:pt-0' : 'hidden'
+          }`}
+        >
+          <label className="hidden text-xs sm:block">
             <span className="text-white/55">Estilo</span>
             <select
               value={userClub.tacticalStyle}
               onChange={(e) => onUpdateTactics({ tacticalStyle: e.target.value as TacticalStyle })}
-              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
+              className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
             >
               <option value="equilibrado">Equilíbrio</option>
               <option value="posse">Posse de Bola</option>
@@ -595,7 +671,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             <select
               value={userClub.mentality}
               onChange={(e) => onUpdateTactics({ mentality: e.target.value as Mentality })}
-              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
+              className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
             >
               <option value="defensiva">Defensiva</option>
               <option value="equilibrada">Equilibrada</option>
@@ -608,7 +684,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             <select
               value={userClub.defensiveLine}
               onChange={(e) => onUpdateTactics({ defensiveLine: e.target.value as DefensiveLine })}
-              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
+              className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
             >
               <option value="baixa">Baixa</option>
               <option value="media">Média</option>
@@ -621,7 +697,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             <select
               value={userClub.tempo}
               onChange={(e) => onUpdateTactics({ tempo: e.target.value as MatchTempo })}
-              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
+              className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
             >
               <option value="lento">Cadenciado</option>
               <option value="medio">Médio</option>
@@ -634,310 +710,403 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             <select
               value={userClub.width ?? 'normal'}
               onChange={(e) => onUpdateTactics({ width: e.target.value as FieldWidth })}
-              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
+              className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
             >
               <option value="fechada">Fechada</option>
               <option value="normal">Normal</option>
               <option value="aberta">Aberta</option>
             </select>
           </label>
-
-          <label className="block text-xs">
-            <span className="text-white/55">Capitão</span>
-            <select
-              value={userClub.captainId ?? ''}
-              onChange={(e) => onUpdateTactics({ captainId: e.target.value })}
-              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-            >
-              {starters.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.shortName} (L{p.attributes.ldr})
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block text-xs">
-            <span className="text-white/55">Pênaltis</span>
-            <select
-              value={userClub.penaltyTakerId ?? ''}
-              onChange={(e) => onUpdateTactics({ penaltyTakerId: e.target.value })}
-              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-            >
-              {starters.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.shortName} (F{p.attributes.sho})
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block text-xs">
-            <span className="text-white/55">Faltas</span>
-            <select
-              value={userClub.freeKickTakerId ?? userClub.penaltyTakerId ?? ''}
-              onChange={(e) => onUpdateTactics({ freeKickTakerId: e.target.value })}
-              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-            >
-              {starters.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.shortName} (P{p.attributes.pas})
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block text-xs">
-            <span className="text-white/55">Escanteios</span>
-            <select
-              value={userClub.cornerTakerId ?? userClub.freeKickTakerId ?? userClub.penaltyTakerId ?? ''}
-              onChange={(e) => onUpdateTactics({ cornerTakerId: e.target.value })}
-              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-            >
-              {starters.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.shortName} (C{p.attributes.crossing ?? p.attributes.pas})
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
 
-        {/* Team Instructions and Familiarity Bar */}
-        <div className="mt-3 grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-3 lg:grid-cols-12">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:col-span-8">
-            <label className="block text-xs">
-              <span className="text-white/55">Estilo de Passe</span>
-              <select
-                aria-label="Estilo de passe coletivo"
-                value={instructions.passingStyle}
-                onChange={(e) =>
-                  updateTeamInstruction({
-                    passingStyle: e.target.value as Cm16TeamInstructions['passingStyle'],
-                  })
-                }
-                className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-              >
-                <option value="curto">Curto (Toque)</option>
-                <option value="misto">Misto</option>
-                <option value="direto">Direto (Vertical)</option>
-              </select>
-            </label>
-
-            <label className="block text-xs">
-              <span className="text-white/55">Desarme</span>
-              <select
-                aria-label="Intensidade de desarme"
-                value={instructions.tackling}
-                onChange={(e) =>
-                  updateTeamInstruction({
-                    tackling: e.target.value as Cm16TeamInstructions['tackling'],
-                  })
-                }
-                className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-              >
-                <option value="cauteloso">Cauteloso</option>
-                <option value="normal">Normal</option>
-                <option value="duro">Duro (Pegada)</option>
-              </select>
-            </label>
-
-            <label className="block text-xs">
-              <span className="text-white/55">Foco de Ataque</span>
-              <select
-                aria-label="Foco de ataque coletivo"
-                value={instructions.attackFocus}
-                onChange={(e) =>
-                  updateTeamInstruction({
-                    attackFocus: e.target.value as Cm16TeamInstructions['attackFocus'],
-                  })
-                }
-                className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-              >
-                <option value="centro">Pelo Centro</option>
-                <option value="misto">Misto</option>
-                <option value="pontas">Pelas Pontas</option>
-              </select>
-            </label>
-
-            <label className="block text-xs">
-              <span className="text-white/55">Marcação</span>
-              <select
-                aria-label="Tipo de marcação"
-                value={instructions.marking}
-                onChange={(e) =>
-                  updateTeamInstruction({
-                    marking: e.target.value as Cm16TeamInstructions['marking'],
-                  })
-                }
-                className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-              >
-                <option value="zona">Por Zona</option>
-                <option value="individual">Individual (H/H)</option>
-              </select>
-            </label>
-          </div>
-
-          <div className="flex flex-col justify-between gap-2 lg:col-span-4">
-            <div className="flex flex-wrap items-center gap-3 text-xs">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-white/85">
-                <input
-                  type="checkbox"
-                  checked={instructions.offsideTrap}
-                  onChange={(e) => updateTeamInstruction({ offsideTrap: e.target.checked })}
-                  className="h-3.5 w-3.5 accent-[#6CC4F5]"
-                />
-                <span>Linha de Impedimento</span>
+        {/* Collapsible Drawer: Set Pieces, Collective Instructions & Extra Instructions */}
+        {showInstructionsDrawer && (
+          <div className="mt-3 space-y-3 border-t border-white/[0.08] pt-3">
+            {/* Set Pieces */}
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <label className="block text-xs">
+                <span className="text-white/55">Capitão</span>
+                <select
+                  value={userClub.captainId ?? ''}
+                  onChange={(e) => onUpdateTactics({ captainId: e.target.value })}
+                  className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                >
+                  {starters.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.shortName} (L{p.attributes.ldr})
+                    </option>
+                  ))}
+                </select>
               </label>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-white/85">
-                <input
-                  type="checkbox"
-                  checked={instructions.counterPress}
-                  onChange={(e) => updateTeamInstruction({ counterPress: e.target.checked })}
-                  className="h-3.5 w-3.5 accent-[#10B981]"
-                />
-                <span>Contra-Pressão</span>
+
+              <label className="block text-xs">
+                <span className="text-white/55">Pênaltis</span>
+                <select
+                  value={userClub.penaltyTakerId ?? ''}
+                  onChange={(e) => onUpdateTactics({ penaltyTakerId: e.target.value })}
+                  className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                >
+                  {starters.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.shortName} (F{p.attributes.sho})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-xs">
+                <span className="text-white/55">Faltas</span>
+                <select
+                  value={userClub.freeKickTakerId ?? userClub.penaltyTakerId ?? ''}
+                  onChange={(e) => onUpdateTactics({ freeKickTakerId: e.target.value })}
+                  className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                >
+                  {starters.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.shortName} (P{p.attributes.pas})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-xs">
+                <span className="text-white/55">Escanteios</span>
+                <select
+                  value={userClub.cornerTakerId ?? userClub.freeKickTakerId ?? userClub.penaltyTakerId ?? ''}
+                  onChange={(e) => onUpdateTactics({ cornerTakerId: e.target.value })}
+                  className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                >
+                  {starters.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.shortName} (C{p.attributes.crossing ?? p.attributes.pas})
+                    </option>
+                  ))}
+                </select>
               </label>
             </div>
 
-            <div className="space-y-1 text-xs">
-              <div className="flex items-center justify-between tabular-nums">
-                <span className="text-white/55">
-                  Familiaridade Tática · Adeq. Funções {cm16Overview.avgRoleSuitability}%
+            {/* Team Instructions and Familiarity Bar */}
+            <div className="grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-3 lg:grid-cols-12">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:col-span-8">
+                <label className="block text-xs">
+                  <span className="text-white/55">Estilo de Passe</span>
+                  <select
+                    aria-label="Estilo de passe coletivo"
+                    value={instructions.passingStyle}
+                    onChange={(e) =>
+                      updateTeamInstruction({
+                        passingStyle: e.target.value as Cm16TeamInstructions['passingStyle'],
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="curto">Curto (Toque)</option>
+                    <option value="misto">Misto</option>
+                    <option value="direto">Direto (Vertical)</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Desarme</span>
+                  <select
+                    aria-label="Intensidade de desarme"
+                    value={instructions.tackling}
+                    onChange={(e) =>
+                      updateTeamInstruction({
+                        tackling: e.target.value as Cm16TeamInstructions['tackling'],
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="leve">Cauteloso</option>
+                    <option value="normal">Normal</option>
+                    <option value="duro">Duro (Pegada)</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Foco de Ataque</span>
+                  <select
+                    aria-label="Foco de ataque coletivo"
+                    value={instructions.attackFocus}
+                    onChange={(e) =>
+                      updateTeamInstruction({
+                        attackFocus: e.target.value as Cm16TeamInstructions['attackFocus'],
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="centro">Pelo Centro</option>
+                    <option value="misto">Misto</option>
+                    <option value="pontas">Pelas Pontas</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Marcação</span>
+                  <select
+                    aria-label="Tipo de marcação"
+                    value={instructions.marking}
+                    onChange={(e) =>
+                      updateTeamInstruction({
+                        marking: e.target.value as Cm16TeamInstructions['marking'],
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="zona">Por Zona</option>
+                    <option value="individual">Individual (H/H)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex flex-col justify-between gap-2 lg:col-span-4">
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-white/85">
+                    <input
+                      type="checkbox"
+                      checked={instructions.offsideTrap}
+                      onChange={(e) => updateTeamInstruction({ offsideTrap: e.target.checked })}
+                      className="h-4 w-4 accent-[#6CC4F5]"
+                    />
+                    <span>Linha de Impedimento</span>
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-white/85">
+                    <input
+                      type="checkbox"
+                      checked={instructions.counterPress}
+                      onChange={(e) => updateTeamInstruction({ counterPress: e.target.checked })}
+                      className="h-4 w-4 accent-[#10B981]"
+                    />
+                    <span>Contra-Pressão</span>
+                  </label>
+                </div>
+
+                <div className="space-y-1 text-xs">
+                  <div className="flex items-center justify-between tabular-nums">
+                    <span className="text-white/55">
+                      Familiaridade Tática · Adeq. Funções {cm16Overview.avgRoleSuitability}%
+                    </span>
+                    <strong style={{ color: cm16Overview.familiarity >= 78 ? '#10B981' : '#FFC53D' }}>
+                      {cm16Overview.familiarity}%
+                    </strong>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${cm16Overview.familiarity}%`,
+                        backgroundColor: cm16Overview.familiarity >= 78 ? '#10B981' : '#FFC53D',
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Instruções Extras de Jogo */}
+            <div className="border-t border-white/[0.08] pt-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6CC4F5]">
+                  Instruções Extras de Jogo
                 </span>
-                <strong style={{ color: cm16Overview.familiarity >= 78 ? '#10B981' : '#FFC53D' }}>
-                  {cm16Overview.familiarity}%
-                </strong>
+                <span className="text-[11px] text-white/50">
+                  {extraInstructions.defenseBuildUp === 'curto'
+                    ? 'Saída curta'
+                    : extraInstructions.defenseBuildUp === 'direto'
+                      ? 'Ligação direta'
+                      : 'Saída equilibrada'}{' '}
+                  ·{' '}
+                  {extraInstructions.fullbackSupport === 'subir_juntos'
+                    ? 'Laterais avançados'
+                    : extraInstructions.fullbackSupport === 'ficar_atras'
+                      ? 'Laterais presos'
+                      : 'Laterais equilibrados'}{' '}
+                  ·{' '}
+                  {extraInstructions.setPiecePosture === 'mista'
+                    ? 'Bola parada mista'
+                    : extraInstructions.setPiecePosture === 'zona'
+                      ? 'Bola parada em zona'
+                      : 'Bola parada individual'}
+                </span>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                <div
-                  className="h-full rounded-full transition-all"
-                  style={{
-                    width: `${cm16Overview.familiarity}%`,
-                    backgroundColor: cm16Overview.familiarity >= 78 ? '#10B981' : '#FFC53D',
-                  }}
-                />
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <label className="block text-xs">
+                  <span className="text-white/55">Construção desde a Defesa</span>
+                  <select
+                    aria-label="Construção desde a defesa"
+                    value={extraInstructions.defenseBuildUp}
+                    onChange={(e) =>
+                      updateExtraInstructions({
+                        defenseBuildUp: e.target.value as DefenseBuildUpMode,
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="curto">Sair jogando curto</option>
+                    <option value="equilibrado">Equilibrada</option>
+                    <option value="direto">Ligação direta</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Apoio dos Laterais</span>
+                  <select
+                    aria-label="Apoio dos laterais"
+                    value={extraInstructions.fullbackSupport}
+                    onChange={(e) =>
+                      updateExtraInstructions({
+                        fullbackSupport: e.target.value as FullbackSupportMode,
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="equilibrado">Equilibrado</option>
+                    <option value="subir_juntos">Subir juntos</option>
+                    <option value="ficar_atras">Ficar atrás</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Postura nas Bolas Paradas</span>
+                  <select
+                    aria-label="Postura nas bolas paradas"
+                    value={extraInstructions.setPiecePosture}
+                    onChange={(e) =>
+                      updateExtraInstructions({
+                        setPiecePosture: e.target.value as SetPiecePostureMode,
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="mista">Marcação mista</option>
+                    <option value="zona">Zona</option>
+                    <option value="individual">Individual</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Transição Ofensiva</span>
+                  <select
+                    aria-label="Transição ofensiva"
+                    value={extraInstructions.offensiveTransition}
+                    onChange={(e) =>
+                      updateExtraInstructions({
+                        offensiveTransition: e.target.value as OffensiveTransitionMode,
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="equilibrada">Equilibrada</option>
+                    <option value="contra_rapido">Contra-ataque rápido</option>
+                    <option value="armacao_lenta">Armação paciente</option>
+                  </select>
+                </label>
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Instruções Extras de Jogo */}
-        <div className="mt-3 border-t border-white/[0.08] pt-3">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6CC4F5]">
-              Instruções Extras de Jogo
-            </span>
-            <span className="text-[11px] text-white/50">
-              {extraInstructions.defenseBuildUp === 'curto'
-                ? 'Saída curta'
-                : extraInstructions.defenseBuildUp === 'direto'
-                  ? 'Ligação direta'
-                  : 'Saída equilibrada'}{' '}
-              ·{' '}
-              {extraInstructions.fullbackSupport === 'subir_juntos'
-                ? 'Laterais avançados'
-                : extraInstructions.fullbackSupport === 'ficar_atras'
-                  ? 'Laterais presos'
-                  : 'Laterais equilibrados'}{' '}
-              ·{' '}
-              {extraInstructions.setPiecePosture === 'mista'
-                ? 'Bola parada mista'
-                : extraInstructions.setPiecePosture === 'zona'
-                  ? 'Bola parada em zona'
-                  : 'Bola parada individual'}
-            </span>
-          </div>
+            {/* Bolas Paradas Ensaiadas (persistidas no clube e aplicadas na simulação) */}
+            {(() => {
+              const sp = resolveClubSetPieceTactics(userClub);
+              const spMod = computeSetPieceModifiers(userClub);
+              const updateSetPiece = (patch: Partial<SetPieceTactics>) => {
+                onUpdateTactics({
+                  setPieceTactics: {
+                    ...sp,
+                    ...patch,
+                  },
+                });
+              };
+              return (
+                <div className="border-t border-white/[0.08] pt-3">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FFC53D]">
+                      Bolas Paradas Ensaiadas
+                    </span>
+                    <span className="text-[11px] tabular-nums text-white/60">
+                      Ataque {spMod.attackBonus >= 0 ? `+${spMod.attackBonus.toFixed(1)}` : spMod.attackBonus.toFixed(1)} · Defesa{' '}
+                      {spMod.defenseBonus >= 0 ? `+${spMod.defenseBonus.toFixed(1)}` : spMod.defenseBonus.toFixed(1)} ·{' '}
+                      {spMod.summary}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <label className="block text-xs">
+                      <span className="text-white/55">Escanteio Ofensivo</span>
+                      <select
+                        aria-label="Jogada de escanteio ofensivo"
+                        value={sp.cornerAttack}
+                        onChange={(e) =>
+                          updateSetPiece({ cornerAttack: e.target.value as CornerAttackRoutine })
+                        }
+                        className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                      >
+                        {CORNER_ATTACK_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <label className="block text-xs">
-              <span className="text-white/55">Construção desde a Defesa</span>
-              <select
-                aria-label="Construção desde a defesa"
-                value={extraInstructions.defenseBuildUp}
-                onChange={(e) =>
-                  updateExtraInstructions({
-                    defenseBuildUp: e.target.value as DefenseBuildUpMode,
-                  })
-                }
-                className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-              >
-                <option value="curto">Sair jogando curto</option>
-                <option value="equilibrado">Equilibrada</option>
-                <option value="direto">Ligação direta</option>
-              </select>
-            </label>
+                    <label className="block text-xs">
+                      <span className="text-white/55">Falta Ofensiva</span>
+                      <select
+                        aria-label="Jogada de falta ofensiva"
+                        value={sp.freeKickAttack}
+                        onChange={(e) =>
+                          updateSetPiece({ freeKickAttack: e.target.value as FreeKickAttackRoutine })
+                        }
+                        className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                      >
+                        {FREE_KICK_ATTACK_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
 
-            <label className="block text-xs">
-              <span className="text-white/55">Apoio dos Laterais</span>
-              <select
-                aria-label="Apoio dos laterais"
-                value={extraInstructions.fullbackSupport}
-                onChange={(e) =>
-                  updateExtraInstructions({
-                    fullbackSupport: e.target.value as FullbackSupportMode,
-                  })
-                }
-                className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-              >
-                <option value="equilibrado">Equilibrado</option>
-                <option value="subir_juntos">Subir juntos</option>
-                <option value="ficar_atras">Ficar atrás</option>
-              </select>
-            </label>
+                    <label className="block text-xs">
+                      <span className="text-white/55">Marcação Defensiva</span>
+                      <select
+                        aria-label="Marcação defensiva em bola parada"
+                        value={sp.defensiveMarking}
+                        onChange={(e) =>
+                          updateSetPiece({
+                            defensiveMarking: e.target.value as SetPieceDefenseMarking,
+                          })
+                        }
+                        className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                      >
+                        {SET_PIECE_DEFENSE_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              );
+            })()}
 
-            <label className="block text-xs">
-              <span className="text-white/55">Postura nas Bolas Paradas</span>
-              <select
-                aria-label="Postura nas bolas paradas"
-                value={extraInstructions.setPiecePosture}
-                onChange={(e) =>
-                  updateExtraInstructions({
-                    setPiecePosture: e.target.value as SetPiecePostureMode,
-                  })
-                }
-                className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-              >
-                <option value="mista">Marcação mista</option>
-                <option value="zona">Zona</option>
-                <option value="individual">Individual</option>
-              </select>
-            </label>
-
-            <label className="block text-xs">
-              <span className="text-white/55">Transição Ofensiva</span>
-              <select
-                aria-label="Transição ofensiva"
-                value={extraInstructions.offensiveTransition}
-                onChange={(e) =>
-                  updateExtraInstructions({
-                    offensiveTransition: e.target.value as OffensiveTransitionMode,
-                  })
-                }
-                className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
-              >
-                <option value="equilibrada">Equilibrada</option>
-                <option value="contra_rapido">Contra-ataque rápido</option>
-                <option value="armacao_lenta">Armação paciente</option>
-              </select>
-            </label>
-          </div>
-        </div>
-
-        {(cm16Overview.summaryNotes.length > 0 || (strength.reasons ?? []).length > 0) && (
-          <div className="mt-2.5 text-xs text-white/55">
-            Leitura tática: {(cm16Overview.summaryNotes[0] ?? (strength.reasons ?? [])[0] ?? '').replace(/\s*&\s*/g, ' e ')}
+            {(cm16Overview.summaryNotes.length > 0 || (strength.reasons ?? []).length > 0) && (
+              <div className="text-xs text-white/55">
+                Leitura tática: {(cm16Overview.summaryNotes[0] ?? (strength.reasons ?? [])[0] ?? '').replace(/\s*&\s*/g, ' e ')}
+              </div>
+            )}
           </div>
         )}
       </div>
 
       {/* Horizontal Pitch + Bench / Out-of-squad */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="tactical-grid-overlay rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-4 backdrop-blur-md lg:col-span-8">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="grid grid-cols-1 gap-3.5 sm:gap-4 lg:grid-cols-12">
+        <div className="tactical-grid-overlay rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:p-4 lg:col-span-8">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px] sm:mb-3 sm:gap-2 sm:text-xs">
             <span className="font-semibold tabular-nums text-white">
-              Prancheta Horizontal · {sectorCount.def} DEF · {sectorCount.mid} MEI ·{' '}
-              {sectorCount.fwd} ATA · Entrosamento {strength.cohesion}%
+              {sectorCount.def} DEF · {sectorCount.mid} MEI · {sectorCount.fwd} ATA · Entr.{' '}
+              {strength.cohesion}%
             </span>
             <span className="font-semibold tabular-nums text-white/60">
               ATQ {Math.round(strength.attack)} · MEI {Math.round(strength.midfield)} · DEF{' '}
@@ -983,6 +1152,30 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               <rect x="632" y="120" width="108" height="220" />
               <rect x="698" y="175" width="42" height="110" />
             </g>
+
+            {/* Entrosamento de Duplas (Pitch Partnerships) */}
+            {computeClubPitchPartnerships(userClub).links.map((link) => {
+              const sA = activeSlots[link.slotA] ?? FORMATION_PITCH_COORDS[userClub.formation]?.[link.slotA];
+              const sB = activeSlots[link.slotB] ?? FORMATION_PITCH_COORDS[userClub.formation]?.[link.slotB];
+              if (!sA || !sB) return null;
+              const isStrong = link.level === 'forte';
+              return (
+                <g key={link.id} opacity={isStrong ? 0.85 : 0.65}>
+                  <line
+                    x1={sA.x}
+                    y1={sA.y}
+                    x2={sB.x}
+                    y2={sB.y}
+                    stroke={isStrong ? '#36D399' : '#FFC53D'}
+                    strokeWidth={isStrong ? 3.2 : 2.2}
+                    strokeDasharray={isStrong ? undefined : '7 5'}
+                    strokeLinecap="round"
+                  >
+                    <title>{`${link.label}: ${link.playerAName} + ${link.playerBName} (${link.matchesTogether} jogos juntos · ${isStrong ? 'Entrosamento Forte' : 'Formando Dupla'})`}</title>
+                  </line>
+                </g>
+              );
+            })}
 
             {/* Swap drag connector line */}
             {pitchDragState && pitchDragState.mode === 'swap' && pitchDragState.moved && (
@@ -1188,13 +1381,49 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               );
             })}
           </svg>
+
+          {/* Entrosamento de Duplas Readout */}
+          {(() => {
+            const pMod = computeClubPitchPartnerships(userClub);
+            return (
+              <div
+                aria-label="Entrosamento de Duplas"
+                className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-white/[0.08] bg-[#0B1526]/80 px-3 py-2 text-[11px]"
+              >
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-bold uppercase tracking-wide text-[#36D399]">
+                    Entrosamento de Duplas
+                  </span>
+                  {pMod.links.length === 0 ? (
+                    <span className="text-[#9EB2C9]">
+                      Mantenha os mesmos titulares juntos para formar conexões verdes no campo.
+                    </span>
+                  ) : (
+                    pMod.links.map((lk) => (
+                      <span key={lk.id} className="text-white/85 tabular-nums">
+                        <strong style={{ color: lk.level === 'forte' ? '#36D399' : '#FFC53D' }}>
+                          {lk.playerAName}–{lk.playerBName}
+                        </strong>{' '}
+                        <span className="text-[#9EB2C9]">({lk.label} · {lk.matchesTogether}j)</span>
+                      </span>
+                    ))
+                  )}
+                </div>
+                {pMod.links.length > 0 && (
+                  <span className="font-mono font-bold text-[#36D399] tabular-nums shrink-0">
+                    +{pMod.attackBonus} ATQ · +{pMod.midfieldBonus} MEI · +{pMod.defenseBonus} DEF
+                  </span>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Individual Role Inspector + Starters + Bench */}
         <div className="space-y-4 lg:col-span-4">
           {inspectedStarter && (
             <section
-              className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-4 backdrop-blur-md"
+              className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4"
               aria-label="Função e tarefa individual do atleta"
             >
               <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
@@ -1232,7 +1461,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                         : nextDef.defaultDuty;
                       updateSlotRole(safeInspectedIdx, nextDef.id, nextDuty);
                     }}
-                    className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-semibold text-white"
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-semibold text-white sm:min-h-0"
                   >
                     {inspectedRoleOptions.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -1256,7 +1485,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                           type="button"
                           disabled={!allowed}
                           onClick={() => updateSlotRole(safeInspectedIdx, inspectedRoleDef.id, dutyOption)}
-                          className="focus-ring rounded-[9px] px-2 py-1.5 text-[11px] font-bold uppercase whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-35"
+                          className="focus-ring min-h-[44px] rounded-[9px] px-2 py-1.5 text-[11px] font-bold uppercase whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-35 sm:min-h-0"
                           style={
                             active
                               ? {
@@ -1285,7 +1514,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             </section>
           )}
 
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-4 backdrop-blur-md">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4">
             <h2 className="border-b border-white/[0.08] pb-2 font-display text-base font-bold uppercase text-white">
               11 Titulares (Toque p/ Função ou Troca)
             </h2>
@@ -1332,7 +1561,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                       setInspectedSlotIdx(idx);
                       handleSelectOrSwap(player.id);
                     }}
-                    className="focus-ring flex w-full items-center justify-between rounded-[6px] px-2 py-2 text-left transition-colors"
+                    className="focus-ring flex min-h-[44px] w-full items-center justify-between rounded-[6px] px-2 py-2 text-left transition-colors sm:min-h-0"
                     style={
                       selected || hovered
                         ? { backgroundColor: 'rgba(108, 196, 245, 0.2)' }
@@ -1368,7 +1597,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             </div>
           </section>
 
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-4 backdrop-blur-md">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4">
             <h2 className="border-b border-white/[0.08] pb-2 font-display text-base font-bold uppercase text-white">
               Banco de Reservas ({bench.length})
             </h2>
@@ -1415,7 +1644,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                       }
                     }}
                     onClick={() => handleSelectOrSwap(player.id)}
-                    className="focus-ring flex w-full items-center justify-between rounded-[6px] px-2 py-2 text-left transition-colors"
+                    className="focus-ring flex min-h-[44px] w-full items-center justify-between rounded-[6px] px-2 py-2 text-left transition-colors sm:min-h-0"
                     style={
                       selected || hovered
                         ? { backgroundColor: 'rgba(108, 196, 245, 0.2)' }

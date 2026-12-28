@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   BadgeCheck,
   Bookmark,
+  CheckCircle2,
+  Circle,
   Heart,
   Mail,
   Maximize2,
@@ -13,6 +15,12 @@ import {
   X,
 } from 'lucide-react';
 import { buildOppositionScoutReport } from '../../game/cm16Systems';
+import {
+  computeOnboardingChecklist,
+  computePendingDecisions,
+  type PendingDecisionItem,
+  type ScreenNavigationIntent,
+} from '../../game/careerGuidance';
 import { computeStandings } from '../../game/matchEngine';
 import {
   buildCoachSocialHandle,
@@ -40,7 +48,7 @@ import {
 
 interface DashboardViewProps {
   state: GameState;
-  onNavigate: (screen: ScreenId) => void;
+  onNavigate: (screen: ScreenId, intent?: ScreenNavigationIntent) => void;
   onAdvanceDay: () => void;
   onResolveScene?: (choiceId: string) => void;
   onSkipScene?: () => void;
@@ -59,13 +67,13 @@ const CARD_SURFACE =
   'stadium-panel flex h-full flex-col overflow-hidden rounded-[14px] border border-white/[0.08] transition-colors duration-200 hover:border-white/20';
 
 const CARD_HEADER =
-  'flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3';
+  'flex items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2 sm:px-4 sm:py-3';
 
 const CARD_TITLE =
-  'flex min-w-0 items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8FA4BE]';
+  'flex min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8FA4BE] sm:gap-2 sm:text-[11px] sm:tracking-[0.14em]';
 
 const INNER_CELL =
-  'rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-3 py-2';
+  'rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-2.5 py-1.5 sm:px-3 sm:py-2';
 
 function sanitizeUiText(value?: string | null): string {
   if (!value) return '';
@@ -89,11 +97,15 @@ export function DashboardView({
   const [feedTab, setFeedTab] = useState<'mensagens' | 'social'>('mensagens');
   const [replyingPostId, setReplyingPostId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
 
   const coachHandle = useMemo(
     () => buildCoachSocialHandle(state.coach.name),
     [state.coach.name],
   );
+
+  const onboardingChecklist = useMemo(() => computeOnboardingChecklist(state), [state]);
+  const pendingDecisions = useMemo(() => computePendingDecisions(state), [state]);
 
   const userClub = getUserClub(state);
   const nextFix = getNextUserFixture(state);
@@ -183,6 +195,9 @@ export function DashboardView({
     playedMatches > 0 ? Math.round(((userRow?.points ?? 0) / (playedMatches * 3)) * 100) : null;
   const goalDiff = userRow?.goalDiff ?? 0;
   const zoneInfo = useMemo(() => {
+    if (playedMatches === 0) {
+      return { label: 'Pré-estreia', color: '#9EB2C9' };
+    }
     const isTwenty = standings.length >= 18;
     if (isTwenty) {
       if (rank <= 4) return { label: 'Libertadores (G4)', color: '#10B981' };
@@ -196,7 +211,7 @@ export function DashboardView({
       return { label: 'Zona de Risco', color: '#EF4444' };
     }
     return { label: 'Zona Neutra', color: '#CBD5E1' };
-  }, [rank, standings.length]);
+  }, [playedMatches, rank, standings.length]);
 
   const boardColor =
     state.boardConfidence >= 65
@@ -211,16 +226,160 @@ export function DashboardView({
         ? '#EF4444'
         : '#F59E0B';
 
+  const handleDecisionAction = (item: PendingDecisionItem) => {
+    if (item.actionKind === 'open_season_end' && onOpenSeasonEnd) {
+      onOpenSeasonEnd();
+      return;
+    }
+    if (item.actionKind === 'open_scene' && onOpenImmersiveScene) {
+      onOpenImmersiveScene();
+      return;
+    }
+    if (item.actionKind === 'open_press' && onOpenImmersivePress) {
+      onOpenImmersivePress();
+      return;
+    }
+    if (item.actionKind === 'open_conversation' && onOpenImmersiveConversation) {
+      const firstOpen = openConversations[0];
+      if (firstOpen) {
+        onOpenImmersiveConversation(firstOpen);
+        return;
+      }
+    }
+    onNavigate(item.targetScreen, item.navigationIntent);
+  };
+
   return (
-    <div className="space-y-4">
-      {/* Grade Principal 3x2 — Estética Editorial Sóbria (PC/Steam) */}
+    <div className="space-y-3 sm:space-y-4">
+      {/* Primeiros Passos da Carreira (1ª semana / estreia) */}
+      {onboardingChecklist.visible && !onboardingDismissed && (
+        <section
+          aria-label="Primeiros Passos da Carreira"
+          className="stadium-panel rounded-[14px] border border-white/[0.08] p-3 sm:p-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <h2 className="font-bold text-white">Primeiros Passos</h2>
+                <span className="text-[#8FA4BE]" aria-hidden="true">·</span>
+                <span className="font-semibold tabular-nums text-[#10B981]">
+                  {onboardingChecklist.completedCount}/{onboardingChecklist.totalCount} concluídos
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-[#9EB2C9]">
+                Prepare o clube na primeira semana antes da estreia oficial.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOnboardingDismissed(true)}
+              aria-label="Ocultar checklist inicial"
+              className="focus-ring inline-flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[#8FA4BE] transition-colors hover:bg-white/[0.1] hover:text-white sm:min-h-[32px] sm:min-w-[32px]"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {onboardingChecklist.steps.map((step) => (
+              <button
+                key={step.id}
+                type="button"
+                onClick={() => onNavigate(step.targetScreen, step.navigationIntent)}
+                className="focus-ring flex min-h-[44px] items-center justify-between gap-2.5 rounded-[10px] border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-left transition-colors hover:border-white/25 hover:bg-white/[0.05] sm:min-h-0"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  {step.done ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" aria-hidden="true" />
+                  ) : (
+                    <Circle className="h-4 w-4 shrink-0 text-[#8FA4BE]" aria-hidden="true" />
+                  )}
+                  <div className="min-w-0">
+                    <div className={`truncate text-xs font-semibold ${step.done ? 'text-[#9EB2C9] line-through' : 'text-white'}`}>
+                      {step.label}
+                    </div>
+                    <div className="truncate text-[10px] text-[#8FA4BE]">
+                      {step.done ? 'Concluído' : step.ctaLabel}
+                    </div>
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Central de Decisões Unificada */}
+      {pendingDecisions.length > 0 && (
+        <section
+          aria-label="Central de Decisões"
+          className="stadium-panel rounded-[14px] border border-white/[0.08] p-3 sm:p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs">
+              <h2 className="font-bold text-white">Central de Decisões</h2>
+              <span className="text-[#8FA4BE]" aria-hidden="true">·</span>
+              <span className="tabular-nums text-[#9EB2C9]">
+                {pendingDecisions.length}{' '}
+                {pendingDecisions.length === 1 ? 'pendência ativa' : 'pendências ativas'}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-3">
+            {pendingDecisions.slice(0, 3).map((item) => {
+              const priorityLabel =
+                item.priority === 'urgent'
+                  ? 'Urgente'
+                  : item.priority === 'important'
+                    ? 'Importante'
+                    : 'Atenção';
+              const priorityColor =
+                item.priority === 'urgent'
+                  ? '#EF4444'
+                  : item.priority === 'important'
+                    ? '#F59E0B'
+                    : '#6CC4F5';
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-col justify-between gap-2 rounded-[10px] border border-white/[0.08] bg-white/[0.025] p-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[10px] font-semibold">
+                      <span style={{ color: priorityColor }}>{priorityLabel}</span>
+                      <span className="text-[#8FA4BE]" aria-hidden="true">·</span>
+                      <span className="capitalize text-[#8FA4BE]">{item.category}</span>
+                    </div>
+                    <div className="mt-0.5 truncate text-xs font-bold text-white">
+                      {item.title}
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[#9EB2C9]">
+                      {item.detail}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDecisionAction(item)}
+                    className="focus-ring inline-flex min-h-[44px] w-full items-center justify-center rounded-[8px] border border-white/15 bg-white/[0.07] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/[0.14] sm:min-h-[34px]"
+                  >
+                    {item.ctaLabel}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Grade Principal 3x2 — Estética Editorial Sóbria (PC/Steam) + 2x2 compacto no mobile */}
       <section
         aria-label="Painel do Técnico"
-        className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
+        className="grid grid-cols-2 gap-2.5 sm:grid-cols-1 sm:gap-4 md:grid-cols-2 lg:grid-cols-3"
       >
         {/* 1. PRÓXIMA PARTIDA — Único card com filete de 2px na cor primária do clube */}
         <article
-          className={CARD_SURFACE}
+          className={`${CARD_SURFACE} col-span-2 sm:col-span-1`}
           style={{ borderTop: `2px solid ${userClub.colors.primary}` }}
         >
           <header className={CARD_HEADER}>
@@ -229,7 +388,7 @@ export function DashboardView({
               <span className="truncate">Próxima Partida</span>
             </div>
             <span
-              className="shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider tabular-nums"
+              className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider tabular-nums sm:px-2.5"
               style={
                 !state.seasonFinished && nextFix && matchToday
                   ? {
@@ -254,7 +413,7 @@ export function DashboardView({
             </span>
           </header>
 
-          <div className="flex flex-1 flex-col justify-between p-4 text-xs">
+          <div className="flex flex-1 flex-col justify-between p-3 text-xs sm:p-4">
             {state.seasonFinished ? (
               <div className="space-y-3">
                 <div className="text-base font-bold tracking-tight text-white">
@@ -299,7 +458,7 @@ export function DashboardView({
                   </div>
 
                   {/* Confronto Frente a Frente */}
-                  <div className="mt-3 grid grid-cols-11 items-center gap-1 rounded-[10px] border border-white/[0.07] bg-black/25 px-3 py-2.5">
+                  <div className="mt-2 grid grid-cols-11 items-center gap-1 rounded-[10px] border border-white/[0.07] bg-black/25 px-2.5 py-2 sm:mt-3 sm:px-3 sm:py-2.5">
                     <div className="col-span-5 flex min-w-0 items-center gap-2">
                       <ClubCrest
                         shortName={homeClub.shortName}
@@ -337,7 +496,7 @@ export function DashboardView({
                     </div>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-[#8FA4BE]">
+                  <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-[#8FA4BE] sm:mt-2">
                     <span className="truncate">
                       Estádio:{' '}
                       <strong className="font-medium text-[#CBD5E1]">
@@ -347,7 +506,7 @@ export function DashboardView({
                   </div>
 
                   {oppScoutReport && (
-                    <div className="mt-2 rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-2.5 py-2 text-[11px] leading-snug">
+                    <div className="mt-1.5 rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-2.5 py-1.5 text-[11px] leading-snug sm:mt-2 sm:py-2">
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
                         Olheiro ({oppScoutReport.opponentFormation}):{' '}
                       </span>
@@ -358,11 +517,11 @@ export function DashboardView({
                   )}
                 </div>
 
-                <div className="mt-3 flex items-center gap-2 border-t border-white/[0.06] pt-3">
+                <div className="mt-2.5 flex items-center gap-2 border-t border-white/[0.06] pt-2.5 sm:mt-3 sm:pt-3">
                   <button
                     type="button"
                     onClick={() => onNavigate('tactics')}
-                    className="focus-ring rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-[#E2E8F0] transition-colors hover:border-white/20 hover:bg-white/[0.08]"
+                    className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-[#E2E8F0] transition-colors hover:border-white/20 hover:bg-white/[0.08] sm:min-h-0"
                   >
                     Escalação
                   </button>
@@ -370,7 +529,7 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onNavigate('matchday')}
-                      className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-[9px] bg-[#10B981] px-3.5 py-1.5 text-[11px] font-bold text-[#04120B] transition-all hover:brightness-110"
+                      className="focus-ring ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] bg-[#10B981] px-3.5 py-1.5 text-[11px] font-bold text-[#04120B] transition-all hover:brightness-110 sm:min-h-0"
                     >
                       <span>Ir para Partida</span>
                       <AdvancePlayIcon className="h-3.5 w-3.5" />
@@ -379,7 +538,7 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={onAdvanceDay}
-                      className="focus-ring ml-auto inline-flex items-center gap-1.5 rounded-[9px] border border-white/15 bg-white/[0.08] px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/[0.14]"
+                      className="focus-ring ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] border border-white/15 bg-white/[0.08] px-3.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/[0.14] sm:min-h-0"
                     >
                       <span>Avançar dia</span>
                       <AdvancePlayIcon className="h-3.5 w-3.5" />
@@ -416,36 +575,51 @@ export function DashboardView({
                 onNavigate('squad');
               }
             }}
-            className="focus-ring flex flex-1 cursor-pointer flex-col justify-between p-4 text-xs transition-colors hover:bg-white/[0.02]"
+            className="focus-ring flex flex-1 cursor-pointer flex-col justify-between p-3 text-xs transition-colors hover:bg-white/[0.02] sm:p-4"
           >
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-[10px] border border-white/[0.1] bg-black/30">
-                <span className="font-display text-3xl font-bold leading-none tabular-nums text-white">
+            <div className="flex items-center gap-2.5 sm:gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[10px] border border-white/[0.1] bg-black/30 sm:h-14 sm:w-14">
+                <span className="font-display text-2xl font-bold leading-none tabular-nums text-white sm:text-3xl">
                   {avgOverall}
                 </span>
-                <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-widest text-[#8FA4BE]">
+                <span className="mt-0.5 text-[8px] font-semibold uppercase tracking-widest text-[#8FA4BE] sm:text-[9px]">
                   OVR
                 </span>
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-semibold tabular-nums text-white">
+                <div className="text-xs font-semibold tabular-nums text-white sm:text-sm">
                   {userClub.players.length} atletas
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-[#8FA4BE]">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] tabular-nums text-[#8FA4BE] sm:mt-1 sm:gap-x-3 sm:text-[11px]">
                   <span>
-                    Entrosamento{' '}
+                    Entros.{' '}
                     <strong className="font-semibold text-[#10B981]">
                       {userClub.cohesion ?? 78}%
                     </strong>
                   </span>
-                  <span>
+                  <span className="hidden sm:inline">
                     Moral <strong className="font-semibold text-[#E2E8F0]">{avgMorale}%</strong>
                   </span>
                 </div>
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+            <div className="mt-2 flex items-center justify-between text-[10px] tabular-nums text-[#8FA4BE] sm:hidden">
+              <span>
+                DM:{' '}
+                <strong style={{ color: injuredPlayers.length > 0 ? '#EF4444' : '#10B981' }}>
+                  {injuredPlayers.length}
+                </strong>
+              </span>
+              <span>
+                Susp:{' '}
+                <strong style={{ color: suspendedPlayers.length > 0 ? '#F59E0B' : '#CBD5E1' }}>
+                  {suspendedPlayers.length}
+                </strong>
+              </span>
+            </div>
+
+            <div className="mt-3 hidden grid-cols-2 gap-2 text-[11px] sm:grid">
               <div className={INNER_CELL}>
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
                   Depto. Médico
@@ -471,12 +645,12 @@ export function DashboardView({
             </div>
 
             {blockedStarters.length > 0 ? (
-              <div className="mt-3 flex items-center gap-2 rounded-[10px] border border-[#EF4444]/35 bg-[#EF4444]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#FCA5A5]">
+              <div className="mt-2 flex items-center gap-1.5 rounded-[10px] border border-[#EF4444]/35 bg-[#EF4444]/10 px-2 py-1 text-[10px] font-semibold text-[#FCA5A5] sm:mt-3 sm:gap-2 sm:px-2.5 sm:py-1.5 sm:text-[11px]">
                 <MedicalCrossIcon className="h-3.5 w-3.5 shrink-0 text-[#EF4444]" />
-                <span>{blockedStarters.length} titular(es) impedido(s) — ajustar escala</span>
+                <span className="truncate">{blockedStarters.length} titular(es) impedido(s)</span>
               </div>
             ) : (
-              <div className="mt-3 border-t border-white/[0.06] pt-2.5 text-[11px] text-[#8FA4BE]">
+              <div className="mt-3 hidden border-t border-white/[0.06] pt-2.5 text-[11px] text-[#8FA4BE] sm:block">
                 11 titulares liberados para a partida
               </div>
             )}
@@ -490,22 +664,22 @@ export function DashboardView({
               <TacticsBoardIcon className="h-3.5 w-3.5 shrink-0 text-[#8FA4BE]" />
               <span className="truncate">Técnico</span>
             </div>
-            <span className="shrink-0 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1]">
+            <span className="hidden shrink-0 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1] sm:inline-flex">
               {sanitizeUiText(state.coach.philosophy)}
             </span>
           </header>
 
-          <div className="flex flex-1 flex-col justify-between p-4 text-xs">
+          <div className="flex flex-1 flex-col justify-between p-3 text-xs sm:p-4">
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
+              <div className="hidden text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE] sm:block">
                 Comandante · {userClub.shortName}
               </div>
-              <div className="mt-0.5 truncate text-lg font-bold tracking-tight text-white">
+              <div className="truncate text-sm font-bold tracking-tight text-white sm:mt-0.5 sm:text-lg">
                 {sanitizeUiText(state.coach.name)}
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+            <div className="mt-2 grid grid-cols-1 gap-1.5 text-[11px] sm:mt-3 sm:grid-cols-2 sm:gap-2">
               <div className={INNER_CELL}>
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
@@ -518,7 +692,7 @@ export function DashboardView({
                     {state.boardConfidence}%
                   </span>
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07] sm:mt-1.5">
                   <div
                     className="h-full rounded-full transition-all duration-300"
                     style={{
@@ -541,7 +715,7 @@ export function DashboardView({
                     {state.supporterConfidence}%
                   </span>
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07] sm:mt-1.5">
                   <div
                     className="h-full rounded-full transition-all duration-300"
                     style={{
@@ -553,7 +727,7 @@ export function DashboardView({
               </div>
             </div>
 
-            <div className="mt-3 rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-3 py-2">
+            <div className="mt-3 hidden rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-3 py-2 sm:block">
               <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
                 <span>Meta da Temporada</span>
                 {mainObjective && (
@@ -601,28 +775,32 @@ export function DashboardView({
             role="button"
             tabIndex={0}
             aria-label="Abrir finanças e mercado"
-            onClick={() => onNavigate('club_ops')}
+            onClick={() => onNavigate('club_ops', { clubOpsTab: 'finance' })}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                onNavigate('club_ops');
+                onNavigate('club_ops', { clubOpsTab: 'finance' });
               }
             }}
-            className="focus-ring flex flex-1 cursor-pointer flex-col justify-between p-4 text-xs transition-colors hover:bg-white/[0.02]"
+            className="focus-ring flex flex-1 cursor-pointer flex-col justify-between p-3 text-xs transition-colors hover:bg-white/[0.02] sm:p-4"
           >
             <div>
               <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
                 Saldo Disponível
               </div>
               <div
-                className="mt-1 font-display text-3xl font-bold leading-none tracking-tight tabular-nums"
+                className="mt-1 font-display text-2xl font-bold leading-none tracking-tight tabular-nums sm:text-3xl"
                 style={{ color: userClub.budget < 0 ? '#EF4444' : '#FFFFFF' }}
               >
                 {formatCurrencyShortBRL(userClub.budget)}
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+            <div className="mt-2 truncate text-[10px] tabular-nums text-[#8FA4BE] sm:hidden">
+              Folha: <strong className="text-[#E2E8F0]">{formatCurrencyShortBRL(weeklyWages)}</strong>/s
+            </div>
+
+            <div className="mt-3 hidden grid-cols-2 gap-2 text-[11px] sm:grid">
               <div className={INNER_CELL}>
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
                   Folha Semanal
@@ -644,7 +822,7 @@ export function DashboardView({
               </div>
             </div>
 
-            <div className="mt-3 border-t border-white/[0.06] pt-2.5 text-[11px] text-[#8FA4BE]">
+            <div className="mt-3 hidden border-t border-white/[0.06] pt-2.5 text-[11px] text-[#8FA4BE] sm:block">
               Olheiros, propostas e balanço financeiro
             </div>
           </div>
@@ -657,7 +835,7 @@ export function DashboardView({
               <StandingsTableIcon className="h-3.5 w-3.5 shrink-0 text-[#8FA4BE]" />
               <span className="truncate">Competições</span>
             </div>
-            <span className="max-w-[145px] shrink-0 truncate text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1]">
+            <span className="hidden max-w-[145px] shrink-0 truncate text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1] sm:inline">
               {sanitizeUiText(state.leagueName)}
             </span>
           </header>
@@ -673,23 +851,23 @@ export function DashboardView({
                 onNavigate('standings');
               }
             }}
-            className="focus-ring flex flex-1 cursor-pointer flex-col justify-between p-4 text-xs transition-colors hover:bg-white/[0.02]"
+            className="focus-ring flex flex-1 cursor-pointer flex-col justify-between p-3 text-xs transition-colors hover:bg-white/[0.02] sm:p-4"
           >
             <div className="flex items-end justify-between gap-2">
               <div>
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
                   Classificação
                 </div>
-                <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-                  <span className="font-display text-4xl font-bold leading-none text-white">
+                <div className="mt-1 flex items-baseline gap-1.5 tabular-nums sm:gap-2">
+                  <span className="font-display text-3xl font-bold leading-none text-white sm:text-4xl">
                     {rank}º
                   </span>
-                  <span className="text-sm font-semibold text-[#CBD5E1]">
+                  <span className="text-xs font-semibold text-[#CBD5E1] sm:text-sm">
                     {userRow?.points ?? 0} pts
                   </span>
                 </div>
               </div>
-              <div className="text-right text-[11px] tabular-nums text-[#8FA4BE]">
+              <div className="hidden text-right text-[11px] tabular-nums text-[#8FA4BE] sm:block">
                 <div className="font-medium text-[#CBD5E1]">
                   {playedMatches} J · {userRow?.won ?? 0}V {userRow?.drawn ?? 0}E{' '}
                   {userRow?.lost ?? 0}D
@@ -700,7 +878,11 @@ export function DashboardView({
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+            <div className="mt-2 truncate text-[10px] font-semibold sm:hidden" style={{ color: zoneInfo.color }}>
+              {zoneInfo.label} · {playedMatches} J
+            </div>
+
+            <div className="mt-3 hidden grid-cols-2 gap-2 text-[11px] sm:grid">
               <div className={INNER_CELL}>
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
                   Aprov. · SG
@@ -731,7 +913,7 @@ export function DashboardView({
               </div>
             </div>
 
-            <div className="mt-3 flex items-center justify-between rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-3 py-2">
+            <div className="mt-3 hidden items-center justify-between rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-3 py-2 sm:flex">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
                 Forma Recente
               </span>
@@ -773,7 +955,7 @@ export function DashboardView({
         </article>
 
         {/* 6. ESTRUTURA */}
-        <article className={CARD_SURFACE}>
+        <article className={`${CARD_SURFACE} col-span-2 sm:col-span-1`}>
           <header className={CARD_HEADER}>
             <div className={CARD_TITLE}>
               <ClubOfficeIcon className="h-3.5 w-3.5 shrink-0 text-[#8FA4BE]" />
@@ -788,16 +970,16 @@ export function DashboardView({
             role="button"
             tabIndex={0}
             aria-label="Abrir estrutura do clube"
-            onClick={() => onNavigate('club_ops')}
+            onClick={() => onNavigate('club_ops', { clubOpsTab: 'finance' })}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                onNavigate('club_ops');
+                onNavigate('club_ops', { clubOpsTab: 'finance' });
               }
             }}
-            className="focus-ring flex flex-1 cursor-pointer flex-col justify-between p-4 text-xs transition-colors hover:bg-white/[0.02]"
+            className="focus-ring flex flex-1 cursor-pointer flex-col justify-between p-3 text-xs transition-colors hover:bg-white/[0.02] sm:p-4"
           >
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="grid grid-cols-4 gap-1.5 text-[10px] sm:grid-cols-2 sm:gap-2 sm:text-[11px]">
               {([
                 { label: 'Estádio', lvl: facilities.stadiumLevel },
                 { label: 'CT', lvl: facilities.ctLevel },
@@ -808,14 +990,14 @@ export function DashboardView({
                   key={fac.label}
                   className={INNER_CELL}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium text-[#8FA4BE]">{fac.label}</span>
-                    <span className="font-semibold tabular-nums text-white">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="truncate font-medium text-[#8FA4BE]">{fac.label}</span>
+                    <span className="shrink-0 font-semibold tabular-nums text-white">
                       {fac.lvl}
                       <span className="text-[#64748B]">/5</span>
                     </span>
                   </div>
-                  <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                  <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/[0.07] sm:mt-1.5">
                     <div
                       className="h-full rounded-full bg-[#CBD5E1]/70"
                       style={{ width: `${(fac.lvl / 5) * 100}%` }}
@@ -825,7 +1007,7 @@ export function DashboardView({
               ))}
             </div>
 
-            <div className="mt-3 flex items-center justify-between rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-[11px]">
+            <div className="mt-3 hidden items-center justify-between rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-[11px] sm:flex">
               <span className="font-medium text-[#8FA4BE]">Comissão Técnica</span>
               <span className="font-semibold tabular-nums text-white">
                 {staffCount > 0 ? `${staffCount} profissionais` : 'Padrão do clube'}
@@ -840,7 +1022,7 @@ export function DashboardView({
         aria-label="Mensagens e Rede Social"
         className="stadium-panel overflow-hidden rounded-[14px] border border-white/[0.08]"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2 sm:px-4 sm:py-2.5">
           <div
             role="tablist"
             aria-label="Alternar entre Mensagens e Rede Social"
@@ -851,7 +1033,7 @@ export function DashboardView({
               role="tab"
               aria-selected={feedTab === 'mensagens'}
               onClick={() => setFeedTab('mensagens')}
-              className="focus-ring inline-flex items-center gap-2 rounded-[9px] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors"
+              className="focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors sm:min-h-0 sm:gap-2 sm:px-3"
               style={
                 feedTab === 'mensagens'
                   ? {
@@ -879,7 +1061,7 @@ export function DashboardView({
               role="tab"
               aria-selected={feedTab === 'social'}
               onClick={() => setFeedTab('social')}
-              className="focus-ring inline-flex items-center gap-2 rounded-[9px] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors"
+              className="focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors sm:min-h-0 sm:gap-2 sm:px-3"
               style={
                 feedTab === 'social'
                   ? {
@@ -1107,7 +1289,7 @@ export function DashboardView({
                             {selectedInboxItem.category === 'transferencias' && (
                               <button
                                 type="button"
-                                onClick={() => onNavigate('club_ops')}
+                                onClick={() => onNavigate('club_ops', { clubOpsTab: 'transfers' })}
                                 className="focus-ring rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-white/[0.12]"
                               >
                                 Mercado
@@ -1128,7 +1310,7 @@ export function DashboardView({
                                 onClick={() =>
                                   onOpenImmersivePress
                                     ? onOpenImmersivePress()
-                                    : onNavigate('club_ops')
+                                    : onNavigate('club_ops', { clubOpsTab: 'board_press' })
                                 }
                                 className="focus-ring rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-white/[0.12]"
                               >
@@ -1331,7 +1513,7 @@ export function DashboardView({
                               aria-hidden="true"
                             />
                             <div className="relative z-10 flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1 rounded bg-black/45 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-white backdrop-blur-sm">
+                              <span className="inline-flex items-center gap-1 rounded bg-black/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-white">
                                 <Tv className="h-2.5 w-2.5 text-[#10B981]" aria-hidden="true" />
                                 {sanitizeUiText(post.mediaCard.channel)}
                               </span>
@@ -1345,7 +1527,7 @@ export function DashboardView({
                             </div>
 
                             {post.mediaCard.score ? (
-                              <div className="relative z-10 mt-2.5 flex items-center justify-between gap-2 rounded-[10px] border border-white/15 bg-black/35 px-3 py-2 backdrop-blur-sm">
+                              <div className="relative z-10 mt-2.5 flex items-center justify-between gap-2 rounded-[10px] border border-white/15 bg-black/65 px-3 py-2">
                                 <span className="text-sm font-bold uppercase tracking-wider text-white">
                                   {post.mediaCard.badgeLeft ?? userClub.shortName}
                                 </span>
@@ -1576,7 +1758,7 @@ export function DashboardView({
           aria-modal="true"
           aria-label={expandedNewsItem.title}
           onClick={() => setExpandedNewsItem(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

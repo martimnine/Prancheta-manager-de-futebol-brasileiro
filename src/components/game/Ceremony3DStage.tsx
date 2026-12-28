@@ -430,7 +430,7 @@ export function Ceremony3DStage({
     renderer.toneMappingExposure = 1.16;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -806,7 +806,7 @@ export function Ceremony3DStage({
     resizeObserver.observe(container);
 
     // --- Animation Loop ---
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
     const handPosL = new THREE.Vector3();
     const handPosR = new THREE.Vector3();
     let elapsed = 0;
@@ -816,7 +816,8 @@ export function Ceremony3DStage({
       if (disposed) return;
       rafId = requestAnimationFrame(animate);
 
-      const delta = Math.min(clock.getDelta(), 0.05);
+      timer.update();
+      const delta = Math.min(Math.max(0, timer.getDelta()), 0.05);
       elapsed += delta;
 
       if (mixer) {

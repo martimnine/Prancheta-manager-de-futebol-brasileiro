@@ -113,7 +113,7 @@ export function Coach3DPreview({
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -266,13 +266,14 @@ export function Coach3DPreview({
 
     // ================= ANIMATION LOOP =================
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
 
     const animate = () => {
       if (disposed) return;
       rafId = window.requestAnimationFrame(animate);
 
-      const delta = Math.min(clock.getDelta(), 0.05);
+      timer.update();
+      const delta = Math.min(Math.max(0, timer.getDelta()), 0.05);
 
       if (autoRotateRef.current && !dragStateRef.current.active) {
         targetYawRef.current += delta * 0.58;
