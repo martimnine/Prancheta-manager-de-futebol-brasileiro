@@ -10,6 +10,10 @@ import type {
   SimTactics,
   SimTeamSectorRatings,
 } from '../types';
+import {
+  computePitchZoneOccupancy,
+  computePitchZoneRatingModifiers,
+} from './pitchZones';
 
 export const SIM_FORMATION_SLOTS: Record<SimFormationId, SimPosition[]> = {
   '4-3-3': ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'CM', 'LW', 'ST', 'RW'],
@@ -313,6 +317,10 @@ export function computeTeamSectorRatings(
   const width = options?.tacticsOverride?.width ?? club.width ?? 'normal';
 
   const slots = resolveTacticalSlots(formation, customSlots);
+  const pitchSlots =
+    Array.isArray(customSlots) && customSlots.length === 11
+      ? customSlots
+      : buildPresetCustomSlots(formation);
   const candidateIds = options?.activePlayerIds ?? club.startingIds;
   const playerMap = new Map(club.players.map((p) => [p.id, p]));
   const onPitch = candidateIds
@@ -423,6 +431,13 @@ export function computeTeamSectorRatings(
       attack *= 0.98;
     }
   }
+
+  const zoneOccupancy = computePitchZoneOccupancy(formation, pitchSlots, candidateIds);
+  const zoneModifiers = computePitchZoneRatingModifiers(zoneOccupancy, club.shortName);
+  attack *= zoneModifiers.attack;
+  midfield *= zoneModifiers.midfield;
+  defense *= zoneModifiers.defense;
+  reasons.push(...zoneModifiers.reasons);
 
   // Mentality trade-offs
   if (mentality === 'ofensiva') {

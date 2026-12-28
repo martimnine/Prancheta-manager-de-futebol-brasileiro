@@ -3,6 +3,7 @@ export * from './types';
 export * from './match/environment';
 export * from './match/ballPhysics';
 export * from './match/ratings';
+export * from './match/pitchZones';
 export * from './match/chances';
 export * from './match/events';
 export * from './match/engine';
