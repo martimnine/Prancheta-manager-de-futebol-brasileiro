@@ -9,6 +9,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Wand2,
+  Grid3x3,
 } from 'lucide-react';
 import {
   DEFAULT_CM16_INSTRUCTIONS,
@@ -53,10 +54,14 @@ import {
   FORMATION_PITCH_COORDS,
   SIM_FORMATION_SLOTS,
   buildPresetCustomSlots,
+  computePitchZoneOccupancy,
+  findPrimaryOccupantForZone,
   getSimPositionGroup,
   inferRoleFromPitchCoords,
+  type PitchZoneId,
 } from '../../sim';
 import { TacticalPitchSideTable } from './TacticalPitchSideTable';
+import { TacticalZoneOverlay, TacticalZoneReadout } from './TacticalZoneBoard';
 
 interface TacticsViewProps {
   state: GameState;
@@ -169,6 +174,8 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
     userClub.customSlots && userClub.customSlots.length === 11 ? 'free' : 'swap'
   );
   const [showInstructionsDrawer, setShowInstructionsDrawer] = useState<boolean>(false);
+  const [showZones, setShowZones] = useState<boolean>(true);
+  const [selectedZoneId, setSelectedZoneId] = useState<PitchZoneId | null>(null);
   const [extraInstructions, setExtraInstructions] = useState<ExtraGameInstructions>(() =>
     loadExtraGameInstructions(userClub.id)
   );
@@ -283,6 +290,33 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
     return { def, mid, fwd };
   }, [activeSlots]);
 
+  const zoneOccupancy = useMemo(
+    () => computePitchZoneOccupancy(userClub.formation, activeSlots, userClub.startingIds),
+    [activeSlots, userClub.formation, userClub.startingIds]
+  );
+
+  const handleSelectZone = (zoneId: PitchZoneId) => {
+    setSelectedZoneId(zoneId);
+    const occupant = findPrimaryOccupantForZone(zoneOccupancy, zoneId);
+    if (occupant) setInspectedSlotIdx(occupant.slotIndex);
+    if (selectedPlayerId && occupant?.playerId && selectedPlayerId !== occupant.playerId) {
+      trySwapWithGuard(selectedPlayerId, occupant.playerId);
+      setSelectedPlayerId(null);
+    }
+  };
+
+  const handleDropPlayerOnZone = (zoneId: PitchZoneId, playerId: string) => {
+    const occupant = findPrimaryOccupantForZone(zoneOccupancy, zoneId);
+    setSelectedZoneId(zoneId);
+    if (occupant) setInspectedSlotIdx(occupant.slotIndex);
+    if (occupant?.playerId && occupant.playerId !== playerId) {
+      trySwapWithGuard(playerId, occupant.playerId);
+      setSelectedPlayerId(null);
+    } else if (!occupant) {
+      setConfirmNotice('Esta zona está vazia. Troque um titular de uma zona vizinha ou use a prancheta livre.');
+    }
+  };
+
   const clientToSvgCoords = (clientX: number, clientY: number): { x: number; y: number } => {
     const svg = svgRef.current;
     if (!svg) return { x: 380, y: 230 };
@@ -339,7 +373,9 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
     const shapeLabel = isCustomActive
       ? `${sectorCount.def}-${sectorCount.mid}-${sectorCount.fwd} (Livre)`
       : userClub.formation;
-    setConfirmNotice(`Escalação ${shapeLabel} confirmada (Entrosamento ${strength.cohesion}%).`);
+    setConfirmNotice(
+      `Escalação ${shapeLabel} confirmada (Entrosamento ${strength.cohesion}%). ${zoneOccupancy.summary}.`
+    );
   };
 
   const handleToggleBoardMode = (mode: 'swap' | 'free') => {
@@ -504,6 +540,20 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
 
             <button
               type="button"
+              onClick={() => setShowZones((prev) => !prev)}
+              aria-pressed={showZones}
+              className="focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:gap-1.5 sm:px-3"
+              style={
+                showZones
+                  ? { backgroundColor: 'rgba(108, 196, 245, 0.16)', color: '#6CC4F5' }
+                  : undefined
+              }
+            >
+              <Grid3x3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Zonas</span>
+            </button>
+            <button
+              type="button"
               onClick={() => onUpdateTactics({ autoPick: true })}
               className="focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:gap-1.5 sm:px-3"
             >
@@ -534,6 +584,8 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               onChange={(e) => {
                 setDraftCustomSlots(null);
                 setBoardMode('swap');
+                setConfirmNotice(null);
+                setSelectedZoneId(null);
                 onUpdateTactics({
                   formation: e.target.value as FormationId,
                   customSlots: null,
@@ -582,6 +634,8 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                   onClick={() => {
                     setDraftCustomSlots(null);
                     setBoardMode('swap');
+                    setConfirmNotice(null);
+                    setSelectedZoneId(null);
                     onUpdateTactics({ formation: fmt, customSlots: null });
                   }}
                   aria-pressed={active}
@@ -1113,6 +1167,9 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               ATQ {Math.round(strength.attack)} · MEI {Math.round(strength.midfield)} · DEF{' '}
               {Math.round(strength.defense)}
             </span>
+            {showZones && (
+              <span className="font-semibold tabular-nums text-[#6CC4F5]">{zoneOccupancy.summary}</span>
+            )}
           </div>
 
           <svg
@@ -1131,6 +1188,15 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             <rect x="190" y="0" width="95" height="460" fill="#164630" />
             <rect x="380" y="0" width="95" height="460" fill="#164630" />
             <rect x="570" y="0" width="95" height="460" fill="#164630" />
+
+            {showZones && (
+              <TacticalZoneOverlay
+                occupancy={zoneOccupancy}
+                selectedZoneId={selectedZoneId}
+                onSelectZone={handleSelectZone}
+                onDropPlayerOnZone={handleDropPlayerOnZone}
+              />
+            )}
 
             {/* Subtle Sector Guides in Free Board mode */}
             {boardMode === 'free' && (
@@ -1382,6 +1448,15 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               );
             })}
           </svg>
+
+          {showZones && (
+            <TacticalZoneReadout
+              occupancy={zoneOccupancy}
+              players={userClub.players}
+              selectedZoneId={selectedZoneId}
+              onSelectZone={handleSelectZone}
+            />
+          )}
 
           {/* Entrosamento de Duplas Readout */}
           {(() => {
