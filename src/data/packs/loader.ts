@@ -24,10 +24,19 @@ import type {
 import {
   buildGeneratedPlayer,
   generateStaffMember,
-  getPositionGroup,
   pickBestLineup,
 } from '../../game/worldGenerator';
-import { STANDARD_SENIOR_SQUAD_POSITIONS } from './fictionalPack';
+import {
+  MIN_GOALKEEPERS,
+  SENIOR_SQUAD_SIZE,
+  YOUTH_SQUAD_SIZE,
+  buildPositionAttributes,
+  marketValueFor,
+  missingSeniorPositions,
+  nextYouthPosition,
+  type ClubSquadIdentity,
+} from '../../game/squadPopulation';
+import { reserveAllPrivateRealCatalogNames } from './privateRealCatalog';
 import type { DataPack, PlayerSeed, StaffSeed } from './types';
 import { validateDataPack } from './validator';
 
@@ -65,48 +74,21 @@ function makeShortName(fullName: string): string {
 function hydrateNamedPlayer(seed: PlayerSeed, rng: () => number): Player {
   const overall = clamp(seed.overall, 45, 96);
   const potential = clamp(seed.potential ?? Math.max(overall, overall + 3), overall, 97);
-  const group = getPositionGroup(seed.position);
   const isYouth = Boolean(seed.isYouthProspect);
 
-  const pac = clamp(
-    seed.attributes?.pac ??
-      overall + (seed.position === 'LW' || seed.position === 'RW' ? 4 : group === 'FWD' ? 2 : -1),
-    35,
-    98
-  );
-  const sho = clamp(
-    seed.attributes?.sho ?? overall + (seed.position === 'ST' ? 6 : group === 'DEF' ? -14 : 0),
-    30,
-    98
-  );
-  const pas = clamp(seed.attributes?.pas ?? overall + (group === 'MID' ? 5 : -2), 35, 98);
-  const dri = clamp(
-    seed.attributes?.dri ?? overall + (group === 'FWD' || seed.position === 'AM' ? 4 : -4),
-    35,
-    98
-  );
-  const def = clamp(
-    seed.attributes?.def ?? overall + (group === 'DEF' || seed.position === 'DM' ? 6 : -16),
-    26,
-    98
-  );
-  const phy = clamp(
-    seed.attributes?.phy ?? overall + (seed.position === 'CB' || seed.position === 'ST' ? 4 : -1),
-    40,
-    98
-  );
-  const vis = clamp(seed.attributes?.vis ?? overall + (group === 'MID' ? 4 : -3), 35, 97);
-  const dec = clamp(seed.attributes?.dec ?? overall + (seed.age >= 26 ? 3 : -2), 38, 97);
-  const ldr = clamp(seed.attributes?.ldr ?? overall + (seed.age >= 27 ? 5 : -6), 30, 96);
-  const gk = clamp(
-    seed.attributes?.gk ?? (seed.position === 'GK' ? overall + 2 : 20),
-    15,
-    97
-  );
+  const generated = buildPositionAttributes(seed.position, overall, seed.age, rng);
+  const pac = clamp(seed.attributes?.pac ?? generated.pac, 35, 98);
+  const sho = clamp(seed.attributes?.sho ?? generated.sho, 30, 98);
+  const pas = clamp(seed.attributes?.pas ?? generated.pas, 35, 98);
+  const dri = clamp(seed.attributes?.dri ?? generated.dri, 35, 98);
+  const def = clamp(seed.attributes?.def ?? generated.def, 26, 98);
+  const phy = clamp(seed.attributes?.phy ?? generated.phy, 40, 98);
+  const vis = clamp(seed.attributes?.vis ?? generated.vis, 35, 97);
+  const dec = clamp(seed.attributes?.dec ?? generated.dec, 38, 97);
+  const ldr = clamp(seed.attributes?.ldr ?? generated.ldr, 30, 96);
+  const gk = clamp(seed.attributes?.gk ?? generated.gk, 15, 97);
 
-  const marketValue =
-    seed.marketValue ??
-    Math.round(((Math.max(49, overall) - 48) ** 2.32) * 1900 * (seed.age <= 23 ? 1.25 : 0.92));
+  const marketValue = seed.marketValue ?? marketValueFor(overall, seed.age);
   const weeklyWage =
     seed.weeklyWage ?? Math.round(marketValue * 0.0052 + (isYouth ? 1800 : 4800));
 
@@ -168,13 +150,13 @@ function hydrateNamedPlayer(seed: PlayerSeed, rng: () => number): Player {
       dec,
       ldr,
       gk,
-      crossing: seed.attributes?.crossing ?? clamp((pas + dri) / 2, 35, 96),
-      longShot: seed.attributes?.longShot ?? clamp((sho + phy) / 2, 32, 95),
-      firstTouch: seed.attributes?.firstTouch ?? clamp((pas + dri) / 2, 40, 96),
-      movement: seed.attributes?.movement ?? clamp((pac + dec) / 2, 40, 96),
-      staminaAttr: seed.attributes?.staminaAttr ?? clamp((phy + pac) / 2, 45, 97),
-      heading: seed.attributes?.heading ?? clamp((phy + def) / 2, 34, 96),
-      marking: seed.attributes?.marking ?? clamp((def + dec) / 2, 28, 96),
+      crossing: seed.attributes?.crossing ?? generated.crossing,
+      longShot: seed.attributes?.longShot ?? generated.longShot,
+      firstTouch: seed.attributes?.firstTouch ?? generated.firstTouch,
+      movement: seed.attributes?.movement ?? generated.movement,
+      staminaAttr: seed.attributes?.staminaAttr ?? generated.staminaAttr,
+      heading: seed.attributes?.heading ?? generated.heading,
+      marking: seed.attributes?.marking ?? generated.marking,
     },
   };
 }
@@ -216,7 +198,7 @@ export function createGameStateFromDataPack(
   }
 
   const rng = createRng(params.seed ?? Date.now());
-  const usedNames = new Set<string>(pack.players.map((p) => p.name));
+  const usedNames = reserveAllPrivateRealCatalogNames(new Set<string>(pack.players.map((p) => p.name)));
   const seasonYear = pack.season || SEASON_YEAR;
 
   const targetClubSeed =
@@ -235,6 +217,19 @@ export function createGameStateFromDataPack(
   const historicalRecords: WorldHistoricalRecord[] = [...(pack.historicalRecords ?? [])];
 
   const clubs: Array<Club & ClubExtended> = activeClubSeeds.map((seedClub) => {
+    const clubIdentity: ClubSquadIdentity = {
+      id: seedClub.id,
+      name: seedClub.name,
+      shortName: seedClub.shortName,
+      city: seedClub.city,
+      state: seedClub.state,
+      country: seedClub.country,
+      reputation: seedClub.reputation,
+      youthStrength: seedClub.youthStrength,
+      formation: seedClub.preferredFormation,
+      coachProfile: seedClub.coachProfile,
+    };
+
     const namedClubPlayers = pack.players.filter(
       (p) => p.clubId === seedClub.id && !p.isYouthProspect
     );
@@ -288,7 +283,7 @@ export function createGameStateFromDataPack(
     if (allowFallback) {
       let gkCount = seniorPlayers.filter((p) => p.position === 'GK').length;
       let fillIdx = 1;
-      while (gkCount < 2) {
+      while (gkCount < MIN_GOALKEEPERS) {
         seniorPlayers.push(
           buildGeneratedPlayer(
             `${seedClub.id}-fb-gk-${fillIdx++}`,
@@ -296,13 +291,14 @@ export function createGameStateFromDataPack(
             seedClub.reputation - 10,
             rng,
             usedNames,
-            { squadRole: 'Reserva' }
+            { squadRole: 'Reserva', club: clubIdentity }
           )
         );
         gkCount++;
       }
-      while (seniorPlayers.length < 23) {
-        const pos = STANDARD_SENIOR_SQUAD_POSITIONS[seniorPlayers.length % STANDARD_SENIOR_SQUAD_POSITIONS.length];
+      const missingPositions = missingSeniorPositions(seniorPlayers.map((p) => p.position));
+      while (seniorPlayers.length < SENIOR_SQUAD_SIZE) {
+        const pos = missingPositions.shift() ?? 'CM';
         seniorPlayers.push(
           buildGeneratedPlayer(
             `${seedClub.id}-fb-${fillIdx++}`,
@@ -310,23 +306,22 @@ export function createGameStateFromDataPack(
             seedClub.reputation - 11,
             rng,
             usedNames,
-            { squadRole: 'Reserva' }
+            { squadRole: 'Reserva', club: clubIdentity }
           )
         );
       }
     }
 
     const youthAcademy: Player[] = namedYouth.map((ny) => hydrateNamedPlayer(ny, rng));
-    while (allowFallback && youthAcademy.length < 5) {
-      const yPos: PlayerPosition[] = ['GK', 'CB', 'CM', 'LW', 'ST'];
+    while (youthAcademy.length < YOUTH_SQUAD_SIZE) {
       youthAcademy.push(
         buildGeneratedPlayer(
           `${seedClub.id}-y-fb-${youthAcademy.length + 1}`,
-          yPos[youthAcademy.length % yPos.length],
+          nextYouthPosition(youthAcademy.length),
           seedClub.reputation - 16,
           rng,
           usedNames,
-          { isYouth: true, squadRole: 'Jovem' }
+          { isYouth: true, squadRole: 'Jovem', club: clubIdentity }
         )
       );
     }

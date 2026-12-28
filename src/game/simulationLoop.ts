@@ -119,6 +119,7 @@ import type {
   TrophyRecord,
 } from './types';
 import { createNewGameState, pickBestLineup, buildGeneratedPlayer } from './worldGenerator';
+import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCatalog';
 import { rolloverCareerPlayers } from './playerRollover';
 import {
   buildBoardMeetingPresentationEvent,
@@ -5209,7 +5210,7 @@ export function scoutNewYouthProspect(
   ];
   const pos = positions[Math.floor(rng() * positions.length)];
   const baseTarget = Math.min(76, (userClub.reputation - 14) + bonus);
-  const usedNames = new Set<string>();
+  const usedNames = reserveAllPrivateRealCatalogNames(new Set<string>());
   for (const club of state.clubs) {
     for (const p of club.players) usedNames.add(p.name);
     for (const p of club.youthAcademy ?? []) usedNames.add(p.name);
@@ -5224,7 +5225,20 @@ export function scoutNewYouthProspect(
       baseTarget,
       rng,
       usedNames,
-      { isYouth: true, squadRole: 'Jovem' }
+      {
+        isYouth: true,
+        squadRole: 'Jovem',
+        club: {
+          id: userClub.id,
+          name: userClub.name,
+          shortName: userClub.shortName,
+          city: userClub.city,
+          state: userClub.state,
+          country: userClub.country,
+          reputation: userClub.reputation,
+          formation: userClub.formation,
+        },
+      }
     ),
     contractYears: 3,
     weeklyWage: 2400,
