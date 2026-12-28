@@ -61,6 +61,15 @@ export function SaveLoadSlotsModal({
     });
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const refreshSlots = async () => {
@@ -109,8 +118,13 @@ export function SaveLoadSlotsModal({
       aria-modal="true"
       aria-labelledby="slots-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+      onClick={onClose}
     >
-      <div className="stadium-panel w-full max-w-2xl p-5" style={{ boxShadow: 'var(--shadow-float)' }}>
+      <div
+        className="stadium-panel w-full max-w-2xl p-5"
+        style={{ boxShadow: 'var(--shadow-float)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
             <HardDrive className="h-4 w-4" style={{ color: 'var(--color-info)' }} aria-hidden="true" />
@@ -122,7 +136,7 @@ export function SaveLoadSlotsModal({
             type="button"
             aria-label="Fechar gerenciador de slots"
             onClick={onClose}
-            className="focus-ring rounded p-1.5 hover:bg-white/10"
+            className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
           >
             <X className="h-4 w-4" />
           </button>

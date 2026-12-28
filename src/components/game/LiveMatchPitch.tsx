@@ -10,6 +10,12 @@ import { resolvePitchWeatherVisuals } from '../../game/matchPresentation/pitchWe
 import { resolveMatchEnvironment } from '../../sim/match/environment';
 import './LiveMatchPitchEffects.css';
 
+function pitchPlayerLabel(shortName: string): string {
+  const parts = shortName.trim().split(/\s+/).filter(Boolean);
+  const last = parts[parts.length - 1] ?? shortName;
+  return last.length > 11 ? `${last.slice(0, 10)}.` : last;
+}
+
 interface LiveMatchPitchProps {
   snapshot: LiveHalftimeSnapshot;
   minute: number;
@@ -235,10 +241,10 @@ export function LiveMatchPitch({
       data-reduced-motion={visualSettings.reducedMotion ? 'true' : 'false'}
     >
       {/* 2D Animated CM16 Tactical Pitch */}
-      <div className="relative overflow-hidden rounded-[6px] border border-white/15 bg-[#0E3422]">
+      <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/15 bg-[#0E3422]">
         <svg
           viewBox="0 0 760 440"
-          className="block w-full select-none"
+          className="mx-auto block h-auto max-h-[min(46vh,420px)] w-full select-none"
           role="img"
           aria-label={`Campo tático ao vivo: ${snapshot.homeClub.shortName} contra ${snapshot.awayClub.shortName} aos ${minute} minutos`}
         >
@@ -416,7 +422,7 @@ export function LiveMatchPitch({
               />
 
               {/* Zone Labels & Percentages */}
-              <g fontFamily="IBM Plex Mono, monospace" textAnchor="middle">
+              <g fontFamily="Plus Jakarta Sans, sans-serif" textAnchor="middle">
                 <text x="142" y="196" fill="#FFFFFF" fillOpacity={activeZone === 'def' ? 1 : 0.72} fontSize="13" fontWeight="800">
                   DEFESA ({snapshot.homeClub.shortName})
                 </text>
@@ -517,8 +523,9 @@ export function LiveMatchPitch({
               const stam = Math.round(snapshot.homeSide.staminaById[id] ?? 80);
               const booked = snapshot.homeSide.yellowCardedIds.has(id);
               const isUser = snapshot.homeClub.id === snapshot.userClubId;
-              const shortLabel = p.shortName.slice(0, 9);
+              const shortLabel = pitchPlayerLabel(p.shortName);
               const labelW = Math.max(36, shortLabel.length * 5.2 + 10);
+              const labelY = idx % 2 === 0 ? 20.5 : 31;
               return (
                 <g
                   key={`h-${id}`}
@@ -548,7 +555,7 @@ export function LiveMatchPitch({
                     fill="#FFFFFF"
                     fontSize="10"
                     fontWeight="800"
-                    fontFamily="IBM Plex Mono, monospace"
+                    fontFamily="Plus Jakarta Sans, sans-serif"
                     style={{ textShadow: '0 1px 2px rgba(0,0,0,0.8)' }}
                   >
                     {p.shirtNumber ?? idx + 1}
@@ -570,7 +577,7 @@ export function LiveMatchPitch({
                   {/* Translucent Dark Label Pill behind Short Name */}
                   <rect
                     x={-labelW / 2}
-                    y={20.5}
+                    y={labelY}
                     width={labelW}
                     height={11}
                     rx={3}
@@ -579,12 +586,12 @@ export function LiveMatchPitch({
                     strokeWidth="0.6"
                   />
                   <text
-                    y={28.5}
+                    y={labelY + 8}
                     textAnchor="middle"
                     fill="#F8FAFC"
                     fontSize="8.3"
                     fontWeight="700"
-                    fontFamily="Source Sans 3, sans-serif"
+                    fontFamily="Plus Jakarta Sans, sans-serif"
                   >
                     {shortLabel}
                   </text>
@@ -602,8 +609,9 @@ export function LiveMatchPitch({
               const stam = Math.round(snapshot.awaySide.staminaById[id] ?? 80);
               const booked = snapshot.awaySide.yellowCardedIds.has(id);
               const isUser = snapshot.awayClub.id === snapshot.userClubId;
-              const shortLabel = p.shortName.slice(0, 9);
+              const shortLabel = pitchPlayerLabel(p.shortName);
               const labelW = Math.max(36, shortLabel.length * 5.2 + 10);
+              const labelY = idx % 2 === 0 ? 20.5 : 31;
               return (
                 <g
                   key={`a-${id}`}
@@ -633,7 +641,7 @@ export function LiveMatchPitch({
                     fill="#FFFFFF"
                     fontSize="10"
                     fontWeight="800"
-                    fontFamily="IBM Plex Mono, monospace"
+                    fontFamily="Plus Jakarta Sans, sans-serif"
                     style={{ textShadow: '0 1px 2px rgba(0,0,0,0.8)' }}
                   >
                     {p.shirtNumber ?? idx + 1}
@@ -653,7 +661,7 @@ export function LiveMatchPitch({
                   {/* Translucent Dark Label Pill behind Short Name */}
                   <rect
                     x={-labelW / 2}
-                    y={20.5}
+                    y={labelY}
                     width={labelW}
                     height={11}
                     rx={3}
@@ -662,12 +670,12 @@ export function LiveMatchPitch({
                     strokeWidth="0.6"
                   />
                   <text
-                    y={28.5}
+                    y={labelY + 8}
                     textAnchor="middle"
                     fill="#E2E8F0"
                     fontSize="8.3"
                     fontWeight="700"
-                    fontFamily="Source Sans 3, sans-serif"
+                    fontFamily="Plus Jakarta Sans, sans-serif"
                   >
                     {shortLabel}
                   </text>
@@ -789,7 +797,7 @@ export function LiveMatchPitch({
         {/* Compact TV Broadcast Scorebug — Top Left */}
         <div
           aria-label={`Placar ao vivo: ${minute} minutos, ${snapshot.homeClub.shortName} ${snapshot.homeGoals} a ${snapshot.awayGoals} ${snapshot.awayClub.shortName}`}
-          className="pointer-events-none absolute left-2 top-1.5 z-10 flex items-center overflow-hidden rounded-[4px] border border-white/15 font-mono text-[10px] font-bold text-white shadow-lg sm:left-2.5 sm:top-2 sm:text-[11px]"
+          className="pointer-events-none absolute left-2 top-1.5 z-10 flex items-center overflow-hidden rounded-[var(--radius-control)] border border-white/15 tabular-nums text-[10px] font-bold text-white shadow-lg sm:left-2.5 sm:top-2 sm:text-[11px]"
           style={{ backgroundColor: 'rgba(6, 13, 26, 0.94)' }}
         >
           <span
@@ -823,7 +831,7 @@ export function LiveMatchPitch({
 
         {/* Compact Formations Tag — Top Right (desktop/tablet so 390px phone keeps pitch clean) */}
         <div
-          className="pointer-events-none absolute right-2.5 top-2 z-10 hidden items-center gap-2 rounded-[4px] border border-white/12 px-2 py-1 font-mono text-[10px] font-bold text-[#CBD5E1] sm:flex"
+          className="pointer-events-none absolute right-2.5 top-2 z-10 hidden items-center gap-2 rounded-[var(--radius-control)] border border-white/12 px-2 py-1 tabular-nums text-[10px] font-bold text-[#CBD5E1] sm:flex"
           style={{ backgroundColor: 'rgba(6, 13, 26, 0.88)' }}
         >
           <span className="inline-flex items-center gap-1">
@@ -866,7 +874,7 @@ export function LiveMatchPitch({
         {/* Broadcast Clean Narration Strip — Bottom of Pitch */}
         <div className="pointer-events-none absolute bottom-1.5 left-2 right-[92px] z-10 sm:bottom-2 sm:left-2.5 sm:right-[132px]">
           <div
-            className="flex items-center gap-2 truncate rounded-[4px] border px-2 py-1 font-sans text-[10px] font-semibold shadow-md sm:px-2.5 sm:text-[11px]"
+            className="flex items-center gap-2 truncate rounded-[var(--radius-control)] border px-2 py-1 font-sans text-[10px] font-semibold shadow-md sm:px-2.5 sm:text-[11px]"
             style={
               isGoalFlash
                 ? {
@@ -898,7 +906,7 @@ export function LiveMatchPitch({
         <button
           type="button"
           onClick={() => setPitchMode((prev) => (prev === 'pitch' ? 'zones' : 'pitch'))}
-          className="focus-ring absolute bottom-1.5 right-2 z-20 inline-flex min-h-[34px] items-center gap-1 rounded-[4px] border border-white/20 bg-[#060D1A]/90 px-2 py-1 font-mono text-[10px] font-bold uppercase text-[#E2E8F0] shadow hover:border-[#6CC4F5] hover:text-white sm:bottom-2 sm:right-2.5 sm:min-h-0 sm:gap-1.5 sm:px-2.5"
+          className="focus-ring absolute bottom-1.5 right-2 z-20 inline-flex min-h-[34px] items-center gap-1 rounded-[var(--radius-control)] border border-white/20 bg-[#060D1A]/90 px-2 py-1 tabular-nums text-[10px] font-bold uppercase text-[#E2E8F0] shadow hover:border-[#6CC4F5] hover:text-white sm:bottom-2 sm:right-2.5 sm:min-h-0 sm:gap-1.5 sm:px-2.5"
           title="Alternar entre Campo 2D (22 jogadores) e Zonas de Ação (CM16)"
         >
           {pitchMode === 'pitch' ? (
@@ -916,7 +924,7 @@ export function LiveMatchPitch({
 
         {/* Goal Flash Banner */}
         {isGoalFlash && latestEvent && (
-          <div className="pointer-events-none absolute inset-x-4 bottom-11 z-10 rounded-[4px] border border-[#FFC53D] bg-[#157A3A]/95 px-4 py-2 text-center shadow-lg">
+          <div className="pointer-events-none absolute inset-x-4 bottom-11 z-10 rounded-[var(--radius-control)] border border-[#FFC53D] bg-[#157A3A]/95 px-4 py-2 text-center shadow-lg">
             <div className="font-display text-lg font-bold uppercase tracking-wider text-white">
               {latestEvent.minute}&apos; {latestEvent.text}
             </div>
@@ -945,7 +953,7 @@ export function LiveMatchPitch({
             )}
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-bold uppercase tracking-wider">
+        <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums text-[10px] font-bold uppercase tracking-wider">
           <span className="text-[#93C5FD]">Defesa {actionZones.defPct}%</span>
           <span className="text-[#4ADE80]">Meio {actionZones.midPct}%</span>
           <span className="text-[#FFC53D]">Ataque {actionZones.attPct}%</span>
@@ -964,7 +972,7 @@ export function LiveMatchPitch({
             className="transition-all duration-300"
           />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-white/10 pt-1.5 font-mono text-[10px] text-[#9EB2C9]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-white/10 pt-1.5 tabular-nums text-[10px] text-[#9EB2C9]">
           <span className="truncate">
             Estádio: <strong className="text-white">{snapshot.homeClub.stadium}</strong>
           </span>
@@ -982,7 +990,7 @@ export function LiveMatchPitch({
 
       {/* CM16 Minute-by-Minute Momentum Chart */}
       <div className="stadium-panel-alt px-3 py-2">
-        <div className="mb-1 flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#9EB2C9]">
+        <div className="mb-1 flex items-center justify-between tabular-nums text-[10px] uppercase tracking-wider text-[#9EB2C9]">
           <span>
             Ímpeto · {snapshot.homeClub.shortName} (Cima) vs {snapshot.awayClub.shortName} (Baixo)
           </span>

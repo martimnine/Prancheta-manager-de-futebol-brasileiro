@@ -106,6 +106,7 @@ import {
   signFreeAgent,
   signLoanWithBuyOption,
   skipCareerScene,
+  skipPressConference,
   startNextSeason,
   startYouthScoutingMission,
   swapClubPlayersInLineup,
@@ -951,6 +952,12 @@ export default function App() {
     commitGameState(skipCareerScene(gameState));
   };
 
+  const handleSkipPress = () => {
+    if (!gameState) return;
+    setManualStageMode(null);
+    commitGameState(skipPressConference(gameState), 'Coletiva pulada');
+  };
+
   const handleSetTraining = (focus: TrainingFocus) => {
     if (!gameState) return;
     const next = markOnboardingProgress(setTrainingFocus(gameState, focus), {
@@ -1623,6 +1630,10 @@ export default function App() {
   const handleDismissStage = () => {
     if (activeStageMode?.kind === 'scene') {
       setDismissedSceneId(activeStageMode.scene.id);
+    }
+    if (activeStageMode?.kind === 'press') {
+      handleSkipPress();
+      return;
     }
     setManualStageMode(null);
   };

@@ -280,11 +280,11 @@ export function GameShell({
           {/* Esquerda em Mobile (< lg): Saldo compacto visível sem desperdiçar espaço */}
           <div className="flex min-w-0 items-center gap-1.5 lg:flex-1">
             <div
-              className="glass-pill inline-flex h-8 max-w-full items-center gap-1 rounded-full px-2 text-[10px] tabular-nums lg:hidden"
+              className="glass-pill inline-flex h-8 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[10px] tabular-nums lg:hidden"
               title="Saldo disponível em caixa"
             >
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
-              <strong className="truncate font-semibold text-white">
+              <strong className="whitespace-nowrap font-semibold text-white">
                 {formatCurrencyShortBRL(userClub.budget)}
               </strong>
             </div>
@@ -349,11 +349,11 @@ export function GameShell({
 
             {/* Pílula de Saldo (Desktop) */}
             <div
-              className="glass-pill hidden h-9 items-center gap-1.5 rounded-full px-3 text-[11px] tabular-nums lg:flex"
+              className="glass-pill hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[11px] tabular-nums lg:inline-flex"
               title="Saldo disponível em caixa"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-              <strong className="font-semibold text-white">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
+              <strong className="whitespace-nowrap font-semibold leading-none text-white">
                 {formatCurrencyShortBRL(userClub.budget)}
               </strong>
             </div>
