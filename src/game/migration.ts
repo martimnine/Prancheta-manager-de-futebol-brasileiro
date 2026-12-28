@@ -20,6 +20,7 @@ import { normalizePresentationQueue } from './presentationQueue';
 import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
 import { deriveClubOpeningDebt } from '../sim/club/finance';
 import { ensureCareerSocialFeed } from './socialNetwork';
+import { rewriteStockCareerNews } from './careerNews';
 
 function dedupePlayers(players: Player[]): Player[] {
   const seen = new Set<string>();
@@ -389,8 +390,8 @@ export function migrateGameState(rawSave: GameState): GameState {
       (rawSave.currentDay > 21 && rawSave.lastMatchId ? { mastered: true } : undefined),
   };
 
-  return {
+  return rewriteStockCareerNews({
     ...migrated,
     socialFeed: ensureCareerSocialFeed(migrated),
-  };
+  });
 }

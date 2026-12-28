@@ -391,6 +391,9 @@ export function ClubOpsView({
                 <option value="competicoes">Competições</option>
                 <option value="imprensa">Imprensa</option>
                 <option value="diretoria">Diretoria</option>
+                <option value="lesoes">Lesões</option>
+                <option value="torcida">Torcida</option>
+                <option value="selecao">Seleção</option>
               </select>
 
               <button

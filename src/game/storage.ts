@@ -14,6 +14,7 @@ import {
   saveSlotToIndexedDb,
 } from './indexedDbStorage';
 import { migrateGameState } from './migration';
+import { rewriteStockCareerNews } from './careerNews';
 import type { GameSettings, GameState, SaveSlotSummary, SlotKey } from './types';
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -81,7 +82,7 @@ export async function hydrateSettingsFromIndexedDb(): Promise<GameSettings | nul
 }
 
 export function normalizeLoadedSave(rawSave: GameState): GameState {
-  return migrateGameState(rawSave);
+  return rewriteStockCareerNews(migrateGameState(rawSave));
 }
 
 export function loadAllSaves(): GameState[] {

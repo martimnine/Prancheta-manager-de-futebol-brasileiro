@@ -26,6 +26,7 @@ import {
   generateStaffMember,
   pickBestLineup,
 } from '../../game/worldGenerator';
+import { buildOpeningCareerNews } from '../../game/careerNews';
 import {
   MIN_GOALKEEPERS,
   SENIOR_SQUAD_SIZE,
@@ -567,14 +568,17 @@ export function createGameStateFromDataPack(
       },
     ],
     news: [
-      {
-        id: 'news-welcome',
+      ...buildOpeningCareerNews({
         day: 1,
-        category: 'clube',
-        title: `${params.coach.name} assume o comando do ${userClub.name}`,
-        body: `Início de temporada pela base "${pack.name}" (${pack.profile === 'private-real' ? 'Base Real Privada' : 'Universo Fictício'}). Expectativa: terminar entre os ${targetRank} primeiros.`,
-        read: false,
-      },
+        coachName: params.coach.name,
+        club: userClub as Club & ClubExtended,
+        leagueName: primaryLeagueComp.name,
+        targetRank,
+        fixtures,
+        clubs,
+        seasonYear,
+        packLabel: `${pack.name} · ${pack.profile === 'private-real' ? 'Base Real Privada' : 'Universo Fictício'}`,
+      }),
       ...(effectiveUserNationalTeamId
         ? [
             {
