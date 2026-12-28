@@ -43,13 +43,50 @@ export function listUpcomingClubFixtures(
     .sort((a, b) => a.day - b.day || a.round - b.round || a.id.localeCompare(b.id));
 }
 
+export interface InjuryRecoveryContext {
+  medicalLevel?: number;
+  /** A cura extra do DM só ocorre no clube do usuário. */
+  userClub?: boolean;
+}
+
 /**
- * Converte os dias restantes já calculados pela simulação em dia de retorno.
- * Cada avanço de calendário reduz `injuredDays` em 1; o atleta volta no dia
- * em que o contador zera.
+ * Dia em que a simulação zera `injuredDays`.
+ * Cada avanço reduz 1 dia. No clube do usuário com `medicalLevel >= 3`,
+ * o avanço para um dia par reduz mais 1, depois da cura diária.
  */
-export function projectInjuryReturnDay(currentDay: number, injuredDays: number): number {
-  return currentDay + Math.max(0, injuredDays);
+export function projectInjuryReturnDay(
+  currentDay: number,
+  injuredDays: number,
+  recovery: InjuryRecoveryContext = {}
+): number {
+  let remaining = Math.max(0, injuredDays);
+  if (remaining === 0) return currentDay;
+
+  const medicalLevel = recovery.medicalLevel ?? 2;
+  const accelerates = Boolean(recovery.userClub) && medicalLevel >= 3;
+  let day = currentDay;
+  const limit = currentDay + remaining + 2;
+
+  while (remaining > 0 && day < limit) {
+    day += 1;
+    remaining = Math.max(0, remaining - 1);
+    if (accelerates && remaining > 0 && day % 2 === 0) {
+      remaining = Math.max(0, remaining - 1);
+    }
+  }
+
+  return day;
+}
+
+function recoveryContextForClub(
+  state: Pick<GameState, 'clubs' | 'userClubId'>,
+  clubId: string
+): InjuryRecoveryContext {
+  const club = state.clubs.find((item) => item.id === clubId);
+  return {
+    medicalLevel: club?.facilities?.medicalLevel ?? 2,
+    userClub: clubId === state.userClubId,
+  };
 }
 
 /**
@@ -101,17 +138,18 @@ export function projectSuspensionReturn(
 
 export function projectPlayerAvailability(
   player: Player,
-  state: Pick<GameState, 'currentDay' | 'seasonYear' | 'fixtures'>,
+  state: Pick<GameState, 'currentDay' | 'seasonYear' | 'fixtures' | 'clubs' | 'userClubId'>,
   clubId: string
 ): PlayerAvailabilityProjection {
   const injuredDays = Math.max(0, player.injuredDays ?? 0);
   const remainingMatches = Math.max(0, player.suspensionMatches ?? 0);
   const upcoming = listUpcomingClubFixtures(state.fixtures, clubId);
+  const recovery = recoveryContextForClub(state, clubId);
 
   const injury =
     injuredDays > 0
       ? (() => {
-          const returnDay = projectInjuryReturnDay(state.currentDay, injuredDays);
+          const returnDay = projectInjuryReturnDay(state.currentDay, injuredDays, recovery);
           return {
             type: player.injuryType?.trim() || 'Lesão',
             severity: player.injurySeverity ?? null,

@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNewGameState, formatCareerDate } from './worldGenerator';
-import { getUserClub } from './simulationLoop';
+import {
+  advanceDay,
+  answerPressConference,
+  getNextUserFixture,
+  getUserClub,
+  resolveCareerScene,
+  simulateCurrentRound,
+} from './simulationLoop';
 import {
   formatHistoryInjuryReturn,
   listUpcomingClubFixtures,
@@ -9,7 +16,7 @@ import {
   projectPlayerAvailability,
   projectSuspensionReturn,
 } from './playerAvailability';
-import type { MatchFixture, Player } from './types';
+import type { GameState, MatchFixture, Player } from './types';
 
 function makeState(seed = 42) {
   return createNewGameState({
@@ -36,6 +43,23 @@ test('injury return day maps remaining days already stored by the simulation', (
   assert.equal(projectInjuryReturnDay(10, 5), 15);
   assert.equal(projectInjuryReturnDay(1, 1), 2);
   assert.equal(formatCareerDate(1, 2026), '10 Jan 2026');
+  assert.equal(formatCareerDate(5, 2026), '14 Jan 2026');
+});
+
+test('medical level 3 extra heal brings a 6-day injury forward from 16 Jan to 14 Jan', () => {
+  assert.equal(
+    projectInjuryReturnDay(1, 6, { medicalLevel: 3, userClub: true }),
+    5
+  );
+  assert.equal(
+    formatCareerDate(projectInjuryReturnDay(1, 6, { medicalLevel: 3, userClub: true }), 2026),
+    '14 Jan 2026'
+  );
+  assert.equal(projectInjuryReturnDay(1, 6, { medicalLevel: 2, userClub: true }), 7);
+  assert.equal(
+    formatCareerDate(projectInjuryReturnDay(1, 6, { medicalLevel: 2, userClub: true }), 2026),
+    '16 Jan 2026'
+  );
 });
 
 test('available player has no injury or suspension projection', () => {
@@ -63,8 +87,9 @@ test('injured player sheet projection uses type, remaining days and calendar ret
   assert.ok(projection.injury);
   assert.equal(projection.injury?.type, 'Estiramento muscular grau II');
   assert.equal(projection.injury?.remainingDays, 6);
-  assert.equal(projection.injury?.returnDay, 18);
-  assert.equal(projection.injury?.returnDateLabel, formatCareerDate(18, state.seasonYear));
+  assert.equal(getUserClub(state).facilities?.medicalLevel, 3);
+  assert.equal(projection.injury?.returnDay, 16);
+  assert.equal(projection.injury?.returnDateLabel, formatCareerDate(16, state.seasonYear));
   assert.equal(projection.suspension, null);
 });
 
@@ -129,7 +154,7 @@ test('player can be injured and suspended at the same time', () => {
   );
 
   assert.equal(projection.available, false);
-  assert.equal(projection.injury?.returnDay, 7);
+  assert.equal(projection.injury?.returnDay, 6);
   assert.equal(projection.suspension?.remainingMatches, 1);
   assert.equal(projection.suspension?.returnDay, upcoming[1].day);
 });
@@ -138,4 +163,87 @@ test('history injury return date is injury day plus duration', () => {
   const projected = formatHistoryInjuryReturn(10, 5, 2026);
   assert.equal(projected.returnDay, 15);
   assert.equal(projected.returnDateLabel, formatCareerDate(15, 2026));
+});
+
+function resolveCareerBlockers(state: GameState): GameState {
+  let next = state;
+  for (let i = 0; i < 12; i++) {
+    if (next.pendingPress?.options[0]) {
+      next = answerPressConference(next, next.pendingPress.options[0].id);
+      continue;
+    }
+    if (next.pendingScene?.choices[0]) {
+      next = resolveCareerScene(next, next.pendingScene.choices[0].id);
+      continue;
+    }
+    break;
+  }
+  return next;
+}
+
+function injureUserPlayer(state: GameState, playerId: string, injuredDays: number): GameState {
+  return {
+    ...state,
+    clubs: state.clubs.map((club) =>
+      club.id !== state.userClubId
+        ? club
+        : {
+            ...club,
+            players: club.players.map((player) =>
+              player.id === playerId
+                ? {
+                    ...player,
+                    injuredDays,
+                    injuryType: 'Estiramento muscular grau II',
+                    injurySeverity: 'media' as const,
+                    status: 'injured' as const,
+                  }
+                : player
+            ),
+          }
+    ),
+  };
+}
+
+test('Rubro career with medicalLevel >= 3 returns on the day injuredDays reaches zero', () => {
+  let state = createNewGameState({
+    userClubId: 'clb-rubro',
+    leagueId: 'br-serie-a-2026',
+    coach: { name: 'Tite', nationality: 'Brasil', philosophy: 'equilibrado' },
+    seed: 2026,
+  });
+  state = resolveCareerBlockers(state);
+
+  const club = getUserClub(state);
+  assert.ok((club.facilities?.medicalLevel ?? 0) >= 3, 'Rubro starts with medicalLevel >= 3');
+  assert.equal(state.currentDay, 1);
+  assert.equal(formatCareerDate(state.currentDay, state.seasonYear), '10 Jan 2026');
+
+  const playerId = club.players[0].id;
+  state = injureUserPlayer(state, playerId, 6);
+
+  const injured = getUserClub(state).players.find((player) => player.id === playerId)!;
+  const sheet = projectPlayerAvailability(injured, state, state.userClubId);
+  assert.equal(sheet.injury?.returnDateLabel, '14 Jan 2026');
+  const projectedReturnDay = sheet.injury!.returnDay;
+
+  let recoveredDay: number | null = null;
+  for (let step = 0; step < 24; step++) {
+    state = resolveCareerBlockers(state);
+    const nextFixture = getNextUserFixture(state);
+    if (nextFixture && nextFixture.day <= state.currentDay) {
+      state = simulateCurrentRound(state);
+      continue;
+    }
+    state = advanceDay(state);
+    const current = getUserClub(state).players.find((player) => player.id === playerId)!;
+    if (current.injuredDays === 0) {
+      recoveredDay = state.currentDay;
+      break;
+    }
+  }
+
+  assert.equal(recoveredDay, projectedReturnDay);
+  assert.equal(formatCareerDate(recoveredDay!, state.seasonYear), '14 Jan 2026');
+  assert.notEqual(formatCareerDate(recoveredDay!, state.seasonYear), '16 Jan 2026');
 });

@@ -591,7 +591,8 @@ export function SquadView({
                               <span className="inline-flex items-center gap-1 text-[#EF4444]">
                                 {' '}
                                 · <MedicalCrossIcon className="h-3 w-3 shrink-0" aria-hidden /> Lesionado ({p.injuredDays}d · ret.{' '}
-                                {formatCareerDate(state.currentDay + p.injuredDays, state.seasonYear)})
+                                {projectPlayerAvailability(p, state, userClub.id).injury
+                                  ?.returnDateLabel ?? 'após a alta'})
                               </span>
                             )}
                             {p.suspensionMatches > 0 && (
