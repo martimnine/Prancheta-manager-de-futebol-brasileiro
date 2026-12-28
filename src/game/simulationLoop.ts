@@ -72,7 +72,12 @@ import {
   computeWorldRankings,
 } from './awardsAndRankingsEngine';
 import {
-  computeMatchdayGateRevenue,
+  applyMonthlyFinancesToClubs,
+  creditHomeGateRevenue,
+  repayClubDebt as repayClubDebtCycle,
+  takeClubCredit as takeClubCreditCycle,
+} from './clubFinanceCycle';
+import {
   createSeededRng,
   deriveFixtureMatchSeed,
   evaluateBoardConfidence,
@@ -665,6 +670,14 @@ function mapToBaseSimFocus(focus: TrainingFocus): SimTrainingFocus {
   return 'tatico';
 }
 
+export function repayClubDebt(state: GameState, amount: number): { state: GameState; error?: string } {
+  return repayClubDebtCycle(state, amount);
+}
+
+export function takeClubCredit(state: GameState, amount: number): { state: GameState; error?: string } {
+  return takeClubCreditCycle(state, amount);
+}
+
 export function setUserTicketPrice(state: GameState, price: number): GameState {
   const safePrice = Math.max(25, Math.min(180, Math.round(price)));
   const clubs = state.clubs.map((c) =>
@@ -749,29 +762,29 @@ function applySimulatedRoundResults(
   const userRank = Math.max(1, standings.findIndex((s) => s.clubId === state.userClubId) + 1);
 
   const clubMap = new Map(clubsAfterMatch.map((c) => [c.id, c]));
+  const playedRoundFixtures = Array.from(resultsByFixtureId.values()).map((result) => result.fixture);
+  const gatedRound = creditHomeGateRevenue({
+    clubs: Array.from(clubMap.values()),
+    fixtures: playedRoundFixtures,
+    userClubId: state.userClubId,
+    supporterConfidence: state.supporterConfidence,
+    day: state.currentDay,
+    finances: nextFinances,
+    reasons: userAiReasons,
+    rngForUser: seeded,
+  });
+  clubsAfterMatch = gatedRound.clubs;
+  nextFinances = gatedRound.finances;
+  userAiReasons.splice(0, userAiReasons.length, ...gatedRound.reasons);
+  for (const club of clubsAfterMatch) {
+    clubMap.set(club.id, club);
+  }
+
   const userClub = clubMap.get(state.userClubId)!;
   const isUserHome = userFixResult.homeClubId === state.userClubId;
   const homeTeam = clubMap.get(userFixResult.homeClubId)!;
   const awayTeam = clubMap.get(userFixResult.awayClubId)!;
   const oppClub = isUserHome ? awayTeam : homeTeam;
-
-  if (isUserHome) {
-    const gateRes = computeMatchdayGateRevenue({
-      homeClub: userClub as unknown as SimClub,
-      awayClub: oppClub as unknown as SimClub,
-      supporterConfidence: state.supporterConfidence,
-      rng: seeded,
-    });
-    userClub.budget += gateRes.value.grossRevenue;
-    nextFinances.unshift({
-      id: `fin-gate-${userFixResult.id}`,
-      day: state.currentDay,
-      label: `Bilheteria ${compShort} (${stageDesc} · ${gateRes.value.attendance.toLocaleString('pt-BR')} · R$ ${gateRes.value.ticketPrice})`,
-      amount: gateRes.value.grossRevenue,
-      category: 'bilheteria',
-    });
-    userAiReasons.push(...gateRes.reasons);
-  }
 
   const uGoals = (isUserHome ? userFixResult.homeGoals : userFixResult.awayGoals) ?? 0;
   const oppGoals = (isUserHome ? userFixResult.awayGoals : userFixResult.homeGoals) ?? 0;
@@ -1596,7 +1609,7 @@ export function advanceDay(
         nextFinances.unshift({
           id: `fin-comm-${nextDay}`,
           day: nextDay,
-          label: `Cotas comerciais e sócio-torcedor (Dia ${nextDay})`,
+          label: `Sócio-torcedor semanal (${(nextClub.socioCount ?? 0).toLocaleString('pt-BR')} sócios · ingresso R$ ${nextClub.ticketPrice ?? 55})`,
           amount: commercial,
           category: 'patrocinio',
         });
@@ -1630,69 +1643,20 @@ export function advanceDay(
       }
     }
 
-    if (isMonthlyPayday) {
-      const staffPayroll = (nextClub.staff ?? []).reduce((s, st) => s + st.salaryMonthly, 0);
-      const sponsorIncome = nextClub.sponsor?.monthlyIncome ?? 0;
-      const clubTier = getLeagueTierFromId(nextClub.leagueId);
-      const tvQuota =
-        clubTier === 1
-          ? Math.round(950_000 + nextClub.reputation * 18_000)
-          : clubTier === 2
-            ? Math.round(360_000 + nextClub.reputation * 7_500)
-            : clubTier === 3
-              ? Math.round(160_000 + nextClub.reputation * 3_500)
-              : Math.round(75_000 + nextClub.reputation * 1_800);
-      const fac = nextClub.facilities ?? {
-        stadiumLevel: 2,
-        ctLevel: 2,
-        medicalLevel: 2,
-        youthLevel: 2,
-      };
-      const operationalCost = Math.round(
-        fac.stadiumLevel * 95_000 +
-          fac.ctLevel * 65_000 +
-          fac.medicalLevel * 55_000 +
-          fac.youthLevel * 45_000
-      );
-
-      nextClub.budget += sponsorIncome + tvQuota - staffPayroll - operationalCost;
-
-      if (sponsorIncome > 0 && nextClub.sponsor) {
-        nextFinances.unshift({
-          id: `fin-sponsor-${nextDay}`,
-          day: nextDay,
-          label: `Patrocínio Máster: ${nextClub.sponsor.name}`,
-          amount: sponsorIncome,
-          category: 'patrocinio',
-        });
-      }
-      nextFinances.unshift({
-        id: `fin-tv-${nextDay}`,
-        day: nextDay,
-        label: `Cota mensal de transmissão (${getLeagueShortNameForTier(clubTier)})`,
-        amount: tvQuota,
-        category: 'transmissao',
-      });
-      if (staffPayroll > 0) {
-        nextFinances.unshift({
-          id: `fin-staffpay-${nextDay}`,
-          day: nextDay,
-          label: 'Folha mensal da Comissão Técnica',
-          amount: -staffPayroll,
-          category: 'salarios',
-        });
-      }
-      nextFinances.unshift({
-        id: `fin-ops-${nextDay}`,
-        day: nextDay,
-        label: 'Manutenção operacional (Estádio, CT, DM e Base)',
-        amount: -operationalCost,
-        category: 'operacional',
-      });
-    }
-
     return nextClub;
   });
+
+  let clubsAfterMonthly = clubs;
+  if (isMonthlyPayday) {
+    const monthly = applyMonthlyFinancesToClubs({
+      clubs,
+      userClubId: state.userClubId,
+      day: nextDay,
+      finances: nextFinances,
+    });
+    clubsAfterMonthly = monthly.clubs;
+    nextFinances.splice(0, nextFinances.length, ...monthly.finances);
+  }
 
   // Notify user club of new training injuries or youth development
   for (const inj of simOut.value.injuryEvents) {
@@ -1734,7 +1698,7 @@ export function advanceDay(
     }
   }
 
-  let nextClubs = clubs;
+  let nextClubs = clubsAfterMonthly;
   let nextFixtures = state.fixtures;
   let nextCompetitions = state.competitions ? [...state.competitions] : [];
   let nextFreeAgents = simOut.value.freeAgents as unknown as Player[];
@@ -1821,6 +1785,16 @@ export function advanceDay(
 
       const playedAiIds = new Set(batch.keys());
       const playedAiFixes = nextFixtures.filter((f) => playedAiIds.has(f.id) && f.played);
+      const gatedAi = creditHomeGateRevenue({
+        clubs: nextClubs,
+        fixtures: playedAiFixes,
+        userClubId: state.userClubId,
+        supporterConfidence: state.supporterConfidence,
+        day: nextDay,
+        finances: finalFinances,
+      });
+      nextClubs = gatedAi.clubs;
+      finalFinances = gatedAi.finances;
       const histAi = updateHistoryAfterMatches({
         clubs: nextClubs,
         playedFixtures: playedAiFixes,
@@ -5132,9 +5106,14 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
   const clubsWithTvAdvance = clubsAfterPlayers.map((c) =>
     c.id === activeClub.id ? { ...c, budget: c.budget + tvOpeningAdvance } : c
   );
+  const livingPlayerIds = new Set<string>([
+    ...clubsAfterPlayers.flatMap((club) => [...club.players, ...club.youthAcademy].map((player) => player.id)),
+    ...playerRollover.freeAgents.map((player) => player.id),
+  ]);
   const nextNationalTeams = (closingState.nationalTeams ?? []).map((nt) => ({
     ...nt,
-    calledUpPlayerIds: nt.calledUpPlayerIds.filter((id) => !retiredIds.has(id)),
+    calledUpPlayerIds: nt.calledUpPlayerIds.filter((id) => livingPlayerIds.has(id) && !retiredIds.has(id)),
+    captainId: nt.captainId && livingPlayerIds.has(nt.captainId) ? nt.captainId : null,
   }));
 
   const memoryOpeningNote = recentClubMemory[0]?.summary ? ` Memória recente: ${recentClubMemory[0].summary}` : '';

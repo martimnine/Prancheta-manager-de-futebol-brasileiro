@@ -18,6 +18,7 @@ import type {
 } from './types';
 import { normalizePresentationQueue } from './presentationQueue';
 import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
+import { deriveClubOpeningDebt } from '../sim/club/finance';
 import { ensureCareerSocialFeed } from './socialNetwork';
 
 function dedupePlayers(players: Player[]): Player[] {
@@ -306,6 +307,19 @@ export function migrateGameState(rawSave: GameState): GameState {
         ...c,
         tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
       } as unknown as Parameters<typeof deriveDefaultAiCoachDetails>[0]),
+      debt:
+        typeof c.debt === 'number' && Number.isFinite(c.debt)
+          ? Math.max(0, Math.round(c.debt))
+          : deriveClubOpeningDebt({
+              ...c,
+              players: cleanPlayers,
+              staff: cleanStaff,
+              clubProfile: deriveDefaultClubProfile({
+                ...c,
+                tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
+                youthAcademy: cleanYouth,
+              } as unknown as Parameters<typeof deriveDefaultClubProfile>[0]),
+            }),
     };
   });
 

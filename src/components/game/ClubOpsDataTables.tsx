@@ -572,6 +572,20 @@ export function FinanceDataPanel({
         </div>
         <div className="flex flex-wrap gap-3 text-xs tabular-nums">
           <span className="text-[#9EB2C9]">
+            Situação:{' '}
+            <strong className="text-white">{summary.situationLabel}</strong>
+          </span>
+          <span className="text-[#9EB2C9]">
+            Dívida:{' '}
+            <strong className="text-[#F87171]">{formatCurrencyShortBRL(summary.debt)}</strong>
+          </span>
+          <span className="text-[#9EB2C9]">
+            Resultado mensal:{' '}
+            <strong className={summary.operatingResult >= 0 ? 'text-[#36D399]' : 'text-[#F87171]'}>
+              {formatCurrencyShortBRL(summary.operatingResult)}
+            </strong>
+          </span>
+          <span className="text-[#9EB2C9]">
             Projeção 30d:{' '}
             <strong className={summary.projectedCash30d >= 0 ? 'text-[#36D399]' : 'text-[#F87171]'}>
               {formatCurrencyShortBRL(summary.projectedCash30d)}

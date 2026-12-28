@@ -7,6 +7,7 @@ import {
   TRAINING_MICROCYCLE_CATALOG,
   computePlayerPersonality,
 } from './deepSystems';
+import { evaluateCareerClubFinances } from './clubFinanceCycle';
 import { computeStandings } from './matchEngine';
 import { computeClubPitchPartnerships } from './pranchetaProEngine';
 import type {
@@ -1299,6 +1300,11 @@ export interface FinanceMonthlyComparisonRow {
 
 export interface FinanceProjectionSummary {
   currentCash: number;
+  debt: number;
+  situationLabel: string;
+  monthlyRevenue: number;
+  monthlyCosts: number;
+  operatingResult: number;
   totalIncome: number;
   totalExpenses: number;
   weeklyPayroll: number;
@@ -1352,20 +1358,25 @@ export function projectFinanceSummary(state: GameState, club: Club): FinanceProj
     };
   });
 
-  const weeklyPayroll = club.players.reduce((s, p) => s + p.weeklyWage, 0);
-  const staffMonthly = (club.staff ?? []).reduce((s, st) => s + st.salaryMonthly, 0);
-  const monthlyPayrollEstimate = weeklyPayroll * 4 + staffMonthly;
-  const sponsorMonthlyIncome = club.sponsor?.monthlyIncome ?? 0;
+  const books = evaluateCareerClubFinances(club);
+  const weeklyPayroll = books.weeklyWageBill;
+  const monthlyPayrollEstimate = books.monthlyWageBill + books.staffMonthly;
+  const sponsorMonthlyIncome = books.sponsorMonthly;
   const pendingInstallments = (state.pendingInstallments ?? [])
     .filter((o) => !o.paid && o.payerClubId === club.id)
     .reduce((s, o) => s + o.amount, 0);
   const pendingBonuses = (state.appearanceBonuses ?? [])
     .filter((b) => !b.settled && b.payerClubId === club.id)
     .reduce((s, b) => s + b.amount, 0);
-  const projectedCash30d = club.budget + sponsorMonthlyIncome - monthlyPayrollEstimate;
+  const projectedCash30d = books.cash + books.operatingResult - pendingInstallments;
 
   return {
-    currentCash: club.budget,
+    currentCash: books.cash,
+    debt: books.debt,
+    situationLabel: books.situationLabel,
+    monthlyRevenue: books.monthlyRevenue,
+    monthlyCosts: books.monthlyCosts,
+    operatingResult: books.operatingResult,
     totalIncome,
     totalExpenses,
     weeklyPayroll,

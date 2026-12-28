@@ -212,6 +212,18 @@ export interface SimClub {
   fanBase: number;
   stadiumCapacity: number;
   ticketPrice?: number;
+  debt?: number;
+  socioCount?: number;
+  leagueId?: string;
+  sponsor?: { name?: string; monthlyIncome: number };
+  staff?: Array<{ salaryMonthly: number }>;
+  facilities?: {
+    stadiumLevel: number;
+    ctLevel: number;
+    medicalLevel: number;
+    youthLevel: number;
+  };
+  inCrisis?: boolean;
   formation: SimFormationId;
   customSlots?: SimCustomTacticSlot[] | null;
   slotRoles?: Record<number, SimSlotRoleAssignment | SimDuty>;
