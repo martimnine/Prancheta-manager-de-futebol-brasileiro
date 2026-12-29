@@ -311,7 +311,7 @@ Em 2026-12-27, o universo fictício padrão (`fictional`) foi expandido de 2 par
 - Lesão em partida agora remove o atleta de `onPitchIds` imediatamente; stamina usa a posição real (`GK`) e não o índice da escalação.
 - `runDailySimulationCycle` não reaplica recuperação, treino, lesões, mercado ou finanças quando o save já está parado no dia de um fixture pendente.
 - `simulateCurrentRound` deixou de usar `Math.random` e passou a derivar seed por fixture (`deriveFixtureMatchSeed`) como o worker assíncrono.
-- Nova Carreira inicia em `new_game_profile`, tornando a etapa de perfil alcançável.
+- Nova Carreira inicia em `new_game_career_type` (Tipo de Carreira, etapa 1 de 6). A etapa `new_game_profile` foi removida: nos builds pessoais a base se escolhe no botão Base de Dados da tela inicial; no APK e no build de loja o jogo usa só o universo fictício.
 - Autosaves no IndexedDB são serializados por slot; gravações mais antigas não sobrescrevem as mais novas; o boot recupera o autosave do IndexedDB quando ele é mais recente.
 - Migração normaliza escalações com 11 atletas disponíveis e goleiro elegível quando existir.
 - Validação: `tsc --noEmit`, 123/123 testes e build Vite/PWA passaram. Relatório: `AUDITORIA_MULTIAGENTES_FIX_GAME.md`.

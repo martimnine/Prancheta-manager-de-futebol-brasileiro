@@ -76,3 +76,30 @@ test('flag jurídica VITE_STORE_PUBLIC_BUILD=true força 100% universo fictício
     }
   }
 });
+
+test('APK Capacitor nativo trava o universo fictício mesmo sem flag de loja', () => {
+  const prevFlag = process.env.VITE_STORE_PUBLIC_BUILD;
+  const globalWithCap = globalThis as {
+    Capacitor?: { isNativePlatform?: () => boolean };
+  };
+  const prevCap = globalWithCap.Capacitor;
+  try {
+    delete process.env.VITE_STORE_PUBLIC_BUILD;
+    globalWithCap.Capacitor = { isNativePlatform: () => true };
+    assert.equal(isStorePublicBuild(), true);
+    assert.equal(getActiveDataProfile(), 'fictional');
+    assert.equal(loadPrivateDataPack('brasil').profile, 'fictional');
+    assert.equal(getActiveDataPack('brasil').profile, 'fictional');
+  } finally {
+    if (prevCap === undefined) {
+      delete globalWithCap.Capacitor;
+    } else {
+      globalWithCap.Capacitor = prevCap;
+    }
+    if (prevFlag === undefined) {
+      delete process.env.VITE_STORE_PUBLIC_BUILD;
+    } else {
+      process.env.VITE_STORE_PUBLIC_BUILD = prevFlag;
+    }
+  }
+});

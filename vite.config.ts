@@ -70,8 +70,12 @@ function resolveManualChunk(rawId: string): string | undefined {
   return undefined;
 }
 
-export default defineConfig(() => {
+export default defineConfig(({ mode }) => {
   return {
+    define:
+      mode === 'store'
+        ? { 'import.meta.env.VITE_STORE_PUBLIC_BUILD': JSON.stringify('true') }
+        : undefined,
     plugins: [
       react(),
       tailwindcss(),

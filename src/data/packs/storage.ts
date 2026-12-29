@@ -7,13 +7,30 @@ import { buildFictionalDataPack } from './fictionalPack';
 import { buildPrivateRealBlueprintPack } from './privateRealCatalog';
 import type { DataPack, DataProfileId } from './types';
 
+function isNativeCapacitorRuntime(): boolean {
+  try {
+    const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    return typeof cap?.isNativePlatform === 'function' && cap.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Flag jurídica de loja (Steam / Google Play / APK público).
- * Quando `VITE_STORE_PUBLIC_BUILD=true`, o jogo opera 100% no universo fictício oficial,
- * desabilitando a carga automática ou ativação da base real privada.
+ * Distribuição pública (Steam / Google Play / APK).
+ * Trava o universo fictício quando:
+ * - `VITE_STORE_PUBLIC_BUILD=true`
+ * - o bundle foi gerado com `vite build --mode store`
+ * - o app roda nativo no Capacitor (APK Android)
  */
 export function isStorePublicBuild(): boolean {
+  if (isNativeCapacitorRuntime()) {
+    return true;
+  }
   const viteEnv = (import.meta as { env?: Record<string, string | boolean | undefined> })?.env;
+  if (viteEnv?.MODE === 'store') {
+    return true;
+  }
   if (viteEnv?.VITE_STORE_PUBLIC_BUILD === 'true' || viteEnv?.VITE_STORE_PUBLIC_BUILD === true) {
     return true;
   }
