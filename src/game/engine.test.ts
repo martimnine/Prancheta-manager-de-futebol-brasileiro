@@ -9,8 +9,10 @@ import {
 } from './matchEngine';
 import {
   advanceDay,
+  advanceToNextEventSmart,
   answerPlayerConversation,
   answerPressConference,
+  skipPlayerConversation,
   skipPressConference,
   buyPlayerFromClub,
   commitLiveUserMatchResult,
@@ -248,6 +250,19 @@ test('16 attributes, career scene resolution, cohesion, and player conversations
   }
   assert.ok((state.conversations ?? []).length >= 1);
   const convId = state.conversations![0].id;
+  const skippedConv = (state.conversations ?? []).reduce(
+    (acc, conv) => skipPlayerConversation(acc, conv.id),
+    state,
+  );
+  assert.ok((skippedConv.conversations ?? []).every((conv) => conv.resolved));
+  assert.equal(skippedConv.conversations![0].promiseMade, undefined);
+  const afterSkip = advanceToNextEventSmart({
+    ...skippedConv,
+    pendingPress: null,
+    pendingScene: null,
+  });
+  assert.notEqual(afterSkip.trigger, 'conversa_urgente');
+
   state = answerPlayerConversation(state, convId, 'accept');
   assert.equal(state.conversations![0].resolved, true);
   assert.ok(state.conversations![0].promiseMade);
