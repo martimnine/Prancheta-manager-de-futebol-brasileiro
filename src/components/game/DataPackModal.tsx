@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { describeExportResult, exportJsonFile } from '../../platform/exportFile';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -313,14 +314,9 @@ export function DataPackModal({
   };
 
   const handleDownloadTemplate = () => {
-    const content = buildSamplePrivateDataPackTemplate();
-    const blob = new Blob([content], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'modelo-datapack-prancheta.json';
-    a.click();
-    URL.revokeObjectURL(url);
+    void exportJsonFile('modelo-datapack-prancheta.json', () => buildSamplePrivateDataPackTemplate()).then(
+      (result) => setStatusMsg(describeExportResult(result))
+    );
   };
 
   return (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  confirmSlotSave,
   flushPendingCareerSaves,
   hydrateSettingsFromIndexedDb,
   listSaveSummaries,
@@ -9,6 +10,8 @@ import {
   syncIndexedDbSlotsToLocal,
 } from '../game/storage';
 import { repairUnavailableUserStarters } from '../game/migration';
+import { rememberActiveCareer } from '../game/saveRecovery';
+import { attachNativeListener, getNativeApp } from '../platform/nativeApp';
 import type {
   AppPhase,
   GameSettings,
@@ -106,6 +109,8 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
       });
 
     const onHide = () => persistLatestCareer();
+    const nativeApp = getNativeApp();
+    const detachNativePause = nativeApp ? attachNativeListener(() => nativeApp.onPause(onHide)) : null;
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') persistLatestCareer();
     };
@@ -114,6 +119,7 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
     document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
+      detachNativePause?.();
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('beforeunload', onHide);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -163,6 +169,33 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
     }
   }, [phase, paused]);
 
+  useEffect(() => {
+    rememberActiveCareer(phase === 'playing' ? gameState : null);
+  }, [phase, gameState]);
+
+  const showSaveStatus = useCallback((statusMsg: string) => {
+    setSaveStatus(statusMsg);
+    if (saveStatusTimerRef.current !== null) {
+      window.clearTimeout(saveStatusTimerRef.current);
+    }
+    saveStatusTimerRef.current = window.setTimeout(() => {
+      setSaveStatus(null);
+      saveStatusTimerRef.current = null;
+    }, 2300);
+  }, []);
+
+  const saveNow = useCallback(
+    (state: GameState) => {
+      saveGameState(state);
+      setSaveSummaries(listSaveSummaries());
+      void confirmSlotSave('auto').then((result) => {
+        if (result.ok) showSaveStatus('Salvo manualmente');
+        else setSaveStatus(null);
+      });
+    },
+    [showSaveStatus]
+  );
+
   const commitGameState = useCallback((next: GameState, statusMsg?: string) => {
     const repaired = repairUnavailableUserStarters(next);
     latestGameStateRef.current = repaired;
@@ -174,17 +207,8 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
     });
     saveGameState(repaired);
     setSaveSummaries(listSaveSummaries());
-    if (statusMsg) {
-      setSaveStatus(statusMsg);
-      if (saveStatusTimerRef.current !== null) {
-        window.clearTimeout(saveStatusTimerRef.current);
-      }
-      saveStatusTimerRef.current = window.setTimeout(() => {
-        setSaveStatus(null);
-        saveStatusTimerRef.current = null;
-      }, 2300);
-    }
-  }, []);
+    if (statusMsg) showSaveStatus(statusMsg);
+  }, [showSaveStatus]);
 
   const handleUpdateSettings = useCallback((next: GameSettings) => {
     setSettings(next);
@@ -230,6 +254,8 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
     saveStatus,
     setSaveStatus,
     commitGameState,
+    saveNow,
+    showSaveStatus,
     handleUpdateSettings,
     navigateScreen,
     goBackScreen,

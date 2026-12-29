@@ -252,6 +252,7 @@ export function EndOfSeasonModal({
           <div className="flex justify-end pt-1">
             <button
               type="button"
+              data-back-close=""
               onClick={onClose}
               className="stadium-panel-alt focus-ring rounded-[4px] px-4 py-2 text-xs font-semibold"
             >

@@ -29,6 +29,8 @@ import {
   type LiveHalftimeSnapshot,
 } from '../../game/matchEngine';
 import { deriveFixtureMatchSeed } from '../../sim';
+import { guardSimulation, reportSimulationError } from '../../game/saveRecovery';
+import { useLiveMatchBackGuard } from '../../hooks/useAndroidBack';
 import {
   computeLiveOtherFixtureDetail,
   LIVE_FORMATION_OPTIONS,
@@ -242,6 +244,9 @@ export function MatchdayView({
 
   const livePitchRef = useRef<HTMLDivElement>(null);
   const isLiveMatchOnPitch = liveSim !== null && liveSim.phase !== 'halftime';
+  useLiveMatchBackGuard(liveSim !== null, () => {
+    setLiveSim((prev) => (prev && prev.phase !== 'halftime' ? { ...prev, paused: true } : prev));
+  });
   // Each half opens with pause and pitch on screen. A landscape phone has no room for the scoreboard too.
   useEffect(() => {
     if (!isLiveMatchOnPitch || document.documentElement.dataset.ui !== 'mobile') return;
@@ -396,14 +401,19 @@ export function MatchdayView({
         if (settings.soundEnabled && fulltimeCue) {
           soundEngine.play(fulltimeCue);
         }
-        const finalRes = finalizeLiveMatch(liveSim.snapshot, aiDifficultyMult);
-        const nextState = commitLiveUserMatchResult(
-          state,
-          finalRes,
-          liveSim.seed + 99,
-          aiDifficultyMult
+        const outcome = guardSimulation(() =>
+          commitLiveUserMatchResult(
+            state,
+            finalizeLiveMatch(liveSim.snapshot, aiDifficultyMult),
+            liveSim.seed + 99,
+            aiDifficultyMult
+          )
         );
-        onCommitSimulatedState(nextState);
+        if (!outcome.ok) {
+          setLiveSim((prev) => (prev ? { ...prev, paused: true } : prev));
+          return;
+        }
+        onCommitSimulatedState(outcome.value);
         window.scrollTo({ top: 0, behavior: 'auto' });
         setLiveSim(null);
       }, 450);
@@ -584,6 +594,8 @@ export function MatchdayView({
         pendingAlert: null,
         seed: matchSeed,
       });
+    } catch (error) {
+      reportSimulationError(error);
     } finally {
       setIsStartingSim(false);
     }
@@ -650,9 +662,11 @@ export function MatchdayView({
         },
       });
     }
-    const finalResult = finalizeLiveMatch(baseSnap, aiDifficultyMult);
-    const committed = commitLiveUserMatchResult(state, finalResult, liveSim.seed + 99, aiDifficultyMult);
-    onCommitSimulatedState(committed);
+    const outcome = guardSimulation(() =>
+      commitLiveUserMatchResult(state, finalizeLiveMatch(baseSnap, aiDifficultyMult), liveSim.seed + 99, aiDifficultyMult)
+    );
+    if (!outcome.ok) return;
+    onCommitSimulatedState(outcome.value);
     window.scrollTo({ top: 0, behavior: 'auto' });
     setLiveSim(null);
   };

@@ -132,12 +132,20 @@ import {
   peekPresentationEvent,
 } from './game/presentationQueue';
 import {
+  activateCareer,
+  buildSaveFileName,
   exportSaveJson,
   getLatestSave,
   listSaveSummaries,
   saveGameState,
   syncIndexedDbSlotsToLocal,
 } from './game/storage';
+import { guardSimulation, reportSimulationError } from './game/saveRecovery';
+import { describeExportResult, exportJsonFile } from './platform/exportFile';
+import { previousWizardPhase } from './platform/backNavigation';
+import { useAndroidBack } from './hooks/useAndroidBack';
+import { SessionAlerts } from './components/game/SessionAlerts';
+import { SaveLoadSlotsModal } from './components/game/SaveLoadSlotsModal';
 import { MilestonePresentationOverlay } from './components/game/MilestonePresentationOverlay';
 import { FactualPresentationOverlay } from './components/game/FactualPresentationOverlay';
 import { markOnboardingProgress, type ScreenNavigationIntent } from './game/careerGuidance';
@@ -191,8 +199,7 @@ export default function App() {
     if (shouldAutostart()) {
       const existing = getLatestSave();
       if (existing) {
-        saveGameState(existing);
-        return { phase: 'playing' as AppPhase, state: existing };
+        return { phase: 'playing' as AppPhase, state: activateCareer(existing) };
       }
       const quick = createNewGameState({
         userClubId: CLUB_TEMPLATES[0].id,
@@ -235,6 +242,8 @@ export default function App() {
     saveStatus,
     setSaveStatus,
     commitGameState,
+    saveNow,
+    showSaveStatus,
     handleUpdateSettings,
     navigateScreen: sessionNavigateScreen,
     goBackScreen: sessionGoBackScreen,
@@ -374,6 +383,23 @@ export default function App() {
     [commitGameState]
   );
 
+  const [recoverySlotsOpen, setRecoverySlotsOpen] = useState(false);
+  const closeStageRef = useRef<() => void>(() => undefined);
+  useAndroidBack({
+    phase,
+    busy: advancingInfo !== null,
+    canGoBack: screenHistory.length > 0,
+    setPhase,
+    goBack: goBackScreen,
+    openPause: () => setPaused(true),
+    closeStage: () => closeStageRef.current(),
+    closePresentation: () => {
+      const current = latestGameStateRef.current;
+      const pending = current ? peekPresentationEvent(current) : null;
+      if (pending) handleCompletePresentationEvent(pending.id);
+    },
+  });
+
   const attachTransferPresentation = useCallback(
     (
       nextState: GameState,
@@ -474,13 +500,16 @@ export default function App() {
   const handleStartChallenge = (challengeId: string) => {
     const ch = CHALLENGE_SCENARIOS.find((c) => c.id === challengeId);
     if (!ch) return;
-    const created = createNewGameState({
-      userClubId: ch.clubId,
-      leagueId: ch.leagueId,
-      challengeId: ch.id,
-      coach: coachDraft,
-    });
-    commitGameState(created, 'Desafio iniciado');
+    const outcome = guardSimulation(() =>
+      createNewGameState({
+        userClubId: ch.clubId,
+        leagueId: ch.leagueId,
+        challengeId: ch.id,
+        coach: coachDraft,
+      })
+    );
+    if (!outcome.ok) return;
+    commitGameState(activateCareer(outcome.value), 'Desafio iniciado');
     setActiveScreen('dashboard');
     setScreenHistory([]);
     setPaused(false);
@@ -490,9 +519,9 @@ export default function App() {
   const handleContinueLatest = () => {
     void syncIndexedDbSlotsToLocal()
       .then(() => {
-        const latest = getLatestSave();
-        if (!latest) return;
-        saveGameState(latest);
+        const found = getLatestSave();
+        if (!found) return;
+        const latest = activateCareer(found);
         setGameState(latest);
         latestGameStateRef.current = latest;
         setActiveScreen('dashboard');
@@ -501,9 +530,9 @@ export default function App() {
         setPhase('playing');
       })
       .catch(() => {
-        const latest = getLatestSave();
-        if (!latest) return;
-        saveGameState(latest);
+        const found = getLatestSave();
+        if (!found) return;
+        const latest = activateCareer(found);
         setGameState(latest);
         latestGameStateRef.current = latest;
         setActiveScreen('dashboard');
@@ -513,8 +542,9 @@ export default function App() {
       });
   };
 
-  const handleLoadSaveState = (loaded: GameState) => {
-    saveGameState(loaded);
+  const handleLoadSaveState = (chosen: GameState) => {
+    const loaded = activateCareer(chosen);
+    latestGameStateRef.current = loaded;
     setSaveSummaries(listSaveSummaries());
     setGameState(loaded);
     setActiveScreen('dashboard');
@@ -525,17 +555,13 @@ export default function App() {
   };
 
   const triggerJsonDownload = (stateToExport: GameState) => {
-    const raw = exportSaveJson(stateToExport);
-    const blob = new Blob([raw], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `prancheta-${stateToExport.userClubId}-r${stateToExport.currentRound}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void exportJsonFile(buildSaveFileName(stateToExport), () => exportSaveJson(stateToExport)).then((result) => {
+      if (result.status === 'error') reportSimulationError(result.error, result.error);
+      else showSaveStatus(describeExportResult(result));
+    });
   };
 
-  const handleConfirmCareer = () => {
+  const createCareerFromWizard = () => {
     let created: GameState | undefined;
     const ntId = careerMode === 'national' || careerMode === 'dual' ? selectedNationalTeamId : null;
     if (!storePublicBuild && activeDataProfile === 'private-real') {
@@ -566,11 +592,15 @@ export default function App() {
         includeLowerDivisions: true,
       });
     }
-    commitGameState(created, 'Carreira iniciada');
+    commitGameState(activateCareer(created), 'Carreira iniciada');
     setActiveScreen(careerMode === 'national' ? 'national_team' : 'dashboard');
     setScreenHistory([]);
     setPaused(false);
     setPhase('playing');
+  };
+
+  const handleConfirmCareer = () => {
+    guardSimulation(createCareerFromWizard);
   };
 
   const clearAdvanceTimers = useCallback(() => {
@@ -598,7 +628,9 @@ export default function App() {
 
   const handleAdvanceDay = () => {
     if (!gameState || advancingLockRef.current) return;
-    let nextState = advanceDay(gameState);
+    const outcome = guardSimulation(() => advanceDay(gameState));
+    if (!outcome.ok) return;
+    let nextState = outcome.value;
     if (nextState.lastMatchId) {
       nextState = markOnboardingProgress(nextState, { calendarAdvancedAfterPlan: true });
     }
@@ -653,10 +685,13 @@ export default function App() {
 
   const runSmartCalendarAdvance = (mode: 'matchday' | 'next_event') => {
     if (!gameState || advancingLockRef.current) return;
-    const res =
+    const outcome = guardSimulation(() =>
       mode === 'next_event'
         ? advanceToNextEventSmart(gameState)
-        : advanceToMatchdaySmart(gameState);
+        : advanceToMatchdaySmart(gameState)
+    );
+    if (!outcome.ok) return;
+    const res = outcome.value;
     const daysDiff = Math.max(0, res.state.currentDay - gameState.currentDay);
     const finalState =
       daysDiff > 0 && res.state.lastMatchId
@@ -1333,7 +1368,9 @@ export default function App() {
 
   const handleStartNextSeason = (newClubId?: string) => {
     if (!gameState) return;
-    const next = startNextSeason(gameState, newClubId);
+    const outcome = guardSimulation(() => startNextSeason(gameState, newClubId));
+    if (!outcome.ok) return;
+    const next = outcome.value;
     setSeasonEndModalOpen(false);
     setActiveScreen('dashboard');
     commitGameState(next, `Temporada ${next.seasonYear} iniciada!`);
@@ -1420,7 +1457,9 @@ export default function App() {
       return;
     }
     const nextDay = Math.min(...unplayed.map((f) => f.day));
-    const sim = simulateInternationalWindow(gameState, nextDay);
+    const outcome = guardSimulation(() => simulateInternationalWindow(gameState, nextDay));
+    if (!outcome.ok) return;
+    const sim = outcome.value;
     setNationalTeamFeedback(
       sim.highlights.length > 0
         ? `Data FIFA simulada (${sim.playedCount} jogos): ${sim.highlights.slice(0, 2).join(' · ')}`
@@ -1486,9 +1525,28 @@ export default function App() {
     });
   };
 
+  const sessionAlerts = (
+    <>
+      <SessionAlerts
+        liveState={phase === 'playing' ? gameState : null}
+        onSummariesChange={setSaveSummaries}
+        onOpenSlots={() => setRecoverySlotsOpen(true)}
+      />
+      {recoverySlotsOpen && (
+        <SaveLoadSlotsModal
+          isOpen
+          mode="load"
+          onClose={() => setRecoverySlotsOpen(false)}
+          onLoadedState={handleLoadSaveState}
+        />
+      )}
+    </>
+  );
+
   if (phase === 'title') {
     return (
       <>
+        {sessionAlerts}
         <TitleScreen
           saves={saveSummaries}
           savesHydrated={savesHydrated}
@@ -1553,6 +1611,7 @@ export default function App() {
 
     return (
       <>
+        {sessionAlerts}
         <NewGameWizard
           step={stepMap[phase]}
           careerMode={careerMode}
@@ -1569,14 +1628,7 @@ export default function App() {
           onSelectClub={setSelectedClubId}
           onSelectNationalTeam={setSelectedNationalTeamId}
           onChangeCoach={setCoachDraft}
-          onBack={() => {
-            if (phase === 'new_game_career_type') setPhase('title');
-            else if (phase === 'new_game_country') setPhase('new_game_career_type');
-            else if (phase === 'new_game_league') setPhase('new_game_country');
-            else if (phase === 'new_game_club') setPhase('new_game_league');
-            else if (phase === 'new_game_coach') setPhase('new_game_club');
-            else setPhase('new_game_coach');
-          }}
+          onBack={() => setPhase(previousWizardPhase(phase))}
           onNextStep={() => {
             if (phase === 'new_game_career_type') setPhase('new_game_country');
             else if (phase === 'new_game_country') setPhase('new_game_league');
@@ -1636,9 +1688,15 @@ export default function App() {
     }
     setManualStageMode(null);
   };
+  // Voltar fecha a cena e mantém coletivas e conversas pendentes.
+  closeStageRef.current = () => {
+    if (activeStageMode?.kind === 'scene') setDismissedSceneId(activeStageMode.scene.id);
+    setManualStageMode(null);
+  };
 
   return (
     <>
+      {sessionAlerts}
       <GameShell
         state={gameState}
         activeScreen={activeScreen}
@@ -1652,7 +1710,7 @@ export default function App() {
         onAdvanceDay={handleAdvanceDay}
         onAdvanceToMatchday={handleAdvanceToMatchday}
         onTogglePause={setPaused}
-        onSaveNow={() => commitGameState(gameState, 'Salvo manualmente')}
+        onSaveNow={() => saveNow(gameState)}
         onLoadSaveState={handleLoadSaveState}
         onOpenSeasonEnd={() => setSeasonEndModalOpen(true)}
         onOpenDiagnostics={() => setDiagnosticsOpen(true)}
@@ -1828,6 +1886,7 @@ export default function App() {
       />
 
       {activeStageMode && (
+        <div data-back-kind="stage" className="contents">
         <Suspense fallback={null}>
           <LazyInteractiveSceneStage
             mode={activeStageMode}
@@ -1839,6 +1898,7 @@ export default function App() {
             onDismiss={handleDismissStage}
           />
         </Suspense>
+        </div>
       )}
 
       {(() => {
@@ -1866,7 +1926,7 @@ export default function App() {
             : null;
         const isEconomyOrReduced = Boolean(settings.economyMode || settings.reduceMotion);
         return (
-          <>
+          <div data-back-kind="presentation" className="contents">
             {activeTransferEvent && (
               <Suspense fallback={null}>
                 <LazyTransferPresentationOverlay
@@ -1906,7 +1966,7 @@ export default function App() {
               onDefer={handleDeferPresentationEvent}
               onComplete={handleCompletePresentationEvent}
             />
-          </>
+          </div>
         );
       })()}
     </>

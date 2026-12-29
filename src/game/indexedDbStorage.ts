@@ -17,7 +17,7 @@ interface StoredSlotRecord {
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
 function openDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  if (!isIndexedDbSupported()) return Promise.resolve(null);
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve) => {
     try {
@@ -83,9 +83,21 @@ export async function saveSlotToIndexedDb(slotKey: SlotKey, state: GameState): P
   });
 }
 
-export async function loadAllIndexedDbSlots(): Promise<Partial<Record<SlotKey, GameState>>> {
+export interface IndexedDbReadResult {
+  /** `unavailable`: o ambiente não tem IndexedDB. `error`: existe, mas a leitura falhou. */
+  status: 'ok' | 'unavailable' | 'error';
+  slots: Partial<Record<SlotKey, GameState>>;
+}
+
+export function isIndexedDbSupported(): boolean {
+  return typeof indexedDB !== 'undefined' && indexedDB !== null;
+}
+
+export async function readIndexedDbSlots(): Promise<IndexedDbReadResult> {
+  if (!isIndexedDbSupported()) return { status: 'unavailable', slots: {} };
+  const failed: IndexedDbReadResult = { status: 'error', slots: {} };
   const db = await openDb();
-  if (!db) return {};
+  if (!db) return failed;
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_SAVES, 'readonly');
@@ -95,31 +107,37 @@ export async function loadAllIndexedDbSlots(): Promise<Partial<Record<SlotKey, G
         const map: Partial<Record<SlotKey, GameState>> = {};
         const items = (req.result ?? []) as StoredSlotRecord[];
         for (const rec of items) {
-          if (rec && rec.slotKey && rec.state) {
-            map[rec.slotKey] = rec.state;
+          if (rec && rec.slotKey) {
+            // Um registro sem estado continua ocupando o slot e deve ser tratado como ilegível.
+            map[rec.slotKey] = rec.state ?? ({} as GameState);
           }
         }
-        resolve(map);
+        resolve({ status: 'ok', slots: map });
       };
-      req.onerror = () => resolve({});
+      req.onerror = () => resolve(failed);
+      tx.onabort = () => resolve(failed);
     } catch {
-      resolve({});
+      resolve(failed);
     }
   });
 }
 
-export async function deleteIndexedDbSlot(slotKey: SlotKey): Promise<void> {
+export async function loadAllIndexedDbSlots(): Promise<Partial<Record<SlotKey, GameState>>> {
+  return (await readIndexedDbSlots()).slots;
+}
+
+export async function deleteIndexedDbSlot(slotKey: SlotKey): Promise<boolean> {
   const db = await openDb();
-  if (!db) return;
+  if (!db) return false;
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_SAVES, 'readwrite');
       tx.objectStore(STORE_SAVES).delete(slotKey);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
     } catch {
-      resolve();
+      resolve(false);
     }
   });
 }

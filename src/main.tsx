@@ -1,12 +1,34 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type CSSProperties, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import {
+  deleteRecoverableSave,
+  listRecoverableSaves,
+  resetLocalCache,
+  type RecoverableSave,
+} from './game/saveRecovery';
+import { describeExportResult, exportJsonFile } from './platform/exportFile';
 import './index.css';
 
 interface BoundaryState {
   hasError: boolean;
   message: string;
+  saves?: RecoverableSave[];
+  note?: string;
+  confirmingDelete?: boolean;
 }
+
+const secondaryButton: CSSProperties = {
+  backgroundColor: '#1E293B',
+  color: '#6CC4F5',
+  border: '1px solid rgba(108, 196, 245, 0.4)',
+  borderRadius: '6px',
+  padding: '10px 16px',
+  minHeight: '44px',
+  fontWeight: 700,
+  fontSize: '14px',
+  cursor: 'pointer',
+};
 
 class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
   state: BoundaryState = { hasError: false, message: '' };
@@ -23,12 +45,18 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
 
   componentDidCatch(error: unknown, info: ErrorInfo): void {
     console.error('[Prancheta] Erro capturado na inicialização:', error, info.componentStack);
+    void listRecoverableSaves()
+      .then((saves) => this.setState({ saves }))
+      .catch(() => this.setState({ saves: [] }));
   }
 
   handleReload = (): void => {
     try {
       if (window.location.hash) {
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      if (window.location.search.includes('autostart')) {
+        window.history.replaceState(null, '', window.location.pathname);
       }
     } catch {
       // ignore
@@ -50,24 +78,39 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
       // ignore
     }
     try {
-      window.localStorage.removeItem('prancheta_saves_v1');
-      window.localStorage.removeItem('prancheta_settings_v1');
-      window.localStorage.removeItem('prancheta_private_datapack_v1');
-      window.localStorage.removeItem('prancheta_active_dataprofile_v1');
-      window.sessionStorage.clear();
-      if (window.location.hash) {
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
-      }
+      await resetLocalCache();
     } catch {
       // ignore
     }
-    window.location.reload();
+    try {
+      window.sessionStorage.clear();
+    } catch {
+      // ignore
+    }
+    this.handleReload();
+  };
+
+  handleExport = async (save: RecoverableSave): Promise<void> => {
+    const result = await exportJsonFile(`prancheta-recuperado-${save.slotKey}.json`, save.json);
+    this.setState({ note: describeExportResult(result) });
+  };
+
+  handleDelete = async (save: RecoverableSave): Promise<void> => {
+    const deleted = await deleteRecoverableSave(save.slotKey);
+    if (deleted) {
+      this.handleReload();
+      return;
+    }
+    this.setState({ confirmingDelete: false, note: 'Não foi possível apagar o save.' });
   };
 
   render(): ReactNode {
     if (!this.state.hasError) {
       return this.props.children;
     }
+
+    const saves = this.state.saves ?? [];
+    const target = saves.find((save) => save.slotKey === 'auto') ?? saves[0];
 
     return (
       <div
@@ -78,7 +121,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '24px',
+          padding: '16px',
+          boxSizing: 'border-box',
           fontFamily: "'Source Sans 3', system-ui, sans-serif",
         }}
       >
@@ -89,7 +133,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
             backgroundColor: '#172235',
             border: '1px solid rgba(108, 196, 245, 0.35)',
             borderRadius: '10px',
-            padding: '24px',
+            padding: '20px',
+            boxSizing: 'border-box',
             boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
           }}
         >
@@ -123,8 +168,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
               margin: '0 0 14px 0',
             }}
           >
-            Isso costuma acontecer após uma atualização com cache antigo ou dados locais
-            incompatíveis no navegador.
+            Recarregue para voltar ao menu. Se o erro continuar, exporte seus saves antes de
+            limpar o cache ou apagar uma carreira.
           </p>
           {this.state.message && (
             <pre
@@ -143,6 +188,25 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
               {this.state.message}
             </pre>
           )}
+          {saves.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
+              {saves.map((save) => (
+                <button
+                  key={save.slotKey}
+                  type="button"
+                  onClick={() => void this.handleExport(save)}
+                  style={{ ...secondaryButton, textAlign: 'left' }}
+                >
+                  Exportar save: {save.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {this.state.note && (
+            <p role="status" style={{ fontSize: '13px', color: '#D9E2EA', margin: '0 0 14px 0', overflowWrap: 'anywhere' }}>
+              {this.state.note}
+            </p>
+          )}
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -153,6 +217,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
                 border: 'none',
                 borderRadius: '6px',
                 padding: '10px 16px',
+                minHeight: '44px',
                 fontWeight: 700,
                 fontSize: '14px',
                 cursor: 'pointer',
@@ -176,9 +241,40 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
                 cursor: 'pointer',
               }}
             >
-              Limpar cache local e reiniciar
+              Limpar cache e preferências
             </button>
+            {target && !this.state.confirmingDelete && (
+              <button
+                type="button"
+                onClick={() => this.setState({ confirmingDelete: true })}
+                style={{ ...secondaryButton, color: '#F8B4B4', borderColor: 'rgba(214, 102, 102, 0.5)' }}
+              >
+                Apagar save ({target.label})
+              </button>
+            )}
           </div>
+          <p style={{ fontSize: '12px', color: '#A9B6C6', margin: '12px 0 0 0' }}>
+            Limpar o cache mantém suas carreiras salvas.
+          </p>
+          {target && this.state.confirmingDelete && (
+            <div role="group" aria-label="Confirmar exclusão" style={{ marginTop: '14px' }}>
+              <p style={{ fontSize: '14px', color: '#F8B4B4', margin: '0 0 10px 0' }}>
+                Apagar definitivamente {target.label}?
+              </p>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => void this.handleDelete(target)}
+                  style={{ ...secondaryButton, backgroundColor: '#9B2C2C', color: '#FFFFFF', border: 'none' }}
+                >
+                  Apagar definitivamente
+                </button>
+                <button type="button" onClick={() => this.setState({ confirmingDelete: false })} style={secondaryButton}>
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );

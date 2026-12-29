@@ -642,6 +642,7 @@ export function SquadView({
 
         {/* Estádio 16-Attribute Player Sheet (Modal/Sheet on < lg, Side column on lg+) */}
         <aside
+          data-back-overlay={mobileSheetOpen ? '' : undefined}
           className={
             mobileSheetOpen
               ? 'fixed inset-0 z-40 overflow-y-auto bg-[#060D1A] p-3.5 pb-24 lg:static lg:inset-auto lg:z-auto lg:col-span-5 lg:block lg:rounded-[14px] lg:border lg:border-white/[0.08] lg:bg-[#0D182A]/95 lg:p-5'
@@ -653,6 +654,7 @@ export function SquadView({
               <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-2.5 lg:hidden">
                 <button
                   type="button"
+                  data-back-close=""
                   onClick={() => setMobileSheetOpen(false)}
                   className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-white/15 bg-white/[0.06] px-3 text-xs font-bold text-white"
                 >

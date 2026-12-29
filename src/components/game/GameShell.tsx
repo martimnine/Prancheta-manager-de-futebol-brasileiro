@@ -983,7 +983,6 @@ export function GameShell({
           setSlotsOpen(false);
           onLoadSaveState(st);
         }}
-        onSavedSlot={(saved) => onLoadSaveState(saved)}
       />
     </div>
   );

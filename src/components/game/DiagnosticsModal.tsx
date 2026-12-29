@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { describeExportResult, exportJsonFile } from '../../platform/exportFile';
 import {
   Activity,
   AlertTriangle,
@@ -50,13 +51,10 @@ export function DiagnosticsModal({
   const filtered = report.errors.filter((e) => sevFilter === 'all' || e.severity === sevFilter);
 
   const handleExportReport = () => {
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `prancheta-diagnostico-t${state.seasonYear}-d${state.currentDay}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void exportJsonFile(
+      `prancheta-diagnostico-t${state.seasonYear}-d${state.currentDay}.json`,
+      () => JSON.stringify(report, null, 2)
+    ).then((result) => setRepairMsg(describeExportResult(result)));
   };
 
   const handleSafeRepair = () => {
