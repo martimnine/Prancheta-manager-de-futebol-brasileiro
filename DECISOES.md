@@ -29,3 +29,10 @@
 - Retirar parcelamento 2x e bônus por jogos da negociação até haver regras completas de vencimento e liquidação; a proposta executável nesta fase é à vista.
 - Validação: `npm.cmd test` (75/75), `npm.cmd run lint` e `npm.cmd run build` passaram. Testes adicionais cobrem configuração default, bps customizados e rejeição explícita de parcelas/bônus. O build ainda reporta avisos de `__dirname`, chunk acima de 500 kB e timing do plugin PWA; não tratados por não serem regressões desta mudança.
 - Correção posterior da mesma frente: empréstimos agora retornam ao clube de origem ao fim das semanas contratadas, inclusive com snapshot para destinos externos; transferências AI–AI agora registram principal e sell-on separadamente no ledger, com refs determinísticos. O motor de partidas permaneceu intocado.
+
+## Assinatura e versão do APK — 2026-12-29
+- O APK de release usa uma chave fixa, guardada só pelo Pablo e lida dos segredos `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD` do GitHub Actions (PKCS12, alias `prancheta`). O workflow nunca gera chave: se faltar um segredo, o job do APK falha.
+- A assinatura é feita por `scripts/assinar-apk.sh` com o `apksigner`, depois do Gradle, para que o build e as dependências não tenham acesso à senha. O script compara o certificado do APK pronto com o da chave e mostra só o SHA-256.
+- `versionCode` é o número do run do workflow. Não renomear `.github/workflows/release.yml`: isso zera a contagem, e o Android recusa atualizar para um número menor.
+- O instalador do Windows não depende da chave e fica só com o universo fictício.
+- O APK v1.0.1 foi assinado com uma chave que não foi guardada. Quem o instalou precisa desinstalar uma vez, o que apaga os saves.
