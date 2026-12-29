@@ -1,3 +1,4 @@
+import type { SpriteCache } from '../../../canvas';
 import {
   corClara,
   corDoFolego,
@@ -12,19 +13,8 @@ import { resolveCharacterStyle, resolveGoalkeeperKitColors } from '../stageAppea
 
 type Ctx = CanvasRenderingContext2D;
 
-/** Subconjunto do cache de sprites da base de canvas. */
-export interface CacheDeSprites {
-  get(
-    key: string,
-    width: number,
-    height: number,
-    pixelRatio: number,
-    draw: (ctx: Ctx, width: number, height: number) => void
-  ): { canvas: HTMLCanvasElement; width: number; height: number } | null;
-}
-
 export interface RecursosDeDesenho {
-  cache: CacheDeSprites;
+  cache: SpriteCache;
   /** px CSS por unidade lógica do campo. */
   escala: number;
   pixelRatio: number;
@@ -272,7 +262,7 @@ export function desenharAtleta(ctx: Ctx, item: AtletaNoQuadro, ap: AparenciaDoAt
   }
 
   const largura = Math.round(Math.max(36, atleta.nome.length * 5.8 + 10));
-  const nomeY = y + (atleta.indice % 2 === 0 ? 27 : 38);
+  const nomeY = Math.min(426, y + (atleta.indice % 2 === 0 ? 27 : 38));
   const nome = folgado
     ? r.cache.get(
         `nome|${atleta.nome}|${atleta.doUsuario ? 1 : 0}`,

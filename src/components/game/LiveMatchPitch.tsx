@@ -5,9 +5,16 @@ import type { LiveHalftimeSnapshot } from '../../game/matchEngine';
 import type { GameSettings, MatchEvent } from '../../game/types';
 import { getBallMotionDurationMs, getPlayerMotionDurationMs } from '../../game/matchPresentation/motionProfiles';
 import { resolveMatchVisualSettings, type MatchVisualProfile } from '../../game/matchPresentation/matchVisualSettings';
-import { resolveMatchVisualCue } from '../../game/matchPresentation/visualEventResolver';
 import { resolvePitchWeatherVisuals } from '../../game/matchPresentation/pitchWeatherVisuals';
 import { resolveMatchEnvironment } from '../../sim/match/environment';
+import { resolveMatchPlaybackConfig } from '../../game/deepSystems';
+import {
+  alinharEventoAoLance,
+  atualizarPassoDoCampo,
+  resolverAvisoDoPasso,
+  type PassoDoCampo,
+} from '../../game/matchPresentation/lancesDoCampo';
+import { CampoCanvas } from './campoCanvas/CampoCanvas';
 import './LiveMatchPitchEffects.css';
 
 function pitchPlayerLabel(shortName: string): string {
@@ -47,6 +54,17 @@ export function LiveMatchPitch({
   onSelectPlayerToken,
 }: LiveMatchPitchProps) {
   const [pitchMode, setPitchMode] = useState<'pitch' | 'zones'>('pitch');
+  const [canvasIndisponivel, setCanvasIndisponivel] = useState(false);
+  // O passo fica estável no mesmo minuto; a atualização é idempotente.
+  const passoRef = useRef<PassoDoCampo | null>(null);
+  const passo = atualizarPassoDoCampo(passoRef.current, snapshot, minute);
+  passoRef.current = passo;
+  const eventoDoPasso = alinharEventoAoLance(
+    passo,
+    snapshot.events,
+    latestEvent,
+    resolveMatchPlaybackConfig(matchSpeed).highlightsOnly
+  );
 
   const homeCoords =
     FORMATION_PITCH_COORDS[snapshot.homeSide.tactics.formation] ?? FORMATION_PITCH_COORDS['4-3-3'];
@@ -91,10 +109,8 @@ export function LiveMatchPitch({
     previousBallRef.current = { x: ballSvgX, y: ballSvgY };
   }, [ballSvgX, ballSvgY]);
   const homeHasBall = snapshot.ballOwnerClubId === snapshot.homeClub.id;
-  const isGoalFlash =
-    latestEvent &&
-    latestEvent.minute === minute &&
-    (latestEvent.type === 'goal' || latestEvent.type === 'penalty');
+  const visualCue = resolverAvisoDoPasso(eventoDoPasso, passo);
+  const isGoalFlash = visualCue?.kind === 'goal';
 
   const activeZone: 'def' | 'mid' | 'att' =
     ballPctX < 34 ? 'def' : ballPctX > 66 ? 'att' : 'mid';
@@ -194,7 +210,6 @@ export function LiveMatchPitch({
     ? (homeHasBall ? snapshot.homeClub : snapshot.awayClub)
     : currentMomentum > 0 ? snapshot.homeClub : snapshot.awayClub;
   const pressureIntensity = Math.min(1, Math.abs(currentMomentum) / 100);
-  const visualCue = resolveMatchVisualCue(latestEvent, minute);
   const cueToneColor = visualCue?.tone === 'goal' || visualCue?.tone === 'yellow'
     ? '#FFC53D'
     : visualCue?.tone === 'red'
@@ -234,6 +249,12 @@ export function LiveMatchPitch({
   );
 
   const tokenOpacity = pitchMode === 'zones' ? 0.38 : 1;
+  const pitchClassName = 'mx-auto block h-auto max-h-[min(46vh,420px)] w-full select-none';
+  const pitchLabel = `Campo tático ao vivo: ${snapshot.homeClub.shortName} contra ${snapshot.awayClub.shortName} aos ${minute} minutos`;
+  const hasEventBand =
+    !visualSettings.reducedMotion &&
+    !!visualCue &&
+    ['yellow-card', 'red-card', 'injury', 'substitution'].includes(visualCue.kind);
 
   return (
     <div
@@ -242,11 +263,28 @@ export function LiveMatchPitch({
     >
       {/* 2D Animated CM16 Tactical Pitch */}
       <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/15 bg-[#0E3422]">
+        {pitchMode === 'pitch' && !canvasIndisponivel ? (
+          <CampoCanvas
+            snapshot={snapshot}
+            passo={passo}
+            visual={visualSettings}
+            velocidade={matchSpeed}
+            ambiente={matchEnvironment}
+            clima={pitchWeather}
+            corPressao={pressureClub.colors.primary}
+            intensidadePressao={pressureIntensity}
+            corFaixaEvento={hasEventBand ? cueToneColor : null}
+            rotulo={pitchLabel}
+            className={pitchClassName}
+            onSelectPlayerToken={onSelectPlayerToken}
+            onIndisponivel={() => setCanvasIndisponivel(true)}
+          />
+        ) : (
         <svg
           viewBox="0 0 760 440"
-          className="mx-auto block h-auto max-h-[min(46vh,420px)] w-full select-none"
+          className={pitchClassName}
           role="img"
-          aria-label={`Campo tático ao vivo: ${snapshot.homeClub.shortName} contra ${snapshot.awayClub.shortName} aos ${minute} minutos`}
+          aria-label={pitchLabel}
         >
           <defs>
             {/* Realistic Pro Football Gradients (Preserved) */}
@@ -793,6 +831,7 @@ export function LiveMatchPitch({
             </g>
           )}
         </svg>
+        )}
 
         {/* Compact TV Broadcast Scorebug — Top Left */}
         <div
@@ -860,7 +899,7 @@ export function LiveMatchPitch({
             )}
             {visualSettings.eventLabels && visualCue && (
               <span className="match-presentation__readout" style={{ borderColor: cueToneColor, color: cueToneColor }}>
-                {latestEvent?.minute}&apos; · {visualCue.label}
+                {eventoDoPasso?.minute}&apos; · {visualCue.label}
               </span>
             )}
             {activeShoutLabel && (
@@ -895,8 +934,8 @@ export function LiveMatchPitch({
               aria-hidden="true"
             />
             <span className="truncate">
-              {latestEvent
-                ? `${latestEvent.minute}' — ${latestEvent.text}`
+              {eventoDoPasso
+                ? `${eventoDoPasso.minute}' — ${eventoDoPasso.text}`
                 : 'Bola rolando · Equipes se estudam no gramado'}
             </span>
           </div>
@@ -923,10 +962,10 @@ export function LiveMatchPitch({
         </button>
 
         {/* Goal Flash Banner */}
-        {isGoalFlash && latestEvent && (
+        {isGoalFlash && eventoDoPasso && (
           <div className="pointer-events-none absolute inset-x-4 bottom-11 z-10 rounded-[var(--radius-control)] border border-[#FFC53D] bg-[#157A3A]/95 px-4 py-2 text-center shadow-lg">
             <div className="font-display text-lg font-bold uppercase tracking-wider text-white">
-              {latestEvent.minute}&apos; {latestEvent.text}
+              {eventoDoPasso.minute}&apos; {eventoDoPasso.text}
             </div>
           </div>
         )}
@@ -943,7 +982,7 @@ export function LiveMatchPitch({
             )}
             {visualSettings.eventLabels && visualCue && (
               <span className="match-presentation__readout" style={{ borderColor: cueToneColor, color: cueToneColor }}>
-                {latestEvent?.minute}&apos; · {visualCue.label}
+                {eventoDoPasso?.minute}&apos; · {visualCue.label}
               </span>
             )}
             {activeShoutLabel && (

@@ -1,3 +1,4 @@
+import type { QualitySettings } from '../../../canvas';
 import {
   CAMPO_ALTURA,
   CAMPO_LARGURA,
@@ -171,11 +172,6 @@ export interface CenaDesenhavel {
   chuva: PitchWeatherVisuals['rainStreaks'];
 }
 
-export interface QualidadeDoQuadro {
-  effects: boolean;
-  effectScale: number;
-}
-
 const RAIO_BOLA = 7;
 
 function pentagono(ctx: Ctx, cx: number, cy: number, r: number, giro: number) {
@@ -229,7 +225,7 @@ export function desenharQuadro(
   cena: CenaDesenhavel,
   quadro: QuadroDoCampo,
   recursos: RecursosDeDesenho,
-  qualidade: QualidadeDoQuadro
+  qualidade: Pick<QualitySettings, 'effects' | 'effectScale'>
 ) {
   if (e.escala <= 0) return;
   const { visual } = cena;

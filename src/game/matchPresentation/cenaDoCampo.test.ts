@@ -19,6 +19,7 @@ import {
   calcularEnquadramento,
   calcularPosicaoAoVivo,
   corDoFolego,
+  criarReproducao,
   distanciaDeCor,
   encontrarAtletaNoPonto,
   espessuraDoRastro,
@@ -411,4 +412,31 @@ test('visitante troca de uniforme quando as cores se confundem', () => {
   assert.equal(iguais.fora.camisa, '#FACC15');
   const tudoIgual = resolverUniformes({ primary: '#000000', secondary: '#FFFFFF' }, { primary: '#000000', secondary: '#050505' });
   assert.ok(distanciaDeCor(tudoIgual.casa.camisa, tudoIgual.fora.camisa) > 300);
+});
+
+test('a reprodução interrompe o gol com um novo passo e não repete o mesmo passo', () => {
+  const rep = criarReproducao();
+  const cenaDe = (l: LanceExibido | null): CenaDoCampo => ({
+    lance: l, atletas: elenco, bola: projetarNoCampo(l?.destino ?? { x: 50, y: 50 }), clubComBola: 'h',
+  });
+  const entrada = (chave: string, cena: CenaDoCampo, avancou = true) => ({
+    passo: { chave, partida: 'p', avancou }, cena, visual, velocidade: '1x' as const,
+  });
+  assert.equal(rep.atualizar(entrada('0', cenaDe(null), false), 0), false);
+  const gol = entrada('2', cenaDe(lance(1, 'goal')));
+  assert.equal(rep.atualizar(gol, 1000), true);
+  const roteiroGol = rep.roteiro;
+  assert.equal(rep.atualizar({ ...gol, cena: cenaDe(gol.cena.lance) }, 1100), true);
+  assert.equal(rep.roteiro, roteiroGol);
+
+  const meio = rep.quadroEm(1100)!.bola;
+  const passe = entrada('4', cenaDe(lance(3, 'pass', { destino: { x: 50, y: 50 } })));
+  assert.equal(rep.atualizar(passe, 1100), true);
+  assert.equal(rep.roteiro?.lance?.tipo, 'pass');
+  assert.deepEqual(rep.quadroEm(1100)!.bola, meio);
+  assert.equal(rep.atualizar(passe, 5000), false);
+
+  const ajustada = { ...passe, cena: { ...passe.cena, atletas: elenco.slice(1) } };
+  assert.equal(rep.atualizar(ajustada, 5100), false);
+  assert.equal(rep.quadroEm(5100)!.atletas.length, elenco.length - 1);
 });

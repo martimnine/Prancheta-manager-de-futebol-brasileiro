@@ -274,7 +274,8 @@ function junto(alvo: Ponto, direcao: Ponto, recuo: number): Ponto {
   const n = Math.hypot(direcao.x, direcao.y) || 1;
   return {
     x: limitar(alvo.x - (direcao.x / n) * recuo, 30, 730),
-    y: limitar(alvo.y - (direcao.y / n) * recuo, 36, 404),
+    // A bola fica na altura dos pés, sem cobrir o número.
+    y: limitar(alvo.y - (direcao.y / n) * recuo - 10, 36, 404),
   };
 }
 
@@ -585,4 +586,61 @@ export function resolverUniformes(
       ? fora.secondary
       : RESERVAS.reduce((a, b) => (distanciaDeCor(camisaCasa, b) > distanciaDeCor(camisaCasa, a) ? b : a));
   return { casa: uniformeCasa, fora: montar(alternativa, camisaFora) };
+}
+
+export interface EntradaDaReproducao {
+  passo: { chave: string; partida: string; avancou: boolean };
+  cena: CenaDoCampo;
+  visual: EffectiveMatchVisualSettings;
+  velocidade: GameSettings['matchSpeed'];
+}
+
+/**
+ * Estado da reprodução fora do React. Um passo novo interrompe o anterior;
+ * mudanças no mesmo passo só atualizam o quadro final.
+ */
+export function criarReproducao() {
+  let chave: string | null = null;
+  let partida: string | null = null;
+  let roteiro: RoteiroDoCampo | null = null;
+  let inicioMs = 0;
+  let assinatura = '';
+
+  const quadroEm = (agoraMs: number): QuadroDoCampo | null =>
+    roteiro ? amostrarQuadro(roteiro, agoraMs - inicioMs) : null;
+
+  return {
+    quadroEm,
+    get roteiro() {
+      return roteiro;
+    },
+    /** Devolve true quando há animação a reproduzir. */
+    atualizar(entrada: EntradaDaReproducao, agoraMs: number): boolean {
+      const { passo, cena, visual, velocidade } = entrada;
+      const novaAssinatura = cena.atletas
+        .map((a) => `${a.id}:${a.posicao.x},${a.posicao.y}:${a.folego}:${a.amarelo ? 1 : 0}`)
+        .join('|');
+      const atual = quadroEm(agoraMs);
+
+      if (passo.chave === chave && roteiro && atual) {
+        if (novaAssinatura === assinatura && !(visual.reducedMotion && roteiro.duracaoMs > 0)) {
+          return !atual.terminou;
+        }
+        assinatura = novaAssinatura;
+        roteiro = montarRoteiro(cena, null, { modo: 'estatica', duracaoMs: 0 }, visual, velocidade);
+        return false;
+      }
+
+      const anima = passo.avancou && atual !== null && partida === passo.partida;
+      const ritmo: RitmoDaAnimacao = anima
+        ? resolverRitmo(cena.lance?.tipo ?? null, velocidade, visual)
+        : { modo: 'estatica', duracaoMs: 0 };
+      roteiro = montarRoteiro(cena, atual ? guardarEstado(atual) : null, ritmo, visual, velocidade);
+      chave = passo.chave;
+      partida = passo.partida;
+      assinatura = novaAssinatura;
+      inicioMs = agoraMs;
+      return roteiro.duracaoMs > 0;
+    },
+  };
 }
