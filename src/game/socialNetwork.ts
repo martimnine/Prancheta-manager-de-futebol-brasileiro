@@ -767,6 +767,8 @@ export function buildSigningSocialPosts(params: {
   player: Player;
   kind: 'compra' | 'livre' | 'base';
   fee?: number;
+  /** Faixa observada de quem sobe da base; o potencial exato não vai a público. */
+  potentialLabel?: string;
   state: GameState;
 }): SocialPost[] {
   const seed = hashDeterministic(`sign-${params.day}-${params.player.id}-${params.kind}`);
@@ -800,7 +802,7 @@ export function buildSigningSocialPosts(params: {
         ? `JOIA DA BASE: ${params.player.shortName.toUpperCase()}`
         : `${params.player.shortName.toUpperCase()} NO ${params.club.shortName}`,
       subline: isYouth
-        ? `${params.player.position} · ${params.player.age} anos · POT ${params.player.potential}`
+        ? `${params.player.position} · ${params.player.age} anos${params.potentialLabel ? ` · POT ${params.potentialLabel}` : ''}`
         : `${params.player.position} · OVR ${params.player.overall}${params.fee ? ` · ${formatFeeShort(params.fee)}` : ' · passe livre'}`,
       primaryColor: params.club.colors.primary,
       secondaryColor: params.club.colors.secondary,
@@ -839,7 +841,7 @@ export function buildSigningSocialPosts(params: {
           authorSeed: fan.seed,
           relatedPlayerIds: [params.player.id],
           text: isYouth
-            ? `${params.player.name} tem potencial ${params.player.potential}. A torcida de ${params.club.city} quer minutagem para o garoto.`
+            ? `${params.player.name} ${params.potentialLabel ? `tem potencial estimado em ${params.potentialLabel}` : 'chega da base'}. A torcida de ${params.club.city} quer minutagem para o garoto.`
             : `Aposta em ${params.player.name} (${params.player.position}, OVR ${params.player.overall}). Pode compor o elenco do ${params.club.shortName}.`,
           likes: socialReach(params.club, seed + 6, 0.4).likes,
           replies: socialReach(params.club, seed + 6, 0.4).replies,

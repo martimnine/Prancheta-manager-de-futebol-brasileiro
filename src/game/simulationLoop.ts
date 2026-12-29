@@ -173,19 +173,21 @@ import {
 import { processLoanCycle, withLoanSnapshot } from './loanCycle';
 import {
   YOUTH_SCOUTING_REGIONS,
+  academyPotentialLabel,
+  academyRangeForReport,
   advanceYouthScoutingDay,
   cancelYouthScoutingMission,
   formatAcademyPotentialObservation,
-  observeAcademyPotentialRange,
   startYouthScoutingMission,
 } from './youthScoutingNetwork';
 
 export {
   YOUTH_SCOUTING_REGIONS,
+  academyPotentialLabel,
+  academyRangeForReport,
   advanceYouthScoutingDay,
   cancelYouthScoutingMission,
   formatAcademyPotentialObservation,
-  observeAcademyPotentialRange,
   scheduleFriendlyMatch,
   startYouthScoutingMission,
 };
@@ -2778,34 +2780,60 @@ export function renewPlayerContract(
   };
 }
 
+/** Diferença aceitável entre o OVR do atleta e a média do elenco comprador. */
+const SALE_LEVEL_GAP = { min: -5, max: 10 };
+
+/**
+ * Escolhe quem compra o atleta: clube que paga, a no máximo uma divisão de distância e com elenco
+ * de nível compatível. Sem clube ideal, a venda segue com o mais próximo que possa pagar e, em
+ * último caso, com o mais rico.
+ */
 export function selectSaleBuyerClub(
   state: GameState,
   player: Player,
   saleAmount: number
 ): GameState['clubs'][number] | null {
-  const candidates = state.clubs.filter(
-    (club) => club.id !== state.userClubId && club.players.length < MAX_SQUAD_SIZE
-  );
-  if (candidates.length === 0) return null;
-
-  const affordable = candidates.filter((club) => club.budget >= saleAmount);
-  const pool = affordable.length > 0 ? affordable : [...candidates].sort((a, b) => b.budget - a.budget).slice(0, 5);
-  const scored = pool
+  const sellerTier = getLeagueTierFromId(getUserClub(state).leagueId);
+  const candidates = state.clubs
+    .filter((club) => club.id !== state.userClubId && club.players.length < MAX_SQUAD_SIZE)
     .map((club) => {
-      const samePos = club.players.filter((item) => item.position === player.position).length;
       const avgOverall =
         club.players.reduce((sum, item) => sum + item.overall, 0) / Math.max(1, club.players.length);
-      const need = Math.max(0, 3 - samePos) * 12 + Math.max(0, player.overall - avgOverall);
-      const wealth = club.budget / 1_000_000;
-      return { club, score: need + wealth * 0.4 + club.reputation * 0.05 };
-    })
-    .sort((a, b) => b.score - a.score || a.club.id.localeCompare(b.club.id));
+      const gap = player.overall - avgOverall;
+      const tierDistance = Math.abs(getLeagueTierFromId(club.leagueId) - sellerTier);
+      const levelMiss = Math.max(0, SALE_LEVEL_GAP.min - gap, gap - SALE_LEVEL_GAP.max);
+      const samePos = club.players.filter((item) => item.position === player.position).length;
+      return {
+        club,
+        misfit: levelMiss * 3 + Math.max(0, tierDistance - 1) * 12,
+        score:
+          Math.max(0, 3 - samePos) * 8 -
+          Math.abs(gap - 2) * 3 -
+          tierDistance * 6 +
+          Math.min(6, club.budget / 5_000_000),
+      };
+    });
+  if (candidates.length === 0) return null;
 
-  const top = scored.slice(0, Math.min(3, scored.length));
-  const rng = createSeededRng(
-    hashDeterministic(`${state.saveId}:${state.seasonYear}:${state.currentDay}:${player.id}:sale-buyer`)
-  );
-  return top[rng.int(0, top.length - 1)]?.club ?? null;
+  const affordable = candidates.filter((item) => item.club.budget >= saleAmount);
+  const ideal = affordable.filter((item) => item.misfit === 0);
+  if (ideal.length > 0) {
+    const top = ideal
+      .sort((a, b) => b.score - a.score || a.club.id.localeCompare(b.club.id))
+      .slice(0, 4);
+    const rng = createSeededRng(
+      hashDeterministic(`${state.saveId}:${state.seasonYear}:${state.currentDay}:${player.id}:sale-buyer`)
+    );
+    return top[rng.int(0, top.length - 1)].club;
+  }
+  if (affordable.length > 0) {
+    return affordable.sort(
+      (a, b) => a.misfit - b.misfit || b.score - a.score || a.club.id.localeCompare(b.club.id)
+    )[0].club;
+  }
+  return candidates.sort(
+    (a, b) => b.club.budget - a.club.budget || a.club.id.localeCompare(b.club.id)
+  )[0].club;
 }
 
 export function sellPlayerFromClub(
@@ -3212,6 +3240,7 @@ export function promoteYouthPlayer(
   const prospect = userClub.youthAcademy.find((y) => y.id === youthId);
   if (!prospect) return { state, error: 'Jovem da base não encontrado.' };
 
+  const potentialLabel = academyPotentialLabel(prospect, userClub);
   const promoted: Player = {
     ...prospect,
     isYouthProspect: false,
@@ -3248,7 +3277,7 @@ export function promoteYouthPlayer(
       day: state.currentDay,
       category: 'clube' as const,
       title: `Base em alta: ${promoted.name} sobe ao profissional`,
-      body: `Revelação de ${promoted.age} anos (${promoted.position}, OVR ${promoted.overall} · POT ${promoted.potential}) passa a integrar o elenco principal do ${userClub.shortName}.`,
+      body: `Revelação de ${promoted.age} anos (${promoted.position}, OVR ${promoted.overall} · POT ${potentialLabel}) passa a integrar o elenco principal do ${userClub.shortName}.`,
       read: false,
     },
     ...state.news,
@@ -3269,6 +3298,7 @@ export function promoteYouthPlayer(
           club: userClub,
           player: promoted,
           kind: 'base',
+          potentialLabel,
           state: { ...state, clubs },
         })
       ),
@@ -3288,7 +3318,7 @@ export function promoteYouthPlayer(
         kind: 'academy_graduate',
         clubId: userClub.id,
         playerId: promoted.id,
-        summary: `${promoted.name} (${promoted.position}, POT ${promoted.potential}) subiu da base do ${userClub.shortName}.`,
+        summary: `${promoted.name} (${promoted.position}, POT ${potentialLabel}) subiu da base do ${userClub.shortName}.`,
       }),
       updatedAt: new Date().toISOString(),
     }, promoted, 'base', 0, Math.max(1, promoted.contractYears)),
@@ -4978,7 +5008,7 @@ export function scoutNewYouthProspect(
         },
         ...state.finances,
       ].slice(0, 60),
-      lastAiReasons: [`Novo talento encontrado: ${newProspect.name} (${newProspect.position}, POT ${newProspect.potential}).`],
+      lastAiReasons: [`Novo talento encontrado: ${newProspect.name} (${newProspect.position}, POT ${academyPotentialLabel(newProspect, userClub)}).`],
       updatedAt: new Date().toISOString(),
     },
   };

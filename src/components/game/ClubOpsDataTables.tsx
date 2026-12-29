@@ -182,7 +182,7 @@ export function ScoutingDataTable({
           Tabela de Relatórios de Scouting e Confiança
         </h3>
         <p className="text-xs text-[#9EB2C9]">
-          Potencial exato e personalidade só são revelados conforme a confiança do olheiro avança
+          Potencial exato e personalidade só são revelados conforme a confiança do olheiro avança; jovens da base ficam sempre em faixa
         </p>
       </div>
 

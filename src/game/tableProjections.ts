@@ -31,7 +31,11 @@ import {
   getPositionFitScore,
   getPositionGroup,
 } from './worldGenerator';
-import { YOUTH_SCOUTING_REGIONS } from './youthScoutingNetwork';
+import {
+  YOUTH_SCOUTING_REGIONS,
+  academyRangeForReport,
+  formatAcademyPotentialObservation,
+} from './youthScoutingNetwork';
 
 // ============================================================================
 // 1. SQUAD DATA TABLE PROJECTION (Prioridade 1)
@@ -774,11 +778,13 @@ export function projectScoutingRows(state: GameState, userClub: Club): ScoutingT
             : 'Descoberto';
 
     const [ovrLo, ovrHi] = rep.estimatedOverallRange;
-    const [potLo, potHi] = rep.estimatedPotentialRange;
+    const academyRange = academyRangeForReport(state, rep);
+    const [potLo, potHi] = academyRange ?? rep.estimatedPotentialRange;
     const overallDisplay = conf >= 82 && live ? `${live.player.overall}` : `${ovrLo}–${ovrHi}`;
     // Strictly hide exact potential when confidence is low (< 70%)
-    const potentialDisplay =
-      conf >= 82 && live
+    const potentialDisplay = academyRange
+      ? formatAcademyPotentialObservation(academyRange)
+      : conf >= 82 && live
         ? `${live.player.potential}`
         : conf >= 60
           ? `${potLo}–${potHi}`

@@ -30,11 +30,12 @@ import {
 } from '../../game/marketDealsEngine';
 import {
   YOUTH_SCOUTING_REGIONS,
+  academyPotentialLabel,
+  academyRangeForReport,
   formatAcademyPotentialObservation,
   formatCurrencyShortBRL,
   getFacilityUpgradeCost,
   getUserClub,
-  observeAcademyPotentialRange,
 } from '../../game/simulationLoop';
 import type {
   BoardFavorKind,
@@ -1505,10 +1506,6 @@ export function ClubOpsView({
             ) : (
               <div className="mt-2 divide-y divide-white/[0.06] text-xs">
                 {userClub.youthAcademy.map((y) => {
-                  const report = (state.youthScoutReports ?? []).find((item) => item.playerId === y.id);
-                  const potRange =
-                    report?.estimatedPotentialRange ??
-                    observeAcademyPotentialRange(y, userClub, state.saveId);
                   return (
                   <div key={y.id} className="flex items-center justify-between gap-3 py-3">
                     <div>
@@ -1519,7 +1516,7 @@ export function ClubOpsView({
                         {y.name}
                       </div>
                       <div className="text-[11px] tabular-nums text-white/55">
-                        {y.age} anos · OVR {y.overall} · POT {formatAcademyPotentialObservation(potRange)} · Sal.{' '}
+                        {y.age} anos · OVR {y.overall} · POT {academyPotentialLabel(y, userClub)} · Sal.{' '}
                         {formatCurrencyShortBRL(y.weeklyWage)}/sem
                       </div>
                     </div>
@@ -1702,7 +1699,10 @@ export function ClubOpsView({
                           </div>
                           <div className="mt-0.5 text-[11px] font-semibold tabular-nums text-[#10B981]">
                             OVR est. {report.estimatedOverallRange[0]}–{report.estimatedOverallRange[1]} ·
-                            POT est. {report.estimatedPotentialRange[0]}–{report.estimatedPotentialRange[1]}
+                            POT est.{' '}
+                            {formatAcademyPotentialObservation(
+                              academyRangeForReport(state, report) ?? report.estimatedPotentialRange
+                            )}
                           </div>
                         </div>
 

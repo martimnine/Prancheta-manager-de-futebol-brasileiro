@@ -14,6 +14,7 @@ import type {
 } from './types';
 import { computeStandings } from './matchEngine';
 import { formatCareerDate } from './worldGenerator';
+import { formatAcademyPotentialObservation, observeAcademyPotentialRange } from './youthScoutingNetwork';
 
 export type DecisionPriority = 'urgent' | 'important' | 'info';
 
@@ -512,14 +513,20 @@ export function computePendingDecisions(state: GameState): PendingDecisionItem[]
     });
   }
 
-  const topYouth = [...userClub.youthAcademy].sort((a, b) => b.potential - a.potential)[0];
-  if (topYouth && topYouth.potential >= 76 && state.promotedYouthCount === 0 && state.currentDay >= 5) {
+  // A escolha também usa a faixa: ordenar pelo valor exato indicaria qual jovem é o melhor.
+  const topYouth = userClub.youthAcademy
+    .map((player) => {
+      const range = observeAcademyPotentialRange(player, userClub);
+      return { player, range, midpoint: (range[0] + range[1]) / 2 };
+    })
+    .sort((a, b) => b.midpoint - a.midpoint)[0];
+  if (topYouth && topYouth.midpoint >= 76 && state.promotedYouthCount === 0 && state.currentDay >= 5) {
     items.push({
-      id: `dec-youth-${topYouth.id}`,
+      id: `dec-youth-${topYouth.player.id}`,
       priority: 'info',
       category: 'base',
-      title: `Promessa na Base: ${topYouth.shortName}`,
-      detail: `Potencial ${topYouth.potential} disponível na peneira Sub-20.`,
+      title: `Promessa na Base: ${topYouth.player.shortName}`,
+      detail: `Potencial estimado em ${formatAcademyPotentialObservation(topYouth.range)}, disponível no Sub-20.`,
       ctaLabel: 'Ver Base',
       targetScreen: 'club_ops',
       actionKind: 'navigate',

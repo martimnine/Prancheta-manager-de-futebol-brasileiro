@@ -437,29 +437,51 @@ export function advanceYouthScoutingDay(state: GameState): GameState {
   };
 }
 
-/** Faixa de observação da base: o potencial exato permanece oculto. */
+/**
+ * Faixa de observação de um jovem da base: única fonte para qualquer tela ou texto.
+ * A posição do valor real dentro dela é sorteada por atleta. A semente usa id e nome, e não o
+ * saveId, porque trocar de slot, duplicar ou importar um save gera outro saveId.
+ */
 export function observeAcademyPotentialRange(
-  player: Player,
-  userClub: Club,
-  salt: string
+  player: Pick<Player, 'id' | 'name' | 'overall' | 'potential'>,
+  club: Club
 ): [number, number] {
-  const scout = resolveScoutForMission(userClub);
-  const youthLevel = userClub.facilities?.youthLevel ?? 2;
-  const rating = Math.min(94, Math.max(52, scout.rating + youthLevel * 2));
-  const rng = createSeededRng(hashRegionSeed(`${salt}:${player.id}:academy-pot`));
-  const [low, high] = buildEstimatedRange(
-    player.potential,
-    rating,
-    () => rng.next(),
-    Math.max(player.overall, 48),
-    97
-  );
-  // O viés do olheiro pode deslocar a faixa para fora do valor real; aqui ela sempre o contém.
-  const min = Math.min(low, player.potential);
-  const max = Math.max(high, player.potential);
-  return min === max ? [Math.max(1, min - 1), Math.min(99, max + 1)] : [min, max];
+  const youthLevel = club.facilities?.youthLevel ?? 2;
+  const rating = Math.min(94, resolveScoutForMission(club).rating + youthLevel * 2);
+  const width = rating >= 84 ? 6 : rating >= 75 ? 8 : rating >= 66 ? 10 : 12;
+  const position = createSeededRng(hashRegionSeed(`${player.id}:${player.name}:academy-pot`)).next();
+  const belowTrueValue = Math.min(width, Math.floor(position * (width + 1)));
+  const floor = Math.min(player.overall, player.potential);
+  const low = Math.min(99 - width, Math.max(floor, player.potential - belowTrueValue));
+  return [low, low + width];
 }
 
 export function formatAcademyPotentialObservation(range: [number, number]): string {
   return `${range[0]}–${range[1]}`;
+}
+
+export function academyPotentialLabel(
+  player: Pick<Player, 'id' | 'name' | 'overall' | 'potential'>,
+  club: Club
+): string {
+  return formatAcademyPotentialObservation(observeAcademyPotentialRange(player, club));
+}
+
+/**
+ * Faixa da base para um relatório regional sobre jovem de uma base, ou `null` se o atleta é de fora.
+ * Sem isso, o mesmo jovem teria uma faixa na lista e outra (ou o valor exato) no relatório.
+ */
+export function academyRangeForReport(
+  state: GameState,
+  report: YouthScoutReport
+): [number, number] | null {
+  for (const club of state.clubs) {
+    const youth =
+      club.youthAcademy.find((y) => y.id === report.playerId) ??
+      (club.id === state.userClubId && report.sourceClubId === club.id
+        ? club.players.find((p) => p.id === report.playerId)
+        : undefined);
+    if (youth) return observeAcademyPotentialRange(youth, club);
+  }
+  return null;
 }
