@@ -41,6 +41,9 @@ export interface ScreenNavigationIntent {
   squadSortBy?: 'position' | 'overall' | 'age' | 'stamina' | 'goals';
   clubOpsTab?: 'news' | 'transfers' | 'training_youth' | 'staff' | 'finance' | 'board_press';
   clubOpsMarketTab?: 'global' | 'shortlist' | 'scouting' | 'free' | 'clubs';
+  worldTab?: 'standings' | 'calendar' | 'awards' | 'trophies' | 'national_team';
+  pressTab?: 'news' | 'social' | 'press_room';
+  clubTab?: 'overview' | 'finance' | 'training_youth' | 'infrastructure';
 }
 
 export interface PendingDecisionItem {

@@ -1,98 +1,140 @@
-# Prancheta — Bíblia de Identidade Visual e Design System
+# Prancheta — Design System 2.0 (Estádio Editorial)
 
-Documento oficial de direção de arte, tipografia, geometria, cores e padrões de interface do **Prancheta**. Toda nova tela ou refatoração deve seguir rigorosamente estas regras para manter a identidade de manager de futebol profissional para PC/Steam (inspiração em transmissão esportiva limpa e consoles modernos) sem quebrar o responsivo mobile em paisagem.
+Documento oficial de direção de arte, arquitetura de informação, superfícies, tipografia, estados e biblioteca de primitivos do **Prancheta**. Toda tela nova ou refatoração deve seguir rigorosamente este padrão para entregar a identidade de um manager de futebol profissional para PC/Steam (inspirado em transmissão esportiva limpa e consoles modernos) sem perder a ergonomia touch-first no mobile em paisagem (`844×390`).
 
 ---
 
-## 1. Tipografia (Regra das 2 Fontes)
+## 1. Arquitetura de 3 Camadas (Zero Remoção de Profundidade)
+
+O Prancheta **nunca remove profundidade de simulação para parecer simples**. Em vez disso, organiza toda tela em **3 camadas progressivas de leitura e ação**:
+
+| Camada | Objetivo | Tempo de Leitura | O que exibe |
+| :--- | :--- | :--- | :--- |
+| **Camada 1 — Entendimento rápido** | Responder "como estou e o que importa agora?" | **3 segundos** | Síntese visual calma: próximo jogo, estado do clube, alertas críticos e indicadores com história (`StoryKpiCard`, `NarrativeBanner`). Zero ruído de tabelas secundárias abertas por padrão. |
+| **Camada 2 — Decisão clara** | Permitir a ação principal do treinador sem ambiguidade | **Imediato** | Controles primários contextuais (`StateButton`, `SubTabStrip`), impactos legíveis e motivos claros quando uma ação estiver indisponível (`disabledReason`). |
+| **Camada 3 — Análise detalhada** | Revelar profundidade tática, estatística e histórica completa | **1 clique** | Tabelas avançadas, splits, histórico financeiro, atributos granulares e logs técnicos encapsulados em `DeepAnalysisSection` ou acionados por `DepthLayerToggle` (`"Análise detalhada"`). |
+
+### Regra de Ouro da Profundidade
+- Nenhum dado avançado do simulador é descartado. Ele sai do caminho da **Camada 1** e mora a **1 clique** na **Camada 3**, mantendo a leitura principal calma sem sacrificar controle estratégico.
+
+---
+
+## 2. As 4 Camadas Calmas de Superfície
+
+Em vez de empilhar bordas brilhantes e caixas dentro de caixas, o Design System 2.0 usa **4 degraus sutis de profundidade** com bordas calmas (`rgba(255, 255, 255, 0.07)`):
+
+| Camada | Token CSS | Hex (Estádio) | Classe Base | Uso |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Arena** | `--surface-arena` | `#050A13` | `body` | Fundo base do estádio com luz radial na cor do clube (`--club-primary` a `10–12%`) e grade quase imperceptível (`0.012`). |
+| **2. Painel** | `--surface-panel` | `#0B1526` | `.p-surface` / `.stadium-panel` | Cards padrão, tabelas, blocos de leitura e listas. |
+| **3. Protagonista (Hero)** | `--surface-hero` | `#101E36` | `.p-surface-hero` / `.stadium-panel-hero` | Card de destaque principal da tela (ex.: Próxima Partida), com filete superior `2px solid var(--club-primary)` e aura discreta. |
+| **4. Elevado** | `--surface-elevated` | `#152542` | `.p-surface-elevated` | Popovers, controles ativos, itens em hover e sub-blocos interativos. |
+
+### Atmosfera e Bordas
+- **Luz do clube:** `--club-primary` respira suavemente no topo (`10–12%` de opacidade) e no filete dos cards protagonistas.
+- **Bordas calmas:** `--border-calm: rgba(255, 255, 255, 0.07)` em repouso e `--border-calm-hover: rgba(255, 255, 255, 0.14)` em hover.
+- **Retrocompatibilidade garantida:** `.stadium-panel`, `.stadium-panel-hero`, `.stadium-subcard`, `.broadcast-topbar`, `.glass-pill`, `.hud-divider`, `.btn-confirm`, `.btn-action`, `.btn-danger`, `.focus-ring`, `.touch-target` e temas `[data-theme="light"]` / `[data-theme="dark"]` permanecem 100% compatíveis.
+
+---
+
+## 3. Tipografia (Regra das 2 Fontes e 5 Níveis Travados)
 
 O sistema utiliza **estritamente 2 famílias tipográficas**:
 
-1. **`Plus Jakarta Sans`** (`400`, `500`, `600`, `700`) — **Fonte universal de UI**
-   - Aplicada em todo texto de interface: menus, rótulos, abas, botões, mensagens, notícias, tabelas, estatísticas e badges.
-   - Todos os valores numéricos em UI e tabelas devem usar `font-variant-numeric: tabular-nums` (`tabular-nums`) para alinhamento perfeito de colunas e placares.
-2. **`Barlow Condensed`** (`600`, `700`) — **Fonte editorial de destaque**
-   - Uso estritamente restrito a:
-     - **OVR** (nota geral de elenco/atleta em destaque)
-     - **Placar** (jogos ao vivo, cards de pós-jogo e resultados)
-     - **Saldo** (caixa disponível em destaque no painel)
-     - **Posição em destaque** (ex.: `4º` no card de competições)
-     - **Títulos de cena 3D e cabeçalhos de transmissão esportiva**
+1. **`Plus Jakarta Sans`** (`400`, `500`, `600`, `700`) — Fonte universal de UI, leitura, tabelas e controles.
+2. **`Barlow Condensed`** (`600`, `700`) — Fonte editorial restrita a placares, OVR, saldos de destaque, posição em evidência e títulos de seção/cena.
 
 ### Proibição Total de Fonte Monoespaçada
-- **`IBM Plex Mono` e `font-mono` são proibidos na interface.**
-- O token `--font-mono` é redirecionado globalmente para `"Plus Jakarta Sans", system-ui, sans-serif` com `font-variant-numeric: tabular-nums`, garantindo que nenhum componente legado volte a renderizar estética de terminal.
+- **`IBM Plex Mono` e `font-mono` são estritamente proibidos.**
+- Todo número, tabela, placar, saldo e cronômetro usa `tabular-nums` com `Plus Jakarta Sans` ou `Barlow Condensed`.
+
+### Escala Tipográfica Travada (5 Níveis)
+
+| Nível | Papel | Família | Tamanho | Peso | Uso |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **1. Display / Placar** | Herói numérico | `Barlow Condensed` (`tabular-nums`) | `2.25rem` – `3.5rem` | `700` | Placar ao vivo, OVR protagonista, saldo principal |
+| **2. Título de Seção** | Cabeçalho editorial | `Barlow Condensed` | `1.25rem` – `1.625rem` | `700` | `SectionHeader`, nome da competição, título de modal |
+| **3. Subtítulo / Manchete** | Hierarquia de card | `Plus Jakarta Sans` | `0.875rem` – `1rem` | `600–700` | Manchetes de `NarrativeBanner`, nome do técnico, subseções |
+| **4. Corpo e Dados** | Leitura e tabelas | `Plus Jakarta Sans` (`tabular-nums`) | `0.75rem` – `0.875rem` | `400–600` | Tabelas, notícias, histórico, linhas de `StoryKpiCard` |
+| **5. Rótulo / Metadado** | Micro-identificação | `Plus Jakarta Sans` (`tabular-nums`) | `0.625rem` – `0.75rem` | `600` | Eyebrows, colunas de tabela, `StatusPill` (`uppercase`, tracking `0.10em–0.12em`) |
 
 ---
 
-## 2. Escala Tipográfica Travada (6 Níveis)
+## 4. Os 6 Estados Obrigatórios de Componente
 
-| Nível | Token / Classe | Família | Tamanho | Peso | Altura de Linha | Uso |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1. Display / Placar** | `--text-score` / `font-display` | Barlow Condensed | `2.5rem` – `3.5rem` (`clamp`) | `700` | `1.05` | Placar de jogo, OVR hero, título de cena 3D |
-| **2. Título de Painel** | `--text-xl` | Barlow Condensed / Plus Jakarta Sans | `1.375rem` – `1.75rem` | `700` | `1.15` | Título principal de competição, balanço, modal |
-| **3. Subtítulo / Destaque** | `--text-lg` | Plus Jakarta Sans | `1rem` – `1.125rem` | `600–700` | `1.25` | Nome do técnico, títulos de notícia, seções |
-| **4. Corpo Principal** | `--text-md` | Plus Jakarta Sans | `0.875rem` (`14px`) | `400–600` | `1.50` | Textos de leitura, diálogos, corpo de mensagens |
-| **5. Tabela e Dados** | `--text-sm` | Plus Jakarta Sans (`tabular-nums`) | `0.75rem` – `0.8125rem` (`12–13px`) | `400–600` | `1.40` | Linhas de classificação, elenco, finanças, feed |
-| **6. Rótulo / Metadado** | `--text-xs` | Plus Jakarta Sans (`tabular-nums`) | `0.625rem` – `0.6875rem` (`10–11px`) | `600` | `1.25` | Cabeçalhos de card, colunas de tabela, chips (`uppercase`, tracking `0.10em–0.14em`) |
+Todo componente interativo do Prancheta deve implementar explicitamente os **6 estados**:
 
----
+1. **Repouso (Default):** superfície calma (`--surface-panel`), borda `--border-calm`.
+2. **Hover:** transição rápida de `120ms` (`--ease-prancheta`), elevação suave de fundo e borda `--border-calm-hover` (`.p-interactive`).
+3. **Foco (Keyboard Focus):** anel de foco visível de `2px` em `--color-info` com `outline-offset: 2px` (`.focus-ring` / `.p-interactive:focus-visible`).
+4. **Ativo / Toque (Active):** resposta tátil imediata `scale(0.98)` ao pressionar.
+5. **Selecionado (Selected):** classe `.p-selected` com filete lateral/borda em `--club-primary` e fundo tingido a `12%`.
+6. **Desabilitado (Disabled):** classe `.p-disabled` com opacidade `45%`, `cursor: not-allowed` e **`disabledReason` explícito** (tooltip ou legenda curta explicando por que a ação está bloqueada).
 
-## 3. Geometria, Raios e Densidade
-
-### Raios de Borda
-- **Cards principais:** `14px` (`--radius-card: 14px`)
-- **Sub-cards e células internas:** `10px` (`--radius-subcard: 10px`)
-- **Botões e controles:** `9px` (`--radius-control: 9px`)
-- **Pílulas e chips:** `999px` (`--radius-pill: 999px`)
-
-### Padding e Espaçamento
-- **Desktop:** `16px` (`p-4`) interno em cards e painéis, espaçamento `16px` (`gap-4`) entre cards de grade.
-- **Mobile paisagem:** `12px` (`p-3`) interno para maximizar área útil em viewports curtos (`<= 540px` de altura).
-- **Grade 3×2 do Painel Principal:** todos os 6 cards devem manter altura e densidade visual equilibradas, sem blocos vazios ou sobras verticais desproporcionais.
+### Estados Semânticos Complementares
+- **Sucesso / Positivo:** `.p-state-success` (verde `#22C55E` / `#10B981`)
+- **Atenção / Alerta:** `.p-state-warning` (âmbar `#FFC53D`)
+- **Erro / Crítico:** `.p-state-error` (vermelho `#F87171`)
 
 ---
 
-## 4. Paleta de 3 Camadas
+## 5. Regra "Zero Número Órfão" (Dados → História)
 
-### Camada 1 — Fundo Base (Estádio Noturno)
-- Fundo primário: `#060D1A` (`--color-bg-primary`)
-- Fundo secundário: `#0A1424` (`--color-bg-secondary`)
-- Vinheta atmosférica discreta verde-estádio no canto inferior direito (`rgba(16, 185, 129, 0.14)`).
+Nenhum indicador numérico pode aparecer isolado sem significado humano para o treinador:
 
-### Camada 2 — Superfícies em Vidro Fosco
-- Painel padrão: `rgba(13, 24, 42, 0.78)` a `rgba(13, 24, 42, 0.85)` com `backdrop-filter: blur(12px–14px)`
-- Borda estrutural: `1px solid rgba(255, 255, 255, 0.08)`
-- Separador horizontal interno: `1px solid rgba(255, 255, 255, 0.06)`
-- Sub-célula interna: `rgba(255, 255, 255, 0.025)`
-
-### Camada 3 — Texto e Acentos Semânticos
-- Texto primário: `#F5F7FA` / `#FFFFFF`
-- Texto secundário: `#B4C2D4` / `#8FA4BE`
-- Texto inativo / discreto: `rgba(255, 255, 255, 0.45)`
-- Positivo / Gramado / Clube do Usuário / G4: `#10B981`
-- Atenção / Aviso / Empate / Cartões: `#F59E0B` / `#FFC53D`
-- Perigo / Lesão / Crítico / Rebaixamento (Z4): `#EF4444`
-- Informação / Pré-Libertadores / Destaque Editorial: `#6CC4F5`
+- **Proibido:** exibir apenas `68%` ou `R$ 12,4M` solto em um card.
+- **Obrigatório:** todo KPI carrega **rótulo + valor (`tabular-nums`) + 1 linha contextual de história** (ex.: `"Folha controlada — sobra margem para 1 titular"` ou `"3 vitórias seguidas colocaram o clube no G4"`).
+- Utilize `StoryKpiCard` para indicadores e `NarrativeBanner` para transformar estado numérico em manchete acionável.
 
 ---
 
-## 5. Padrão EA FC / Console Clean (Tabelas e Classificação)
+## 6. Microinterações com Função
 
-Toda tela de tabela classificatória e listagem competitiva segue a arquitetura **Console Clean**:
+Curva oficial: `--ease-prancheta: cubic-bezier(0.22, 1, 0.36, 1)`.
 
-1. **Sub-navegação limpa em linha:** abas horizontais em texto puro sem caixas pesadas. Aba ativa em branco puro negrito (`text-white font-bold`); abas inativas em `text-white/45 hover:text-white/80`.
-2. **Painel central em vidro fosco:** contêiner centralizado (`max-w-[1120px] mx-auto rounded-2xl bg-[#0D182A]/85 border border-white/[0.08] backdrop-blur-md`).
-3. **Cabeçalho editorial:** ícone/escudo da competição + nome em negrito à esquerda; **ano da temporada** (ex.: `2026`) em fonte leve (`font-light`) à direita.
-4. **Respiro de leitura:** linhas generosas (`h-12` / `py-3`), divisórias horizontais finíssimas (`border-b border-white/[0.06]`) e **zero caixas dentro de caixas**.
-5. **Destaque do clube do usuário:** **estrela verde** ao lado do nome do clube, fundo sutil `bg-white/[0.06]` e texto branco puro; coluna `Pts` sempre em branco negrito `tabular-nums`.
-6. **Faixas de zona integradas em linha:** separadores horizontais finos e centralizados entre posições (ex.: `Libertadores · Fase de Grupos`, `Pré-Libertadores`, `Sul-Americana`, `Zona de Rebaixamento`) no estilo *"Siguiente fase"*.
-7. **Coluna `Próximo`:** coluna à direita exibindo o próximo adversário do clube na competição (ou `—` quando não houver partida agendada).
+- **`.prancheta-screen-enter`** (`180ms`): entrada sutil entre telas sem salto brusco.
+- **`.p-delta-pop`** (`300ms`, `@keyframes pranchetaDeltaPop`): destaque imediato para variação de saldo no HUD ou evolução de OVR.
+- **`.p-goal-flash`** (`650ms`, `@keyframes pranchetaGoalFlash`): flash perimetral sutil na cor do clube em momento de gol.
+- **`.p-depth-reveal`** (`180ms`, `@keyframes pranchetaDepthReveal`): abertura limpa da Camada 3 (`DeepAnalysisSection`).
+- **Acessibilidade e Economia:** todas as animações são automaticamente desativadas sob `[data-reduce-motion="true"]`, `[data-economy="true"]`, `[data-economy-mode="true"]` e `prefers-reduced-motion: reduce`.
 
 ---
 
-## 6. Regras Editoriais e de Texto
+## 7. Mapa de Primitivos (`src/components/ui/PranchetaUI.tsx`)
 
-- **Proibição total do caractere `&` na UI:** nunca utilizar `&` em títulos, botões, abas, rótulos ou mensagens exibidas ao jogador. Substituir sempre por `e` (ex.: `Mensagens e Rede Social`, `Finanças e Mercado`). Strings provenientes de dados legados devem ser sanitizadas antes da renderização.
-- **Português do Brasil natural e direto:** evitar jargões técnicos de aplicativo móvel ou termos em inglês desnecessários na navegação.
-- **Sem cabeçalhos redundantes:** não repetir o nome do menu atual em banners gigantes no topo do conteúdo.
+Todos os primitivos são tipados, responsivos para Desktop e Mobile Paisagem (`844×390`), livres de `lucide-react` (usam apenas `PranchetaIcons`) e livres de `font-mono`.
+
+| Componente | Camada | Função | Props Principais |
+| :--- | :--- | :--- | :--- |
+| **`SubTabStrip<T>`** | Camada 2 | Barra horizontal editorial de sub-abas com sublinhado `2px` em `--club-primary`, contador opcional e rolagem por toque sem scrollbar (`min-h-[38px]`). | `items`, `activeId`, `onChange`, `rightSlot?` |
+| **`SectionHeader`** | Camada 1 | Cabeçalho enxuto de tela ou seção em `Barlow Condensed` sem banners gigantes redundantes. | `title`, `subtitle?` / `story?`, `eyebrow?`, `badge?`, `rightSlot?` |
+| **`NarrativeBanner`** | Camada 1 | Faixa editorial "Dados → História" com barra esquerda `2px` semântica e ação opcional. | `tone`, `eyebrow?`, `headline`, `detail?`, `action?` |
+| **`StoryKpiCard`** | Camada 1 | Indicador compacto com valor `Barlow Condensed tabular-nums` e história obrigatória (Zero Número Órfão). | `label`, `value`, `story`, `badge?`, `delta?`, `tone?`, `onClick?`, `ctaLabel?`, `disabled?`, `disabledReason?` |
+| **`StatusPill`** | Camada 1 | Pílula compacta de estado com `tabular-nums` e ponto semântico opcional. | `tone`, `size?`, `dot?`, `children` |
+| **`StateButton`** | Camada 2 | Botão unificado com os 6 estados (`primary`, `action`, `match`, `ghost`, `danger`). | `variant`, `size`, `selected?`, `disabled?`, `disabledReason?`, `icon?`, `rightIcon?` |
+| **`EmptyStateCard`** | Camada 1 | Estado vazio editorial com explicação humana e CTA opcional. | `title`, `description`, `eyebrow?`, `icon?`, `actionLabel?`, `onAction?` |
+| **`DeepAnalysisSection`** | Camada 3 | Gatilho limpo `"Análise detalhada"` com contagem/badge e expansão suave para revelar dados avançados em 1 clique. | `title?`, `summary?`, `count?`, `badge?`, `defaultOpen?`, `open?`, `onOpenChange?`, `children` |
+| **`DepthLayerToggle`** | Camada 3 | Botão compacto independente para alternar a Camada 3 em cabeçalhos ou barras de filtro. | `open`, `onToggle`, `label?`, `count?`, `disabled?`, `disabledReason?` |
+
+---
+
+## 8. Geometria, Padrão Console Clean e Responsividade
+
+### Raios e Densidade
+- **Cards principais:** `14px` (`--radius-card`) no desktop; `11px` em mobile paisagem (`<= 540px` de altura).
+- **Sub-cards e células:** `10px` (`--radius-subcard`); `8px` em mobile paisagem.
+- **Controles e botões:** `9px` (`--radius-control`).
+- **Pílulas e chips:** `999px` (`--radius-pill`).
+
+### Padrão Console Clean para Tabelas e Classificações
+1. Sub-navegação limpa em linha (`SubTabStrip`).
+2. Painel central calmo com linhas generosas (`h-11` / `h-12`) e divisórias finíssimas (`rgba(255, 255, 255, 0.06)`).
+3. Destaque do clube comandado com fundo sutil, estrela verde e coluna `Pts` em branco negrito `tabular-nums`.
+4. Faixas de zona integradas em linha (Libertadores, Sul-Americana, Z4) sem caixas pesadas.
+
+### Regras Editoriais e Anti-IA Invioláveis
+- **Zero `lucide-react`:** todos os ícones vêm exclusivamente de `src/components/game/PranchetaIcons.tsx`.
+- **Zero `font-mono`:** toda métrica usa `tabular-nums`.
+- **Zero `&` visível na UI:** sempre usar `e` em textos, títulos, abas e botões (ex.: `Finanças e Mercado`).
+- **Zero cabeçalho redundante:** nunca repetir o nome do menu lateral em banners gigantes no topo do conteúdo.
+- **Barra superior fina estilo broadcast:** Escudo, Nome do Clube, Posição, Data/Rodada, Saldo e botão Continuar/Dia de Jogo.

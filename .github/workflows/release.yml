@@ -113,9 +113,64 @@ jobs:
           path: dist-release/Prancheta-windows-setup.*
           if-no-files-found: error
 
+  build-linux-tauri:
+    name: Instalador Linux e Steam Deck (AppImage e deb)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Instalar dependências de sistema Tauri v2 (Linux / Steam Deck)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils
+      - run: npm ci
+      - run: npm run build:store
+      - name: Compilar bundles Linux (.AppImage e .deb)
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: npx tauri build --bundles appimage,deb
+      - name: Preparar artefatos Linux e Steam Deck
+        run: |
+          mkdir -p dist-release
+          appimage=$(find src-tauri/target/release/bundle/appimage -type f -name '*.AppImage' | head -n 1)
+          deb=$(find src-tauri/target/release/bundle/deb -type f -name '*.deb' | head -n 1)
+          if [ -z "$appimage" ] || [ -z "$deb" ]; then
+            echo "Bundles Linux (.AppImage / .deb) não encontrados"
+            find src-tauri/target/release/bundle -type f || true
+            exit 1
+          fi
+          cp "$appimage" dist-release/Prancheta-linux-x86_64.AppImage
+          cp "$deb" dist-release/Prancheta-linux-amd64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-bundles
+          path: |
+            dist-release/Prancheta-linux-x86_64.AppImage
+            dist-release/Prancheta-linux-amd64.deb
+          if-no-files-found: error
+
   publish:
     name: Publicar GitHub Release
-    needs: [android, desktop]
+    needs: [android, desktop, build-linux-tauri]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -136,21 +191,26 @@ jobs:
         run: |
           apk=$(find artifacts -name 'Prancheta-android.apk' | head -n 1)
           desktop=$(find artifacts -name 'Prancheta-windows-setup.*' | head -n 1)
+          linux_appimage=$(find artifacts -name 'Prancheta-linux-x86_64.AppImage' | head -n 1)
+          linux_deb=$(find artifacts -name 'Prancheta-linux-amd64.deb' | head -n 1)
           test -f "$apk"
           test -f "$desktop"
+          test -f "$linux_appimage"
+          test -f "$linux_deb"
           notes=$(cat <<EOF
           Release da Prancheta a partir da main após os PRs aprovados de limpeza, jogabilidade, elencos, rede social e finanças.
 
           - Instalador desktop Windows
+          - Pacotes Linux e Steam Deck (.AppImage e .deb)
           - APK Android do jogo no estado atual da main
 
           A notícia dinâmica não entra nesta release.
           EOF
           )
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$apk" "$desktop" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" "$apk" "$desktop" "$linux_appimage" "$linux_deb" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" "$apk" "$desktop" \
+            gh release create "$TAG" "$apk" "$desktop" "$linux_appimage" "$linux_deb" \
               --repo "$GITHUB_REPOSITORY" \
               --title "Prancheta $TAG" \
               --notes "$notes" \

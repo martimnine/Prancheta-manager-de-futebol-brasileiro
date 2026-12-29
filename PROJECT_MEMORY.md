@@ -397,3 +397,21 @@ Em 2026-12-27, o universo fictício padrão (`fictional`) foi expandido de 2 par
 - **Auditoria Estática e Cobertura (`src/game/backendCycleAudit.test.ts`):**
   - 9/9 testes passando cobrindo Fases 5 e 6 e auditoria estática automática sobre os 8 novos módulos (`careerCommandBus`, `careerEventLog`, `saveMetadata`, `clubEconomyDepth`, `squadDepthAndLegacy`, `careerArchive`, `competitionsDepth`, `fanAndBoardCausality`) comprovando **0 `Math.random()`**, **0 `Date.now()`**, **0 `catch {}` silencioso** e **0 imports/acessos a React, DOM, Capacitor ou Tauri**.
 - **Validação:** `npx.cmd tsc --noEmit` (0 erros) e `npx.cmd tsx --test src/game/backendCycleAudit.test.ts` (9/9 passando).
+
+---
+
+## 22. Modo Hot-Seat Multi-Técnicos (2 a 4 Jogadores) e Build Nativo Linux / Steam Deck (2026-12-29)
+
+- **Contratos 100% Opcionais (`src/game/types.ts`):**
+  - Definidos `CoachContract`, `SackedAlert` e `HumanManagerSlot` (`id`, `name`, `nationality`, `clubId`, `clubName`, `clubShortName`, `clubPrimary`, `appearance?`, `philosophy`, `boardConfidence`, `supporterConfidence`, `objectives`, `coachContract?`, `sackedAlert?`, `pendingPress?`, `readyForRound`, `trophiesCount?`).
+  - Adicionados em `GameState` somente os campos opcionais `humanManagers?`, `activeHumanManagerIndex?` e `hotSeatTurnHandoffPending?`, preservando 100% da retrocompatibilidade com saves solo.
+- **Engine Multi-Técnicos Pura (`src/game/hotSeatEngine.ts`):**
+  - `initializeHotSeatCareer(baseState, managers)`: valida entre 2 e 4 técnicos humanos, nomes válidos e clubes existentes e distintos; gera IDs determinísticos sem `Date.now()`/`Math.random()`, preserva o universo completo e projeta o técnico 0 como ativo.
+  - `isHotSeatCareer(state)` e `getActiveHumanManager(state)`: detectam carreiras Hot-Seat e retornam o técnico ativo sincronizado com o estado vivo.
+  - `switchActiveHumanManager(state, targetIndexOrId)`: salva todos os campos vivos do técnico atual (`boardConfidence`, `supporterConfidence`, `objectives`, `sackedAlert`, `pendingPress`, `clubId`, `coach.name`, `coach.nationality`, `coach.philosophy`, `coach.appearance`, `coachContract`) em `humanManagers[activeIdx]` e projeta o técnico alvo (`userClubId`, `leagueId`, `leagueName`, `country`, `totalRounds`, `coach`, etc.) com isolamento completo.
+  - `markActiveManagerReady(state)` + `acknowledgeHotSeatHandoff(state)` + `resetHotSeatRoundReadiness(state)`: controlam o ciclo de prontidão por rodada (`readyForRound`), passagem de turno (`hotSeatTurnHandoffPending`) e liberação conjunta da simulação quando `allReady === true`.
+  - `isHumanVsHumanFixture(state, fixture)`, `getHumanManagersForFixture(state, fixture)` e `getHotSeatHumanClubIds(state)`: detectam Clássicos entre Amigos e protegem todos os clubes controlados por humanos contra ações automáticas da IA.
+- **Build Nativo Linux & Steam Deck (`.github/workflows/release.yml`):**
+  - Adicionado job `build-linux-tauri` em `ubuntu-latest` com dependências oficiais do Tauri v2 (`libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, `libxdo-dev`, `libssl-dev`, `build-essential`, `xdg-utils`), executando `npm run build:store` e `npx tauri build --bundles appimage,deb` com `APPIMAGE_EXTRACT_AND_RUN=1`, gerando e publicando `.AppImage` e `.deb` junto à release.
+- **Cobertura (`src/game/hotSeatEngine.test.ts`):**
+  - Cobertura determinística para 2, 3 e 4 jogadores, rejeição de clubes duplicados/inválidos, isolamento total entre turnos, ciclo `markActiveManagerReady` → `allReady` → `resetHotSeatRoundReadiness`, Clássico Humano × Humano, retrocompatibilidade solo/migração e auditoria estática de pureza.

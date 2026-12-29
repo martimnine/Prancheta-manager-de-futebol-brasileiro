@@ -3,16 +3,22 @@
   --club-primary: #10B981;
   --club-secondary: #6CC4F5;
 
-  /* Core Direção Estádio / Prancheta v3 Obsidian Broadcast tokens */
-  --color-bg-primary: #050A14;
+  /* Design System 2.0 — 4 Camadas Calmas de Superfície (Estádio Editorial) */
+  --surface-arena: #050A13;
+  --surface-panel: #0B1526;
+  --surface-hero: #101E36;
+  --surface-elevated: #152542;
+
+  /* Core Direção Estádio / Prancheta v3 Obsidian Broadcast (retrocompatibilidade preservada) */
+  --color-bg-primary: var(--surface-arena);
   --color-bg-secondary: #0A1324;
-  --color-panel: rgba(13, 24, 42, 0.92);
-  --color-panel-grad-top: rgba(16, 28, 48, 0.92);
-  --color-panel-grad-bottom: rgba(10, 19, 34, 0.95);
-  --color-panel-alt: rgba(16, 29, 50, 0.88);
-  --color-subcard: rgba(6, 13, 25, 0.68);
+  --color-panel: rgba(11, 21, 38, 0.94);
+  --color-panel-grad-top: rgba(14, 26, 46, 0.94);
+  --color-panel-grad-bottom: rgba(10, 19, 34, 0.96);
+  --color-panel-alt: rgba(16, 30, 54, 0.9);
+  --color-subcard: rgba(5, 10, 19, 0.62);
   --color-subcard-border: rgba(255, 255, 255, 0.06);
-  --color-surface: rgba(13, 24, 42, 0.92);
+  --color-surface: var(--surface-panel);
   --color-header: #D9E2EA;
   --color-header-text: #101828;
 
@@ -34,13 +40,17 @@
   --color-info: #6CC4F5;
   --color-on-info: #0B1220;
 
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-strong: rgba(255, 255, 255, 0.16);
-  --color-panel-top-shine: rgba(255, 255, 255, 0.13);
+  /* Bordas calmas (menos ruído visual, maior legibilidade) */
+  --border-calm-subtle: rgba(255, 255, 255, 0.05);
+  --border-calm: rgba(255, 255, 255, 0.07);
+  --border-calm-hover: rgba(255, 255, 255, 0.14);
+  --color-border: rgba(255, 255, 255, 0.07);
+  --color-border-strong: rgba(255, 255, 255, 0.15);
+  --color-panel-top-shine: rgba(255, 255, 255, 0.09);
 
   --color-text-primary: #F8FAFC;
-  --color-text-secondary: #8399B5;
-  --color-text-muted: #8399B5;
+  --color-text-secondary: #8FA4BE;
+  --color-text-muted: #7C92AE;
 
   --color-success: #22C55E;
   --color-warning: #FFC53D;
@@ -87,20 +97,23 @@
   --radius-pill: 999px;
   --cut-corner: 0px;
 
-  --shadow-card: 0 14px 34px rgb(2 6 16 / 0.46), 0 2px 6px rgb(0 0 0 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.09);
-  --shadow-hero: 0 18px 42px rgb(2 6 16 / 0.56), 0 3px 10px rgb(0 0 0 / 0.34), inset 0 1px 0 rgb(255 255 255 / 0.14);
-  --shadow-hud: 0 10px 30px rgb(2 6 16 / 0.52), inset 0 1px 0 rgb(255 255 255 / 0.09);
-  --shadow-float: 0 16px 40px rgb(0 0 0 / 0.56);
+  --shadow-card: 0 10px 26px rgb(2 6 16 / 0.38), 0 1px 4px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-hero: 0 14px 34px rgb(2 6 16 / 0.46), 0 2px 8px rgb(0 0 0 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.09);
+  --shadow-elevated: 0 12px 28px rgb(2 6 16 / 0.44), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --shadow-hud: 0 10px 28px rgb(2 6 16 / 0.48), inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --shadow-float: 0 16px 40px rgb(0 0 0 / 0.52);
   --z-sticky: 10;
   --z-nav: 20;
   --z-drawer: 30;
   --z-dialog: 40;
   --z-toast: 50;
 
+  /* Movimento com função (Prancheta 2.0) */
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 320ms;
   --duration-highlight: 600ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-prancheta: cubic-bezier(0.22, 1, 0.36, 1);
   --touch-min: 48px;
 }

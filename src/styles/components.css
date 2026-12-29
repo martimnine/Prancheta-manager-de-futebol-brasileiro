@@ -1,22 +1,43 @@
-/* Direção Estádio e Prancheta v3 — Obsidian Broadcast + Atmosfera Dinâmica do Clube */
+/* Direção Estádio Editorial 2.0 — Calma Visual + Atmosfera Dinâmica do Clube */
+
+/* Ajustes das 4 camadas calmas para temas alternativos (sem alterar theme.css) */
+:root[data-theme="dark"] {
+  --surface-arena: #0E1714;
+  --surface-panel: #16231D;
+  --surface-hero: #1C2D25;
+  --surface-elevated: #22352D;
+  --border-calm-subtle: rgba(143, 211, 190, 0.08);
+  --border-calm: rgba(143, 211, 190, 0.14);
+  --border-calm-hover: rgba(143, 211, 190, 0.26);
+}
+
+:root[data-theme="light"] {
+  --surface-arena: #F2F4EF;
+  --surface-panel: #FFFFFF;
+  --surface-hero: #FAFBF9;
+  --surface-elevated: #F4F7F2;
+  --border-calm-subtle: rgba(16, 24, 40, 0.07);
+  --border-calm: rgba(16, 24, 40, 0.12);
+  --border-calm-hover: rgba(16, 24, 40, 0.22);
+}
 
 body {
-  background-color: var(--color-bg-primary);
+  background-color: var(--surface-arena, var(--color-bg-primary));
   background-image:
     radial-gradient(
-      ellipse 72% 46% at 50% -6%,
-      color-mix(in srgb, var(--club-primary, #10B981) 12%, transparent) 0%,
-      transparent 68%
-    ),
-    radial-gradient(
-      ellipse 52% 40% at 92% 96%,
-      color-mix(in srgb, var(--club-secondary, #6CC4F5) 9%, transparent) 0%,
+      ellipse 74% 46% at 50% -8%,
+      color-mix(in srgb, var(--club-primary, #10B981) 11%, transparent) 0%,
       transparent 70%
     ),
-    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.032) 1px, transparent 0),
-    linear-gradient(to right, rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 28px 28px, 56px 56px, 56px 56px;
+    radial-gradient(
+      ellipse 48% 38% at 92% 96%,
+      color-mix(in srgb, var(--club-secondary, #6CC4F5) 7%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.012) 1px, transparent 0),
+    linear-gradient(to right, rgba(255, 255, 255, 0.012) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.012) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 64px 64px, 64px 64px;
   background-attachment: fixed;
 }
 
@@ -24,61 +45,62 @@ body {
   background-image: none;
 }
 
-/* Camada atmosférica dinâmica tingida na cor do clube comandado (10–14% de opacidade) */
+/* Camada atmosférica dinâmica tingida na cor do clube (10–12% de luz radial, grade quase imperceptível) */
 .club-atmosphere-layer {
   background-image:
     radial-gradient(
-      ellipse 78% 42% at 50% -4%,
-      color-mix(in srgb, var(--club-primary, #10B981) 14%, transparent) 0%,
-      color-mix(in srgb, var(--club-primary, #10B981) 4%, transparent) 44%,
-      transparent 74%
+      ellipse 76% 44% at 50% -6%,
+      color-mix(in srgb, var(--club-primary, #10B981) 12%, transparent) 0%,
+      color-mix(in srgb, var(--club-primary, #10B981) 3.5%, transparent) 46%,
+      transparent 76%
     ),
     radial-gradient(
-      ellipse 46% 36% at 14% 22%,
+      ellipse 46% 36% at 14% 20%,
       color-mix(in srgb, var(--club-primary, #10B981) 10%, transparent) 0%,
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 48% 36% at 88% 18%,
-      color-mix(in srgb, var(--club-secondary, #6CC4F5) 10%, transparent) 0%,
       transparent 72%
     ),
-    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.028) 1px, transparent 0),
-    linear-gradient(to right, rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 56px 56px, 56px 56px;
+    radial-gradient(
+      ellipse 46% 34% at 88% 18%,
+      color-mix(in srgb, var(--club-secondary, #6CC4F5) 8%, transparent) 0%,
+      transparent 74%
+    ),
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.012) 1px, transparent 0),
+    linear-gradient(to right, rgba(255, 255, 255, 0.012) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.012) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 32px 32px, 64px 64px, 64px 64px;
 }
 
 :root[data-theme="light"] .club-atmosphere-layer {
   display: none;
 }
 
-/* Nível 1: Card Principal (superfície elevada com gradiente vertical + hairline superior) */
+/* Nível 1: Card Principal (superfície calma --surface-panel, borda 7% sem brilho excessivo) */
 .stadium-panel {
-  background-color: var(--color-panel);
+  background-color: var(--surface-panel, #0B1526);
   background-image: linear-gradient(
     180deg,
-    var(--color-panel-grad-top, rgba(16, 28, 48, 0.92)) 0%,
-    var(--color-panel-grad-bottom, rgba(10, 19, 34, 0.95)) 100%
+    color-mix(in srgb, var(--surface-hero, #101E36) 42%, var(--surface-panel, #0B1526)) 0%,
+    var(--surface-panel, #0B1526) 100%
   );
   color: var(--color-text-primary);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-top-color: rgba(255, 255, 255, 0.13);
+  border: 1px solid var(--border-calm, rgba(255, 255, 255, 0.07));
+  border-top-color: rgba(255, 255, 255, 0.09);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 :root[data-theme="light"] .stadium-panel {
-  background-color: var(--color-panel);
+  background-color: var(--surface-panel, var(--color-panel));
   background-image: none;
   border-color: var(--color-border);
   border-top-color: var(--color-border);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.07);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
 }
 
 :root[data-theme="dark"] .stadium-panel {
+  background-color: var(--surface-panel);
   background-image: linear-gradient(
     180deg,
     rgba(28, 43, 36, 0.94) 0%,
@@ -86,42 +108,175 @@ body {
   );
 }
 
-/* Nível 2: Card Protagonista (Próxima Partida — aura radial no topo + filete na cor do clube) */
+/* Nível 2: Card Protagonista (filete 2px na cor do clube + aura discreta 10–12%) */
 .stadium-panel-hero {
-  background-color: rgba(12, 23, 41, 0.95);
+  background-color: var(--surface-hero, #101E36);
   background-image:
     radial-gradient(
-      ellipse 88% 58% at 50% 0%,
-      color-mix(in srgb, var(--club-primary, #10B981) 14%, transparent) 0%,
-      color-mix(in srgb, var(--club-primary, #10B981) 4%, transparent) 46%,
-      transparent 76%
+      ellipse 84% 52% at 50% 0%,
+      color-mix(in srgb, var(--club-primary, #10B981) 11%, transparent) 0%,
+      color-mix(in srgb, var(--club-primary, #10B981) 3%, transparent) 48%,
+      transparent 78%
     ),
     linear-gradient(
       180deg,
-      rgba(19, 33, 56, 0.95) 0%,
-      rgba(9, 18, 33, 0.97) 100%
+      var(--surface-hero, #101E36) 0%,
+      var(--surface-panel, #0B1526) 100%
     );
   color: var(--color-text-primary);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-calm, rgba(255, 255, 255, 0.07));
   border-top: 2px solid var(--club-primary, #10B981);
   border-radius: var(--radius-card);
   box-shadow:
     var(--shadow-hero),
-    0 0 28px color-mix(in srgb, var(--club-primary, #10B981) 11%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+    0 0 22px color-mix(in srgb, var(--club-primary, #10B981) 8%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 :root[data-theme="light"] .stadium-panel-hero {
   background-color: #FFFFFF;
   background-image: radial-gradient(
     ellipse 85% 45% at 50% 0%,
-    color-mix(in srgb, var(--club-primary, #10B981) 10%, transparent) 0%,
+    color-mix(in srgb, var(--club-primary, #10B981) 9%, transparent) 0%,
     transparent 70%
   );
   border-color: var(--color-border);
   border-top: 2px solid var(--club-primary, #10B981);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+/* ============================================================================
+   Design System 2.0 — Superfícies Calmas, 6 Estados Obrigatórios e Microinterações
+   ============================================================================ */
+
+.p-surface {
+  background-color: var(--surface-panel, #0B1526);
+  color: var(--color-text-primary);
+  border: 1px solid var(--border-calm, rgba(255, 255, 255, 0.07));
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.p-surface-hero {
+  background-color: var(--surface-hero, #101E36);
+  background-image:
+    radial-gradient(
+      ellipse 80% 50% at 50% 0%,
+      color-mix(in srgb, var(--club-primary, #10B981) 11%, transparent) 0%,
+      transparent 74%
+    ),
+    linear-gradient(
+      180deg,
+      var(--surface-hero, #101E36) 0%,
+      var(--surface-panel, #0B1526) 100%
+    );
+  color: var(--color-text-primary);
+  border: 1px solid var(--border-calm, rgba(255, 255, 255, 0.07));
+  border-top: 2px solid var(--club-primary, #10B981);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-hero);
+}
+
+.p-surface-elevated {
+  background-color: var(--surface-elevated, #152542);
+  color: var(--color-text-primary);
+  border: 1px solid var(--border-calm, rgba(255, 255, 255, 0.07));
+  border-radius: var(--radius-subcard);
+  box-shadow: var(--shadow-elevated);
+}
+
+:root[data-theme="light"] .p-surface,
+:root[data-theme="light"] .p-surface-elevated {
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+}
+
+:root[data-theme="light"] .p-surface-hero {
+  background-image: radial-gradient(
+    ellipse 80% 45% at 50% 0%,
+    color-mix(in srgb, var(--club-primary, #10B981) 8%, transparent) 0%,
+    transparent 70%
+  );
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+/* Estado Interativo (Hover calmo 120ms, Focus-visible, Active scale 0.98) */
+.p-interactive {
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: var(--duration-fast, 120ms);
+  transition-timing-function: var(--ease-prancheta, cubic-bezier(0.22, 1, 0.36, 1));
+  cursor: pointer;
+}
+
+.p-interactive:hover:not(:disabled):not([aria-disabled="true"]):not(.p-disabled) {
+  border-color: var(--border-calm-hover, rgba(255, 255, 255, 0.14));
+  background-color: color-mix(in srgb, var(--surface-elevated, #152542) 86%, var(--surface-panel, #0B1526));
+}
+
+.p-interactive:focus-visible {
+  outline: 2px solid var(--color-info, #6CC4F5);
+  outline-offset: 2px;
+}
+
+.p-interactive:active:not(:disabled):not([aria-disabled="true"]):not(.p-disabled) {
+  transform: scale(0.98);
+}
+
+/* Estado Selecionado (filete na cor do clube + fundo tingido a 12%) */
+.p-selected {
+  background-color: color-mix(in srgb, var(--club-primary, #10B981) 12%, var(--surface-panel, #0B1526));
+  border-color: color-mix(in srgb, var(--club-primary, #10B981) 56%, rgba(255, 255, 255, 0.07));
+  box-shadow: inset 2px 0 0 var(--club-primary, #10B981);
+}
+
+:root[data-theme="light"] .p-selected {
+  background-color: color-mix(in srgb, var(--club-primary, #10B981) 12%, #FFFFFF);
+}
+
+/* Estado Desabilitado (45% opacidade, sem salto visual) */
+.p-disabled,
+.p-interactive:disabled,
+.p-interactive[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+/* Estados Semânticos (Erro, Sucesso, Atenção) */
+.p-state-error {
+  background-color: color-mix(in srgb, var(--color-loss, #F87171) 11%, var(--surface-panel, #0B1526));
+  border-color: color-mix(in srgb, var(--color-loss, #F87171) 36%, transparent);
+  color: #FCA5A5;
+}
+
+.p-state-success {
+  background-color: color-mix(in srgb, var(--color-success, #22C55E) 11%, var(--surface-panel, #0B1526));
+  border-color: color-mix(in srgb, var(--color-success, #22C55E) 36%, transparent);
+  color: #86EFAC;
+}
+
+.p-state-warning {
+  background-color: color-mix(in srgb, var(--color-warning, #FFC53D) 12%, var(--surface-panel, #0B1526));
+  border-color: color-mix(in srgb, var(--color-warning, #FFC53D) 38%, transparent);
+  color: #FDE68A;
+}
+
+:root[data-theme="light"] .p-state-error {
+  background-color: rgba(179, 38, 30, 0.08);
+  border-color: rgba(179, 38, 30, 0.28);
+  color: #991B1B;
+}
+
+:root[data-theme="light"] .p-state-success {
+  background-color: rgba(27, 110, 60, 0.08);
+  border-color: rgba(27, 110, 60, 0.28);
+  color: #166534;
+}
+
+:root[data-theme="light"] .p-state-warning {
+  background-color: rgba(138, 83, 0, 0.08);
+  border-color: rgba(138, 83, 0, 0.28);
+  color: #92400E;
 }
 
 /* Nível 3: Sub-bloco Interno Rebaixado (contraste imediato dentro de cards) */
@@ -291,11 +446,14 @@ body {
 
 @media (orientation: landscape) and (max-height: 540px) {
   .stadium-panel,
-  .stadium-panel-hero {
-    border-radius: 12px;
+  .stadium-panel-hero,
+  .p-surface,
+  .p-surface-hero {
+    border-radius: 11px;
   }
 
-  .stadium-subcard {
+  .stadium-subcard,
+  .p-surface-elevated {
     border-radius: 8px;
   }
 
@@ -417,17 +575,84 @@ select option {
 }
 
 .prancheta-screen-enter {
-  animation: pranchetaScreenEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pranchetaScreenEnter 180ms var(--ease-prancheta, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* Microinteração 2.0: delta de saldo no HUD ou evolução de OVR */
+@keyframes pranchetaDeltaPop {
+  0% {
+    opacity: 0;
+    transform: translateY(5px) scale(0.94);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.p-delta-pop {
+  animation: pranchetaDeltaPop 300ms var(--ease-prancheta, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* Microinteração 2.0: flash perimetral sutil na cor do clube em gol */
+@keyframes pranchetaGoalFlash {
+  0% {
+    box-shadow: inset 0 0 0 0 color-mix(in srgb, var(--club-primary, #10B981) 0%, transparent);
+  }
+  24% {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--club-primary, #10B981) 72%, transparent),
+      inset 0 0 28px color-mix(in srgb, var(--club-primary, #10B981) 26%, transparent);
+  }
+  100% {
+    box-shadow: inset 0 0 0 0 color-mix(in srgb, var(--club-primary, #10B981) 0%, transparent);
+  }
+}
+
+.p-goal-flash {
+  animation: pranchetaGoalFlash 650ms var(--ease-prancheta, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* Microinteração 2.0: abertura suave da Camada 3 (Análise detalhada) */
+@keyframes pranchetaDepthReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.p-depth-reveal {
+  animation: pranchetaDepthReveal 180ms var(--ease-prancheta, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
 :root[data-reduce-motion="true"] .prancheta-screen-enter,
 :root[data-economy-mode="true"] .prancheta-screen-enter,
-:root[data-economy="true"] .prancheta-screen-enter {
+:root[data-economy="true"] .prancheta-screen-enter,
+:root[data-reduce-motion="true"] .p-delta-pop,
+:root[data-economy-mode="true"] .p-delta-pop,
+:root[data-economy="true"] .p-delta-pop,
+:root[data-reduce-motion="true"] .p-goal-flash,
+:root[data-economy-mode="true"] .p-goal-flash,
+:root[data-economy="true"] .p-goal-flash,
+:root[data-reduce-motion="true"] .p-depth-reveal,
+:root[data-economy-mode="true"] .p-depth-reveal,
+:root[data-economy="true"] .p-depth-reveal {
   animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .prancheta-screen-enter {
+  .prancheta-screen-enter,
+  .p-delta-pop,
+  .p-goal-flash,
+  .p-depth-reveal {
     animation: none;
   }
 }

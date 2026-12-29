@@ -90,9 +90,60 @@ const POS_MAP_COORDS: Record<PlayerPosition, { x: number; y: number }> = {
 
 type FilterMode = 'ALL' | PositionGroup | 'AVAILABLE' | 'INJURED' | 'EXPIRING' | 'YOUTH';
 type PlayerTab = 'atributos' | 'situacao' | 'desempenho' | 'historico' | 'conversas';
-type SortKey = 'position' | 'overall' | 'age' | 'stamina' | 'goals';
+type SortKey = 'position' | 'overall' | 'age' | 'stamina' | 'morale' | 'goals';
+type SquadTableViewMode = 'resumido' | 'detalhado';
 
 const GROUP_ORDER: Record<PositionGroup, number> = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
+
+function getSquadPositionPillClasses(pos: PlayerPosition): string {
+  if (pos === 'GK') return 'border-[#F59E0B]/45 bg-[#F59E0B]/18 text-[#FCD34D]';
+  if (pos === 'CB' || pos === 'LB' || pos === 'RB') {
+    return 'border-[#3B82F6]/45 bg-[#3B82F6]/18 text-[#93C5FD]';
+  }
+  if (pos === 'DM' || pos === 'CM') {
+    return 'border-[#06B6D4]/45 bg-[#06B6D4]/18 text-[#67E8F9]';
+  }
+  if (pos === 'AM') return 'border-[#A855F7]/45 bg-[#A855F7]/20 text-[#D8B4FE]';
+  if (pos === 'LW' || pos === 'RW') {
+    return 'border-[#10B981]/45 bg-[#10B981]/18 text-[#6EE7B7]';
+  }
+  return 'border-[#F43F5E]/45 bg-[#F43F5E]/18 text-[#FDA4AF]';
+}
+
+function getSquadOvrSquareClasses(ovr: number): string {
+  if (ovr >= 82) return 'border-[#22C55E]/70 bg-[#14532D] text-[#86EFAC]';
+  if (ovr >= 75) return 'border-[#4ADE80]/50 bg-[#16A34A]/30 text-[#4ADE80]';
+  if (ovr >= 68) return 'border-[#F59E0B]/50 bg-[#B45309]/30 text-[#FCD34D]';
+  return 'border-[#FB7185]/50 bg-[#BE123C]/30 text-[#FDA4AF]';
+}
+
+function getSquadMetricBarColor(value: number): string {
+  if (value >= 80) return '#22C55E';
+  if (value >= 68) return '#84CC16';
+  if (value >= 55) return '#F59E0B';
+  return '#FB7185';
+}
+
+function formatPlayerFootAndHeight(player: Player): string {
+  const foot =
+    player.preferredFoot === 'left'
+      ? 'Esq'
+      : player.preferredFoot === 'both'
+        ? 'Amb'
+        : 'Dir';
+  let cm = player.heightCm;
+  if (!cm) {
+    let hash = 0;
+    for (let i = 0; i < player.id.length; i += 1) {
+      hash = (hash * 31 + player.id.charCodeAt(i)) % 997;
+    }
+    if (player.position === 'GK') cm = 185 + (hash % 11);
+    else if (player.position === 'CB') cm = 181 + (hash % 12);
+    else if (player.position === 'ST') cm = 176 + (hash % 13);
+    else cm = 170 + (hash % 14);
+  }
+  return `${foot} · ${(cm / 100).toFixed(2).replace('.', ',')}m`;
+}
 
 function normalizeSearch(s: string): string {
   return s
@@ -236,6 +287,7 @@ export function SquadView({
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('position');
   const [sortDesc, setSortDesc] = useState(false);
+  const [tableViewMode, setTableViewMode] = useState<SquadTableViewMode>('resumido');
   const [playerTab, setPlayerTab] = useState<PlayerTab>('atributos');
   const [selectedId, setSelectedId] = useState<string>(userClub.players[0]?.id ?? '');
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -327,6 +379,8 @@ export function SquadView({
           cmp = a.age - b.age;
         } else if (sortBy === 'stamina') {
           cmp = b.stamina - a.stamina;
+        } else if (sortBy === 'morale') {
+          cmp = b.morale - a.morale;
         } else if (sortBy === 'goals') {
           cmp = b.goals - a.goals;
         }
@@ -556,6 +610,7 @@ export function SquadView({
                 <option value="position">Ordenar: Posição</option>
                 <option value="overall">Ordenar: Nota geral (OVR)</option>
                 <option value="stamina">Ordenar: Condição</option>
+                <option value="morale">Ordenar: Moral</option>
                 <option value="age">Ordenar: Idade</option>
                 <option value="goals">Ordenar: Gols</option>
               </select>
@@ -644,141 +699,287 @@ export function SquadView({
               : 'overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 lg:col-span-7'
           }
         >
+          {!isLandscapeCompact && (
+            <div className="hidden items-center justify-between gap-3 border-b border-white/[0.08] bg-[#091324]/85 px-4 py-2 sm:flex">
+              <span className="text-[11px] font-semibold tabular-nums text-white/55">
+                {filteredPlayers.length} atleta(s) · {starterSet.size} titulares escalados
+              </span>
+              <div className="inline-flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/50">
+                  Visual:
+                </span>
+                <div
+                  role="group"
+                  aria-label="Modo de exibição das colunas do elenco"
+                  className="inline-flex rounded-[8px] border border-white/[0.1] bg-[#060D1A] p-0.5 text-[11px]"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={tableViewMode === 'resumido'}
+                    onClick={() => setTableViewMode('resumido')}
+                    className={`focus-ring rounded-[6px] px-2.5 py-1 font-bold transition-colors ${
+                      tableViewMode === 'resumido'
+                        ? 'bg-[#6CC4F5]/20 text-white ring-1 ring-[#6CC4F5]/60'
+                        : 'text-white/55 hover:text-white'
+                    }`}
+                  >
+                    Resumido
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={tableViewMode === 'detalhado'}
+                    onClick={() => setTableViewMode('detalhado')}
+                    className={`focus-ring rounded-[6px] px-2.5 py-1 font-bold transition-colors ${
+                      tableViewMode === 'detalhado'
+                        ? 'bg-[#6CC4F5]/20 text-white ring-1 ring-[#6CC4F5]/60'
+                        : 'text-white/55 hover:text-white'
+                    }`}
+                  >
+                    Detalhado
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[13px]">
-              <thead className={isLandscapeCompact ? 'sticky top-0 z-10 bg-[#0D182A]' : ''}>
-                <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
-                  <th scope="col" className="py-2.5 pr-1.5 pl-3 sm:py-3.5 sm:pr-2 sm:pl-5">
-                    <button type="button" onClick={() => handleSortClick('position')} className="hover:text-white">
-                      Pos
-                    </button>
-                  </th>
-                  <th scope="col" className="px-2 py-2.5 sm:px-3 sm:py-3.5">Atleta</th>
-                  <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3.5">
-                    <button type="button" onClick={() => handleSortClick('age')} className="hover:text-white">
-                      Ida
-                    </button>
-                  </th>
-                  <th scope="col" className="px-1.5 py-2.5 text-right text-white/75 sm:px-2 sm:py-3.5">
-                    <button type="button" onClick={() => handleSortClick('overall')} className="hover:text-white">
-                      OVR
-                    </button>
-                  </th>
-                  <th scope="col" className="py-2.5 pr-3 pl-1.5 text-right sm:px-2 sm:py-3.5">
-                    <button type="button" onClick={() => handleSortClick('stamina')} className="hover:text-white">
-                      Cond
-                    </button>
-                  </th>
-                  {!isLandscapeCompact && (
-                    <>
-                      <th scope="col" className="hidden px-2 py-3.5 text-right sm:table-cell">
-                        <button type="button" onClick={() => handleSortClick('goals')} className="hover:text-white">
-                          Gols
+            {(() => {
+              const isDetailedDesktop = !isLandscapeCompact && tableViewMode === 'detalhado';
+              const emptyColSpan = isLandscapeCompact ? 5 : isDetailedDesktop ? 10 : 7;
+              return (
+                <table className="w-full border-collapse text-left text-[13px]">
+                  <thead className={isLandscapeCompact ? 'sticky top-0 z-10 bg-[#0D182A]' : ''}>
+                    <tr className="border-b border-white/[0.08] text-[10px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:text-[11px] sm:tracking-[0.1em]">
+                      <th scope="col" className="py-2.5 pr-1.5 pl-3 sm:py-3 sm:pr-2 sm:pl-4">
+                        <button type="button" onClick={() => handleSortClick('position')} className="hover:text-white">
+                          Pos
                         </button>
                       </th>
-                      <th scope="col" className="hidden py-3.5 pr-5 pl-3 text-right sm:table-cell">Salário</th>
-                    </>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredPlayers.length === 0 ? (
-                  <tr>
-                    <td colSpan={isLandscapeCompact ? 5 : 7} className="px-5 py-10 text-center text-xs text-white/50">
-                      Nenhum jogador encontrado com esse filtro.{' '}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFilter('ALL');
-                          setSearch('');
-                        }}
-                        className="font-semibold text-[#6CC4F5] underline"
-                      >
-                        Limpar filtros
-                      </button>
-                    </td>
-                  </tr>
-                ) : (
-                  filteredPlayers.map((p) => {
-                    const isSelected = selectedPlayer?.id === p.id;
-                    const isStarter = starterSet.has(p.id);
-                    return (
-                      <tr
-                        key={p.id}
-                        onClick={() => {
-                          setSelectedId(p.id);
-                          setConfirmSellId(null);
-                          if (!isLandscapeCompact) {
-                            setMobileSheetOpen(true);
-                          }
-                        }}
-                        className={`min-h-[48px] h-12 cursor-pointer border-b border-white/[0.06] transition-colors last:border-b-0 ${
-                          isSelected
-                            ? 'bg-[#6CC4F5]/14 text-white'
-                            : 'text-white/80 hover:bg-white/[0.025]'
-                        }`}
-                      >
-                        <td className="py-2.5 pr-1.5 pl-3 text-xs font-semibold text-[#6CC4F5] sm:py-3 sm:pr-2 sm:pl-5">
-                          {POSITION_LABEL_PT[p.position]}
+                      <th scope="col" className="px-2 py-2.5 sm:px-2.5 sm:py-3">Atleta</th>
+                      {isDetailedDesktop && (
+                        <>
+                          <th scope="col" className="hidden px-2 py-3 sm:table-cell">Pos. Sec.</th>
+                          <th scope="col" className="hidden whitespace-nowrap px-2 py-3 sm:table-cell">Pé / Alt</th>
+                        </>
+                      )}
+                      <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">
+                        <button type="button" onClick={() => handleSortClick('age')} className="hover:text-white">
+                          Ida
+                        </button>
+                      </th>
+                      <th scope="col" className="px-1.5 py-2.5 text-center text-white/75 sm:px-2 sm:py-3">
+                        <button type="button" onClick={() => handleSortClick('overall')} className="hover:text-white">
+                          OVR
+                        </button>
+                      </th>
+                      <th scope="col" className="py-2.5 pr-3 pl-1.5 text-right sm:px-2 sm:py-3">
+                        <button type="button" onClick={() => handleSortClick('stamina')} className="hover:text-white">
+                          Cond
+                        </button>
+                      </th>
+                      {isDetailedDesktop && (
+                        <th scope="col" className="hidden px-2 py-3 text-right sm:table-cell">
+                          <button type="button" onClick={() => handleSortClick('morale')} className="hover:text-white">
+                            Moral
+                          </button>
+                        </th>
+                      )}
+                      {!isLandscapeCompact && (
+                        <>
+                          <th scope="col" className="hidden px-2 py-3 text-right sm:table-cell">
+                            <button type="button" onClick={() => handleSortClick('goals')} className="hover:text-white">
+                              Gols
+                            </button>
+                          </th>
+                          <th scope="col" className="hidden py-3 pr-4 pl-2 text-right sm:table-cell">Salário</th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredPlayers.length === 0 ? (
+                      <tr>
+                        <td colSpan={emptyColSpan} className="px-5 py-10 text-center text-xs text-white/50">
+                          Nenhum jogador encontrado com esse filtro.{' '}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFilter('ALL');
+                              setSearch('');
+                            }}
+                            className="font-semibold text-[#6CC4F5] underline"
+                          >
+                            Limpar filtros
+                          </button>
                         </td>
-                        <td className="max-w-[145px] px-2 py-2.5 sm:max-w-none sm:px-3 sm:py-3">
-                          <div className={`truncate ${isSelected ? 'font-semibold text-white' : 'font-medium text-white/90'}`}>
-                            {p.name}
-                          </div>
-                          <div className="truncate text-[11px] text-white/50">
-                            {isStarter ? 'Titular' : getPlayerImportance(p, userClub)}
-                            {p.injuredDays > 0 && (
-                              <span className="inline-flex items-center gap-1 text-[#EF4444]">
-                                {' '}
-                                · <MedicalCrossIcon className="h-3 w-3 shrink-0" aria-hidden /> Lesionado ({p.injuredDays}d · ret.{' '}
-                                {projectPlayerAvailability(p, state, userClub.id).injury
-                                  ?.returnDateLabel ?? 'após a alta'})
-                              </span>
-                            )}
-                            {p.suspensionMatches > 0 && (
-                              <span className="text-[#F59E0B]">
-                                {' '}
-                                · Suspenso ({p.suspensionMatches}j · ret.{' '}
-                                {projectPlayerAvailability(p, state, userClub.id).suspension
-                                  ?.returnDateLabel ?? 'após o gancho'}
-                                )
-                              </span>
-                            )}
-                            {p.contractYears <= 1 && (
-                              <span className="text-[#FFC53D]"> · Vence 1a</span>
-                            )}
-                            {p.loanListed && (
-                              <span className="text-[#6CC4F5]"> · Lista de Empréstimo</span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-1.5 py-2.5 text-right tabular-nums text-white/60 sm:px-2 sm:py-3">{p.age}</td>
-                        <td className="px-1.5 py-2.5 text-right font-display text-base font-bold tabular-nums text-white sm:px-2 sm:py-3">
-                          {p.overall}
-                        </td>
-                        <td
-                          className={`py-2.5 pr-3 pl-1.5 text-right tabular-nums sm:px-2 sm:py-3 ${
-                            p.stamina < 70 ? 'font-semibold text-[#FFC53D]' : 'text-white/65'
-                          }`}
-                        >
-                          {p.stamina}%
-                        </td>
-                        {!isLandscapeCompact && (
-                          <>
-                            <td className="hidden px-2 py-3 text-right tabular-nums text-white/65 sm:table-cell">
-                              {p.goals}
-                            </td>
-                            <td className="hidden py-3 pr-5 pl-3 text-right tabular-nums text-white/60 sm:table-cell">
-                              {formatCurrencyShortBRL(p.weeklyWage)}
-                            </td>
-                          </>
-                        )}
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                    ) : (
+                      filteredPlayers.map((p) => {
+                        const isSelected = selectedPlayer?.id === p.id;
+                        const isStarter = starterSet.has(p.id);
+                        const condColor = getSquadMetricBarColor(p.stamina);
+                        const moraleColor = getSquadMetricBarColor(p.morale);
+                        return (
+                          <tr
+                            key={p.id}
+                            onClick={() => {
+                              setSelectedId(p.id);
+                              setConfirmSellId(null);
+                              if (!isLandscapeCompact) {
+                                setMobileSheetOpen(true);
+                              }
+                            }}
+                            className={`min-h-[48px] h-12 cursor-pointer border-b border-white/[0.06] transition-colors last:border-b-0 ${
+                              isSelected
+                                ? 'bg-[#6CC4F5]/14 text-white'
+                                : 'text-white/80 hover:bg-white/[0.025]'
+                            }`}
+                          >
+                            <td className="py-2 pr-1.5 pl-3 sm:py-2.5 sm:pr-2 sm:pl-4">
+                              <span
+                                className={`inline-flex min-w-[38px] items-center justify-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide leading-none ${getSquadPositionPillClasses(
+                                  p.position
+                                )}`}
+                              >
+                                {POSITION_LABEL_PT[p.position]}
+                              </span>
+                            </td>
+                            <td className="max-w-[145px] px-2 py-2 sm:max-w-[220px] sm:px-2.5 sm:py-2.5">
+                              <div className={`truncate ${isSelected ? 'font-semibold text-white' : 'font-medium text-white/90'}`}>
+                                {p.name}
+                              </div>
+                              <div className="truncate text-[11px] text-white/50">
+                                {isStarter ? 'Titular' : getPlayerImportance(p, userClub)}
+                                {p.injuredDays > 0 && (
+                                  <span className="inline-flex items-center gap-1 text-[#EF4444]">
+                                    {' '}
+                                    · <MedicalCrossIcon className="h-3 w-3 shrink-0" aria-hidden /> Lesionado ({p.injuredDays}d · ret.{' '}
+                                    {projectPlayerAvailability(p, state, userClub.id).injury
+                                      ?.returnDateLabel ?? 'após a alta'})
+                                  </span>
+                                )}
+                                {p.suspensionMatches > 0 && (
+                                  <span className="text-[#F59E0B]">
+                                    {' '}
+                                    · Suspenso ({p.suspensionMatches}j · ret.{' '}
+                                    {projectPlayerAvailability(p, state, userClub.id).suspension
+                                      ?.returnDateLabel ?? 'após o gancho'}
+                                    )
+                                  </span>
+                                )}
+                                {p.contractYears <= 1 && (
+                                  <span className="text-[#FFC53D]"> · Vence 1a</span>
+                                )}
+                                {p.loanListed && (
+                                  <span className="text-[#6CC4F5]"> · Lista de Empréstimo</span>
+                                )}
+                              </div>
+                            </td>
+                            {isDetailedDesktop && (
+                              <>
+                                <td className="hidden px-2 py-2.5 sm:table-cell">
+                                  {(p.secondaryPositions ?? []).length > 0 ? (
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      {p.secondaryPositions.slice(0, 2).map((secPos) => (
+                                        <span
+                                          key={secPos}
+                                          className={`inline-flex items-center justify-center rounded-full border px-1.5 py-0.5 text-[9px] font-bold leading-none opacity-85 ${getSquadPositionPillClasses(
+                                            secPos
+                                          )}`}
+                                        >
+                                          {POSITION_LABEL_PT[secPos]}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <span className="text-[11px] text-white/30">—</span>
+                                  )}
+                                </td>
+                                <td className="hidden whitespace-nowrap px-2 py-2.5 text-[11px] font-medium tabular-nums text-white/65 sm:table-cell">
+                                  {formatPlayerFootAndHeight(p)}
+                                </td>
+                              </>
+                            )}
+                            <td className="px-1.5 py-2 text-right tabular-nums text-white/60 sm:px-2 sm:py-2.5">
+                              {p.age}
+                            </td>
+                            <td className="px-1.5 py-2 text-center sm:px-2 sm:py-2.5">
+                              <span
+                                className={`inline-flex h-7 w-8 items-center justify-center rounded-[6px] border font-display text-[15px] font-bold leading-none tabular-nums ${getSquadOvrSquareClasses(
+                                  p.overall
+                                )}`}
+                              >
+                                {p.overall}
+                              </span>
+                            </td>
+                            <td className="py-2 pr-3 pl-1.5 text-right tabular-nums sm:px-2 sm:py-2.5">
+                              {isDetailedDesktop ? (
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  <div className="h-1.5 w-11 overflow-hidden rounded-full bg-white/10">
+                                    <div
+                                      className="h-full rounded-full"
+                                      style={{
+                                        width: `${Math.max(4, Math.min(100, p.stamina))}%`,
+                                        backgroundColor: condColor,
+                                      }}
+                                    />
+                                  </div>
+                                  <span
+                                    className="w-7 text-right text-[11px] font-semibold"
+                                    style={{ color: p.stamina < 70 ? condColor : 'rgba(255,255,255,0.8)' }}
+                                  >
+                                    {p.stamina}%
+                                  </span>
+                                </div>
+                              ) : (
+                                <span
+                                  className={
+                                    p.stamina < 70 ? 'font-semibold text-[#FFC53D]' : 'text-white/65'
+                                  }
+                                >
+                                  {p.stamina}%
+                                </span>
+                              )}
+                            </td>
+                            {isDetailedDesktop && (
+                              <td className="hidden px-2 py-2.5 text-right tabular-nums sm:table-cell">
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  <div className="h-1.5 w-11 overflow-hidden rounded-full bg-white/10">
+                                    <div
+                                      className="h-full rounded-full"
+                                      style={{
+                                        width: `${Math.max(4, Math.min(100, p.morale))}%`,
+                                        backgroundColor: moraleColor,
+                                      }}
+                                    />
+                                  </div>
+                                  <span
+                                    className="w-7 text-right text-[11px] font-semibold"
+                                    style={{ color: p.morale < 65 ? moraleColor : 'rgba(255,255,255,0.8)' }}
+                                  >
+                                    {p.morale}%
+                                  </span>
+                                </div>
+                              </td>
+                            )}
+                            {!isLandscapeCompact && (
+                              <>
+                                <td className="hidden px-2 py-2.5 text-right tabular-nums text-white/65 sm:table-cell">
+                                  {p.goals}
+                                </td>
+                                <td className="hidden whitespace-nowrap py-2.5 pr-4 pl-2 text-right tabular-nums text-white/60 sm:table-cell">
+                                  {formatCurrencyShortBRL(p.weeklyWage)}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              );
+            })()}
           </div>
         </div>
 

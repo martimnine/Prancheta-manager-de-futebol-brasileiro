@@ -235,7 +235,10 @@ export type ScreenId =
   | 'club_ops'
   | 'leagues'
   | 'national_team'
-  | 'awards';
+  | 'awards'
+  | 'club'
+  | 'press'
+  | 'world';
 
 export type AppPhase =
   | 'title'
@@ -1043,15 +1046,7 @@ export interface GameState {
   totalRounds: number;
   userClubId: string;
   coach: CoachProfile;
-  coachContract?: {
-    clubId: string;
-    clubName: string;
-    monthlySalary: number;
-    durationMonths: number;
-    signedDay: number;
-    signedSeasonYear: number;
-    targetObjective: string;
-  } | null;
+  coachContract?: CoachContract | null;
   boardConfidence: number; // 0-100
   supporterConfidence: number; // 0-100
   boardAlertActive?: boolean;
@@ -1137,11 +1132,7 @@ export interface GameState {
   pendingInstallments?: TransferInstallment[];
   appearanceBonuses?: TransferAppearanceBonus[];
   managerJobOpenings?: ManagerJobOpening[];
-  sackedAlert?: {
-    clubName: string;
-    reason: string;
-    day: number;
-  } | null;
+  sackedAlert?: SackedAlert | null;
   opponentInstruction?: OpponentMatchInstruction | null;
   activePromises?: PlayerPromise[];
   lastTeamMeetingDay?: number | null;
@@ -1151,8 +1142,47 @@ export interface GameState {
   budgetBargainHistory?: MidSeasonBudgetBargain[];
   coachLegacySnapshots?: CoachLegacySnapshot[];
   onboardingProgress?: OnboardingProgressState;
+  humanManagers?: HumanManagerSlot[];
+  activeHumanManagerIndex?: number;
+  hotSeatTurnHandoffPending?: boolean;
   lastMatchId: string | null;
   seasonFinished: boolean;
+}
+
+export interface CoachContract {
+  clubId: string;
+  clubName: string;
+  monthlySalary: number;
+  durationMonths: number;
+  signedDay: number;
+  signedSeasonYear: number;
+  targetObjective: string;
+}
+
+export interface SackedAlert {
+  clubName: string;
+  reason: string;
+  day: number;
+}
+
+export interface HumanManagerSlot {
+  id: string;
+  name: string;
+  nationality: string;
+  clubId: string;
+  clubName: string;
+  clubShortName: string;
+  clubPrimary: string;
+  appearance?: CoachAppearance;
+  philosophy: CoachProfile['philosophy'];
+  boardConfidence: number;
+  supporterConfidence: number;
+  objectives: BoardObjective[];
+  coachContract?: CoachContract | null;
+  sackedAlert?: SackedAlert | null;
+  pendingPress?: PressPrompt | null;
+  readyForRound: boolean;
+  trophiesCount?: number;
 }
 
 export interface OnboardingProgressState {

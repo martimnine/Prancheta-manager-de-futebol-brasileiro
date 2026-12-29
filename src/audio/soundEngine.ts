@@ -10,39 +10,103 @@ export type MatchAudioEvent =
   | 'kick'
   | 'ball_kick'
   | 'whistle_start'
+  | 'whistle_foul'
   | 'whistle_end'
   | 'attack_swell'
+  | 'crowd_tension_surge'
   | 'goal_roar'
   | 'card_alert'
   | 'foul_boo'
   | 'save_gasp'
   | 'crowd_ambience';
 
-export type AudioSampleKey = 'goal' | 'whistle' | 'crowd' | 'kick';
+export type AudioSampleKey = 'goal' | 'whistle' | 'crowd' | 'kick' | 'click';
+
+export type AudioVolumeChannel =
+  | 'masterVolume'
+  | 'crowdVolume'
+  | 'sfxVolume'
+  | 'uiVolume';
 
 export interface AudioConfig {
   enabled: boolean;
   masterVolume: number; // 0..1
+  crowdVolume: number; // 0..1
   sfxVolume: number; // 0..1
-  ambienceVolume: number; // 0..1
+  uiVolume: number; // 0..1
+  ambienceVolume: number; // 0..1 (mantido em sincronia com crowdVolume por compatibilidade)
+  economyMode: boolean;
 }
 
-const SAMPLE_URLS: Record<AudioSampleKey, string> = {
-  goal: '/assets/audio/goal.mp3',
-  whistle: '/assets/audio/whistle.mp3',
-  crowd: '/assets/audio/crowd.mp3',
-  kick: '/assets/audio/kick.mp3',
+export const AUDIO_CHANNELS_STORAGE_KEY = 'prancheta.audio.channels.v1';
+
+const SAMPLE_CANDIDATE_URLS: Record<AudioSampleKey, readonly string[]> = {
+  goal: ['/assets/audio/goal.ogg', '/assets/audio/goal.mp3'],
+  crowd: [
+    '/assets/audio/crowd_loop.ogg',
+    '/assets/audio/crowd_loop.mp3',
+    '/assets/audio/crowd.ogg',
+    '/assets/audio/crowd.mp3',
+  ],
+  whistle: ['/assets/audio/whistle.ogg', '/assets/audio/whistle.mp3'],
+  kick: ['/assets/audio/kick.ogg', '/assets/audio/kick.mp3'],
+  click: ['/assets/audio/click.ogg', '/assets/audio/click.mp3'],
 };
 
-export type SampleStatus = 'idle' | 'loading' | 'loaded' | 'missing' | 'blocked' | 'decode-error';
+const SAMPLE_KEYS = Object.keys(SAMPLE_CANDIDATE_URLS) as AudioSampleKey[];
 
-class LayeredFootballAudioEngine {
+const DEFAULT_AUDIO_CONFIG: AudioConfig = {
+  enabled: true,
+  masterVolume: 0.72,
+  crowdVolume: 0.45,
+  sfxVolume: 0.85,
+  uiVolume: 0.65,
+  ambienceVolume: 0.45,
+  economyMode: false,
+};
+
+export type SampleStatus =
+  | 'idle'
+  | 'loading'
+  | 'loaded'
+  | 'missing'
+  | 'blocked'
+  | 'decode-error';
+
+function clampUnit(value: unknown, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.max(0, Math.min(1, value));
+}
+
+function unrefTimerIfNode(timer: ReturnType<typeof setTimeout>): void {
+  if (
+    typeof timer === 'object' &&
+    timer !== null &&
+    'unref' in timer &&
+    typeof (timer as { unref?: () => void }).unref === 'function'
+  ) {
+    (timer as { unref: () => void }).unref();
+  }
+}
+
+export class LayeredFootballAudioEngine {
   private ctx: AudioContext | null = null;
   private masterBus: DynamicsCompressorNode | null = null;
 
   private ambienceGain: GainNode | null = null;
+  private ambienceBodyFilter: BiquadFilterNode | null = null;
+  private ambienceBodyGain: GainNode | null = null;
+  private ambienceVocalFilter: BiquadFilterNode | null = null;
+  private ambienceVocalGain: GainNode | null = null;
+  private ambiencePresenceFilter: BiquadFilterNode | null = null;
+  private ambiencePresenceGain: GainNode | null = null;
   private ambienceSources: AudioBufferSourceNode[] = [];
   private ambienceLfo: OscillatorNode | null = null;
+  private ambienceLfoDepth: GainNode | null = null;
+  private ambienceIntensity = 0.5;
+  private crowdTension = 0;
+  private tensionDecayTimer: ReturnType<typeof setTimeout> | null = null;
+  private tensionCalmTimer: ReturnType<typeof setTimeout> | null = null;
 
   private pinkNoiseBuffer: AudioBuffer | null = null;
   private brownNoiseBuffer: AudioBuffer | null = null;
@@ -52,28 +116,195 @@ class LayeredFootballAudioEngine {
   private sampleStatus = new Map<AudioSampleKey, SampleStatus>();
   private lastPlayedAt = new Map<string, number>();
 
-  private config: AudioConfig = {
-    enabled: true,
-    masterVolume: 0.72,
-    sfxVolume: 0.85,
-    ambienceVolume: 0.35,
-  };
+  private config: AudioConfig = { ...DEFAULT_AUDIO_CONFIG };
+
+  constructor() {
+    this.loadPersistedConfig();
+  }
 
   configure(next: Partial<AudioConfig>): void {
-    this.config = { ...this.config, ...next };
+    const prevEconomy = this.config.economyMode;
+    const enabled = typeof next.enabled === 'boolean' ? next.enabled : this.config.enabled;
+    const economyMode =
+      typeof next.economyMode === 'boolean' ? next.economyMode : this.config.economyMode;
+
+    const masterVolume =
+      next.masterVolume !== undefined
+        ? clampUnit(next.masterVolume, this.config.masterVolume)
+        : this.config.masterVolume;
+    const sfxVolume =
+      next.sfxVolume !== undefined
+        ? clampUnit(next.sfxVolume, this.config.sfxVolume)
+        : this.config.sfxVolume;
+    const uiVolume =
+      next.uiVolume !== undefined
+        ? clampUnit(next.uiVolume, this.config.uiVolume)
+        : this.config.uiVolume;
+
+    let crowdVolume = this.config.crowdVolume;
+    let ambienceVolume = this.config.ambienceVolume;
+    if (next.crowdVolume !== undefined && next.ambienceVolume === undefined) {
+      crowdVolume = clampUnit(next.crowdVolume, this.config.crowdVolume);
+      ambienceVolume = crowdVolume;
+    } else if (next.ambienceVolume !== undefined && next.crowdVolume === undefined) {
+      ambienceVolume = clampUnit(next.ambienceVolume, this.config.ambienceVolume);
+      crowdVolume = ambienceVolume;
+    } else if (next.crowdVolume !== undefined && next.ambienceVolume !== undefined) {
+      crowdVolume = clampUnit(next.crowdVolume, this.config.crowdVolume);
+      ambienceVolume = clampUnit(next.ambienceVolume, this.config.ambienceVolume);
+    }
+
+    this.config = {
+      enabled,
+      masterVolume,
+      crowdVolume,
+      sfxVolume,
+      uiVolume,
+      ambienceVolume,
+      economyMode,
+    };
+
+    this.persistConfig();
+
     if (!this.config.enabled) {
       this.stopAmbience();
-    } else if (this.ambienceGain && this.ctx) {
-      this.ambienceGain.gain.setTargetAtTime(
-        this.config.masterVolume * this.config.ambienceVolume * 0.16,
-        this.ctx.currentTime,
-        0.18
-      );
+      return;
     }
+
+    if (this.ambienceGain && this.ctx) {
+      if (this.getEffectiveChannelVolume('crowd') <= 0.001) {
+        this.stopAmbience();
+      } else if (prevEconomy !== economyMode && this.ambienceSources.length > 0) {
+        const currentIntensity = this.ambienceIntensity;
+        const currentTension = this.crowdTension;
+        this.stopAmbience();
+        this.crowdTension = currentTension;
+        this.startAmbience(currentIntensity);
+      } else {
+        this.applyAmbienceDynamics(0.18);
+      }
+    }
+  }
+
+  setChannelVolume(channel: AudioVolumeChannel, value: number): void {
+    const clamped = clampUnit(value, this.config[channel]);
+    this.configure({ [channel]: clamped } as Partial<AudioConfig>);
+  }
+
+  setMuted(muted: boolean): void {
+    this.configure({ enabled: !muted });
+  }
+
+  setEconomyMode(economyMode: boolean): void {
+    this.configure({ economyMode });
+  }
+
+  resetConfig(): void {
+    this.configure({ ...DEFAULT_AUDIO_CONFIG });
   }
 
   getConfig(): AudioConfig {
     return { ...this.config };
+  }
+
+  getEffectiveChannelVolume(channel: 'crowd' | 'sfx' | 'ui'): number {
+    if (!this.config.enabled) return 0;
+    const baseChannel =
+      channel === 'crowd'
+        ? this.config.crowdVolume
+        : channel === 'sfx'
+          ? this.config.sfxVolume
+          : this.config.uiVolume;
+    const economyScale = this.config.economyMode ? 0.6 : 1;
+    return clampUnit(this.config.masterVolume * baseChannel * economyScale, 0);
+  }
+
+  private getStorage(): Storage | null {
+    if (typeof window === 'undefined') return null;
+    try {
+      const win = window as unknown as { localStorage?: Storage };
+      if (
+        win.localStorage &&
+        typeof win.localStorage.getItem === 'function' &&
+        typeof win.localStorage.setItem === 'function'
+      ) {
+        return win.localStorage;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  persistConfig(): boolean {
+    const storage = this.getStorage();
+    if (!storage) return false;
+    try {
+      const payload = {
+        enabled: this.config.enabled,
+        masterVolume: this.config.masterVolume,
+        crowdVolume: this.config.crowdVolume,
+        sfxVolume: this.config.sfxVolume,
+        uiVolume: this.config.uiVolume,
+        economyMode: this.config.economyMode,
+      };
+      storage.setItem(AUDIO_CHANNELS_STORAGE_KEY, JSON.stringify(payload));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  loadPersistedConfig(): boolean {
+    const storage = this.getStorage();
+    if (!storage) return false;
+    try {
+      const raw = storage.getItem(AUDIO_CHANNELS_STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw) as Partial<AudioConfig> | null;
+      if (!parsed || typeof parsed !== 'object') return false;
+
+      const crowdVolume = clampUnit(
+        parsed.crowdVolume ?? parsed.ambienceVolume,
+        this.config.crowdVolume
+      );
+      this.config = {
+        enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : this.config.enabled,
+        masterVolume: clampUnit(parsed.masterVolume, this.config.masterVolume),
+        crowdVolume,
+        sfxVolume: clampUnit(parsed.sfxVolume, this.config.sfxVolume),
+        uiVolume: clampUnit(parsed.uiVolume, this.config.uiVolume),
+        ambienceVolume: crowdVolume,
+        economyMode:
+          typeof parsed.economyMode === 'boolean'
+            ? parsed.economyMode
+            : this.config.economyMode,
+      };
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  getCrowdTension(): number {
+    return this.crowdTension;
+  }
+
+  /**
+   * Modula dinamicamente a camada de Estádio Vivo (0 = murmúrio estável, 1 = clímax de perigo/bola na área).
+   * Abre os filtros vocais e reforça o grave da arquibancada de forma orgânica.
+   */
+  setCrowdTension(level: number): void {
+    const clamped = clampUnit(level, 0);
+    const previous = this.crowdTension;
+    this.crowdTension = clamped;
+
+    if (!this.config.enabled || !this.ctx || !this.ambienceGain) {
+      return;
+    }
+
+    const timeConstant = clamped > previous ? 0.16 : 0.72;
+    this.applyAmbienceDynamics(timeConstant);
   }
 
   getSampleStatus(key: AudioSampleKey): SampleStatus {
@@ -81,12 +312,12 @@ class LayeredFootballAudioEngine {
   }
 
   getSampleStatuses(): Record<AudioSampleKey, SampleStatus> {
-    return (Object.keys(SAMPLE_URLS) as AudioSampleKey[]).reduce(
+    return SAMPLE_KEYS.reduce(
       (statuses, key) => {
         statuses[key] = this.getSampleStatus(key);
         return statuses;
       },
-      {} as Record<AudioSampleKey, SampleStatus>,
+      {} as Record<AudioSampleKey, SampleStatus>
     );
   }
 
@@ -109,16 +340,14 @@ class LayeredFootballAudioEngine {
   async preloadSamples(): Promise<void> {
     const ctx = this.ensureContext();
     if (!ctx) {
-      (Object.keys(SAMPLE_URLS) as AudioSampleKey[]).forEach((key) => {
-        if (this.sampleStatus.get(key) === undefined) this.sampleStatus.set(key, 'blocked');
+      SAMPLE_KEYS.forEach((key) => {
+        if (this.sampleStatus.get(key) === undefined) {
+          this.sampleStatus.set(key, 'blocked');
+        }
       });
       return;
     }
-    await Promise.all(
-      (Object.keys(SAMPLE_URLS) as AudioSampleKey[]).map((key) =>
-        this.loadSampleSilently(key, ctx)
-      )
-    );
+    await Promise.all(SAMPLE_KEYS.map((key) => this.loadSampleSilently(key, ctx)));
   }
 
   private ensureContext(): AudioContext | null {
@@ -159,37 +388,60 @@ class LayeredFootballAudioEngine {
     return this.masterBus;
   }
 
+  private canBrowserPlayOgg(): boolean {
+    if (typeof Audio === 'undefined') return true;
+    try {
+      const probe = new Audio();
+      const support = probe.canPlayType('audio/ogg; codecs="vorbis"');
+      return support === 'probably' || support === 'maybe';
+    } catch {
+      return true;
+    }
+  }
+
   /**
-   * Silent optional loader for real broadcast MP3 samples placed in /public/assets/audio/.
-   * Never throws or logs warnings when files are absent or when SPA fallback returns HTML.
+   * Carregador silencioso e opcional para amostras reais (.ogg / .mp3) em /public/assets/audio/.
+   * Nunca lança exceções, nunca loga avisos e cai suavemente na síntese avançada se ausente.
    */
   private async loadSampleSilently(key: AudioSampleKey, ctx: AudioContext): Promise<void> {
     const status = this.sampleStatus.get(key) ?? 'idle';
     if (status !== 'idle') return;
-    if (typeof fetch !== 'function') {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') {
       this.sampleStatus.set(key, 'missing');
       return;
     }
 
     this.sampleStatus.set(key, 'loading');
-    try {
-      const response = await fetch(SAMPLE_URLS[key], { cache: 'force-cache' });
-      const contentType = response.headers.get('content-type') ?? '';
-      if (!response.ok || contentType.includes('text/html')) {
-        this.sampleStatus.set(key, 'missing');
+    const allowOgg = this.canBrowserPlayOgg();
+    const candidates = SAMPLE_CANDIDATE_URLS[key].filter(
+      (url) => allowOgg || !url.endsWith('.ogg')
+    );
+
+    let sawDecodeError = false;
+
+    for (const url of candidates) {
+      try {
+        const response = await fetch(url, { cache: 'force-cache' });
+        const contentType = response.headers?.get?.('content-type') ?? '';
+        if (!response.ok || contentType.includes('text/html')) {
+          continue;
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        if (!arrayBuffer || arrayBuffer.byteLength < 64) {
+          continue;
+        }
+        const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+        this.sampleBuffers.set(key, decoded);
+        this.sampleStatus.set(key, 'loaded');
         return;
+      } catch (error) {
+        if (error instanceof DOMException) {
+          sawDecodeError = true;
+        }
       }
-      const arrayBuffer = await response.arrayBuffer();
-      if (!arrayBuffer || arrayBuffer.byteLength < 64) {
-        this.sampleStatus.set(key, 'missing');
-        return;
-      }
-      const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
-      this.sampleBuffers.set(key, decoded);
-      this.sampleStatus.set(key, 'loaded');
-    } catch (error) {
-      this.sampleStatus.set(key, error instanceof DOMException ? 'decode-error' : 'missing');
     }
+
+    this.sampleStatus.set(key, sawDecodeError ? 'decode-error' : 'missing');
   }
 
   private tryPlaySample(
@@ -254,7 +506,6 @@ class LayeredFootballAudioEngine {
       data[i] = Math.max(-1, Math.min(1, pink * 0.11));
     }
 
-    // Smooth crossfade at loop boundaries to prevent clicks when looping
     const fadeSamples = Math.min(2048, Math.floor(length * 0.05));
     for (let i = 0; i < fadeSamples; i++) {
       const t = i / fadeSamples;
@@ -297,7 +548,7 @@ class LayeredFootballAudioEngine {
   }
 
   /**
-   * Short white noise buffer for tactile UI transients and whistle air turbulence.
+   * Short white noise buffer for tactile UI transients, claps, and air turbulence.
    */
   private getWhiteNoiseBuffer(ctx: AudioContext): AudioBuffer {
     if (this.whiteNoiseBuffer && this.whiteNoiseBuffer.sampleRate === ctx.sampleRate) {
@@ -314,21 +565,130 @@ class LayeredFootballAudioEngine {
     return buffer;
   }
 
+  private clearTensionTimers(): void {
+    if (this.tensionDecayTimer !== null) {
+      clearTimeout(this.tensionDecayTimer);
+      this.tensionDecayTimer = null;
+    }
+    if (this.tensionCalmTimer !== null) {
+      clearTimeout(this.tensionCalmTimer);
+      this.tensionCalmTimer = null;
+    }
+  }
+
+  private scheduleTensionCalmDown(holdMs = 950): void {
+    this.clearTensionTimers();
+    this.tensionDecayTimer = setTimeout(() => {
+      this.tensionDecayTimer = null;
+      if (!this.config.enabled) return;
+      this.setCrowdTension(0.14);
+      this.tensionCalmTimer = setTimeout(() => {
+        this.tensionCalmTimer = null;
+        if (!this.config.enabled) return;
+        this.setCrowdTension(0);
+      }, 700);
+      unrefTimerIfNode(this.tensionCalmTimer);
+    }, holdMs);
+    unrefTimerIfNode(this.tensionDecayTimer);
+  }
+
+  private applyAmbienceDynamics(timeConstant: number): void {
+    if (!this.ctx || !this.ambienceGain) return;
+
+    const now = this.ctx.currentTime;
+    const crowdEff = this.getEffectiveChannelVolume('crowd');
+    const tension = this.config.economyMode
+      ? this.crowdTension * 0.5
+      : this.crowdTension;
+
+    const baseGain = crowdEff * (0.10 + this.ambienceIntensity * 0.11);
+    const targetGain = Math.max(0.0001, baseGain * (1 + tension * 0.85));
+
+    try {
+      this.ambienceGain.gain.setTargetAtTime(targetGain, now, timeConstant);
+
+      if (this.ambienceBodyFilter) {
+        const freq =
+          this.ambienceBodyFilter.type === 'lowpass'
+            ? 1450 + tension * 3750
+            : 240 + this.ambienceIntensity * 90 + tension * 185;
+        this.ambienceBodyFilter.frequency.setTargetAtTime(freq, now, timeConstant);
+      }
+
+      if (this.ambienceBodyGain) {
+        this.ambienceBodyGain.gain.setTargetAtTime(
+          0.72 + tension * 0.44,
+          now,
+          timeConstant
+        );
+      }
+
+      if (this.ambienceVocalFilter) {
+        this.ambienceVocalFilter.frequency.setTargetAtTime(
+          680 + this.ambienceIntensity * 220 + tension * 640,
+          now,
+          timeConstant
+        );
+      }
+
+      if (this.ambienceVocalGain) {
+        this.ambienceVocalGain.gain.setTargetAtTime(
+          0.48 + tension * 0.52,
+          now,
+          timeConstant
+        );
+      }
+
+      if (this.ambiencePresenceFilter) {
+        this.ambiencePresenceFilter.frequency.setTargetAtTime(
+          1700 + tension * 860,
+          now,
+          timeConstant
+        );
+      }
+
+      if (this.ambiencePresenceGain) {
+        this.ambiencePresenceGain.gain.setTargetAtTime(
+          0.08 + tension * 0.34,
+          now,
+          timeConstant
+        );
+      }
+
+      if (this.ambienceLfoDepth) {
+        this.ambienceLfoDepth.gain.setTargetAtTime(
+          targetGain * (0.13 + tension * 0.08),
+          now,
+          timeConstant
+        );
+      }
+    } catch {
+      // Ignora parâmetros restritos em implementações parciais de WebAudio
+    }
+  }
+
   startAmbience(intensity = 0.5): void {
     const ctx = this.ensureContext();
     if (!ctx || this.ambienceSources.length > 0) return;
 
-    const clampedIntensity = Math.max(0, Math.min(1, intensity));
+    const crowdEff = this.getEffectiveChannelVolume('crowd');
+    if (crowdEff <= 0.001) return;
+
+    const clampedIntensity = clampUnit(intensity, 0.5);
+    this.ambienceIntensity = clampedIntensity;
     const out = this.getOutputBus(ctx);
 
     try {
       const masterAmbience = ctx.createGain();
-      const targetGain =
-        this.config.masterVolume *
-        this.config.ambienceVolume *
-        (0.09 + clampedIntensity * 0.11);
+      const tension = this.config.economyMode
+        ? this.crowdTension * 0.5
+        : this.crowdTension;
+      const targetGain = Math.max(
+        0.0001,
+        crowdEff * (0.10 + clampedIntensity * 0.11) * (1 + tension * 0.85)
+      );
       masterAmbience.gain.setValueAtTime(0.0001, ctx.currentTime);
-      masterAmbience.gain.linearRampToValueAtTime(targetGain, ctx.currentTime + 0.6);
+      masterAmbience.gain.linearRampToValueAtTime(targetGain, ctx.currentTime + 0.55);
       masterAmbience.connect(out);
 
       const crowdSample = this.sampleBuffers.get('crowd');
@@ -336,91 +696,138 @@ class LayeredFootballAudioEngine {
         const src = ctx.createBufferSource();
         src.buffer = crowdSample;
         src.loop = true;
-        src.connect(masterAmbience);
+
+        const dynamicTone = ctx.createBiquadFilter();
+        dynamicTone.type = 'lowpass';
+        dynamicTone.frequency.value = 1450 + tension * 3750;
+        dynamicTone.Q.value = 0.7;
+
+        src.connect(dynamicTone);
+        dynamicTone.connect(masterAmbience);
         src.start();
+
         this.ambienceSources = [src];
+        this.ambienceBodyFilter = dynamicTone;
         this.ambienceGain = masterAmbience;
         return;
       }
 
-      // Trigger background check for /assets/audio/crowd.mp3 for future sessions
+      // Verifica silenciosamente crowd_loop.ogg / crowd_loop.mp3 / crowd.mp3 para sessões futuras
       void this.loadSampleSilently('crowd', ctx);
 
-      // Layer 1: Deep stadium bowl body (brown noise, low-mid resonance)
+      // Camada 1: Corpo grave da arquibancada (brown noise, ressonância de estádio)
       const bodySrc = ctx.createBufferSource();
       bodySrc.buffer = this.getBrownNoiseBuffer(ctx);
       bodySrc.loop = true;
 
       const bodyFilter = ctx.createBiquadFilter();
       bodyFilter.type = 'bandpass';
-      bodyFilter.frequency.value = 260 + clampedIntensity * 110;
-      bodyFilter.Q.value = 0.65;
+      bodyFilter.frequency.value = 240 + clampedIntensity * 90 + tension * 185;
+      bodyFilter.Q.value = 0.68;
 
       const bodyGain = ctx.createGain();
-      bodyGain.gain.value = 0.72;
+      bodyGain.gain.value = 0.72 + tension * 0.44;
 
       bodySrc.connect(bodyFilter);
       bodyFilter.connect(bodyGain);
       bodyGain.connect(masterAmbience);
 
-      // Layer 2: Distant vocal crowd murmur (pink noise, stadium vocal band)
+      // Camada 2: Murmúrio vocal da torcida (pink noise, banda vocal que abre na tensão)
       const vocalSrc = ctx.createBufferSource();
       vocalSrc.buffer = this.getPinkNoiseBuffer(ctx);
       vocalSrc.loop = true;
 
       const vocalFilter = ctx.createBiquadFilter();
       vocalFilter.type = 'bandpass';
-      vocalFilter.frequency.value = 720 + clampedIntensity * 260;
-      vocalFilter.Q.value = 0.9;
+      vocalFilter.frequency.value = 680 + clampedIntensity * 220 + tension * 640;
+      vocalFilter.Q.value = 0.95;
 
       const vocalGain = ctx.createGain();
-      vocalGain.gain.value = 0.48;
+      vocalGain.gain.value = 0.48 + tension * 0.52;
 
       vocalSrc.connect(vocalFilter);
       vocalFilter.connect(vocalGain);
       vocalGain.connect(masterAmbience);
 
-      // Subtle slow organic breathing modulation (0.14 Hz) so the crowd feels alive
-      const lfo = ctx.createOscillator();
-      const lfoDepth = ctx.createGain();
-      lfo.type = 'sine';
-      lfo.frequency.value = 0.14;
-      lfoDepth.gain.value = targetGain * 0.14;
-      lfo.connect(lfoDepth);
-      lfoDepth.connect(masterAmbience.gain);
-
+      const sources: AudioBufferSourceNode[] = [bodySrc, vocalSrc];
       bodySrc.start();
       vocalSrc.start(ctx.currentTime, 0.7);
-      lfo.start();
 
-      this.ambienceSources = [bodySrc, vocalSrc];
-      this.ambienceLfo = lfo;
+      // Em modo normal (fora de economyMode), adiciona camada de presença + respiração orgânica
+      if (!this.config.economyMode) {
+        const presenceSrc = ctx.createBufferSource();
+        presenceSrc.buffer = this.getPinkNoiseBuffer(ctx);
+        presenceSrc.loop = true;
+
+        const presenceFilter = ctx.createBiquadFilter();
+        presenceFilter.type = 'bandpass';
+        presenceFilter.frequency.value = 1700 + tension * 860;
+        presenceFilter.Q.value = 1.3;
+
+        const presenceGain = ctx.createGain();
+        presenceGain.gain.value = 0.08 + tension * 0.34;
+
+        presenceSrc.connect(presenceFilter);
+        presenceFilter.connect(presenceGain);
+        presenceGain.connect(masterAmbience);
+        presenceSrc.start(ctx.currentTime, 1.45);
+        sources.push(presenceSrc);
+
+        const lfo = ctx.createOscillator();
+        const lfoDepth = ctx.createGain();
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.14;
+        lfoDepth.gain.value = targetGain * (0.13 + tension * 0.08);
+        lfo.connect(lfoDepth);
+        lfoDepth.connect(masterAmbience.gain);
+        lfo.start();
+
+        this.ambiencePresenceFilter = presenceFilter;
+        this.ambiencePresenceGain = presenceGain;
+        this.ambienceLfo = lfo;
+        this.ambienceLfoDepth = lfoDepth;
+      }
+
+      this.ambienceSources = sources;
+      this.ambienceBodyFilter = bodyFilter;
+      this.ambienceBodyGain = bodyGain;
+      this.ambienceVocalFilter = vocalFilter;
+      this.ambienceVocalGain = vocalGain;
       this.ambienceGain = masterAmbience;
     } catch {
-      // Graceful fallback on restricted audio contexts
+      // Fallback gracioso em contextos restritos
     }
   }
 
   stopAmbience(): void {
+    this.clearTensionTimers();
     for (const src of this.ambienceSources) {
       try {
         src.stop();
       } catch {
-        // Ignore already stopped
+        // Ignora fonte já encerrada
       }
     }
     try {
       this.ambienceLfo?.stop();
     } catch {
-      // Ignore already stopped
+      // Ignora oscilador já encerrado
     }
     this.ambienceSources = [];
     this.ambienceLfo = null;
+    this.ambienceLfoDepth = null;
     this.ambienceGain = null;
+    this.ambienceBodyFilter = null;
+    this.ambienceBodyGain = null;
+    this.ambienceVocalFilter = null;
+    this.ambienceVocalGain = null;
+    this.ambiencePresenceFilter = null;
+    this.ambiencePresenceGain = null;
   }
 
   dispose(): void {
     this.stopAmbience();
+    this.crowdTension = 0;
     try {
       this.masterBus?.disconnect();
     } catch {
@@ -429,7 +836,7 @@ class LayeredFootballAudioEngine {
     this.masterBus = null;
     this.sampleBuffers.clear();
     this.lastPlayedAt.clear();
-    for (const key of Object.keys(SAMPLE_URLS) as AudioSampleKey[]) {
+    for (const key of SAMPLE_KEYS) {
       this.sampleStatus.set(key, 'idle');
     }
     const ctx = this.ctx;
@@ -438,7 +845,7 @@ class LayeredFootballAudioEngine {
   }
 
   /**
-   * Ultra-short (18-25ms) tactile UI click: bandpass noise tick + muffled sub-sine thump.
+   * Clique tátil ultra-suave (16-24ms): micro-transiente filtrado + sub-batida abafada (zero 8-bit).
    */
   private synthUiTactile(
     ctx: AudioContext,
@@ -447,18 +854,18 @@ class LayeredFootballAudioEngine {
     variant: 'click' | 'hover' | 'tab'
   ): void {
     const out = this.getOutputBus(ctx);
-    const dur = variant === 'hover' ? 0.018 : variant === 'tab' ? 0.024 : 0.021;
-    const centerFreq = variant === 'hover' ? 2350 : variant === 'tab' ? 1450 : 1850;
-    const gainScale = variant === 'hover' ? 0.032 : variant === 'tab' ? 0.055 : 0.062;
+    const dur = variant === 'hover' ? 0.016 : variant === 'tab' ? 0.023 : 0.02;
+    const centerFreq = variant === 'hover' ? 2250 : variant === 'tab' ? 1420 : 1820;
+    const gainScale = variant === 'hover' ? 0.028 : variant === 'tab' ? 0.052 : 0.06;
 
-    // Layer 1: Bandpass filtered tactile transient
+    // Camada 1: Micro-transiente orgânico em ruído filtrado
     const noiseSrc = ctx.createBufferSource();
     noiseSrc.buffer = this.getWhiteNoiseBuffer(ctx);
 
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
     bp.frequency.setValueAtTime(centerFreq, now);
-    bp.Q.value = 2.4;
+    bp.Q.value = 2.5;
 
     const noiseGain = ctx.createGain();
     noiseGain.gain.setValueAtTime(0.0001, now);
@@ -471,18 +878,18 @@ class LayeredFootballAudioEngine {
     noiseSrc.start(now, Math.random() * 0.4);
     noiseSrc.stop(now + dur + 0.005);
 
-    // Layer 2: Muffled low-pass sub-sine body (zero metallic beep)
+    // Camada 2: Corpo grave senoidal abafado (sem beep metálico)
     const subOsc = ctx.createOscillator();
     const subFilter = ctx.createBiquadFilter();
     const subGain = ctx.createGain();
 
     subOsc.type = 'sine';
-    const startHz = variant === 'tab' ? 155 : 185;
+    const startHz = variant === 'tab' ? 150 : 180;
     subOsc.frequency.setValueAtTime(startHz, now);
-    subOsc.frequency.exponentialRampToValueAtTime(88, now + dur);
+    subOsc.frequency.exponentialRampToValueAtTime(84, now + dur);
 
     subFilter.type = 'lowpass';
-    subFilter.frequency.value = 320;
+    subFilter.frequency.value = 300;
 
     subGain.gain.setValueAtTime(0.0001, now);
     subGain.gain.linearRampToValueAtTime(vol * gainScale * 0.85, now + 0.0025);
@@ -495,25 +902,29 @@ class LayeredFootballAudioEngine {
     subOsc.stop(now + dur + 0.006);
   }
 
-  /** Short, soft synthesized feedback tones; no external or unlicensed sample. */
+  /** Tons suaves de feedback em seno filtrado; sem bipes estridentes. */
   private synthFeedbackTone(
     ctx: AudioContext,
     now: number,
     vol: number,
-    kind: 'achievement' | 'notification',
+    kind: 'achievement' | 'notification'
   ): void {
     const notes = kind === 'achievement' ? [523.25, 659.25, 783.99] : [587.33, 739.99];
     const out = this.getOutputBus(ctx);
     notes.forEach((frequency, index) => {
       const start = now + index * (kind === 'achievement' ? 0.075 : 0.045);
       const osc = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
       const gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(frequency, start);
+      lp.type = 'lowpass';
+      lp.frequency.value = 1800;
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(vol * 0.075, start + 0.012);
+      gain.gain.linearRampToValueAtTime(vol * 0.07, start + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
-      osc.connect(gain);
+      osc.connect(lp);
+      lp.connect(gain);
       gain.connect(out);
       osc.start(start);
       osc.stop(start + 0.24);
@@ -521,24 +932,24 @@ class LayeredFootballAudioEngine {
   }
 
   /**
-   * Realistic leather football impact: lowpass 180Hz noise burst + 140Hz -> 48Hz pitch drop in 70ms.
+   * Chute seco realista de bola de couro: impacto sub-grave + estalo de couro + queda de pressão da câmara.
    */
   private synthBallKick(ctx: AudioContext, now: number, vol: number): void {
     const out = this.getOutputBus(ctx);
 
-    // Layer 1: Deep leather thud (lowpass 180Hz noise burst)
+    // Camada 1: Impacto grave seco (brown noise lowpass 180Hz)
     const noiseSrc = ctx.createBufferSource();
     noiseSrc.buffer = this.getBrownNoiseBuffer(ctx);
 
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.setValueAtTime(180, now);
-    lp.Q.value = 1.1;
+    lp.Q.value = 1.15;
 
     const noiseGain = ctx.createGain();
     noiseGain.gain.setValueAtTime(0.0001, now);
-    noiseGain.gain.linearRampToValueAtTime(vol * 0.34, now + 0.004);
-    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+    noiseGain.gain.linearRampToValueAtTime(vol * 0.36, now + 0.0035);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.078);
 
     noiseSrc.connect(lp);
     lp.connect(noiseGain);
@@ -546,100 +957,97 @@ class LayeredFootballAudioEngine {
     noiseSrc.start(now, Math.random() * 1.5);
     noiseSrc.stop(now + 0.09);
 
-    // Subtle leather surface contact transient (short 32ms bandpass)
+    // Camada 2: Estalo seco do contato da chuteira no couro (28ms)
     const slapSrc = ctx.createBufferSource();
     slapSrc.buffer = this.getPinkNoiseBuffer(ctx);
     const slapBp = ctx.createBiquadFilter();
     slapBp.type = 'bandpass';
-    slapBp.frequency.value = 460;
-    slapBp.Q.value = 1.4;
+    slapBp.frequency.value = 480;
+    slapBp.Q.value = 1.5;
     const slapGain = ctx.createGain();
     slapGain.gain.setValueAtTime(0.0001, now);
-    slapGain.gain.linearRampToValueAtTime(vol * 0.12, now + 0.002);
-    slapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+    slapGain.gain.linearRampToValueAtTime(vol * 0.14, now + 0.002);
+    slapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
     slapSrc.connect(slapBp);
     slapBp.connect(slapGain);
     slapGain.connect(out);
     slapSrc.start(now, Math.random() * 1.5);
-    slapSrc.stop(now + 0.04);
+    slapSrc.stop(now + 0.036);
 
-    // Layer 2: Air-filled ball cavity punch (140Hz -> 48Hz in 70ms)
+    // Camada 3: Ressonância da câmara de ar (148Hz -> 46Hz em 65ms)
     const bodyOsc = ctx.createOscillator();
     const bodyGain = ctx.createGain();
     bodyOsc.type = 'sine';
-    bodyOsc.frequency.setValueAtTime(140, now);
-    bodyOsc.frequency.exponentialRampToValueAtTime(48, now + 0.07);
+    bodyOsc.frequency.setValueAtTime(148, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(46, now + 0.065);
 
     bodyGain.gain.setValueAtTime(0.0001, now);
-    bodyGain.gain.linearRampToValueAtTime(vol * 0.38, now + 0.003);
-    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+    bodyGain.gain.linearRampToValueAtTime(vol * 0.40, now + 0.003);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.082);
 
     bodyOsc.connect(bodyGain);
     bodyGain.connect(out);
     bodyOsc.start(now);
-    bodyOsc.stop(now + 0.095);
+    bodyOsc.stop(now + 0.092);
   }
 
   /**
-   * Realistic Fox 40 / pea referee whistle:
-   * Dual carrier (2780Hz + 2860Hz) AM-modulated at 32Hz (pea ball trill) + subtle FM + breath air noise.
+   * Apito de árbitro realista (Fox 40 / esfera):
+   * Câmara dupla (2780Hz + 2860Hz) modulada em AM/FM pela esfera (~32Hz) + sopro de ar.
    */
   private synthWhistleBlast(
     ctx: AudioContext,
     startTime: number,
     durationSec: number,
-    vol: number
+    vol: number,
+    trillRateHz = 32
   ): void {
     const out = this.getOutputBus(ctx);
     const endTime = startTime + durationSec;
 
-    // Dual slightly detuned sine chambers (Fox 40 dual-chamber acoustics)
     const oscA = ctx.createOscillator();
     const oscB = ctx.createOscillator();
     oscA.type = 'sine';
     oscB.type = 'sine';
 
-    // Natural breath pitch scoop on attack and slight fall on release
-    oscA.frequency.setValueAtTime(2720, startTime);
-    oscA.frequency.linearRampToValueAtTime(2780, startTime + 0.022);
-    oscA.frequency.setValueAtTime(2780, Math.max(startTime + 0.025, endTime - 0.035));
-    oscA.frequency.linearRampToValueAtTime(2710, endTime);
+    oscA.frequency.setValueAtTime(2715, startTime);
+    oscA.frequency.linearRampToValueAtTime(2780, startTime + 0.02);
+    oscA.frequency.setValueAtTime(2780, Math.max(startTime + 0.024, endTime - 0.035));
+    oscA.frequency.linearRampToValueAtTime(2695, endTime);
 
-    oscB.frequency.setValueAtTime(2800, startTime);
-    oscB.frequency.linearRampToValueAtTime(2860, startTime + 0.022);
-    oscB.frequency.setValueAtTime(2860, Math.max(startTime + 0.025, endTime - 0.035));
-    oscB.frequency.linearRampToValueAtTime(2790, endTime);
+    oscB.frequency.setValueAtTime(2795, startTime);
+    oscB.frequency.linearRampToValueAtTime(2860, startTime + 0.02);
+    oscB.frequency.setValueAtTime(2860, Math.max(startTime + 0.024, endTime - 0.035));
+    oscB.frequency.linearRampToValueAtTime(2775, endTime);
 
-    // 32Hz pea/ball trill LFO (AM + subtle FM)
+    // Modulação de esfera (AM + FM)
     const trillLfo = ctx.createOscillator();
     trillLfo.type = 'sine';
-    trillLfo.frequency.setValueAtTime(32, startTime);
+    trillLfo.frequency.setValueAtTime(trillRateHz, startTime);
 
     const fmDepth = ctx.createGain();
-    fmDepth.gain.value = 24;
+    fmDepth.gain.value = 26;
     trillLfo.connect(fmDepth);
     fmDepth.connect(oscA.frequency);
     fmDepth.connect(oscB.frequency);
 
     const amNode = ctx.createGain();
-    amNode.gain.setValueAtTime(0.68, startTime);
+    amNode.gain.setValueAtTime(0.66, startTime);
     const amDepth = ctx.createGain();
-    amDepth.gain.value = 0.30;
+    amDepth.gain.value = 0.32;
     trillLfo.connect(amDepth);
     amDepth.connect(amNode.gain);
 
-    // Soft resonant bandpass around the whistle body to remove digital edge
     const whistleFilter = ctx.createBiquadFilter();
     whistleFilter.type = 'bandpass';
     whistleFilter.frequency.value = 2820;
     whistleFilter.Q.value = 1.6;
 
-    // Breath envelope
     const envGain = ctx.createGain();
-    const peak = vol * 0.145;
+    const peak = vol * 0.15;
     envGain.gain.setValueAtTime(0.0001, startTime);
-    envGain.gain.linearRampToValueAtTime(peak, startTime + 0.018);
-    envGain.gain.setValueAtTime(peak * 0.92, Math.max(startTime + 0.022, endTime - 0.04));
+    envGain.gain.linearRampToValueAtTime(peak, startTime + 0.016);
+    envGain.gain.setValueAtTime(peak * 0.92, Math.max(startTime + 0.02, endTime - 0.038));
     envGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
 
     const oscAGain = ctx.createGain();
@@ -655,17 +1063,17 @@ class LayeredFootballAudioEngine {
     whistleFilter.connect(envGain);
     envGain.connect(out);
 
-    // Subtle blown air turbulence layer
+    // Sopro de ar do apito
     const airSrc = ctx.createBufferSource();
     airSrc.buffer = this.getPinkNoiseBuffer(ctx);
     const airBp = ctx.createBiquadFilter();
     airBp.type = 'bandpass';
-    airBp.frequency.value = 3100;
+    airBp.frequency.value = 3150;
     airBp.Q.value = 3.2;
 
     const airGain = ctx.createGain();
     airGain.gain.setValueAtTime(0.0001, startTime);
-    airGain.gain.linearRampToValueAtTime(vol * 0.045, startTime + 0.015);
+    airGain.gain.linearRampToValueAtTime(vol * 0.045, startTime + 0.014);
     airGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
 
     airSrc.connect(airBp);
@@ -685,105 +1093,204 @@ class LayeredFootballAudioEngine {
   }
 
   /**
-   * Stadium Goal Explosion: multi-band Pink + Brown noise shaped by vocal formants
-   * (300Hz, 850Hz, 2100Hz) + sub stadium rumble. Zero 8-bit melodies or arcade chimes.
+   * Explosão de Gol em múltiplas camadas:
+   * 1. Onda de sub-grave de arquibancada
+   * 2. Coro vocal de torcida em múltiplas bandas formantes
+   * 3. Palmas e vibração metálica de arquibancada (modo completo)
+   * 4. Apito longo pós-gol de confirmação do árbitro
    */
-  private synthGoalRoar(ctx: AudioContext, now: number, vol: number): void {
+  private synthGoalRoar(
+    ctx: AudioContext,
+    now: number,
+    crowdVol: number,
+    sfxVol: number
+  ): void {
     const out = this.getOutputBus(ctx);
-    const dur = 2.6;
+    const dur = this.config.economyMode ? 2.1 : 3.1;
 
-    const masterRoar = ctx.createGain();
-    masterRoar.gain.setValueAtTime(0.0001, now);
-    // Explosive stadium eruption
-    masterRoar.gain.linearRampToValueAtTime(vol * 0.42, now + 0.22);
-    // Sustained ecstatic roar with second wave crest
-    masterRoar.gain.linearRampToValueAtTime(vol * 0.36, now + 0.65);
-    masterRoar.gain.linearRampToValueAtTime(vol * 0.40, now + 1.05);
-    // Natural stadium reverberant decay
-    masterRoar.gain.exponentialRampToValueAtTime(0.0005, now + dur);
-    masterRoar.connect(out);
+    if (crowdVol > 0.001) {
+      const masterRoar = ctx.createGain();
+      masterRoar.gain.setValueAtTime(0.0001, now);
+      masterRoar.gain.linearRampToValueAtTime(crowdVol * 0.46, now + 0.22);
+      masterRoar.gain.linearRampToValueAtTime(crowdVol * 0.38, now + 0.72);
+      masterRoar.gain.linearRampToValueAtTime(crowdVol * 0.42, now + 1.15);
+      masterRoar.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+      masterRoar.connect(out);
 
-    // 3 Vocal formant bands (300Hz chest, 850Hz open-vowel shout, 2100Hz cheering brilliance)
-    const formants: Array<{
-      startHz: number;
-      peakHz: number;
-      endHz: number;
-      q: number;
-      gain: number;
-      useBrown?: boolean;
-    }> = [
-      { startHz: 280, peakHz: 330, endHz: 290, q: 1.5, gain: 0.95, useBrown: true },
-      { startHz: 800, peakHz: 940, endHz: 820, q: 2.1, gain: 0.85 },
-      { startHz: 1950, peakHz: 2350, endHz: 1850, q: 2.6, gain: 0.48 },
-    ];
+      // Camada 1: Onda de sub-grave (choque acústico da multidão pulando)
+      const subWaveOsc = ctx.createOscillator();
+      const subWaveGain = ctx.createGain();
+      subWaveOsc.type = 'sine';
+      subWaveOsc.frequency.setValueAtTime(50, now);
+      subWaveOsc.frequency.exponentialRampToValueAtTime(84, now + 0.18);
+      subWaveOsc.frequency.exponentialRampToValueAtTime(44, now + 0.92);
+      subWaveGain.gain.setValueAtTime(0.0001, now);
+      subWaveGain.gain.linearRampToValueAtTime(crowdVol * 0.24, now + 0.12);
+      subWaveGain.gain.exponentialRampToValueAtTime(0.0005, now + 1.05);
+      subWaveOsc.connect(subWaveGain);
+      subWaveGain.connect(out);
+      subWaveOsc.start(now);
+      subWaveOsc.stop(now + 1.08);
 
-    formants.forEach((f, idx) => {
-      const src = ctx.createBufferSource();
-      src.buffer = f.useBrown ? this.getBrownNoiseBuffer(ctx) : this.getPinkNoiseBuffer(ctx);
-      src.loop = true;
+      const rumbleSrc = ctx.createBufferSource();
+      rumbleSrc.buffer = this.getBrownNoiseBuffer(ctx);
+      rumbleSrc.loop = true;
+      const rumbleLp = ctx.createBiquadFilter();
+      rumbleLp.type = 'lowpass';
+      rumbleLp.frequency.value = 150;
+      const rumbleGain = ctx.createGain();
+      rumbleGain.gain.value = 0.72;
+      rumbleSrc.connect(rumbleLp);
+      rumbleLp.connect(rumbleGain);
+      rumbleGain.connect(masterRoar);
+      rumbleSrc.start(now, 0.25);
+      rumbleSrc.stop(now + dur + 0.05);
 
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.Q.value = f.q;
-      bp.frequency.setValueAtTime(f.startHz, now);
-      bp.frequency.exponentialRampToValueAtTime(f.peakHz, now + 0.45);
-      bp.frequency.exponentialRampToValueAtTime(f.endHz, now + dur);
+      // Camada 2: Coro de torcida em bandas formantes vocais
+      const formants: Array<{
+        startHz: number;
+        peakHz: number;
+        endHz: number;
+        q: number;
+        gain: number;
+        useBrown?: boolean;
+      }> = this.config.economyMode
+        ? [{ startHz: 460, peakHz: 680, endHz: 490, q: 1.2, gain: 0.95 }]
+        : [
+            { startHz: 290, peakHz: 355, endHz: 295, q: 1.5, gain: 0.96, useBrown: true },
+            { startHz: 820, peakHz: 1020, endHz: 840, q: 2.0, gain: 0.88 },
+            { startHz: 2000, peakHz: 2480, endHz: 1880, q: 2.5, gain: 0.50 },
+          ];
 
-      const bandGain = ctx.createGain();
-      bandGain.gain.value = f.gain;
+      formants.forEach((f, idx) => {
+        const src = ctx.createBufferSource();
+        src.buffer = f.useBrown
+          ? this.getBrownNoiseBuffer(ctx)
+          : this.getPinkNoiseBuffer(ctx);
+        src.loop = true;
 
-      src.connect(bp);
-      bp.connect(bandGain);
-      bandGain.connect(masterRoar);
-      src.start(now, idx * 0.65);
-      src.stop(now + dur + 0.05);
-    });
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = f.q;
+        bp.frequency.setValueAtTime(f.startHz, now);
+        bp.frequency.exponentialRampToValueAtTime(f.peakHz, now + 0.45);
+        bp.frequency.exponentialRampToValueAtTime(f.endHz, now + dur);
 
-    // Deep stadium stand rumble (lowpass 155Hz brown noise)
-    const rumbleSrc = ctx.createBufferSource();
-    rumbleSrc.buffer = this.getBrownNoiseBuffer(ctx);
-    rumbleSrc.loop = true;
-    const rumbleLp = ctx.createBiquadFilter();
-    rumbleLp.type = 'lowpass';
-    rumbleLp.frequency.value = 155;
-    const rumbleGain = ctx.createGain();
-    rumbleGain.gain.value = 0.65;
+        const bandGain = ctx.createGain();
+        bandGain.gain.value = f.gain;
 
-    rumbleSrc.connect(rumbleLp);
-    rumbleLp.connect(rumbleGain);
-    rumbleGain.connect(masterRoar);
-    rumbleSrc.start(now, 0.3);
-    rumbleSrc.stop(now + dur + 0.05);
+        src.connect(bp);
+        bp.connect(bandGain);
+        bandGain.connect(masterRoar);
+        src.start(now, idx * 0.65);
+        src.stop(now + dur + 0.05);
+      });
+
+      // Camada 3: Palmas coletivas + vibração metálica de arquibancada (fora do economyMode)
+      if (!this.config.economyMode) {
+        const clapBurstOffsets = [0.22, 0.36, 0.52, 0.70, 0.91, 1.14, 1.38, 1.66, 1.95];
+        clapBurstOffsets.forEach((offset, idx) => {
+          const t = now + offset;
+          const clapSrc = ctx.createBufferSource();
+          clapSrc.buffer = this.getWhiteNoiseBuffer(ctx);
+
+          const clapBp = ctx.createBiquadFilter();
+          clapBp.type = 'bandpass';
+          clapBp.frequency.value = 1450 + (idx % 3) * 340;
+          clapBp.Q.value = 2.1;
+
+          const clapGain = ctx.createGain();
+          const burstPeak = crowdVol * (0.095 - idx * 0.006);
+          clapGain.gain.setValueAtTime(0.0001, t);
+          clapGain.gain.linearRampToValueAtTime(Math.max(0.001, burstPeak), t + 0.012);
+          clapGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+
+          clapSrc.connect(clapBp);
+          clapBp.connect(clapGain);
+          clapGain.connect(out);
+          clapSrc.start(t, (idx * 0.11) % 0.7);
+          clapSrc.stop(t + 0.16);
+        });
+
+        // Vibração metálica sutil das grades/arquibancada sob impacto da torcida
+        const metalSrc = ctx.createBufferSource();
+        metalSrc.buffer = this.getPinkNoiseBuffer(ctx);
+        metalSrc.loop = true;
+
+        const metalBp = ctx.createBiquadFilter();
+        metalBp.type = 'bandpass';
+        metalBp.frequency.value = 420;
+        metalBp.Q.value = 5.5;
+
+        const metalAm = ctx.createGain();
+        metalAm.gain.setValueAtTime(0.55, now);
+
+        const rattleLfo = ctx.createOscillator();
+        rattleLfo.type = 'sine';
+        rattleLfo.frequency.value = 15.5;
+        const rattleDepth = ctx.createGain();
+        rattleDepth.gain.value = 0.4;
+        rattleLfo.connect(rattleDepth);
+        rattleDepth.connect(metalAm.gain);
+
+        const metalEnv = ctx.createGain();
+        metalEnv.gain.setValueAtTime(0.0001, now + 0.08);
+        metalEnv.gain.linearRampToValueAtTime(crowdVol * 0.07, now + 0.35);
+        metalEnv.gain.exponentialRampToValueAtTime(0.0005, now + 2.2);
+
+        metalSrc.connect(metalBp);
+        metalBp.connect(metalAm);
+        metalAm.connect(metalEnv);
+        metalEnv.connect(out);
+
+        metalSrc.start(now + 0.08, 0.5);
+        rattleLfo.start(now + 0.08);
+        metalSrc.stop(now + 2.25);
+        rattleLfo.stop(now + 2.25);
+      }
+    }
+
+    // Camada 4: Apito longo pós-gol confirmando o tento
+    if (sfxVol > 0.001) {
+      this.synthWhistleBlast(ctx, now + 0.54, 0.44, sfxVol * 0.92, 33);
+    }
   }
 
   /**
-   * Rising stadium anticipation swell ("Oooooh...") during dangerous attacks.
+   * Onda crescente de expectativa da arquibancada ("UHHHHH!") em lances de perigo / bola na área.
    */
-  private synthAttackSwell(ctx: AudioContext, now: number, vol: number): void {
+  private synthCrowdTensionSurge(ctx: AudioContext, now: number, crowdVol: number): void {
     const out = this.getOutputBus(ctx);
-    const dur = 0.9;
+    const dur = this.config.economyMode ? 0.95 : 1.3;
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(vol * 0.22, now + 0.38);
+    env.gain.linearRampToValueAtTime(crowdVol * 0.30, now + 0.42);
+    env.gain.linearRampToValueAtTime(crowdVol * 0.26, now + 0.68);
     env.gain.exponentialRampToValueAtTime(0.0005, now + dur);
     env.connect(out);
 
-    const bands = [
-      { from: 320, to: 490, q: 1.6, gain: 0.85 },
-      { from: 820, to: 1240, q: 2.2, gain: 0.65 },
-    ];
+    const bands = this.config.economyMode
+      ? [{ from: 320, peak: 580, end: 380, q: 1.5, gain: 0.9, brown: false }]
+      : [
+          { from: 150, peak: 250, end: 170, q: 1.2, gain: 0.85, brown: true },
+          { from: 340, peak: 640, end: 400, q: 1.8, gain: 0.92, brown: false },
+          { from: 860, peak: 1480, end: 900, q: 2.2, gain: 0.62, brown: false },
+        ];
 
     bands.forEach((b, idx) => {
       const src = ctx.createBufferSource();
-      src.buffer = this.getPinkNoiseBuffer(ctx);
+      src.buffer = b.brown
+        ? this.getBrownNoiseBuffer(ctx)
+        : this.getPinkNoiseBuffer(ctx);
       src.loop = true;
 
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
       bp.Q.value = b.q;
       bp.frequency.setValueAtTime(b.from, now);
-      bp.frequency.exponentialRampToValueAtTime(b.to, now + dur * 0.65);
+      bp.frequency.exponentialRampToValueAtTime(b.peak, now + 0.48);
+      bp.frequency.exponentialRampToValueAtTime(b.end, now + dur);
 
       const g = ctx.createGain();
       g.gain.value = b.gain;
@@ -791,33 +1298,37 @@ class LayeredFootballAudioEngine {
       src.connect(bp);
       bp.connect(g);
       g.connect(env);
-      src.start(now, idx * 0.9);
-      src.stop(now + dur + 0.04);
+      src.start(now, idx * 0.8);
+      src.stop(now + dur + 0.05);
     });
   }
 
   /**
-   * Filtered crowd murmur / boo + short referee whistle for cards and fouls.
+   * Vaia/murmúrio filtrado + apito duplo curto de árbitro para faltas, cartões e pênaltis.
    */
   private synthCardOrFoul(
     ctx: AudioContext,
     now: number,
-    vol: number,
-    includeWhistle: boolean
+    sfxVol: number,
+    crowdVol: number,
+    includeDoubleWhistle: boolean
   ): void {
     const out = this.getOutputBus(ctx);
 
-    if (includeWhistle) {
-      this.synthWhistleBlast(ctx, now, 0.13, vol * 0.88);
+    if (includeDoubleWhistle && sfxVol > 0.001) {
+      // Duplo apito curto firme de falta/cartão
+      this.synthWhistleBlast(ctx, now, 0.11, sfxVol * 0.88, 32);
+      this.synthWhistleBlast(ctx, now + 0.16, 0.13, sfxVol * 0.92, 33);
     }
 
-    // Filtered crowd murmur/boo (downward vocal formant contour: "Boooo / Uuuuuh")
-    const booStart = includeWhistle ? now + 0.08 : now;
-    const dur = 0.82;
+    if (crowdVol <= 0.001) return;
+
+    const booStart = includeDoubleWhistle ? now + 0.12 : now;
+    const dur = 0.85;
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, booStart);
-    env.gain.linearRampToValueAtTime(vol * 0.25, booStart + 0.18);
+    env.gain.linearRampToValueAtTime(crowdVol * 0.26, booStart + 0.18);
     env.gain.exponentialRampToValueAtTime(0.0005, booStart + dur);
     env.connect(out);
 
@@ -828,7 +1339,9 @@ class LayeredFootballAudioEngine {
 
     booBands.forEach((b, idx) => {
       const src = ctx.createBufferSource();
-      src.buffer = b.brown ? this.getBrownNoiseBuffer(ctx) : this.getPinkNoiseBuffer(ctx);
+      src.buffer = b.brown
+        ? this.getBrownNoiseBuffer(ctx)
+        : this.getPinkNoiseBuffer(ctx);
       src.loop = true;
 
       const bp = ctx.createBiquadFilter();
@@ -849,17 +1362,26 @@ class LayeredFootballAudioEngine {
   }
 
   /**
-   * Goalkeeper save: muffled glove impact + collective stadium gasp.
+   * Defesa do goleiro: impacto abafado na luva + suspiro coletivo da arquibancada.
    */
-  private synthSaveGasp(ctx: AudioContext, now: number, vol: number): void {
-    this.synthBallKick(ctx, now, vol * 0.55);
+  private synthSaveGasp(
+    ctx: AudioContext,
+    now: number,
+    sfxVol: number,
+    crowdVol: number
+  ): void {
+    if (sfxVol > 0.001) {
+      this.synthBallKick(ctx, now, sfxVol * 0.55);
+    }
+
+    if (crowdVol <= 0.001) return;
 
     const out = this.getOutputBus(ctx);
-    const dur = 0.65;
+    const dur = 0.68;
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now + 0.03);
-    env.gain.linearRampToValueAtTime(vol * 0.24, now + 0.14);
+    env.gain.linearRampToValueAtTime(crowdVol * 0.25, now + 0.14);
     env.gain.exponentialRampToValueAtTime(0.0005, now + dur);
     env.connect(out);
 
@@ -891,8 +1413,35 @@ class LayeredFootballAudioEngine {
 
   play(event: MatchAudioEvent): void {
     if (!this.config.enabled) return;
+
     if (event === 'crowd_ambience') {
       this.startAmbience(0.6);
+      return;
+    }
+
+    // Em modo econômico, ignora micro-eventos de hover para economizar bateria/CPU
+    if (this.config.economyMode && event === 'ui_hover') {
+      return;
+    }
+
+    const uiVol = this.getEffectiveChannelVolume('ui');
+    const sfxVol = this.getEffectiveChannelVolume('sfx');
+    const crowdVol = this.getEffectiveChannelVolume('crowd');
+
+    // Atualiza tensão de torcida mesmo se AudioContext não estiver disponível (estado consistente)
+    if (event === 'crowd_tension_surge' || event === 'attack_swell') {
+      if (crowdVol <= 0.001) return;
+      if (this.shouldDeduplicate('crowd_tension_surge', 220)) return;
+      this.setCrowdTension(this.config.economyMode ? 0.6 : 0.9);
+      this.scheduleTensionCalmDown(this.config.economyMode ? 750 : 1050);
+
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      try {
+        this.synthCrowdTensionSurge(ctx, ctx.currentTime, crowdVol);
+      } catch {
+        // Nunca bloqueia o jogo por falha de áudio
+      }
       return;
     }
 
@@ -900,91 +1449,126 @@ class LayeredFootballAudioEngine {
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    const vol = this.config.masterVolume * this.config.sfxVolume;
-    if (vol <= 0.001) return;
 
     try {
       if (
-        event === 'ui_click' || event === 'ui_hover' || event === 'ui_tab' ||
-        event === 'menu_open' || event === 'menu_confirm' || event === 'substitution'
+        event === 'ui_click' ||
+        event === 'ui_hover' ||
+        event === 'ui_tab' ||
+        event === 'menu_open' ||
+        event === 'menu_confirm' ||
+        event === 'substitution'
       ) {
+        if (uiVol <= 0.001) return;
         const variant =
-          event === 'ui_hover' ? 'hover' :
-          event === 'ui_tab' || event === 'menu_open' || event === 'substitution' ? 'tab' : 'click';
-        this.synthUiTactile(ctx, now, vol, variant);
+          event === 'ui_hover'
+            ? 'hover'
+            : event === 'ui_tab' || event === 'menu_open' || event === 'substitution'
+              ? 'tab'
+              : 'click';
+
+        if (variant !== 'hover') {
+          const rate = variant === 'tab' ? 0.92 : 1.0;
+          if (this.tryPlaySample(ctx, 'click', uiVol * 0.55, rate)) return;
+        }
+        this.synthUiTactile(ctx, now, uiVol, variant);
         return;
       }
 
       if (event === 'achievement' || event === 'notification') {
+        if (uiVol <= 0.001) return;
         if (this.shouldDeduplicate(event, 220)) return;
-        this.synthFeedbackTone(ctx, now, vol, event);
+        this.synthFeedbackTone(ctx, now, uiVol, event);
         return;
       }
 
       if (event === 'kick' || event === 'ball_kick') {
+        if (sfxVol <= 0.001) return;
         if (this.shouldDeduplicate('kick', 45)) return;
-        if (this.tryPlaySample(ctx, 'kick', vol * 0.75)) return;
-        this.synthBallKick(ctx, now, vol);
+        if (this.tryPlaySample(ctx, 'kick', sfxVol * 0.78)) return;
+        this.synthBallKick(ctx, now, sfxVol);
         return;
       }
 
       if (event === 'whistle_start') {
+        if (sfxVol <= 0.001) return;
         if (this.shouldDeduplicate('whistle_start', 110)) return;
-        if (this.tryPlaySample(ctx, 'whistle', vol * 0.6)) return;
-        this.synthWhistleBlast(ctx, now, 0.25, vol);
+        if (this.tryPlaySample(ctx, 'whistle', sfxVol * 0.62)) return;
+        this.synthWhistleBlast(ctx, now, 0.26, sfxVol, 32);
+        return;
+      }
+
+      if (event === 'whistle_foul') {
+        if (sfxVol <= 0.001) return;
+        if (this.shouldDeduplicate('whistle_foul', 140)) return;
+        if (this.tryPlaySample(ctx, 'whistle', sfxVol * 0.62, 1.06)) return;
+        this.synthWhistleBlast(ctx, now, 0.11, sfxVol * 0.9, 32);
+        this.synthWhistleBlast(ctx, now + 0.16, 0.13, sfxVol * 0.95, 33);
         return;
       }
 
       if (event === 'whistle_end') {
+        if (sfxVol <= 0.001) return;
         const nowMs = Date.now();
         const prevEnd = this.lastPlayedAt.get('whistle_end') ?? 0;
         if (nowMs - prevEnd < 180) return;
         this.lastPlayedAt.set('whistle_end', nowMs);
 
-        if (this.tryPlaySample(ctx, 'whistle', vol * 0.65)) return;
+        if (this.tryPlaySample(ctx, 'whistle', sfxVol * 0.68)) return;
 
-        // If whistle_start fired <50ms ago (legacy paired call), continue with blasts 2 & 3
+        // Trilo clássico de encerramento: curto + curto + longo trilo expressivo
         const prevStart = this.lastPlayedAt.get('whistle_start') ?? 0;
         const alreadyStarted = nowMs - prevStart < 50;
         if (!alreadyStarted) {
-          this.synthWhistleBlast(ctx, now, 0.14, vol);
+          this.synthWhistleBlast(ctx, now, 0.13, sfxVol, 32);
         }
-        this.synthWhistleBlast(ctx, now + 0.22, 0.14, vol);
-        this.synthWhistleBlast(ctx, now + 0.44, 0.40, vol * 1.05);
+        this.synthWhistleBlast(ctx, now + 0.21, 0.13, sfxVol, 32);
+        this.synthWhistleBlast(ctx, now + 0.42, 0.56, sfxVol * 1.06, 34);
         return;
       }
 
       if (event === 'goal_roar') {
+        if (crowdVol <= 0.001 && sfxVol <= 0.001) return;
         if (this.shouldDeduplicate('goal', 150)) return;
-        if (this.tryPlaySample(ctx, 'goal', vol * 0.85)) return;
-        this.synthGoalRoar(ctx, now, vol);
-        return;
-      }
-
-      if (event === 'attack_swell') {
-        if (this.shouldDeduplicate('attack_swell', 250)) return;
-        this.synthAttackSwell(ctx, now, vol);
+        if (crowdVol > 0.001) {
+          this.setCrowdTension(1);
+          this.scheduleTensionCalmDown(1800);
+        }
+        if (crowdVol > 0.001 && this.tryPlaySample(ctx, 'goal', crowdVol * 0.88)) {
+          if (sfxVol > 0.001) {
+            this.synthWhistleBlast(ctx, now + 0.54, 0.42, sfxVol * 0.85, 33);
+          }
+          return;
+        }
+        this.synthGoalRoar(ctx, now, crowdVol, sfxVol);
         return;
       }
 
       if (event === 'card_alert') {
+        if (sfxVol <= 0.001 && crowdVol <= 0.001) return;
         if (this.shouldDeduplicate('card', 150)) return;
-        this.synthCardOrFoul(ctx, now, vol, true);
+        this.synthCardOrFoul(ctx, now, sfxVol, crowdVol, true);
         return;
       }
 
       if (event === 'foul_boo') {
+        if (sfxVol <= 0.001 && crowdVol <= 0.001) return;
         if (this.shouldDeduplicate('foul', 150)) return;
-        this.synthCardOrFoul(ctx, now, vol, true);
+        this.synthCardOrFoul(ctx, now, sfxVol, crowdVol, true);
         return;
       }
 
       if (event === 'save_gasp') {
+        if (sfxVol <= 0.001 && crowdVol <= 0.001) return;
         if (this.shouldDeduplicate('save', 150)) return;
-        this.synthSaveGasp(ctx, now, vol);
+        if (crowdVol > 0.001) {
+          this.setCrowdTension(0.75);
+          this.scheduleTensionCalmDown(750);
+        }
+        this.synthSaveGasp(ctx, now, sfxVol, crowdVol);
       }
     } catch {
-      // Never block gameplay on audio failure
+      // Nunca bloqueia o gameplay em caso de falha de áudio
     }
   }
 }

@@ -124,6 +124,17 @@ function getAiDifficultyMult(diff?: GameSettings['aiDifficulty']): number {
   return 1.0;
 }
 
+type CrowdTensionAudioEngine = {
+  setCrowdTension?: (level: number) => void;
+};
+
+function triggerCrowdTensionSafe(level: number): void {
+  const engine = soundEngine as unknown as CrowdTensionAudioEngine;
+  if (typeof engine.setCrowdTension === 'function') {
+    engine.setCrowdTension(Math.max(0, Math.min(1, level)));
+  }
+}
+
 function BroadcastStatRing({
   label,
   homeValue,
@@ -294,6 +305,7 @@ export function MatchdayView({
 
   const [pauseOnDecisiveMoments, setPauseOnDecisiveMoments] = useState<boolean>(false);
   const fatigueAlertedIdsRef = useRef<Set<string>>(new Set());
+  const lastTensionPeakMinRef = useRef<number>(-99);
 
   const [halftimeTalk, setHalftimeTalk] = useState<HalftimeTalkTone>('manter');
   const [halftimeFormation, setHalftimeFormation] = useState<FormationId>(userClub.formation);
@@ -374,6 +386,10 @@ export function MatchdayView({
 
     if (liveSim.phase === 'first_half' && liveSim.minute >= 45) {
       setActive3DHighlight(null);
+      lastTensionPeakMinRef.current = -99;
+      if (settings.soundEnabled) {
+        triggerCrowdTensionSafe(0.25);
+      }
       const halftimeCue = resolveLiveMatchAudioCue([], 'halftime');
       if (settings.soundEnabled && halftimeCue) {
         soundEngine.play(halftimeCue);
@@ -397,6 +413,9 @@ export function MatchdayView({
 
     if (liveSim.phase === 'second_half' && liveSim.minute >= 90) {
       const doneTimer = window.setTimeout(() => {
+        if (settings.soundEnabled) {
+          triggerCrowdTensionSafe(0.25);
+        }
         const fulltimeCue = resolveLiveMatchAudioCue([], 'fulltime');
         if (settings.soundEnabled && fulltimeCue) {
           soundEngine.play(fulltimeCue);
@@ -427,9 +446,40 @@ export function MatchdayView({
       const nextSnap = advanceLiveMatchMinutes(liveSim.snapshot, nextMin, aiDifficultyMult);
       const justOccurred = nextSnap.events.slice(prevEventsLen);
 
-      if (settings.soundEnabled && justOccurred.length > 0) {
-        const cue = resolveLiveMatchAudioCue(justOccurred);
-        if (cue) soundEngine.play(cue);
+      if (settings.soundEnabled) {
+        if (justOccurred.length > 0) {
+          const cue = resolveLiveMatchAudioCue(justOccurred);
+          if (cue) soundEngine.play(cue);
+
+          const hasPenalty = justOccurred.some((ev) => ev.type === 'penalty');
+          const hasGoal = justOccurred.some((ev) => ev.type === 'goal');
+          const hasRed = justOccurred.some((ev) => ev.type === 'red');
+          const hasDangerousChance = justOccurred.some(
+            (ev) =>
+              ev.type === 'chance' ||
+              /pênalti|penalti|trave|defesa|espalma|quase|milagre|cara a cara|perig|bomba|cabeçada/i.test(
+                ev.text
+              )
+          );
+
+          if (hasPenalty) {
+            lastTensionPeakMinRef.current = nextMin;
+            triggerCrowdTensionSafe(1.0);
+          } else if (hasGoal) {
+            lastTensionPeakMinRef.current = nextMin;
+            triggerCrowdTensionSafe(0.95);
+          } else if (hasRed) {
+            lastTensionPeakMinRef.current = nextMin;
+            triggerCrowdTensionSafe(0.85);
+          } else if (hasDangerousChance) {
+            lastTensionPeakMinRef.current = nextMin;
+            triggerCrowdTensionSafe(0.8);
+          }
+        } else if (nextMin - lastTensionPeakMinRef.current >= 3) {
+          const scoreDiff = Math.abs(nextSnap.homeGoals - nextSnap.awayGoals);
+          const baselineTension = nextMin >= 80 && scoreDiff <= 1 ? 0.62 : 0.35;
+          triggerCrowdTensionSafe(baselineTension);
+        }
       }
 
       let pauseAlert: string | null = null;
@@ -565,6 +615,10 @@ export function MatchdayView({
         state.opponentInstruction ?? null
       );
       fatigueAlertedIdsRef.current.clear();
+      lastTensionPeakMinRef.current = -99;
+      if (settings.soundEnabled) {
+        triggerCrowdTensionSafe(0.35);
+      }
       const uSide = snap.homeClub.id === userClub.id ? snap.homeSide : snap.awaySide;
       const smartLivePair = pickSmartLiveSubPair(uSide, userClub);
       setLiveSubOutId(smartLivePair.outPlayerId);
@@ -899,53 +953,300 @@ export function MatchdayView({
           avgStarterStamina: starterStaminaAvg,
         }
       );
+
+      const userIsHome = resultFixture.homeClubId === userClub.id;
+      const homeGoalsVal = resultFixture.homeGoals ?? 0;
+      const awayGoalsVal = resultFixture.awayGoals ?? 0;
+      const userGoalsVal = userIsHome ? homeGoalsVal : awayGoalsVal;
+      const oppGoalsVal = userIsHome ? awayGoalsVal : homeGoalsVal;
+
+      let outcomeLabel = 'Empate';
+      let outcomeColor = '#FFC53D';
+      let outcomeBg = 'rgba(255, 197, 61, 0.14)';
+      let outcomeBorder = 'rgba(255, 197, 61, 0.42)';
+      let pointsEarned = 1;
+
+      if (resultFixture.decidedByPenalties) {
+        const userPen = userIsHome ? (resultFixture.penaltyHome ?? 0) : (resultFixture.penaltyAway ?? 0);
+        const oppPen = userIsHome ? (resultFixture.penaltyAway ?? 0) : (resultFixture.penaltyHome ?? 0);
+        if (userPen > oppPen) {
+          outcomeLabel = 'Classificado nos Pênaltis';
+          outcomeColor = '#22C55E';
+          outcomeBg = 'rgba(34, 197, 94, 0.15)';
+          outcomeBorder = 'rgba(34, 197, 94, 0.45)';
+          pointsEarned = 3;
+        } else {
+          outcomeLabel = 'Derrota nos Pênaltis';
+          outcomeColor = '#F87171';
+          outcomeBg = 'rgba(248, 113, 113, 0.15)';
+          outcomeBorder = 'rgba(248, 113, 113, 0.45)';
+          pointsEarned = 0;
+        }
+      } else if (userGoalsVal > oppGoalsVal) {
+        outcomeLabel = 'Vitória';
+        outcomeColor = '#22C55E';
+        outcomeBg = 'rgba(34, 197, 94, 0.15)';
+        outcomeBorder = 'rgba(34, 197, 94, 0.45)';
+        pointsEarned = 3;
+      } else if (userGoalsVal < oppGoalsVal) {
+        outcomeLabel = 'Derrota';
+        outcomeColor = '#F87171';
+        outcomeBg = 'rgba(248, 113, 113, 0.15)';
+        outcomeBorder = 'rgba(248, 113, 113, 0.45)';
+        pointsEarned = 0;
+      }
+
+      // Craque do Jogo + Nota real
+      const allMatchPlayers = [...resultHome.players, ...resultAway.players];
+      const ratingsMap = resultFixture.playerRatings ?? {};
+      const rawMotmName = resultFixture.stats?.manOfTheMatch ?? '';
+      const matchedMotmPlayer = rawMotmName
+        ? allMatchPlayers.find(
+            (p) =>
+              p.name.toLowerCase() === rawMotmName.toLowerCase() ||
+              p.shortName.toLowerCase() === rawMotmName.toLowerCase() ||
+              rawMotmName.toLowerCase().includes(p.shortName.toLowerCase()) ||
+              p.name.toLowerCase().includes(rawMotmName.toLowerCase())
+          )
+        : undefined;
+      const ratingEntries = Object.entries(ratingsMap);
+      const bestRatingEntry =
+        ratingEntries.length > 0
+          ? ratingEntries.reduce((best, cur) => (cur[1] > best[1] ? cur : best))
+          : null;
+      const fallbackMotmPlayer = bestRatingEntry
+        ? allMatchPlayers.find((p) => p.id === bestRatingEntry[0])
+        : undefined;
+      const motmDisplayName =
+        rawMotmName || fallbackMotmPlayer?.shortName || fallbackMotmPlayer?.name || 'Destaque coletivo';
+      const motmRating =
+        (matchedMotmPlayer && typeof ratingsMap[matchedMotmPlayer.id] === 'number'
+          ? ratingsMap[matchedMotmPlayer.id]
+          : null) ?? (bestRatingEntry ? bestRatingEntry[1] : null);
+      const motmRatingColor =
+        motmRating === null
+          ? '#6CC4F5'
+          : motmRating >= 7.6
+            ? '#22C55E'
+            : motmRating >= 6.8
+              ? '#6CC4F5'
+              : '#FFC53D';
+
+      // Impacto imediato na tabela
+      const isLeagueMatch = (resultFixture.competitionId ?? state.leagueId) === state.leagueId;
+      const currentStandings = computeStandings(
+        state.clubs,
+        state.fixtures,
+        state.leagueId,
+        state.competitions
+      );
+      const userStandingsIdx = currentStandings.findIndex((row) => row.clubId === userClub.id);
+      const userRank = userStandingsIdx >= 0 ? userStandingsIdx + 1 : 1;
+      const userStandingRow = userStandingsIdx >= 0 ? currentStandings[userStandingsIdx] : null;
+      const userPoints = userStandingRow?.points ?? 0;
+      const userGoalDiff = userStandingRow?.goalDiff ?? 0;
+      const totalLeagueClubs = currentStandings.length;
+      const tableZone =
+        totalLeagueClubs >= 18
+          ? userRank <= 4
+            ? { label: 'G4 · Libertadores', color: '#22C55E' }
+            : userRank <= 6
+              ? { label: 'G6 · Pré-Lib.', color: '#6CC4F5' }
+              : userRank <= 12
+                ? { label: 'Sul-Americana', color: '#FFC53D' }
+                : userRank >= 17
+                  ? { label: 'Z4 · Rebaixamento', color: '#F87171' }
+                  : { label: 'Meio de Tabela', color: '#CBD5E1' }
+          : userRank <= 4
+            ? { label: 'G4 · Acesso', color: '#22C55E' }
+            : userRank >= Math.max(10, totalLeagueClubs - 1)
+              ? { label: 'Zona de Risco', color: '#F87171' }
+              : { label: 'Zona Neutra', color: '#CBD5E1' };
+
+      const handleQuickContinueCareer = () => {
+        if (!state.seasonFinished && resultFixture.day === state.currentDay) {
+          onCommitSimulatedState(advanceDay(state));
+        }
+        onNavigate('dashboard');
+      };
+
       return (
-      <section className="stadium-panel cut-corner-card p-3.5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-          <h2 className="font-display text-base font-bold uppercase sm:text-lg">
-            Resultado Final — {getCompLabel(resultFixture.competitionId)} · {resultFixture.stageLabel ?? `Rodada ${resultFixture.round}`}
-          </h2>
-          <span className="text-xs font-bold uppercase tabular-nums" style={{ color: 'var(--color-success)' }}>
-            {resultFixture.decidedByPenalties
-              ? `Pênaltis ${resultFixture.penaltyHome}x${resultFixture.penaltyAway}`
-              : resultFixture.extraTime
-                ? 'Prorrogação'
-                : 'Fim de jogo'}
-          </span>
-        </div>
-
-        <div className="stadium-panel-alt mt-4 flex flex-col items-center justify-between gap-4 p-5 sm:flex-row">
-          <div className="flex items-center gap-3">
-            <ClubCrest
-              shortName={resultHome.shortName}
-              colors={resultHome.colors}
-              pattern={resultHome.badgePattern}
-              tier={resultHome.tier}
-              size="md"
-            />
-            <span className="font-display text-lg font-bold uppercase">{resultHome.name}</span>
-          </div>
-
-          <div className="text-center">
-            <div className="font-display text-4xl font-bold tabular-nums">
-              {resultFixture.homeGoals} - {resultFixture.awayGoals}
+      <section className="stadium-panel cut-corner-card p-3.5 sm:p-6 [@media(max-height:540px)]:p-2.5">
+        {/* Card de Pós-Jogo estilo Transmissão — ultra-direto no topo, 1 clique para continuar */}
+        <div
+          aria-label="Card Pós-Jogo de Transmissão"
+          className="rounded-[12px] border border-white/15 bg-[#071122]/95 p-3 shadow-[0_14px_34px_rgba(2,6,16,0.52)] sm:p-4 [@media(max-height:540px)]:p-2.5"
+          style={{
+            borderTop: `3px solid ${outcomeColor}`,
+            backgroundImage:
+              'radial-gradient(circle at 50% 0%, rgba(108, 196, 245, 0.12), transparent 62%)',
+          }}
+        >
+          {/* Faixa superior: Competição + Status + CTA de 1 clique */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5 [@media(max-height:540px)]:pb-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span
+                className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                style={{
+                  color: outcomeColor,
+                  backgroundColor: outcomeBg,
+                  borderColor: outcomeBorder,
+                }}
+              >
+                {outcomeLabel}
+              </span>
+              <h2 className="font-display truncate text-sm font-bold uppercase tracking-wide text-white sm:text-base">
+                {getCompLabel(resultFixture.competitionId)} · {resultFixture.stageLabel ?? `Rodada ${resultFixture.round}`}
+              </h2>
+              <span className="hidden text-[11px] font-semibold uppercase tabular-nums text-[#8399B5] sm:inline">
+                {resultFixture.decidedByPenalties
+                  ? `Pênaltis ${resultFixture.penaltyHome}x${resultFixture.penaltyAway}`
+                  : resultFixture.extraTime
+                    ? 'Prorrogação'
+                    : 'Fim de jogo'}
+              </span>
             </div>
-            {resultFixture.decidedByPenalties && (
-              <div className="mt-1 text-xs font-bold tabular-nums" style={{ color: 'var(--color-action)' }}>
-                Pênaltis: {resultFixture.penaltyHome} x {resultFixture.penaltyAway}
-              </div>
-            )}
+
+            <button
+              type="button"
+              onClick={handleQuickContinueCareer}
+              className="btn-confirm focus-ring inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-[9px] px-4 py-2 text-xs font-extrabold uppercase tracking-wide shadow-[0_6px_20px_rgba(34,197,94,0.34)] transition-all hover:brightness-110 active:scale-[0.98] sm:min-h-[38px] sm:w-auto [@media(max-height:540px)]:min-h-[34px] [@media(max-height:540px)]:w-auto [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1"
+            >
+              <span>
+                {state.seasonFinished
+                  ? 'Voltar ao Painel >'
+                  : 'Voltar ao Painel / Próxima Rodada >'}
+              </span>
+            </button>
           </div>
 
-          <div className="flex items-center gap-3 sm:flex-row-reverse">
-            <ClubCrest
-              shortName={resultAway.shortName}
-              colors={resultAway.colors}
-              pattern={resultAway.badgePattern}
-              tier={resultAway.tier}
-              size="md"
-            />
-            <span className="font-display text-lg font-bold uppercase">{resultAway.name}</span>
+          {/* Placar de Transmissão em Barlow Condensed + Escudos */}
+          <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[10px] border border-white/[0.08] bg-black/35 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4 [@media(max-height:540px)]:mt-2 [@media(max-height:540px)]:py-2">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <ClubCrest
+                shortName={resultHome.shortName}
+                colors={resultHome.colors}
+                pattern={resultHome.badgePattern}
+                shape={resultHome.badgeShape}
+                tier={resultHome.tier}
+                reputation={resultHome.reputation}
+                size="md"
+              />
+              <div className="min-w-0">
+                <div className="font-display truncate text-base font-bold uppercase leading-tight tracking-wide text-white sm:text-xl">
+                  <span className="sm:hidden">{resultHome.shortName}</span>
+                  <span className="hidden sm:inline">{resultHome.name}</span>
+                </div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8399B5]">
+                  {resultHome.id === userClub.id ? 'Seu Clube · Casa' : 'Mandante'}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-1 text-center sm:px-3">
+              <div
+                className="font-display text-4xl font-bold leading-none tracking-tight tabular-nums text-white sm:text-5xl [@media(max-height:540px)]:text-3xl"
+                aria-label={`Placar final ${homeGoalsVal} a ${awayGoalsVal}`}
+              >
+                {homeGoalsVal} <span className="text-white/35">-</span> {awayGoalsVal}
+              </div>
+              {resultFixture.decidedByPenalties ? (
+                <div className="mt-1 text-[11px] font-bold uppercase tabular-nums text-[#FFC53D]">
+                  Pênaltis {resultFixture.penaltyHome} x {resultFixture.penaltyAway}
+                </div>
+              ) : (
+                typeof resultFixture.stats?.homeXG === 'number' &&
+                typeof resultFixture.stats?.awayXG === 'number' && (
+                  <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider tabular-nums text-[#9EB2C9]">
+                    xG {resultFixture.stats.homeXG.toFixed(2)} — {resultFixture.stats.awayXG.toFixed(2)}
+                  </div>
+                )
+              )}
+            </div>
+
+            <div className="flex min-w-0 items-center justify-end gap-2 text-right sm:gap-3">
+              <div className="min-w-0">
+                <div className="font-display truncate text-base font-bold uppercase leading-tight tracking-wide text-white sm:text-xl">
+                  <span className="sm:hidden">{resultAway.shortName}</span>
+                  <span className="hidden sm:inline">{resultAway.name}</span>
+                </div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8399B5]">
+                  {resultAway.id === userClub.id ? 'Seu Clube · Fora' : 'Visitante'}
+                </div>
+              </div>
+              <ClubCrest
+                shortName={resultAway.shortName}
+                colors={resultAway.colors}
+                pattern={resultAway.badgePattern}
+                shape={resultAway.badgeShape}
+                tier={resultAway.tier}
+                reputation={resultAway.reputation}
+                size="md"
+              />
+            </div>
+          </div>
+
+          {/* Faixa Compacta: Craque do Jogo com Nota + Impacto Imediato na Tabela */}
+          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:540px)]:mt-2 [@media(max-height:540px)]:grid-cols-2">
+            <div className="flex items-center justify-between gap-2.5 rounded-[9px] border border-white/10 bg-[#0D1A30]/80 px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <MedalRibbonIcon className="h-4 w-4 shrink-0 text-[#FFC53D]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8399B5]">
+                    Craque do Jogo
+                  </div>
+                  <div className="truncate text-xs font-bold text-white sm:text-sm">
+                    {motmDisplayName}
+                  </div>
+                </div>
+              </div>
+              {motmRating !== null && (
+                <span
+                  className="font-display shrink-0 rounded-md border px-2 py-0.5 text-lg font-bold leading-none tabular-nums"
+                  style={{
+                    color: motmRatingColor,
+                    borderColor: `${motmRatingColor}55`,
+                    backgroundColor: `${motmRatingColor}18`,
+                  }}
+                >
+                  {motmRating.toFixed(1)}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2.5 rounded-[9px] border border-white/10 bg-[#0D1A30]/80 px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <AwardsLaurelIcon className="h-4 w-4 shrink-0 text-[#6CC4F5]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8399B5]">
+                    {isLeagueMatch ? 'Impacto na Tabela' : 'Situação na Liga'}
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 text-xs font-bold tabular-nums text-white sm:text-sm">
+                    <span className="font-display text-base leading-none">{userRank}º</span>
+                    <span>{userPoints} pts</span>
+                    <span className="text-[11px] font-semibold text-[#9EB2C9]">
+                      SG {userGoalDiff > 0 ? `+${userGoalDiff}` : userGoalDiff}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+                {isLeagueMatch && (
+                  <span
+                    className="rounded px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums"
+                    style={{
+                      color: outcomeColor,
+                      backgroundColor: outcomeBg,
+                    }}
+                  >
+                    {pointsEarned > 0 ? `+${pointsEarned} pt${pointsEarned > 1 ? 's' : ''}` : '0 pts'}
+                  </span>
+                )}
+                <span className="text-[10px] font-semibold" style={{ color: tableZone.color }}>
+                  {tableZone.label}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
 

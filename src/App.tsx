@@ -292,8 +292,25 @@ export default function App() {
     (next: ScreenId, intent?: ScreenNavigationIntent) => {
       setClubOpsFeedback(null);
       setSquadFeedback(null);
-      if (intent) {
-        setNavIntent({ ...intent, nonce: Date.now() });
+      let resolvedIntent = intent;
+      if (next === 'club' && !intent?.clubOpsTab) {
+        const mappedTab =
+          intent?.clubTab === 'finance'
+            ? 'finance'
+            : intent?.clubTab === 'training_youth'
+              ? 'training_youth'
+              : intent?.clubTab === 'infrastructure'
+                ? 'staff'
+                : 'board_press';
+        resolvedIntent = { ...intent, clubOpsTab: mappedTab };
+      } else if (next === 'press' && !intent?.clubOpsTab) {
+        resolvedIntent = {
+          ...intent,
+          clubOpsTab: intent?.pressTab === 'press_room' ? 'board_press' : 'news',
+        };
+      }
+      if (resolvedIntent) {
+        setNavIntent({ ...resolvedIntent, nonce: Date.now() });
       }
       sessionNavigateScreen(next);
     },
@@ -1797,7 +1814,9 @@ export default function App() {
           />
         )}
 
-        {activeScreen === 'standings' && <StandingsView state={gameState} />}
+        {(activeScreen === 'standings' || activeScreen === 'world') && (
+          <StandingsView state={gameState} />
+        )}
 
         {activeScreen === 'national_team' && (
           <NationalTeamView
@@ -1822,7 +1841,7 @@ export default function App() {
 
         {activeScreen === 'leagues' && <LeaguesTrophiesView state={gameState} />}
 
-        {activeScreen === 'club_ops' && (
+        {(activeScreen === 'club_ops' || activeScreen === 'club' || activeScreen === 'press') && (
           <ClubOpsView
             state={gameState}
             initialIntent={navIntent}
