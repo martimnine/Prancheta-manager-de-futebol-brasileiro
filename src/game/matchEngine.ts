@@ -2,26 +2,45 @@ import type {
   Club,
   ClubExtended,
   FormResult,
+  FormationId,
   MatchEvent,
   MatchFixture,
   MatchStats,
+  OpponentMatchInstruction,
   StandingRow,
   TouchlineShoutId,
 } from './types';
 import { TOUCHLINE_SHOUTS } from './cm16Systems';
 import {
+  rebalanceLiveOnPitchForFormation,
+  resolveRedCardReorgPlan,
+  type RedCardReorgPosture,
+} from './liveFormationEngine';
+import {
+  buildShotMapFromFixture,
+  computeClubPitchPartnerships,
+  computeOpponentInstructionEffect,
+} from './pranchetaProEngine';
+import { computeSetPieceModifiers } from './setPieceTactics';
+import { mergeSetPieceSectorAdjustments } from '../sim/match/setPieces';
+import {
+  applySectorBonusAdjustment,
+  buildMatchSideState,
   computeTeamSectorRatings,
   createSeededRng,
-  evaluateLiveCoachAdjustment,
-  evaluateMatchMinute,
+  executeMatchMinuteStep,
+  getSimPositionFit,
+  refreshSideRatings,
+  resolveMatchEnvironment,
+  resolveMatchImportance,
+  resolveTacticalSlots,
   runMatchSimulation,
-  selectOpponentLineup,
-  buildPreMatchOpponentTactics,
   wrapRng,
   type LiveMatchSideState,
+  type MatchSectorAdjustments,
+  type MatchSimulationMutableState,
   type SeededRng,
   type SimClub,
-  type SimMatchEvent,
   type SimMatchFixture,
   type SimMatchResult,
   type SimPlayer,
@@ -40,12 +59,13 @@ export interface TacticalStrength {
 
 export function evaluateClubTacticalStrength(club: Club, isHome: boolean): TacticalStrength {
   const res = computeTeamSectorRatings(club as unknown as SimClub, { isHome });
+  const partner = computeClubPitchPartnerships(club);
   return {
-    attack: res.attack,
-    midfield: res.midfield,
-    defense: res.defense,
+    attack: Math.round(res.attack + partner.attackBonus),
+    midfield: Math.round(res.midfield + partner.midfieldBonus),
+    defense: Math.round(res.defense + partner.defenseBonus),
     goalkeeper: res.goalkeeper,
-    cohesion: res.cohesion,
+    cohesion: Math.min(100, res.cohesion + partner.cohesionBonus),
     reasons: res.reasons,
   };
 }
@@ -69,8 +89,12 @@ export function mapSimResultToLegacy(sim: SimMatchResult): {
   playerRatings: Record<string, number>;
   reasons: string[];
 } {
+  const rawFixture = sim.fixture as unknown as MatchFixture;
   return {
-    fixture: sim.fixture as unknown as MatchFixture,
+    fixture: {
+      ...rawFixture,
+      playerRatings: sim.playerRatings,
+    },
     homeGoalScorers: sim.homeGoalScorers,
     homeAssisters: sim.homeAssisters,
     awayGoalScorers: sim.awayGoalScorers,
@@ -95,7 +119,9 @@ export function simulateMatch(
   homeClub: Club,
   awayClub: Club,
   rng: () => number = Math.random,
-  userClubId?: string
+  userClubId?: string,
+  sectorAdjustments?: MatchSectorAdjustments,
+  seed?: number
 ) {
   const sim = runMatchSimulation(
     fixture as unknown as SimMatchFixture,
@@ -104,12 +130,14 @@ export function simulateMatch(
     {
       rng: wrapRng(rng),
       userClubId,
+      sectorAdjustments,
+      seed,
     }
   );
   return mapSimResultToLegacy(sim);
 }
 
-export type HalftimeTalkTone = 'elogiar' | 'motivar' | 'cobrar';
+export type HalftimeTalkTone = 'manter' | 'elogiar' | 'motivar' | 'cobrar';
 
 export interface LiveHalftimeSnapshot {
   fixture: MatchFixture;
@@ -150,233 +178,168 @@ export interface LiveHalftimeSnapshot {
   momentum?: number[];
   ballX?: number;
   ballY?: number;
+  ballOriginX?: number;
+  ballOriginY?: number;
+  lastPlayType?: 'pass' | 'shot' | 'goal' | 'corner' | 'save' | 'foul';
   ballOwnerClubId?: string;
   activeShoutId?: TouchlineShoutId | null;
   liveRatings?: Record<string, number>;
+  lastOpponentTacticalShift?: {
+    minute: number;
+    clubId: string;
+    clubShort: string;
+    mentality: SimTactics['mentality'];
+    pressing: SimTactics['pressing'];
+    tempo: SimTactics['tempo'];
+    summary: string;
+  } | null;
+  opponentInstruction?: OpponentMatchInstruction | null;
 }
 
-function createSideForLiveMatch(
-  club: Club & ClubExtended,
-  opponent: Club & ClubExtended,
-  isHome: boolean,
-  isAi: boolean,
-  rng: SeededRng
-): LiveMatchSideState {
-  const simClub = club as unknown as SimClub;
-  const pMap = new Map(simClub.players.map((p) => [p.id, p]));
-  let starterIds: string[] = [];
-  let benchIds: string[] = [];
+function buildLiveSectorAdjustments(
+  snap: LiveHalftimeSnapshot,
+  aiDifficultyMult = 1
+): MatchSectorAdjustments {
+  const homePartner = computeClubPitchPartnerships(snap.homeClub);
+  const awayPartner = computeClubPitchPartnerships(snap.awayClub);
+  const userIsHome = snap.homeClub.id === snap.userClubId;
+  const oppInst = computeOpponentInstructionEffect(
+    snap.opponentInstruction,
+    userIsHome ? snap.awayClub : snap.homeClub
+  );
 
-  if (isAi) {
-    const plan = selectOpponentLineup(simClub, rng);
-    starterIds = plan.value.startingIds;
-    benchIds = plan.value.benchIds;
-  } else {
-    const used = new Set<string>();
-    const available = simClub.players.filter((p) => p.injuredDays === 0 && p.suspensionMatches === 0);
-    for (const id of simClub.startingIds) {
-      const p = pMap.get(id);
-      if (p && p.injuredDays === 0 && p.suspensionMatches === 0 && !used.has(id)) {
-        starterIds.push(id);
-        used.add(id);
-      }
-    }
-    for (const p of available) {
-      if (starterIds.length >= 11) break;
-      if (!used.has(p.id)) {
-        starterIds.push(p.id);
-        used.add(p.id);
-      }
-    }
-    benchIds = available
-      .filter((p) => !used.has(p.id))
-      .sort((a, b) => b.overall - a.overall)
-      .slice(0, 9)
-      .map((p) => p.id);
-  }
-
-  let tactics: SimTactics = {
-    formation: club.formation,
-    mentality: club.mentality,
-    pressing: club.pressing,
-    tacticalStyle: club.tacticalStyle,
-    defensiveLine: club.defensiveLine,
-    tempo: club.tempo,
-    width: club.width ?? 'normal',
-  };
-
-  if (isAi) {
-    tactics = buildPreMatchOpponentTactics(simClub, opponent as unknown as SimClub, isHome, rng).value;
-  }
-
-  const staminaById: Record<string, number> = {};
-  simClub.players.forEach((p) => {
-    staminaById[p.id] = p.stamina;
+  return mergeSetPieceSectorAdjustments(snap.homeClub as unknown as SimClub, snap.awayClub as unknown as SimClub, {
+    home: {
+      attackBonus: homePartner.attackBonus - (!userIsHome ? oppInst.opponentAttackPenalty : 0),
+      midfieldBonus: homePartner.midfieldBonus,
+      defenseBonus: homePartner.defenseBonus + (userIsHome ? oppInst.userDefenseBonus : 0),
+      cohesionBonus: homePartner.cohesionBonus,
+      multiplier: !userIsHome && aiDifficultyMult !== 1 ? aiDifficultyMult : 1,
+    },
+    away: {
+      attackBonus: awayPartner.attackBonus - (userIsHome ? oppInst.opponentAttackPenalty : 0),
+      midfieldBonus: awayPartner.midfieldBonus,
+      defenseBonus: awayPartner.defenseBonus + (!userIsHome ? oppInst.userDefenseBonus : 0),
+      cohesionBonus: awayPartner.cohesionBonus,
+      multiplier: userIsHome && aiDifficultyMult !== 1 ? aiDifficultyMult : 1,
+    },
   });
-
-  return {
-    club: simClub,
-    profile: club.coachProfile ?? 'equilibrado',
-    tactics,
-    onPitchIds: [...starterIds],
-    benchIds,
-    staminaById,
-    yellowCardedIds: new Set<string>(),
-    redCardedIds: new Set<string>(),
-    subsUsed: 0,
-    subStopsUsed: 0,
-    maxSubs: 5,
-    maxSubStops: 3,
-  };
 }
 
 function stepLiveMinutes(
   snap: LiveHalftimeSnapshot,
   startMinute: number,
   endMinute: number,
-  rng: SeededRng,
+  _rng: SeededRng,
   aiDifficultyMult = 1
 ): void {
-  const homeClub = snap.homeSide.club;
-  const awayClub = snap.awaySide.club;
   const resolvedFixture = withMatchEnvironment(snap.fixture);
   snap.fixture = resolvedFixture;
-  const environment = resolvedFixture.environment;
-  const homePlayerMap = new Map(homeClub.players.map((p) => [p.id, p]));
-  const awayPlayerMap = new Map(awayClub.players.map((p) => [p.id, p]));
+  const environment = resolvedFixture.environment ?? resolveMatchEnvironment(resolvedFixture as unknown as SimMatchFixture);
+  const matchImportance = resolveMatchImportance(resolvedFixture as unknown as SimMatchFixture);
+  const sectorAdjustments = buildLiveSectorAdjustments(snap, aiDifficultyMult);
 
-  const drainStam = (side: LiveMatchSideState) => {
-    const pressM = side.tactics.pressing === 'alto' ? 1.3 : side.tactics.pressing === 'baixo' ? 0.8 : 1.0;
-    const tempM = side.tactics.tempo === 'rapido' ? 1.12 : side.tactics.tempo === 'lento' ? 0.88 : 1.0;
-    side.onPitchIds.forEach((id, idx) => {
-      if (side.redCardedIds.has(id)) return;
-      const baseDrain = idx === 0 ? 0.08 : 0.3;
-      const p = side.club.players.find((pl) => pl.id === id);
-      const stamAttr = p?.attributes.staminaAttr ?? p?.attributes.phy ?? 72;
-      const endMult = Math.max(0.76, Math.min(1.12, 1.18 - (stamAttr / 100) * 0.36));
-      side.staminaById[id] = Math.max(18, (side.staminaById[id] ?? 85) - baseDrain * pressM * tempM * endMult);
+  const simState: MatchSimulationMutableState = {
+    fixture: resolvedFixture as unknown as SimMatchFixture,
+    environment,
+    matchImportance,
+    homeSide: snap.homeSide,
+    awaySide: snap.awaySide,
+    homeStr: applySectorBonusAdjustment(
+      computeTeamSectorRatings(snap.homeSide.club, {
+        isHome: true,
+        activePlayerIds: snap.homeSide.onPitchIds,
+        staminaById: snap.homeSide.staminaById,
+        tacticsOverride: snap.homeSide.tactics,
+        redCardedIds: snap.homeSide.redCardedIds,
+        matchImportance,
+      }),
+      sectorAdjustments.home
+    ),
+    awayStr: applySectorBonusAdjustment(
+      computeTeamSectorRatings(snap.awaySide.club, {
+        isHome: false,
+        activePlayerIds: snap.awaySide.onPitchIds,
+        staminaById: snap.awaySide.staminaById,
+        tacticsOverride: snap.awaySide.tactics,
+        redCardedIds: snap.awaySide.redCardedIds,
+        matchImportance,
+      }),
+      sectorAdjustments.away
+    ),
+    homeGoals: snap.homeGoals,
+    awayGoals: snap.awayGoals,
+    homeShots: snap.homeShots,
+    awayShots: snap.awayShots,
+    homeShotsOnTarget: snap.homeShotsOnTarget,
+    awayShotsOnTarget: snap.awayShotsOnTarget,
+    homeCorners: snap.homeCorners,
+    awayCorners: snap.awayCorners,
+    homeFouls: snap.homeFouls,
+    awayFouls: snap.awayFouls,
+    homeXG: snap.homeXG,
+    awayXG: snap.awayXG,
+    homePossMinutes: snap.homePossMinutes,
+    awayPossMinutes: snap.awayPossMinutes,
+    homeGoalScorers: [...snap.homeGoalScorers],
+    homeAssisters: [...snap.homeAssisters],
+    awayGoalScorers: [...snap.awayGoalScorers],
+    awayAssisters: [...snap.awayAssisters],
+    homeSubInIds: [...snap.homeSubInIds],
+    awaySubInIds: [...snap.awaySubInIds],
+    homeSubOutIds: [],
+    awaySubOutIds: [],
+    injuredPlayerIds: [...snap.injuredDetails],
+    yellowCardPlayerIds: [...snap.yellowCardPlayerIds],
+    redCardPlayerIds: [...snap.redCardPlayerIds],
+    events: snap.events.map((e) => ({ ...e })),
+    reasons: [...snap.reasons],
+    lastOpponentTacticalShift: snap.lastOpponentTacticalShift ?? null,
+  };
+
+  refreshSideRatings(simState, sectorAdjustments);
+  const baseSeed = createSeededRng(snap.seed);
+
+  for (let minute = startMinute; minute <= endMinute; minute++) {
+    const prevEventCount = simState.events.length;
+    const prevShift = simState.lastOpponentTacticalShift;
+    const minuteRng = baseSeed.fork(`m-${minute}`);
+    const outcome = executeMatchMinuteStep(simState, minute, minuteRng, {
+      userClubId: snap.userClubId,
+      sectorAdjustments,
+      applyNaturalHalftimeRecovery: true,
     });
-  };
 
-  let homeStr = computeTeamSectorRatings(homeClub, {
-    isHome: true,
-    activePlayerIds: snap.homeSide.onPitchIds,
-    staminaById: snap.homeSide.staminaById,
-    tacticsOverride: snap.homeSide.tactics,
-    redCardedIds: snap.homeSide.redCardedIds,
-  });
-  let awayStr = computeTeamSectorRatings(awayClub, {
-    isHome: false,
-    activePlayerIds: snap.awaySide.onPitchIds,
-    staminaById: snap.awaySide.staminaById,
-    tacticsOverride: snap.awaySide.tactics,
-    redCardedIds: snap.awaySide.redCardedIds,
-  });
-
-  const applyAiScale = (str: ReturnType<typeof computeTeamSectorRatings>, isUser: boolean) => {
-    if (isUser || aiDifficultyMult === 1) return str;
-    return {
-      ...str,
-      attack: Math.round(str.attack * aiDifficultyMult),
-      midfield: Math.round(str.midfield * aiDifficultyMult),
-      defense: Math.round(str.defense * aiDifficultyMult),
-    };
-  };
-
-  const applySideAdj = (
-    side: LiveMatchSideState,
-    isHome: boolean,
-    minute: number,
-    trigger: 'periodic' | 'goal' | 'red_card' | 'injury',
-    injuredId?: string
-  ) => {
-    const isAi = side.club.id !== snap.userClubId;
-    if (!isAi && trigger !== 'injury') return;
-    const goalDiff = isHome ? snap.homeGoals - snap.awayGoals : snap.awayGoals - snap.homeGoals;
-    const plan = evaluateLiveCoachAdjustment(side, minute, goalDiff, trigger, injuredId);
-    if (isAi) {
-      if (plan.value.nextTactics.mentality) side.tactics.mentality = plan.value.nextTactics.mentality;
-      if (plan.value.nextTactics.pressing) side.tactics.pressing = plan.value.nextTactics.pressing;
-    }
-    if (plan.value.substitutions.length > 0 && side.subStopsUsed < side.maxSubStops) {
-      const pMap = isHome ? homePlayerMap : awayPlayerMap;
-      side.subStopsUsed += 1;
-      for (const sub of plan.value.substitutions) {
-        if (side.subsUsed >= side.maxSubs) break;
-        const outP = pMap.get(sub.outPlayerId);
-        const inP = pMap.get(sub.inPlayerId);
-        if (!outP || !inP) continue;
-        side.onPitchIds[sub.slotIndex] = sub.inPlayerId;
-        side.benchIds = side.benchIds.filter((id) => id !== sub.inPlayerId);
-        side.subsUsed += 1;
-        if (isHome) snap.homeSubInIds.push(inP.id);
-        else snap.awaySubInIds.push(inP.id);
-        snap.events.push({
+    if (simState.lastOpponentTacticalShift && simState.lastOpponentTacticalShift !== prevShift) {
+      const shift = simState.lastOpponentTacticalShift;
+      const pressLabel =
+        shift.pressing === 'alto'
+          ? 'Pressão Alta'
+          : shift.pressing === 'baixo'
+            ? 'Bloco Baixo'
+            : 'Pressão Média';
+      const mentLabel =
+        shift.mentality === 'ofensiva'
+          ? 'Ofensiva'
+          : shift.mentality === 'defensiva'
+            ? 'Defensiva'
+            : 'Equilibrada';
+      const alreadyLogged = simState.events
+        .slice(prevEventCount)
+        .some((e) => e.clubId === shift.clubId && e.playerName.startsWith('Tática Rival'));
+      if (!alreadyLogged) {
+        simState.events.push({
           minute,
-          type: 'sub',
-          clubId: side.club.id,
-          playerName: `${inP.name} (entra no lugar de ${outP.shortName})`,
-          text: `Substituição no ${side.club.shortName}: entra ${inP.name} no lugar de ${outP.shortName} (${sub.reason}).`,
+          type: 'chance',
+          clubId: shift.clubId,
+          playerName: `Tática Rival · ${mentLabel}`,
+          text: `Ajuste tático no ${shift.clubShort}: ${mentLabel} · ${pressLabel} (${shift.summary})`,
         });
       }
     }
-  };
 
-  for (let minute = startMinute; minute <= endMinute; minute++) {
-    drainStam(snap.homeSide);
-    drainStam(snap.awaySide);
-
-    if (minute % 5 === 0) {
-      if (minute >= 25) {
-        applySideAdj(snap.homeSide, true, minute, 'periodic');
-        applySideAdj(snap.awaySide, false, minute, 'periodic');
-      }
-      homeStr = applyAiScale(
-        computeTeamSectorRatings(homeClub, {
-          isHome: true,
-          activePlayerIds: snap.homeSide.onPitchIds,
-          staminaById: snap.homeSide.staminaById,
-          tacticsOverride: snap.homeSide.tactics,
-          redCardedIds: snap.homeSide.redCardedIds,
-        }),
-        homeClub.id === snap.userClubId
-      );
-      awayStr = applyAiScale(
-        computeTeamSectorRatings(awayClub, {
-          isHome: false,
-          activePlayerIds: snap.awaySide.onPitchIds,
-          staminaById: snap.awaySide.staminaById,
-          tacticsOverride: snap.awaySide.tactics,
-          redCardedIds: snap.awaySide.redCardedIds,
-        }),
-        awayClub.id === snap.userClubId
-      );
-    }
-
-    const homeOnPitch = snap.homeSide.onPitchIds
-      .filter((id) => !snap.homeSide.redCardedIds.has(id))
-      .map((id) => homePlayerMap.get(id))
-      .filter((p): p is SimPlayer => Boolean(p));
-    const awayOnPitch = snap.awaySide.onPitchIds
-      .filter((id) => !snap.awaySide.redCardedIds.has(id))
-      .map((id) => awayPlayerMap.get(id))
-      .filter((p): p is SimPlayer => Boolean(p));
-
-    const outcome = evaluateMatchMinute({
-      homeStr,
-      awayStr,
-      homeTactics: snap.homeSide.tactics,
-      awayTactics: snap.awaySide.tactics,
-      homeOnPitch,
-      awayOnPitch,
-      rng,
-      environment,
-    });
-
-    if (outcome.attackingSide === 'home') snap.homePossMinutes++;
-    else snap.awayPossMinutes++;
-
-    // Track CM16 live momentum wave (-100..+100) and animated ball coordinates
+    // Visual momentum and pitch ball telemetry use an isolated visual RNG branch so animation never alters match RNG
+    const visualRng = baseSeed.fork(`vis-${minute}`);
     if (!snap.momentum) snap.momentum = [];
     const baseMom = outcome.attackingSide === 'home' ? 28 : -28;
     const shotBoost = outcome.hasShot
@@ -384,143 +347,69 @@ function stepLiveMinutes(
       : 0;
     const cornerBoost = outcome.isCorner ? (outcome.attackingSide === 'home' ? 16 : -16) : 0;
     const prevMom = snap.momentum.length > 0 ? snap.momentum[snap.momentum.length - 1] : 0;
-    const nextMom = Math.max(-100, Math.min(100, Math.round(prevMom * 0.4 + baseMom + shotBoost + cornerBoost)));
-    snap.momentum.push(nextMom);
+    snap.momentum.push(Math.max(-100, Math.min(100, Math.round(prevMom * 0.4 + baseMom + shotBoost + cornerBoost))));
 
-    snap.ballOwnerClubId = outcome.attackingSide === 'home' ? homeClub.id : awayClub.id;
+    const prevBallX = snap.ballX ?? 50;
+    const prevBallY = snap.ballY ?? 50;
+    const isHomeAtk = outcome.attackingSide === 'home';
+    snap.ballOwnerClubId = isHomeAtk ? snap.homeClub.id : snap.awayClub.id;
+
     if (outcome.hasShot) {
-      snap.ballX = outcome.attackingSide === 'home' ? (outcome.isGoal ? 96 : 89) : (outcome.isGoal ? 4 : 11);
-      snap.ballY = outcome.isGoal ? 50 : Math.round(32 + rng.next() * 36);
+      const originX = isHomeAtk
+        ? Math.max(66, Math.min(86, prevBallX > 55 ? prevBallX : Math.round(68 + visualRng.next() * 14)))
+        : Math.min(34, Math.max(14, prevBallX < 45 ? prevBallX : Math.round(18 + visualRng.next() * 14)));
+      const originY = Math.max(22, Math.min(78, Math.round(prevBallY * 0.4 + 30 + (visualRng.next() - 0.5) * 28)));
+      snap.ballOriginX = originX;
+      snap.ballOriginY = originY;
+      snap.ballX = isHomeAtk ? (outcome.isGoal ? 97 : 90) : (outcome.isGoal ? 3 : 10);
+      snap.ballY = outcome.isGoal
+        ? Math.round(46 + visualRng.next() * 8)
+        : Math.round(32 + visualRng.next() * 36);
+      snap.lastPlayType = outcome.isGoal ? 'goal' : outcome.onTarget ? 'save' : 'shot';
     } else if (outcome.isCorner) {
-      snap.ballX = outcome.attackingSide === 'home' ? 95 : 5;
-      snap.ballY = rng.chance(0.5) ? 10 : 90;
+      const cornerY = visualRng.chance(0.5) ? 8 : 92;
+      snap.ballOriginX = isHomeAtk ? 96 : 4;
+      snap.ballOriginY = cornerY;
+      snap.ballX = isHomeAtk ? 88 : 12;
+      snap.ballY = Math.round(40 + visualRng.next() * 20);
+      snap.lastPlayType = 'corner';
     } else {
-      const zoneBias = outcome.attackingSide === 'home' ? 56 : 44;
-      snap.ballX = Math.max(12, Math.min(88, Math.round(zoneBias + (rng.next() - 0.5) * 42)));
-      snap.ballY = Math.max(12, Math.min(88, Math.round(50 + (rng.next() - 0.5) * 64)));
+      const zoneBias = isHomeAtk ? 56 : 44;
+      snap.ballOriginX = prevBallX;
+      snap.ballOriginY = prevBallY;
+      snap.ballX = Math.max(12, Math.min(88, Math.round(zoneBias + (visualRng.next() - 0.5) * 42)));
+      snap.ballY = Math.max(12, Math.min(88, Math.round(50 + (visualRng.next() - 0.5) * 64)));
+      snap.lastPlayType = outcome.foulSide ? 'foul' : 'pass';
     }
     snap.currentMinute = minute;
-
-    if (outcome.isCorner) {
-      if (outcome.attackingSide === 'home') snap.homeCorners++;
-      else snap.awayCorners++;
-    }
-
-    if (outcome.hasShot && outcome.shooter) {
-      const isHomeAtk = outcome.attackingSide === 'home';
-      const atkClub = isHomeAtk ? homeClub : awayClub;
-      const defClub = isHomeAtk ? awayClub : homeClub;
-
-      if (isHomeAtk) {
-        snap.homeShots++;
-        snap.homeXG += outcome.xG;
-        if (outcome.onTarget) snap.homeShotsOnTarget++;
-      } else {
-        snap.awayShots++;
-        snap.awayXG += outcome.xG;
-        if (outcome.onTarget) snap.awayShotsOnTarget++;
-      }
-
-      if (outcome.isGoal) {
-        if (isHomeAtk) {
-          snap.homeGoals++;
-          snap.homeGoalScorers.push(outcome.shooter.id);
-          if (outcome.assister) snap.homeAssisters.push(outcome.assister.id);
-        } else {
-          snap.awayGoals++;
-          snap.awayGoalScorers.push(outcome.shooter.id);
-          if (outcome.assister) snap.awayAssisters.push(outcome.assister.id);
-        }
-        snap.events.push({
-          minute,
-          type: outcome.isPenalty ? 'penalty' : 'goal',
-          clubId: atkClub.id,
-          playerName: outcome.shooter.name,
-          assistName: outcome.assister?.name,
-          text: outcome.isPenalty
-            ? `GOOOL DE PÊNALTI! ${outcome.shooter.name} converte para o ${atkClub.shortName}!`
-            : `GOOOL! ${outcome.shooter.name} marca para o ${atkClub.shortName}${outcome.assister ? ` (assist. ${outcome.assister.shortName})` : ''}!`,
-        });
-        if (minute >= 30) {
-          applySideAdj(snap.homeSide, true, minute, 'goal');
-          applySideAdj(snap.awaySide, false, minute, 'goal');
-        }
-      } else if (outcome.onTarget && outcome.xG >= 0.16 && rng.chance(0.45)) {
-        snap.events.push({
-          minute,
-          type: 'chance',
-          clubId: atkClub.id,
-          playerName: outcome.shooter.name,
-          text: `Grande defesa! ${outcome.shooter.shortName} (${atkClub.shortName}) finaliza com perigo, mas o goleiro do ${defClub.shortName} salva.`,
-        });
-      }
-    }
-
-    if (outcome.foulSide) {
-      const isHomeFoul = outcome.foulSide === 'home';
-      if (isHomeFoul) snap.homeFouls++;
-      else snap.awayFouls++;
-      const offSide = isHomeFoul ? snap.homeSide : snap.awaySide;
-      const offPool = isHomeFoul ? homeOnPitch : awayOnPitch;
-      const offender =
-        outcome.shooter && offPool.some((p) => p.id === outcome.shooter!.id)
-          ? outcome.shooter
-          : rng.pick(offPool.filter((p) => p.position !== 'GK'));
-      if (offender) {
-        if (outcome.isRedCard || (outcome.isYellowCard && offSide.yellowCardedIds.has(offender.id))) {
-          offSide.redCardedIds.add(offender.id);
-          snap.redCardPlayerIds.push(offender.id);
-          snap.events.push({
-            minute,
-            type: 'red',
-            clubId: offSide.club.id,
-            playerName: offender.name,
-            text: `EXPULSÃO! ${offender.name} (${offSide.club.shortName}) recebe cartão vermelho aos ${minute}'.`,
-          });
-          applySideAdj(offSide, isHomeFoul, minute, 'red_card');
-        } else if (outcome.isYellowCard) {
-          offSide.yellowCardedIds.add(offender.id);
-          snap.yellowCardPlayerIds.push(offender.id);
-          snap.events.push({
-            minute,
-            type: 'yellow',
-            clubId: offSide.club.id,
-            playerName: offender.name,
-            text: `Cartão amarelo para ${offender.name} (${offSide.club.shortName}).`,
-          });
-        }
-      }
-    }
-
-    if (snap.injuredDetails.length < 2 && rng.chance(0.0012)) {
-      const injHome = rng.chance(0.5);
-      const side = injHome ? snap.homeSide : snap.awaySide;
-      const pool = (injHome ? homeOnPitch : awayOnPitch).filter(
-        (p) => p.position !== 'GK' && !snap.injuredDetails.some((i) => i.playerId === p.id)
-      );
-      if (pool.length > 0) {
-        const victim = rng.pick(pool);
-        if (victim) {
-          const days = rng.int(4, 15);
-          const label = days > 10 ? 'Estiramento muscular' : 'Desconforto muscular leve';
-          snap.injuredDetails.push({
-            playerId: victim.id,
-            severity: days > 10 ? 'media' : 'leve',
-            days,
-            label,
-          });
-          snap.events.push({
-            minute,
-            type: 'injury',
-            clubId: side.club.id,
-            playerName: victim.name,
-            text: `${victim.name} (${side.club.shortName}) acusa ${label.toLowerCase()} aos ${minute}'.`,
-          });
-          applySideAdj(side, injHome, minute, 'injury', victim.id);
-        }
-      }
-    }
   }
+
+  snap.homeGoals = simState.homeGoals;
+  snap.awayGoals = simState.awayGoals;
+  snap.homeShots = simState.homeShots;
+  snap.awayShots = simState.awayShots;
+  snap.homeShotsOnTarget = simState.homeShotsOnTarget;
+  snap.awayShotsOnTarget = simState.awayShotsOnTarget;
+  snap.homeCorners = simState.homeCorners;
+  snap.awayCorners = simState.awayCorners;
+  snap.homeFouls = simState.homeFouls;
+  snap.awayFouls = simState.awayFouls;
+  snap.homeXG = simState.homeXG;
+  snap.awayXG = simState.awayXG;
+  snap.homePossMinutes = simState.homePossMinutes;
+  snap.awayPossMinutes = simState.awayPossMinutes;
+  snap.homeGoalScorers = simState.homeGoalScorers;
+  snap.homeAssisters = simState.homeAssisters;
+  snap.awayGoalScorers = simState.awayGoalScorers;
+  snap.awayAssisters = simState.awayAssisters;
+  snap.homeSubInIds = simState.homeSubInIds;
+  snap.awaySubInIds = simState.awaySubInIds;
+  snap.injuredDetails = simState.injuredPlayerIds;
+  snap.yellowCardPlayerIds = simState.yellowCardPlayerIds;
+  snap.redCardPlayerIds = simState.redCardPlayerIds;
+  snap.events = simState.events as MatchEvent[];
+  snap.reasons = simState.reasons;
+  snap.lastOpponentTacticalShift = simState.lastOpponentTacticalShift ?? null;
 }
 
 export function simulateFirstHalf(
@@ -531,9 +420,23 @@ export function simulateFirstHalf(
   seed: number,
   aiDifficultyMult = 1
 ): LiveHalftimeSnapshot {
-  const rng = createSeededRng(seed);
-  const homeSide = createSideForLiveMatch(homeClub, awayClub, true, homeClub.id !== userClubId, rng);
-  const awaySide = createSideForLiveMatch(awayClub, homeClub, false, awayClub.id !== userClubId, rng);
+  const setupRng = createSeededRng(seed).fork('setup');
+  const homeInit = buildMatchSideState(
+    homeClub as unknown as SimClub,
+    awayClub as unknown as SimClub,
+    true,
+    homeClub.id !== userClubId,
+    setupRng
+  );
+  const awayInit = buildMatchSideState(
+    awayClub as unknown as SimClub,
+    homeClub as unknown as SimClub,
+    false,
+    awayClub.id !== userClubId,
+    setupRng
+  );
+  const homeSide = homeInit.side;
+  const awaySide = awayInit.side;
 
   const snap: LiveHalftimeSnapshot = {
     fixture: withMatchEnvironment(fixture),
@@ -545,7 +448,7 @@ export function simulateFirstHalf(
     initialHomeStarters: [...homeSide.onPitchIds],
     initialAwayStarters: [...awaySide.onPitchIds],
     events: [],
-    reasons: [],
+    reasons: [...homeInit.setupReasons, ...awayInit.setupReasons],
     homeGoalScorers: [],
     homeAssisters: [],
     awayGoalScorers: [],
@@ -576,11 +479,14 @@ export function simulateFirstHalf(
   snap.momentum = [];
   snap.ballX = 50;
   snap.ballY = 50;
+  snap.ballOriginX = 50;
+  snap.ballOriginY = 50;
+  snap.lastPlayType = 'pass';
   snap.ballOwnerClubId = homeClub.id;
   snap.activeShoutId = null;
   snap.liveRatings = computeLivePlayerRatings(snap);
 
-  stepLiveMinutes(snap, 1, 45, rng, aiDifficultyMult);
+  stepLiveMinutes(snap, 1, 45, createSeededRng(seed), aiDifficultyMult);
   snap.liveRatings = computeLivePlayerRatings(snap);
   return snap;
 }
@@ -617,6 +523,9 @@ function cloneLiveSnapshot(snapshot: LiveHalftimeSnapshot): LiveHalftimeSnapshot
     redCardPlayerIds: [...snapshot.redCardPlayerIds],
     momentum: [...(snapshot.momentum ?? [])],
     liveRatings: { ...(snapshot.liveRatings ?? {}) },
+    lastOpponentTacticalShift: snapshot.lastOpponentTacticalShift
+      ? { ...snapshot.lastOpponentTacticalShift }
+      : null,
   };
 }
 
@@ -676,11 +585,26 @@ export function createLiveMatchState(
   homeClub: Club & ClubExtended,
   awayClub: Club & ClubExtended,
   userClubId: string,
-  seed: number
+  seed: number,
+  opponentInstruction?: OpponentMatchInstruction | null
 ): LiveHalftimeSnapshot {
-  const rng = createSeededRng(seed);
-  const homeSide = createSideForLiveMatch(homeClub, awayClub, true, homeClub.id !== userClubId, rng);
-  const awaySide = createSideForLiveMatch(awayClub, homeClub, false, awayClub.id !== userClubId, rng);
+  const setupRng = createSeededRng(seed).fork('setup');
+  const homeInit = buildMatchSideState(
+    homeClub as unknown as SimClub,
+    awayClub as unknown as SimClub,
+    true,
+    homeClub.id !== userClubId,
+    setupRng
+  );
+  const awayInit = buildMatchSideState(
+    awayClub as unknown as SimClub,
+    homeClub as unknown as SimClub,
+    false,
+    awayClub.id !== userClubId,
+    setupRng
+  );
+  const homeSide = homeInit.side;
+  const awaySide = awayInit.side;
   const snap: LiveHalftimeSnapshot = {
     fixture: withMatchEnvironment(fixture),
     userClubId,
@@ -691,7 +615,7 @@ export function createLiveMatchState(
     initialHomeStarters: [...homeSide.onPitchIds],
     initialAwayStarters: [...awaySide.onPitchIds],
     events: [],
-    reasons: [],
+    reasons: [...homeInit.setupReasons, ...awayInit.setupReasons],
     homeGoalScorers: [],
     homeAssisters: [],
     awayGoalScorers: [],
@@ -720,8 +644,12 @@ export function createLiveMatchState(
     momentum: [],
     ballX: 50,
     ballY: 50,
+    ballOriginX: 50,
+    ballOriginY: 50,
+    lastPlayType: 'pass',
     ballOwnerClubId: homeClub.id,
     activeShoutId: null,
+    opponentInstruction: opponentInstruction ?? null,
   };
   snap.liveRatings = computeLivePlayerRatings(snap);
   return snap;
@@ -737,8 +665,7 @@ export function advanceLiveMatchMinutes(
   const clampedTarget = Math.max(cur, Math.min(90, Math.round(targetMinute)));
   if (clampedTarget <= cur) return snapshot;
   const next = cloneLiveSnapshot(snapshot);
-  const rng = createSeededRng(next.seed + cur * 131 + clampedTarget * 17);
-  stepLiveMinutes(next, cur + 1, clampedTarget, rng, aiDifficultyMult);
+  stepLiveMinutes(next, cur + 1, clampedTarget, createSeededRng(next.seed), aiDifficultyMult);
   next.currentMinute = clampedTarget;
   next.liveRatings = computeLivePlayerRatings(next);
   return next;
@@ -787,9 +714,151 @@ export function applyLiveTacticalChange(
   patch: Partial<SimTactics>
 ): LiveHalftimeSnapshot {
   const next = cloneLiveSnapshot(snapshot);
-  const userSide = next.homeClub.id === next.userClubId ? next.homeSide : next.awaySide;
+  const isUserHome = next.homeClub.id === next.userClubId;
+  const userSide = isUserHome ? next.homeSide : next.awaySide;
+  const userClub = isUserHome ? next.homeClub : next.awayClub;
+  const prevFormation = userSide.tactics.formation;
   userSide.tactics = { ...userSide.tactics, ...patch };
+  if (patch.formation && patch.formation !== prevFormation) {
+    userSide.onPitchIds = rebalanceLiveOnPitchForFormation(
+      userSide.onPitchIds,
+      userClub,
+      patch.formation as FormationId,
+      userSide.redCardedIds
+    );
+    const minute = Math.max(1, next.currentMinute ?? 1);
+    next.events.push({
+      minute,
+      type: 'chance',
+      clubId: userClub.id,
+      playerName: `Esquema: ${patch.formation}`,
+      text: `Mudança tática no ${userClub.shortName} (${minute}'): altera a formação para ${patch.formation}.`,
+    });
+    next.reasons.push(`${minute}' Esquema alterado para ${patch.formation}.`);
+  }
   return next;
+}
+
+/** Switches formation live and deterministically repositions active players to best-fit slots. */
+export function applyLiveFormationChange(
+  snapshot: LiveHalftimeSnapshot,
+  formation: FormationId
+): LiveHalftimeSnapshot {
+  return applyLiveTacticalChange(snapshot, { formation });
+}
+
+/** 1-click tactical reorganization after a red card (closes defensive line or sets counter-attack shape). */
+export function applyLiveRedCardReorg(
+  snapshot: LiveHalftimeSnapshot,
+  posture: RedCardReorgPosture
+): LiveHalftimeSnapshot {
+  const plan = resolveRedCardReorgPlan(posture);
+  const next = cloneLiveSnapshot(snapshot);
+  const isUserHome = next.homeClub.id === next.userClubId;
+  const userSide = isUserHome ? next.homeSide : next.awaySide;
+  const userClub = isUserHome ? next.homeClub : next.awayClub;
+
+  userSide.tactics = {
+    ...userSide.tactics,
+    formation: plan.formation,
+    mentality: plan.mentality,
+    pressing: plan.pressing,
+    defensiveLine: plan.defensiveLine,
+    tempo: plan.tempo,
+  };
+  userSide.onPitchIds = rebalanceLiveOnPitchForFormation(
+    userSide.onPitchIds,
+    userClub,
+    plan.formation,
+    userSide.redCardedIds
+  );
+
+  const minute = Math.max(1, next.currentMinute ?? 1);
+  next.events.push({
+    minute,
+    type: 'chance',
+    clubId: userClub.id,
+    playerName: `Reorg. pós-expulsão · ${plan.formation}`,
+    text: `${userClub.shortName} reorganiza o time com um a menos (${minute}'): ${plan.label}.`,
+  });
+  next.reasons.push(`${minute}' Reorganização pós-expulsão: ${plan.label}.`);
+  return next;
+}
+
+export { computeSetPieceModifiers };
+
+/** Executes a live substitution at any minute (1'-90'), respecting FIFA 5 subs / 3 in-play stops. */
+export interface LiveSubstitutionValidation {
+  valid: boolean;
+  error?: string;
+  warnings: string[];
+  fitFactor: number;
+}
+
+export function validateLiveSubstitution(
+  snapshot: LiveHalftimeSnapshot,
+  outPlayerId: string,
+  inPlayerId: string,
+  isHalftime = false
+): LiveSubstitutionValidation {
+  const isUserHome = snapshot.homeClub.id === snapshot.userClubId;
+  const userSide = isUserHome ? snapshot.homeSide : snapshot.awaySide;
+  const userClub = isUserHome ? snapshot.homeClub : snapshot.awayClub;
+
+  if (userSide.subsUsed >= userSide.maxSubs) {
+    return { valid: false, error: 'Limite de 5 substituições já atingido.', warnings: [], fitFactor: 1 };
+  }
+  if (!isHalftime && userSide.subStopsUsed >= userSide.maxSubStops) {
+    return { valid: false, error: 'Limite de 3 paradas para substituições já utilizado.', warnings: [], fitFactor: 1 };
+  }
+  const slotIdx = userSide.onPitchIds.indexOf(outPlayerId);
+  if (slotIdx === -1) {
+    return { valid: false, error: 'Jogador selecionado não está em campo.', warnings: [], fitFactor: 1 };
+  }
+  if (userSide.redCardedIds.has(outPlayerId)) {
+    return { valid: false, error: 'Jogador expulso não pode ser substituído.', warnings: [], fitFactor: 1 };
+  }
+  if (!userSide.benchIds.includes(inPlayerId)) {
+    return { valid: false, error: 'Atleta selecionado não está disponível no banco.', warnings: [], fitFactor: 1 };
+  }
+  const outP = userClub.players.find((p) => p.id === outPlayerId);
+  const inP = userClub.players.find((p) => p.id === inPlayerId);
+  if (!outP || !inP) {
+    return { valid: false, error: 'Atleta não encontrado na súmula.', warnings: [], fitFactor: 1 };
+  }
+  if (inP.injuredDays > 0 || inP.suspensionMatches > 0) {
+    return {
+      valid: false,
+      error: `${inP.shortName} está indisponível (${inP.injuredDays > 0 ? 'lesionado' : 'suspenso'}).`,
+      warnings: [],
+      fitFactor: 1,
+    };
+  }
+
+  const slots = resolveTacticalSlots(userSide.tactics.formation, userClub.customSlots);
+  const slotPos = slots[slotIdx] ?? outP.position;
+  const hasBenchGk = userSide.benchIds.some((id) => {
+    const bp = userClub.players.find((p) => p.id === id);
+    return bp && bp.position === 'GK' && bp.injuredDays === 0 && bp.suspensionMatches === 0;
+  });
+
+  if ((slotPos === 'GK' || (slotIdx === 0 && outP.position === 'GK')) && inP.position !== 'GK' && hasBenchGk) {
+    return {
+      valid: false,
+      error: 'Proteção de goleiro: há um goleiro elegível no banco — escolha o goleiro reserva.',
+      warnings: [],
+      fitFactor: 0.5,
+    };
+  }
+
+  const fitFactor = getSimPositionFit(inP as unknown as SimPlayer, slotPos);
+  const warnings: string[] = [];
+  if (fitFactor < 0.92) {
+    warnings.push(
+      `Improvisação: ${inP.shortName} (${inP.position}) atuará fora de posição na vaga de ${slotPos} (encaixe ${Math.round(fitFactor * 100)}%).`
+    );
+  }
+  return { valid: true, warnings, fitFactor };
 }
 
 /** Executes a live substitution at any minute (1'-90'), respecting FIFA 5 subs / 3 in-play stops. */
@@ -798,33 +867,20 @@ export function applyLiveSubstitution(
   outPlayerId: string,
   inPlayerId: string,
   isHalftime = false
-): { snapshot: LiveHalftimeSnapshot; error?: string } {
+): { snapshot: LiveHalftimeSnapshot; error?: string; warnings?: string[] } {
+  const validation = validateLiveSubstitution(snapshot, outPlayerId, inPlayerId, isHalftime);
+  if (!validation.valid) {
+    return { snapshot, error: validation.error, warnings: validation.warnings };
+  }
+
   const next = cloneLiveSnapshot(snapshot);
   const isUserHome = next.homeClub.id === next.userClubId;
   const userSide = isUserHome ? next.homeSide : next.awaySide;
   const userClub = isUserHome ? next.homeClub : next.awayClub;
 
-  if (userSide.subsUsed >= userSide.maxSubs) {
-    return { snapshot, error: 'Limite de 5 substituições já atingido.' };
-  }
-  if (!isHalftime && userSide.subStopsUsed >= userSide.maxSubStops) {
-    return { snapshot, error: 'Limite de 3 paradas para substituições já utilizado.' };
-  }
   const slotIdx = userSide.onPitchIds.indexOf(outPlayerId);
-  if (slotIdx === -1) {
-    return { snapshot, error: 'Jogador selecionado não está em campo.' };
-  }
-  if (userSide.redCardedIds.has(outPlayerId)) {
-    return { snapshot, error: 'Jogador expulso não pode ser substituído.' };
-  }
-  if (!userSide.benchIds.includes(inPlayerId)) {
-    return { snapshot, error: 'Atleta selecionado não está disponível no banco.' };
-  }
-  const outP = userClub.players.find((p) => p.id === outPlayerId);
-  const inP = userClub.players.find((p) => p.id === inPlayerId);
-  if (!outP || !inP) {
-    return { snapshot, error: 'Atleta não encontrado na súmula.' };
-  }
+  const outP = userClub.players.find((p) => p.id === outPlayerId)!;
+  const inP = userClub.players.find((p) => p.id === inPlayerId)!;
 
   userSide.onPitchIds[slotIdx] = inPlayerId;
   userSide.benchIds = userSide.benchIds.filter((id) => id !== inPlayerId);
@@ -846,10 +902,10 @@ export function applyLiveSubstitution(
       : `Substituição no ${userClub.shortName} (${minute}'): entra ${inP.name} no lugar de ${outP.shortName}.`,
   });
   next.liveRatings = computeLivePlayerRatings(next);
-  return { snapshot: next };
+  return { snapshot: next, warnings: validation.warnings };
 }
 
-/** Applies halftime locker room recovery, team talk, subs, and tactics before resuming live 2nd half. */
+/** Applies halftime locker room choices (team talk, subs, and tactics) before resuming live 2nd half. */
 export function applyHalftimeLockerRoomChoices(
   snapshot: LiveHalftimeSnapshot,
   halftimeChoices: {
@@ -862,13 +918,7 @@ export function applyHalftimeLockerRoomChoices(
   const isUserHome = next.homeClub.id === next.userClubId;
   const userSide = isUserHome ? next.homeSide : next.awaySide;
 
-  [next.homeSide, next.awaySide].forEach((side) => {
-    side.onPitchIds.forEach((id) => {
-      side.staminaById[id] = Math.min(100, (side.staminaById[id] ?? 75) + 4);
-    });
-  });
-
-  if (halftimeChoices.talkTone) {
+  if (halftimeChoices.talkTone && halftimeChoices.talkTone !== 'manter') {
     const toneLabel =
       halftimeChoices.talkTone === 'elogiar'
         ? 'Elogiou o controle em campo (Foco e confiança no 2º tempo)'
@@ -886,7 +936,18 @@ export function applyHalftimeLockerRoomChoices(
   }
 
   if (halftimeChoices.tacticsPatch) {
+    const prevFmt = userSide.tactics.formation;
     userSide.tactics = { ...userSide.tactics, ...halftimeChoices.tacticsPatch };
+    if (halftimeChoices.tacticsPatch.formation && halftimeChoices.tacticsPatch.formation !== prevFmt) {
+      const userClub = isUserHome ? next.homeClub : next.awayClub;
+      userSide.onPitchIds = rebalanceLiveOnPitchForFormation(
+        userSide.onPitchIds,
+        userClub,
+        halftimeChoices.tacticsPatch.formation as FormationId,
+        userSide.redCardedIds
+      );
+      next.reasons.push(`Intervalo: esquema alterado para ${halftimeChoices.tacticsPatch.formation}.`);
+    }
   }
 
   for (const sub of halftimeChoices.substitutions ?? []) {
@@ -954,15 +1015,22 @@ export function finalizeLiveMatch(
     reasons: snap.reasons,
   };
 
+  const finalFixtureBase: MatchFixture = {
+    ...snap.fixture,
+    played: true,
+    homeGoals: snap.homeGoals,
+    awayGoals: snap.awayGoals,
+    events: snap.events,
+    stats,
+    playerRatings,
+  };
+  const finalFixture: MatchFixture = {
+    ...finalFixtureBase,
+    shotMap: buildShotMapFromFixture(finalFixtureBase, snap.homeClub, snap.awayClub),
+  };
+
   return {
-    fixture: {
-      ...snap.fixture,
-      played: true,
-      homeGoals: snap.homeGoals,
-      awayGoals: snap.awayGoals,
-      events: snap.events,
-      stats,
-    },
+    fixture: finalFixture,
     homeGoalScorers: snap.homeGoalScorers,
     homeAssisters: snap.homeAssisters,
     awayGoalScorers: snap.awayGoalScorers,
@@ -982,7 +1050,7 @@ export function finalizeLiveMatch(
   };
 }
 
-/** CM16 Live League Table ("Tabela em Tempo Real") incorporating the current live scoreline. */
+/** CM16 + Brasfoot Live League Table ("Tabela em Tempo Real") incorporating the user's live match AND simultaneous round scores. */
 export function computeLiveStandingsSnapshot(
   clubs: Club[],
   fixtures: MatchFixture[],
@@ -990,18 +1058,24 @@ export function computeLiveStandingsSnapshot(
   competitions: Array<{ id: string; clubIds: string[]; type?: string }> | undefined,
   liveFixture: MatchFixture,
   liveHomeGoals: number,
-  liveAwayGoals: number
+  liveAwayGoals: number,
+  otherLiveScores?: Record<string, { home: number; away: number }>
 ): Array<StandingRow & { rank: number; rankDelta: number }> {
   const activeCompId = liveFixture.competitionId ?? competitionId;
   const before = computeStandings(clubs, fixtures, activeCompId, competitions);
   const beforeRank = new Map<string, number>();
   before.forEach((row, idx) => beforeRank.set(row.clubId, idx + 1));
 
-  const virtualFixtures = fixtures.map((f) =>
-    f.id === liveFixture.id
-      ? { ...f, played: true, homeGoals: liveHomeGoals, awayGoals: liveAwayGoals }
-      : f
-  );
+  const virtualFixtures = fixtures.map((f) => {
+    if (f.id === liveFixture.id) {
+      return { ...f, played: true, homeGoals: liveHomeGoals, awayGoals: liveAwayGoals };
+    }
+    const other = otherLiveScores?.[f.id];
+    if (other && !f.played) {
+      return { ...f, played: true, homeGoals: other.home, awayGoals: other.away };
+    }
+    return f;
+  });
   const after = computeStandings(clubs, virtualFixtures, activeCompId, competitions);
   return after.map((row, idx) => {
     const rank = idx + 1;
@@ -1043,15 +1117,8 @@ export function simulateSecondHalf(
   const userClub = isUserHome ? snap.homeClub : snap.awayClub;
   const userPMap = new Map(userClub.players.map((p) => [p.id, p]));
 
-  // Halftime recovery (+4 stamina naturally in locker room)
-  [snap.homeSide, snap.awaySide].forEach((side) => {
-    side.onPitchIds.forEach((id) => {
-      side.staminaById[id] = Math.min(100, (side.staminaById[id] ?? 75) + 4);
-    });
-  });
-
   // Apply user dressing room team talk
-  if (halftimeChoices.talkTone) {
+  if (halftimeChoices.talkTone && halftimeChoices.talkTone !== 'manter') {
     const toneLabel =
       halftimeChoices.talkTone === 'elogiar'
         ? 'Elogiou o controle em campo (Foco e confiança no 2º tempo)'
@@ -1095,8 +1162,7 @@ export function simulateSecondHalf(
     });
   }
 
-  const rng = createSeededRng(snap.seed + 4545);
-  stepLiveMinutes(snap, 46, 90, rng, aiDifficultyMult);
+  stepLiveMinutes(snap, 46, 90, createSeededRng(snap.seed), aiDifficultyMult);
 
   const totalPoss = Math.max(1, snap.homePossMinutes + snap.awayPossMinutes);
   const homePossession = Math.max(30, Math.min(70, Math.round((snap.homePossMinutes / totalPoss) * 100)));

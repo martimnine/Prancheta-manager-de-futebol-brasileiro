@@ -69,6 +69,7 @@ export async function simulateRoundAsync(params: {
   clubs: SimClub[];
   seed: number;
   userClubId?: string;
+  sectorAdjustmentsByFixtureId?: Record<string, import('./match/engine').MatchSectorAdjustments>;
 }): Promise<SimMatchResult[]> {
   const id = `sim-req-${reqSeq++}`;
   const res = await dispatchWorker<Extract<SimWorkerResponse, { type: 'SIMULATE_ROUND' }>>({

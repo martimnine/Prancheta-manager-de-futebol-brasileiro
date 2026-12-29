@@ -1,10 +1,15 @@
-import { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import { BookOpen, Globe, History, Shield, Sparkles, Trophy } from 'lucide-react';
+import { pickClubCaptainOrStar } from '../../game/ceremonyHelpers';
+import { formatCompetitionGalleryStatus } from '../../game/competitionsEngine';
 import { formatCurrencyShortBRL } from '../../game/simulationLoop';
 import type { Club, CompetitionState, GameState, TrophyRecord } from '../../game/types';
 import { POSITION_LABEL_PT } from '../../game/worldGenerator';
-import { Ceremony3DStage, pickClubCaptainOrStar } from './Ceremony3DStage';
 import { ClubCrest } from './ClubCrest';
+
+const LazyCeremony3DStage = React.lazy(() =>
+  import('./Ceremony3DStage').then((m) => ({ default: m.Ceremony3DStage }))
+);
 
 interface LeaguesTrophiesViewProps {
   state: GameState;
@@ -61,9 +66,12 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
     const leagues = all
       .filter((c) => c.type === 'league')
       .sort((a, b) => (a.tier ?? 1) - (b.tier ?? 1));
+    const continental = all
+      .filter((c) => c.type === 'continental')
+      .sort((a, b) => (a.tier ?? 1) - (b.tier ?? 1));
     const cups = all.filter((c) => c.type === 'cup');
     const states = all.filter((c) => c.type === 'state');
-    return [...leagues, ...cups, ...states];
+    return [...leagues, ...continental, ...cups, ...states];
   }, [state.competitions]);
 
   const [selectedCompId, setSelectedCompId] = useState<string>(state.leagueId);
@@ -91,18 +99,19 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
   const mainCompetitions = competitions.filter(
     (c) =>
       c.type === 'league' ||
+      c.type === 'continental' ||
       c.type === 'cup' ||
       (c.type === 'state' && c.clubIds.includes(state.userClubId))
   );
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-5">
+    <div className="mx-auto max-w-[1200px] space-y-3.5 sm:space-y-5">
       {/* Galeria de Troféus */}
-      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
-          <div className="flex items-center gap-2.5">
+      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
+          <div className="flex items-center gap-2">
             <Trophy className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
-            <h1 className="font-display text-xl font-bold uppercase tracking-wide text-white">
+            <h1 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-xl">
               Galeria de Troféus e Honrarias
             </h1>
           </div>
@@ -111,18 +120,18 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:mt-4 sm:gap-3.5 md:grid-cols-2 lg:grid-cols-3">
           {trophies.map((t) => (
             <div
               key={t.id}
-              className="flex items-start gap-4 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-4"
+              className="flex items-start gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3 sm:gap-4 sm:p-4"
             >
               <TrophySvg earned={true} tier={t.tier} />
               <div className="min-w-0 flex-1 text-xs">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.1em] tabular-nums text-[#10B981]">
                   Conquistado · {t.year}
                 </div>
-                <div className="mt-0.5 font-display text-lg font-bold uppercase leading-tight text-white">
+                <div className="mt-0.5 font-display text-base font-bold uppercase leading-tight text-white sm:text-lg">
                   {sanitizeUiText(t.title)}
                 </div>
                 <div className="mt-1 text-white/55">
@@ -131,7 +140,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                 <button
                   type="button"
                   onClick={() => setActiveTrophyCeremony(t)}
-                  className="focus-ring mt-2.5 inline-flex items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/35 bg-[#FFC53D]/12 px-3 py-1.5 text-[11px] font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/22"
+                  className="focus-ring mt-2.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/35 bg-[#FFC53D]/12 px-3 py-1.5 text-[11px] font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/22 sm:min-h-0"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Ver Cerimônia 3D</span>
@@ -151,7 +160,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
               return (
                 <div
                   key={comp.id}
-                  className="flex items-center gap-4 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-4"
+                  className="flex items-center gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3 sm:gap-4 sm:p-4"
                 >
                   <TrophySvg earned={false} tier={comp.tier === 1 ? 1 : 2} />
                   <div className="min-w-0 text-xs">
@@ -166,13 +175,18 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                               : 'rgba(255, 255, 255, 0.5)',
                       }}
                     >
-                      {comp.status === 'finished'
-                        ? `Campeão: ${champ?.shortName ?? 'Definido'}`
-                        : userIn
-                          ? `Em disputa · ${sanitizeUiText(comp.currentPhase) || state.seasonYear}`
-                          : `Ativa · ${comp.season}`}
+                      {sanitizeUiText(
+                        formatCompetitionGalleryStatus({
+                          competition: comp,
+                          userClubId: state.userClubId,
+                          currentDay: state.currentDay,
+                          fixtures: state.fixtures,
+                          seasonYear: state.seasonYear,
+                          championShortName: champ?.shortName,
+                        }),
+                      )}
                     </div>
-                    <div className="mt-0.5 font-display text-lg font-bold uppercase leading-tight text-white">
+                    <div className="mt-0.5 font-display text-base font-bold uppercase leading-tight text-white sm:text-lg">
                       Taça {sanitizeUiText(comp.shortName ?? comp.name)}
                     </div>
                     <div className="mt-1 text-white/55">
@@ -186,8 +200,8 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
       </section>
 
       {/* Carreira do Técnico e Hall Histórico de Campeões */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md lg:col-span-6">
+      <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-12">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center gap-2.5">
               <History className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
@@ -267,8 +281,8 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
           </div>
         </section>
 
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md lg:col-span-6">
-          <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
             <div className="flex items-center gap-2.5">
               <BookOpen className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
@@ -321,12 +335,12 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
       </div>
 
       {/* Explorador Real de Competições -> Clubes -> Elencos */}
-      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
-          <div className="flex items-center gap-2.5">
-            <Globe className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
-            <h2 className="font-display text-xl font-bold uppercase tracking-wide text-white">
-              Explorador de Competições e Clubes ({state.clubs.length} clubes ativos)
+      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
+          <div className="flex items-center gap-2">
+            <Globe className="h-4 w-4 shrink-0 text-[#6CC4F5]" aria-hidden="true" />
+            <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-xl">
+              Explorador de Competições e Clubes ({state.clubs.length})
             </h2>
           </div>
           <span className="text-xs font-medium tabular-nums text-white/55">
@@ -334,10 +348,10 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
           </span>
         </div>
 
-        {/* Sub-abas horizontais limpas EA FC / Console Clean */}
+        {/* Sub-abas horizontais com wrap fluido no mobile */}
         <nav
           aria-label="Competições disponíveis"
-          className="mt-3.5 flex items-center gap-6 overflow-x-auto border-b border-white/[0.08] px-1 pb-2.5"
+          className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-white/[0.08] px-0.5 pb-1 sm:mt-3.5 sm:flex-nowrap sm:gap-6 sm:overflow-x-auto sm:px-1 sm:pb-2.5"
         >
           {competitions.map((comp) => {
             const active = comp.id === activeComp?.id;
@@ -353,10 +367,10 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                     : comp.clubIds[0] ?? '';
                   setSelectedClubId(first);
                 }}
-                className={`focus-ring relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-sm transition-colors ${
+                className={`focus-ring relative -mb-px inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-0 sm:border-b-0 sm:pb-1 sm:text-sm ${
                   active
-                    ? 'font-bold text-white'
-                    : 'font-medium text-white/45 hover:text-white/80'
+                    ? 'border-white font-bold text-white'
+                    : 'border-transparent font-medium text-white/45 hover:text-white/80'
                 }`}
               >
                 <span>{sanitizeUiText(comp.shortName ?? comp.name)}</span>
@@ -373,7 +387,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                 )}
                 {active && (
                   <span
-                    className="absolute right-0 -bottom-[11px] left-0 h-[2px] rounded-full bg-white"
+                    className="absolute right-0 -bottom-[11px] left-0 hidden h-[2px] rounded-full bg-white sm:block"
                     aria-hidden="true"
                   />
                 )}
@@ -382,7 +396,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
           })}
         </nav>
 
-        <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="mt-3.5 grid grid-cols-1 gap-4 sm:mt-4 sm:gap-5 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <div className="max-h-[440px] divide-y divide-white/[0.06] overflow-y-auto rounded-[10px] border border-white/[0.07] bg-white/[0.02]">
               {compClubs.map((club) => {
@@ -430,8 +444,8 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
           <div className="lg:col-span-7">
             {inspectedClub ? (
               <div className="overflow-hidden rounded-[10px] border border-white/[0.07] bg-white/[0.02]">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] p-4">
-                  <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] p-3 sm:p-4">
+                  <div className="flex items-center gap-2.5 sm:gap-3">
                     <ClubCrest
                       shortName={inspectedClub.shortName}
                       colors={inspectedClub.colors}
@@ -439,10 +453,10 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                       shape={inspectedClub.badgeShape}
                       tier={inspectedClub.tier}
                       reputation={inspectedClub.reputation}
-                      size="lg"
+                      size="md"
                     />
                     <div>
-                      <h3 className="font-display text-xl font-bold uppercase text-white">
+                      <h3 className="font-display text-lg font-bold uppercase text-white sm:text-xl">
                         {inspectedClub.name}
                       </h3>
                       <div className="text-xs text-white/55">
@@ -453,7 +467,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                     </div>
                   </div>
 
-                  <div className="text-right text-xs tabular-nums">
+                  <div className="text-left text-xs tabular-nums sm:text-right">
                     <div className="inline-flex items-center gap-1.5 font-semibold text-[#6CC4F5]">
                       <Shield className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Caixa {formatCurrencyShortBRL(inspectedClub.budget)}</span>
@@ -469,8 +483,9 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                   const cHist = state.clubHistory?.[inspectedClub.id];
                   if (!cHist) return null;
                   return (
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.02] px-4 py-2.5 text-[11px]">
-                      <div className="flex flex-wrap items-center gap-3.5 tabular-nums text-white/75">
+                    <>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] sm:px-4 sm:py-2.5">
+                      <div className="flex flex-wrap items-center gap-3 tabular-nums text-white/75 sm:gap-3.5">
                         <span>
                           Títulos: <strong className="text-[#FFC53D]">{cHist.titles}</strong>
                         </span>
@@ -484,7 +499,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                           Quedas: <strong className="text-[#EF4444]">{cHist.relegations}</strong>
                         </span>
                         {cHist.bestWin && (
-                          <span>
+                          <span className="hidden sm:inline">
                             Maior vitória:{' '}
                             <strong className="text-[#6CC4F5]">{cHist.bestWin.label}</strong>
                           </span>
@@ -497,26 +512,52 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                           : inspectedClub.managerName}
                       </span>
                     </div>
+                    {cHist.seasons.length > 0 && (
+                      <div className="border-b border-white/[0.06] px-3 py-2 text-[11px] sm:px-4">
+                        <div className="mb-1.5 font-semibold uppercase tracking-[0.1em] text-white/45">
+                          Temporadas anteriores
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          {cHist.seasons.slice(0, 6).map((season) => (
+                            <div
+                              key={`${season.season}-${season.competitionId}`}
+                              className="flex flex-wrap items-center justify-between gap-2 tabular-nums text-white/75"
+                            >
+                              <span>
+                                {season.season} · {season.competitionName}
+                              </span>
+                              <span>
+                                {season.position}º · {season.points} pts
+                                {season.champion ? ' · campeão' : ''}
+                                {season.promoted ? ' · acesso' : ''}
+                                {season.relegated ? ' · queda' : ''}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    </>
                   );
                 })()}
 
                 <div className="max-h-96 overflow-x-auto overflow-y-auto">
                   <table className="w-full border-collapse text-left text-[13px]">
                     <thead>
-                      <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
-                        <th scope="col" className="px-4 py-3">
+                      <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
+                        <th scope="col" className="px-2.5 py-2.5 sm:px-4 sm:py-3">
                           Pos
                         </th>
-                        <th scope="col" className="px-3 py-3">
+                        <th scope="col" className="px-2 py-2.5 sm:px-3 sm:py-3">
                           Atleta
                         </th>
-                        <th scope="col" className="px-2 py-3 text-right">
+                        <th scope="col" className="hidden px-2 py-3 text-right sm:table-cell">
                           Idade
                         </th>
-                        <th scope="col" className="px-2 py-3 text-right">
+                        <th scope="col" className="px-2 py-2.5 text-right sm:py-3">
                           OVR
                         </th>
-                        <th scope="col" className="px-4 py-3 text-right">
+                        <th scope="col" className="px-2.5 py-2.5 text-right sm:px-4 sm:py-3">
                           Salário/sem
                         </th>
                       </tr>
@@ -529,17 +570,22 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                             key={p.id}
                             className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
                           >
-                            <td className="px-4 py-2.5 text-xs font-semibold text-[#6CC4F5]">
+                            <td className="px-2.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-4">
                               {POSITION_LABEL_PT[p.position]}
                             </td>
-                            <td className="px-3 py-2.5 font-medium text-white">{p.name}</td>
-                            <td className="px-2 py-2.5 text-right tabular-nums text-white/65">
+                            <td className="max-w-[140px] px-2 py-2.5 font-medium text-white sm:max-w-none sm:px-3">
+                              <div className="truncate">{p.name}</div>
+                              <div className="text-[10px] tabular-nums text-white/50 sm:hidden">
+                                {p.age} anos
+                              </div>
+                            </td>
+                            <td className="hidden px-2 py-2.5 text-right tabular-nums text-white/65 sm:table-cell">
                               {p.age}
                             </td>
-                            <td className="px-2 py-2.5 text-right font-display text-base font-bold tabular-nums text-white">
+                            <td className="px-2 py-2.5 text-right font-display text-sm font-bold tabular-nums text-white sm:text-base">
                               {p.overall}
                             </td>
-                            <td className="px-4 py-2.5 text-right tabular-nums text-white/65">
+                            <td className="px-2.5 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-white/65 sm:px-4 sm:text-[13px]">
                               {formatCurrencyShortBRL(p.weeklyWage)}
                             </td>
                           </tr>
@@ -566,19 +612,27 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
         if (!ceremonyClub) return null;
 
         return (
-          <Ceremony3DStage
-            mode="trophy"
-            title={activeTrophyCeremony.title}
-            competitionOrSubtitle={activeTrophyCeremony.competition}
-            seasonYear={activeTrophyCeremony.year}
-            clubName={ceremonyClub.name}
-            clubShortName={ceremonyClub.shortName}
-            clubPrimary={ceremonyClub.colors.primary}
-            clubSecondary={ceremonyClub.colors.secondary}
-            isUserClub={ceremonyClub.id === state.userClubId}
-            player={pickClubCaptainOrStar(ceremonyClub)}
-            onClose={() => setActiveTrophyCeremony(null)}
-          />
+          <Suspense
+            fallback={
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 text-xs font-semibold text-white">
+                Carregando cerimônia 3D...
+              </div>
+            }
+          >
+            <LazyCeremony3DStage
+              mode="trophy"
+              title={activeTrophyCeremony.title}
+              competitionOrSubtitle={activeTrophyCeremony.competition}
+              seasonYear={activeTrophyCeremony.year}
+              clubName={ceremonyClub.name}
+              clubShortName={ceremonyClub.shortName}
+              clubPrimary={ceremonyClub.colors.primary}
+              clubSecondary={ceremonyClub.colors.secondary}
+              isUserClub={ceremonyClub.id === state.userClubId}
+              player={pickClubCaptainOrStar(ceremonyClub)}
+              onClose={() => setActiveTrophyCeremony(null)}
+            />
+          </Suspense>
         );
       })()}
     </div>

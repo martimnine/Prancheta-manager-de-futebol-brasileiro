@@ -1,6 +1,8 @@
 import type {
+  MatchImportance,
   SimClub,
   SimCustomTacticSlot,
+  SimDuty,
   SimFormationId,
   SimPlayer,
   SimPosition,
@@ -8,6 +10,10 @@ import type {
   SimTactics,
   SimTeamSectorRatings,
 } from '../types';
+import {
+  computePitchZoneOccupancy,
+  computePitchZoneRatingModifiers,
+} from './pitchZones';
 
 export const SIM_FORMATION_SLOTS: Record<SimFormationId, SimPosition[]> = {
   '4-3-3': ['GK', 'LB', 'CB', 'CB', 'RB', 'DM', 'CM', 'CM', 'LW', 'ST', 'RW'],
@@ -268,6 +274,21 @@ export function computePlayerEffective(
   };
 }
 
+export function resolveMatchImportance(fixture?: {
+  matchImportance?: MatchImportance;
+  stageLabel?: string;
+  isDerby?: boolean;
+  competitionId?: string;
+}): MatchImportance {
+  if (fixture?.matchImportance) return fixture.matchImportance;
+  if (fixture?.competitionId === 'amistoso') return 'amistoso';
+  if (fixture?.stageLabel && /final|semi|quartas|oitavas|mata/i.test(fixture.stageLabel)) {
+    return 'mata_mata';
+  }
+  if (fixture?.isDerby) return 'classico';
+  return 'normal';
+}
+
 export function computeTeamSectorRatings(
   club: SimClub,
   options?: {
@@ -276,9 +297,11 @@ export function computeTeamSectorRatings(
     staminaById?: Record<string, number>;
     tacticsOverride?: Partial<SimTactics>;
     redCardedIds?: Set<string>;
+    matchImportance?: MatchImportance;
   }
 ): SimTeamSectorRatings {
   const isHome = options?.isHome ?? false;
+  const matchImportance = options?.matchImportance ?? 'normal';
   const formation = options?.tacticsOverride?.formation ?? club.formation;
   const customSlots =
     options?.tacticsOverride?.customSlots !== undefined
@@ -290,9 +313,14 @@ export function computeTeamSectorRatings(
   const pressing = options?.tacticsOverride?.pressing ?? club.pressing;
   const tacticalStyle = options?.tacticsOverride?.tacticalStyle ?? club.tacticalStyle;
   const defensiveLine = options?.tacticsOverride?.defensiveLine ?? club.defensiveLine;
+  const tempo = options?.tacticsOverride?.tempo ?? club.tempo;
   const width = options?.tacticsOverride?.width ?? club.width ?? 'normal';
 
   const slots = resolveTacticalSlots(formation, customSlots);
+  const pitchSlots =
+    Array.isArray(customSlots) && customSlots.length === 11
+      ? customSlots
+      : buildPresetCustomSlots(formation);
   const candidateIds = options?.activePlayerIds ?? club.startingIds;
   const playerMap = new Map(club.players.map((p) => [p.id, p]));
   const onPitch = candidateIds
@@ -308,6 +336,9 @@ export function computeTeamSectorRatings(
   let fwdSum = 0;
   let fwdCount = 0;
   let fitSum = 0;
+  let dutyAttackBias = 0;
+  let dutyMidBias = 0;
+  let dutyDefBias = 0;
 
   const effectiveByPlayerId: Record<string, number> = {};
 
@@ -317,6 +348,21 @@ export function computeTeamSectorRatings(
     const res = computePlayerEffective(player, slotPos, stamina);
     effectiveByPlayerId[player.id] = res.effective;
     fitSum += res.positionFactor;
+
+    const assignedRole = club.slotRoles?.[idx];
+    const duty: SimDuty | undefined =
+      typeof assignedRole === 'string' ? assignedRole : assignedRole?.duty;
+    if (idx > 0 && duty) {
+      if (duty === 'atacar') {
+        dutyAttackBias += 0.008;
+        dutyDefBias -= 0.005;
+      } else if (duty === 'defender') {
+        dutyDefBias += 0.008;
+        dutyAttackBias -= 0.005;
+      } else {
+        dutyMidBias += 0.005;
+      }
+    }
 
     const group = getSimPositionGroup(slotPos);
     if (group === 'GK') {
@@ -338,18 +384,25 @@ export function computeTeamSectorRatings(
   const missingPlayers = Math.max(0, 11 - onPitch.length);
   const numericalPenalty = Math.max(0.7, 1 - missingPlayers * 0.08);
 
-  let attack = (fwdCount > 0 ? fwdSum / fwdCount : 55) * numericalPenalty;
-  let midfield = (midCount > 0 ? midSum / midCount : 55) * numericalPenalty;
-  let defense = (defCount > 0 ? defSum / defCount : 55) * numericalPenalty;
+  // Formation structural density trade-offs (4-3-3 is baseline 4 DEF, 3 MID, 3 FWD)
+  const defStructureMult = defCount >= 5 ? 1.04 : defCount <= 3 ? 0.96 : 1.0;
+  const midStructureMult = midCount >= 5 ? 1.045 : midCount === 4 ? 1.02 : midCount <= 2 ? 0.955 : 1.0;
+  const fwdStructureMult = fwdCount >= 3 ? 1.025 : fwdCount === 2 ? 1.0 : 0.97;
+
+  let attack = (fwdCount > 0 ? fwdSum / fwdCount : 55) * numericalPenalty * fwdStructureMult;
+  let midfield = (midCount > 0 ? midSum / midCount : 55) * numericalPenalty * midStructureMult;
+  let defense = (defCount > 0 ? defSum / defCount : 55) * numericalPenalty * defStructureMult;
   const goalkeeper = gkCount > 0 ? gkSum / gkCount : 42;
 
   const avgFit = fitSum / Math.max(1, onPitch.length);
   const baseCohesion = club.cohesion ?? 78;
+  const familiarity = club.tacticalFamiliarity ?? baseCohesion;
   const cohesion = Math.round(avgFit * 100 * 0.55 + baseCohesion * 0.45);
   const cohesionMult = 0.94 + (cohesion / 100) * 0.09;
-  attack *= cohesionMult;
-  midfield *= cohesionMult;
-  defense *= cohesionMult;
+  const familiarityMult = 0.96 + (Math.max(30, Math.min(100, familiarity)) / 100) * 0.05;
+  attack *= cohesionMult * familiarityMult * Math.max(0.92, Math.min(1.08, 1 + dutyAttackBias));
+  midfield *= cohesionMult * familiarityMult * Math.max(0.92, Math.min(1.08, 1 + dutyMidBias));
+  defense *= cohesionMult * familiarityMult * Math.max(0.92, Math.min(1.08, 1 + dutyDefBias));
 
   const reasons: string[] = [];
 
@@ -378,6 +431,13 @@ export function computeTeamSectorRatings(
       attack *= 0.98;
     }
   }
+
+  const zoneOccupancy = computePitchZoneOccupancy(formation, pitchSlots, candidateIds);
+  const zoneModifiers = computePitchZoneRatingModifiers(zoneOccupancy, club.shortName);
+  attack *= zoneModifiers.attack;
+  midfield *= zoneModifiers.midfield;
+  defense *= zoneModifiers.defense;
+  reasons.push(...zoneModifiers.reasons);
 
   // Mentality trade-offs
   if (mentality === 'ofensiva') {
@@ -408,6 +468,15 @@ export function computeTeamSectorRatings(
     midfield *= 0.98;
   }
 
+  // Tempo trade-offs
+  if (tempo === 'rapido') {
+    attack *= 1.015;
+    midfield *= 0.99;
+  } else if (tempo === 'lento') {
+    midfield *= 1.02;
+    attack *= 0.985;
+  }
+
   // Width trade-offs: wide improves wing play/crosses, opens central midfield
   if (width === 'aberta') {
     attack *= 1.03;
@@ -436,11 +505,19 @@ export function computeTeamSectorRatings(
     midfield *= 0.98;
   }
 
-  // Home advantage: +4% on midfield & attack
+  // Home advantage & Match importance
   if (isHome) {
-    midfield *= 1.04;
-    attack *= 1.04;
-    reasons.push(`${club.shortName}: fator casa concede +4% em meio-campo e ataque.`);
+    const homeMult =
+      matchImportance === 'classico' || matchImportance === 'mata_mata'
+        ? 1.05
+        : matchImportance === 'amistoso'
+          ? 1.02
+          : 1.04;
+    midfield *= homeMult;
+    attack *= homeMult;
+    reasons.push(`${club.shortName}: fator casa concede +${Math.round((homeMult - 1) * 100)}% em meio-campo e ataque.`);
+  } else if (matchImportance === 'decisivo' || matchImportance === 'mata_mata') {
+    defense *= 1.01;
   }
 
   return {

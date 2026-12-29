@@ -1,17 +1,29 @@
 import { CURRENT_SAVE_VERSION } from './constants';
+import {
+  formatShortPersonName,
+  isPlaceholderPersonName,
+  repairPlaceholderName,
+} from './nameGenerator';
 import type {
   Club,
   ClubExtended,
   ClubHistoryRecord,
   CoachHistoryRecord,
   CompetitionState,
+  CustomTacticSlot,
   DataProfileId,
+  FormationId,
   GameState,
   MatchFixture,
   Player,
   PlayerHistoryRecord,
+  PlayerPosition,
 } from './types';
 import { normalizePresentationQueue } from './presentationQueue';
+import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile, SIM_FORMATION_SLOTS } from '../sim';
+import { deriveClubOpeningDebt } from '../sim/club/finance';
+import { ensureCareerSocialFeed } from './socialNetwork';
+import { rewriteStockCareerNews } from './careerNews';
 
 function dedupePlayers(players: Player[]): Player[] {
   const seen = new Set<string>();
@@ -47,6 +59,86 @@ function dedupeFixtures(fixtures: MatchFixture[], fallbackCompId: string): Match
     });
   }
   return out;
+}
+
+export function isUnavailableForStartingXi(player: Player): boolean {
+  return (
+    (player.injuredDays ?? 0) > 0 ||
+    (player.suspensionMatches ?? 0) > 0 ||
+    player.status === 'injured' ||
+    player.status === 'suspended'
+  );
+}
+
+function positionGroup(pos: PlayerPosition): 'GK' | 'DEF' | 'MID' | 'FWD' {
+  if (pos === 'GK') return 'GK';
+  if (pos === 'CB' || pos === 'LB' || pos === 'RB') return 'DEF';
+  if (pos === 'DM' || pos === 'CM' || pos === 'AM') return 'MID';
+  return 'FWD';
+}
+
+function replacementScore(player: Player, slot: PlayerPosition): number {
+  const samePos = player.position === slot ? 300 : 0;
+  const sameGroup = positionGroup(player.position) === positionGroup(slot) ? 120 : 0;
+  const gkPenalty = slot !== 'GK' && player.position === 'GK' ? -400 : 0;
+  const missingGkPenalty = slot === 'GK' && player.position !== 'GK' ? -400 : 0;
+  return samePos + sameGroup + gkPenalty + missingGkPenalty + player.overall;
+}
+
+function formationSlots(
+  formation?: FormationId,
+  customSlots?: CustomTacticSlot[] | null
+): PlayerPosition[] {
+  if (Array.isArray(customSlots) && customSlots.length === 11) {
+    return customSlots.map((slot) => slot.role);
+  }
+  return SIM_FORMATION_SLOTS[formation ?? '4-3-3'] ?? SIM_FORMATION_SLOTS['4-3-3'];
+}
+
+export function repairClubStartingIds(
+  players: Player[],
+  requestedIds: string[],
+  formation?: FormationId,
+  customSlots?: CustomTacticSlot[] | null
+): string[] {
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const isAvailable = (p: Player) => !isUnavailableForStartingXi(p);
+  const slots = formationSlots(formation, customSlots);
+  const selected: Array<Player | undefined> = Array.from({ length: 11 }, () => undefined);
+  const used = new Set<string>();
+
+  requestedIds.slice(0, 11).forEach((id, index) => {
+    const player = byId.get(id);
+    if (player && isAvailable(player) && !used.has(player.id)) {
+      selected[index] = player;
+      used.add(player.id);
+    }
+  });
+
+  const pickBest = (slot: PlayerPosition, pool: Player[]) => {
+    let best: Player | undefined;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    for (const player of pool) {
+      if (used.has(player.id)) continue;
+      const score = replacementScore(player, slot);
+      if (score > bestScore) {
+        best = player;
+        bestScore = score;
+      }
+    }
+    return best;
+  };
+
+  for (let index = 0; index < 11; index++) {
+    if (selected[index]) continue;
+    const available = players.filter(isAvailable);
+    const chosen = pickBest(slots[index] ?? 'CM', available) ?? pickBest(slots[index] ?? 'CM', players);
+    if (!chosen) continue;
+    selected[index] = chosen;
+    used.add(chosen.id);
+  }
+
+  return selected.filter((player): player is Player => Boolean(player)).map((player) => player.id);
 }
 
 function buildDefaultCompetitionsFromLegacy(
@@ -143,6 +235,8 @@ function buildInitialPlayerHistory(
           overallProgression: [{ season: seasonYear, overall: p.overall }],
           seasons: [],
         };
+      } else if (isPlaceholderPersonName(out[p.id].playerName)) {
+        out[p.id] = { ...out[p.id], playerName: p.name };
       }
     }
   }
@@ -158,6 +252,8 @@ function buildInitialPlayerHistory(
         overallProgression: [{ season: seasonYear, overall: fa.overall }],
         seasons: [],
       };
+    } else if (isPlaceholderPersonName(out[fa.id].playerName)) {
+      out[fa.id] = { ...out[fa.id], playerName: fa.name };
     }
   }
   return out;
@@ -189,11 +285,44 @@ export function migrateGameState(rawSave: GameState): GameState {
   const fallbackLeagueId = rawSave.leagueId || 'br-serie-a-2026';
   const dataProfile: DataProfileId = rawSave.dataProfile ?? 'fictional';
 
+  const usedPersonNames = new Set<string>();
+  const registerKnownNames = (players: Player[]) => {
+    for (const p of players) {
+      if (p?.name && !isPlaceholderPersonName(p.name)) usedPersonNames.add(p.name);
+    }
+  };
+  for (const c of rawSave.clubs ?? []) {
+    registerKnownNames(c.players ?? []);
+    registerKnownNames(c.youthAcademy ?? []);
+    for (const st of c.staff ?? []) {
+      if (st?.name && !isPlaceholderPersonName(st.name)) usedPersonNames.add(st.name);
+    }
+  }
+  registerKnownNames(rawSave.freeAgents ?? []);
+  for (const st of rawSave.staffMarket ?? []) {
+    if (st?.name && !isPlaceholderPersonName(st.name)) usedPersonNames.add(st.name);
+  }
+
+  const sanitizePlayerName = (p: Player): Player => {
+    if (!isPlaceholderPersonName(p.name)) return p;
+    const fixed = repairPlaceholderName(p.name, p.id, usedPersonNames);
+    return {
+      ...p,
+      name: fixed,
+      shortName: formatShortPersonName(fixed),
+    };
+  };
+
   const normalizedClubs = dedupeClubs(rawSave.clubs ?? []).map((c) => {
-    const cleanPlayers = dedupePlayers(c.players ?? []);
-    const cleanYouth = dedupePlayers(c.youthAcademy ?? []);
+    const cleanPlayers = dedupePlayers(c.players ?? []).map(sanitizePlayerName);
+    const cleanYouth = dedupePlayers(c.youthAcademy ?? []).map(sanitizePlayerName);
     const validIds = new Set(cleanPlayers.map((p) => p.id));
     const cleanStarters = Array.from(new Set(c.startingIds ?? [])).filter((id) => validIds.has(id));
+    const cleanStaff = (c.staff ?? []).map((st) =>
+      isPlaceholderPersonName(st.name)
+        ? { ...st, name: repairPlaceholderName(st.name, st.id, usedPersonNames) }
+        : st
+    );
     return {
       ...c,
       leagueId: c.leagueId || fallbackLeagueId,
@@ -205,7 +334,7 @@ export function migrateGameState(rawSave: GameState): GameState {
       tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
       rivalries: c.rivalries ?? [],
       customSlots: c.customSlots ?? null,
-      startingIds: cleanStarters.length === 11 ? cleanStarters : cleanPlayers.slice(0, 11).map((p) => p.id),
+      startingIds: repairClubStartingIds(cleanPlayers, cleanStarters, c.formation, c.customSlots),
       players: cleanPlayers,
       youthAcademy: cleanYouth,
       freeKickTakerId: c.freeKickTakerId ?? c.penaltyTakerId ?? cleanPlayers[0]?.id ?? null,
@@ -222,17 +351,44 @@ export function migrateGameState(rawSave: GameState): GameState {
         remainingMonths: 10,
       },
       socioCount: c.socioCount ?? Math.round((c.fanBase ?? 70) * 420),
-      staff: c.staff ?? [],
+      staff: cleanStaff,
+      clubProfile: deriveDefaultClubProfile({
+        ...c,
+        tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
+        youthAcademy: cleanYouth,
+      } as unknown as Parameters<typeof deriveDefaultClubProfile>[0]),
+      aiCoachDetails: deriveDefaultAiCoachDetails({
+        ...c,
+        tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
+      } as unknown as Parameters<typeof deriveDefaultAiCoachDetails>[0]),
+      debt:
+        typeof c.debt === 'number' && Number.isFinite(c.debt)
+          ? Math.max(0, Math.round(c.debt))
+          : deriveClubOpeningDebt({
+              ...c,
+              players: cleanPlayers,
+              staff: cleanStaff,
+              clubProfile: deriveDefaultClubProfile({
+                ...c,
+                tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
+                youthAcademy: cleanYouth,
+              } as unknown as Parameters<typeof deriveDefaultClubProfile>[0]),
+            }),
     };
   });
 
   const cleanFixtures = dedupeFixtures(rawSave.fixtures ?? [], fallbackLeagueId);
-  const cleanFreeAgents = dedupePlayers(rawSave.freeAgents ?? []);
+  const cleanFreeAgents = dedupePlayers(rawSave.freeAgents ?? []).map(sanitizePlayerName);
+  const cleanStaffMarket = (rawSave.staffMarket ?? []).map((st) =>
+    isPlaceholderPersonName(st.name)
+      ? { ...st, name: repairPlaceholderName(st.name, st.id, usedPersonNames) }
+      : st
+  );
   const competitions = buildDefaultCompetitionsFromLegacy(rawSave, normalizedClubs, cleanFixtures);
 
   const normalizedPresentation = normalizePresentationQueue(rawSave);
 
-  return {
+  const migrated: GameState = {
     ...rawSave,
     version: CURRENT_SAVE_VERSION,
     slotKey: rawSave.slotKey ?? 'auto',
@@ -268,11 +424,59 @@ export function migrateGameState(rawSave: GameState): GameState {
     awardsHistory: rawSave.awardsHistory ?? [],
     worldRankings: rawSave.worldRankings ?? undefined,
     recentMediaHistory: rawSave.recentMediaHistory ?? [],
+    worldMemory: Array.isArray(rawSave.worldMemory) ? rawSave.worldMemory : [],
+    aiTransferLedger: Array.isArray(rawSave.aiTransferLedger) ? rawSave.aiTransferLedger : [],
     loans: rawSave.loans ?? [],
-    staffMarket: rawSave.staffMarket ?? [],
+    staffMarket: cleanStaffMarket,
     ultimatumRemaining: rawSave.ultimatumRemaining ?? null,
     boardAlertActive: rawSave.boardAlertActive ?? rawSave.boardConfidence < 35,
     pendingPresentationEvents: normalizedPresentation.pendingPresentationEvents,
     completedPresentationEventIds: normalizedPresentation.completedPresentationEventIds,
+    youthScoutAssignments: Array.isArray(rawSave.youthScoutAssignments)
+      ? rawSave.youthScoutAssignments
+      : [],
+    youthScoutReports: Array.isArray(rawSave.youthScoutReports)
+      ? rawSave.youthScoutReports
+      : [],
+    onboardingProgress:
+      rawSave.onboardingProgress ??
+      (rawSave.currentDay > 21 && rawSave.lastMatchId ? { mastered: true } : undefined),
   };
+
+  return rewriteStockCareerNews({
+    ...migrated,
+    socialFeed: ensureCareerSocialFeed(migrated),
+  });
+}
+
+export function repairUnavailableUserStarters(state: GameState): GameState {
+  const club = state.clubs.find((item) => item.id === state.userClubId);
+  if (!club) return state;
+  const nextIds = repairClubStartingIds(
+    club.players,
+    club.startingIds ?? [],
+    club.formation,
+    club.customSlots
+  );
+  const currentIds = club.startingIds ?? [];
+  if (
+    nextIds.length === currentIds.length &&
+    nextIds.every((id, index) => id === currentIds[index])
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    clubs: state.clubs.map((item) =>
+      item.id === club.id ? { ...item, startingIds: nextIds } : item
+    ),
+  };
+}
+
+export function userStartingIdsDiffer(left: GameState, right: GameState): boolean {
+  const leftClub = left.clubs.find((item) => item.id === left.userClubId);
+  const rightClub = right.clubs.find((item) => item.id === right.userClubId);
+  const leftIds = leftClub?.startingIds ?? [];
+  const rightIds = rightClub?.startingIds ?? [];
+  return leftIds.length !== rightIds.length || leftIds.some((id, index) => id !== rightIds[index]);
 }

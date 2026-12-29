@@ -1,0 +1,158 @@
+name: Release desktop e Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag da release (ex. v1.0.0)
+        required: true
+        default: v1.0.0
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Testes e build web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+
+  android:
+    name: APK Android
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Instalar SDK Android 37
+        run: |
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+      - run: npm ci
+      - run: npm run build:store
+      - run: npx cap sync android
+      - name: Gerar keystore de distribuição
+        run: |
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/prancheta-release.jks" \
+            -alias prancheta \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass prancheta-release \
+            -keypass prancheta-release \
+            -dname "CN=Prancheta, OU=Release, O=Prancheta, L=Brasil, ST=BR, C=BR"
+      - name: Compilar APK
+        working-directory: android
+        env:
+          PRANCHETA_STORE_FILE: ${{ runner.temp }}/prancheta-release.jks
+          PRANCHETA_STORE_PASSWORD: prancheta-release
+          PRANCHETA_KEY_ALIAS: prancheta
+          PRANCHETA_KEY_PASSWORD: prancheta-release
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Preparar APK
+        run: |
+          mkdir -p dist-release
+          cp android/app/build/outputs/apk/release/app-release.apk dist-release/Prancheta-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist-release/Prancheta-android.apk
+          if-no-files-found: error
+
+  desktop:
+    name: Instalador desktop Windows
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm run tauri:build
+      - name: Preparar instalador
+        shell: bash
+        run: |
+          mkdir -p dist-release
+          installer=$(find src-tauri/target/release/bundle -type f \( -name '*-setup.exe' -o -name '*.msi' \) | head -n 1)
+          if [ -z "$installer" ]; then
+            echo "Instalador desktop não encontrado"
+            find src-tauri/target/release/bundle -type f || true
+            exit 1
+          fi
+          ext="${installer##*.}"
+          cp "$installer" "dist-release/Prancheta-windows-setup.${ext}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-installer
+          path: dist-release/Prancheta-windows-setup.*
+          if-no-files-found: error
+
+  publish:
+    name: Publicar GitHub Release
+    needs: [android, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Definir tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Criar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          apk=$(find artifacts -name 'Prancheta-android.apk' | head -n 1)
+          desktop=$(find artifacts -name 'Prancheta-windows-setup.*' | head -n 1)
+          test -f "$apk"
+          test -f "$desktop"
+          notes=$(cat <<EOF
+          Release da Prancheta a partir da main após os PRs aprovados de limpeza, jogabilidade, elencos, rede social e finanças.
+
+          - Instalador desktop Windows
+          - APK Android do jogo no estado atual da main
+
+          A notícia dinâmica não entra nesta release.
+          EOF
+          )
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$apk" "$desktop" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$apk" "$desktop" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Prancheta $TAG" \
+              --notes "$notes" \
+              --target "${{ github.sha }}"
+          fi

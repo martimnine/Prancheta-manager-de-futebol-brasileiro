@@ -19,6 +19,10 @@ import {
 import { getEligiblePlayersForNationalTeam } from '../../game/nationalTeamsEngine';
 import type { GameState, NationalTeamInvite, PlayerPosition } from '../../game/types';
 import { formatCareerDate, POSITION_LABEL_PT } from '../../game/worldGenerator';
+import { useResponsiveTable } from '../../hooks/useResponsiveTable';
+import { useTableSorting, type SortValue } from '../../hooks/useTableSorting';
+import { DataTable, type DataTableColumn } from '../data/DataTable';
+import { FilterChip } from '../data/FilterChip';
 
 interface NationalTeamViewProps {
   state: GameState;
@@ -76,8 +80,10 @@ export function NationalTeamView({
   const [viewingTeamId, setViewingTeamId] = useState<string>(
     state.userNationalTeamId ?? nationalTeams[0]?.id ?? ''
   );
+  const responsive = useResponsiveTable();
   const [search, setSearch] = useState('');
   const [posFilter, setPosFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'CALLED' | 'AVAILABLE' | 'UNAVAILABLE'>('ALL');
   const [tab, setTab] = useState<'callup' | 'calendar' | 'ranking'>('callup');
 
   const activeTeam =
@@ -101,6 +107,11 @@ export function NationalTeamView({
     const q = search.trim().toLowerCase();
     return eligiblePool.filter((entry) => {
       if (posFilter !== 'ALL' && entry.player.position !== posFilter) return false;
+      const isCalled = calledSet.has(entry.player.id);
+      const isUnavailable = entry.player.injuredDays > 0 || entry.player.suspensionMatches > 0;
+      if (statusFilter === 'CALLED' && !isCalled) return false;
+      if (statusFilter === 'AVAILABLE' && isUnavailable) return false;
+      if (statusFilter === 'UNAVAILABLE' && !isUnavailable) return false;
       if (
         q &&
         !entry.player.name.toLowerCase().includes(q) &&
@@ -110,7 +121,158 @@ export function NationalTeamView({
       }
       return true;
     });
-  }, [eligiblePool, posFilter, search]);
+  }, [eligiblePool, posFilter, search, statusFilter, calledSet]);
+
+  type EligibleRow = (typeof eligiblePool)[number];
+  const poolAccessors = useMemo<Record<string, (r: EligibleRow) => SortValue>>(
+    () => ({
+      name: (r) => r.player.name,
+      age: (r) => r.player.age,
+      overall: (r) => r.player.overall,
+      potential: (r) => r.player.potential,
+      stamina: (r) => r.player.stamina,
+      rating: (r) => r.player.averageRating,
+      caps: (r) => r.player.internationalCaps ?? 0,
+    }),
+    []
+  );
+  const {
+    sort: poolSort,
+    toggleSort: togglePoolSort,
+    sortedRows: sortedPool,
+  } = useTableSorting(filteredPool, poolAccessors, {
+    columnId: 'overall',
+    direction: 'desc',
+  });
+
+  const poolColumns = useMemo<DataTableColumn<EligibleRow>[]>(
+    () => [
+      {
+        id: 'pos',
+        label: 'Pos',
+        essential: true,
+        sortable: false,
+        render: (e) => (
+          <span className="font-mono font-semibold text-[#6CC4F5]">
+            {POSITION_LABEL_PT[e.player.position]}
+          </span>
+        ),
+      },
+      {
+        id: 'name',
+        label: 'Atleta',
+        sticky: true,
+        essential: true,
+        defaultSortDir: 'asc',
+        render: (e) => (
+          <div>
+            <div className="font-semibold text-white">{e.player.name}</div>
+            <div className="text-[10px] text-white/55">
+              {e.clubShortName} · {e.player.nationality}
+              {e.isNaturalizedOption ? ' · Naturalizável' : ''}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'age',
+        label: 'Id.',
+        essential: false,
+        align: 'right',
+        defaultSortDir: 'asc',
+        render: (e) => <span className="font-mono">{e.player.age}</span>,
+      },
+      {
+        id: 'overall',
+        label: 'OVR',
+        essential: true,
+        align: 'right',
+        render: (e) => (
+          <span className="font-mono font-bold text-[#FFC53D]">{e.player.overall}</span>
+        ),
+      },
+      {
+        id: 'potential',
+        label: 'POT',
+        essential: false,
+        align: 'right',
+        render: (e) => <span className="font-mono text-[#36D399]">{e.player.potential}</span>,
+      },
+      {
+        id: 'stamina',
+        label: 'Cond.',
+        essential: false,
+        align: 'right',
+        render: (e) => (
+          <span
+            className={
+              e.player.injuredDays > 0
+                ? 'font-bold text-[#F87171]'
+                : e.player.stamina >= 80
+                  ? 'text-[#36D399]'
+                  : 'text-[#FFC53D]'
+            }
+          >
+            {e.player.injuredDays > 0 ? `DM (${e.player.injuredDays}d)` : `${Math.round(e.player.stamina)}%`}
+          </span>
+        ),
+      },
+      {
+        id: 'rating',
+        label: 'Nota',
+        essential: true,
+        align: 'right',
+        render: (e) => (
+          <span className="font-mono text-white/80">{e.player.averageRating.toFixed(1)}</span>
+        ),
+      },
+      {
+        id: 'caps',
+        label: 'J / G Int.',
+        essential: false,
+        align: 'right',
+        render: (e) => (
+          <span className="font-mono text-[#9EB2C9]">
+            {e.player.internationalCaps ?? 0} / {e.player.internationalGoals ?? 0}
+          </span>
+        ),
+      },
+      {
+        id: 'action',
+        label: 'Ação',
+        essential: true,
+        align: 'right',
+        sortable: false,
+        render: (entry) => {
+          const isCalled = calledSet.has(entry.player.id);
+          return (
+            <button
+              type="button"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                if (activeTeam) onToggleCallUp(activeTeam.id, entry.player.id);
+              }}
+              className={`focus-ring min-h-[32px] rounded-[8px] px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                isCalled
+                  ? 'border border-[#10B981]/50 bg-[#10B981]/20 text-[#10B981]'
+                  : 'border border-[#6CC4F5]/40 bg-[#6CC4F5]/15 text-[#6CC4F5] hover:bg-[#6CC4F5]/25'
+              }`}
+            >
+              {isCalled ? (
+                <span className="inline-flex items-center gap-1">
+                  <Check className="h-3 w-3" aria-hidden="true" />
+                  <span>Convocado</span>
+                </span>
+              ) : (
+                'Convocar'
+              )}
+            </button>
+          );
+        },
+      },
+    ],
+    [activeTeam, calledSet, onToggleCallUp]
+  );
 
   const calledList = useMemo(
     () => eligiblePool.filter((e) => calledSet.has(e.player.id)),
@@ -191,15 +353,15 @@ export function NationalTeamView({
       (coachMerit.totalPlayed >= 25 && coachMerit.aproveitamentoPct >= 72 && coachMerit.reputation >= 82);
 
     return (
-      <div className="mx-auto max-w-[1160px] space-y-5">
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border border-[#FFC53D]/40 bg-white/[0.04] text-[#FFC53D]">
-                <Globe className="h-6 w-6" aria-hidden="true" />
+      <div className="mx-auto max-w-[1160px] space-y-3.5 sm:space-y-5">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+            <div className="flex items-center gap-3 sm:gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-[#FFC53D]/40 bg-white/[0.04] text-[#FFC53D] sm:h-12 sm:w-12">
+                <Globe className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="font-display text-2xl font-bold uppercase tracking-wide text-white">
+                <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-2xl">
                   Convites de Seleções
                 </h2>
                 <p className="mt-0.5 text-xs text-white/60">
@@ -208,7 +370,7 @@ export function NationalTeamView({
               </div>
             </div>
 
-            <div className="rounded-full border border-[#6CC4F5]/30 bg-[#6CC4F5]/10 px-3.5 py-1.5 text-xs font-semibold tabular-nums text-[#6CC4F5]">
+            <div className="rounded-full border border-[#6CC4F5]/30 bg-[#6CC4F5]/10 px-3 py-1.5 text-xs font-semibold tabular-nums text-[#6CC4F5] sm:px-3.5">
               Reputação Internacional: {coachMerit.reputation}
             </div>
           </div>
@@ -216,7 +378,7 @@ export function NationalTeamView({
           {feedback && (
             <div
               role="status"
-              className="mt-4 rounded-[10px] border border-[#6CC4F5]/35 bg-[#6CC4F5]/10 px-3.5 py-2.5 text-xs font-semibold text-[#6CC4F5]"
+              className="mt-3 rounded-[10px] border border-[#6CC4F5]/35 bg-[#6CC4F5]/10 px-3.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:mt-4"
             >
               {sanitizeUiText(feedback)}
             </div>
@@ -224,8 +386,8 @@ export function NationalTeamView({
         </section>
 
         {pendingInvites.length > 0 ? (
-          <section className="space-y-4 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
-            <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
                 <h3 className="font-display text-lg font-bold uppercase tracking-wide text-white">
@@ -309,7 +471,7 @@ export function NationalTeamView({
                             onAssumeNationalTeam(invite.nationalTeamId);
                           }
                         }}
-                        className="btn-confirm focus-ring inline-flex flex-1 items-center justify-center gap-1.5 rounded-[9px] px-3 py-2 text-xs font-bold"
+                        className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[9px] px-3 py-2 text-xs font-bold sm:min-h-0"
                       >
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Aceitar Convite</span>
@@ -318,7 +480,7 @@ export function NationalTeamView({
                         <button
                           type="button"
                           onClick={() => onDeclineNationalTeamInvite(invite.id)}
-                          className="focus-ring inline-flex items-center justify-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/[0.08]"
+                          className="focus-ring inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/[0.08] sm:min-h-0"
                         >
                           <X className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Recusar</span>
@@ -331,7 +493,7 @@ export function NationalTeamView({
             </div>
           </section>
         ) : (
-          <section className="space-y-5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
+          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-5 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2">
                 <Award className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
@@ -348,22 +510,22 @@ export function NationalTeamView({
               Continue somando bons resultados no comando do clube. Conforme sua reputação cresce com jogos, vitórias e títulos, federações de seleções emergentes, intermediárias e de elite enviarão convites oficiais para você assumir o cargo.
             </p>
 
-            <div className="grid grid-cols-2 gap-3 text-xs tabular-nums sm:grid-cols-4">
-              <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3.5">
+            <div className="grid grid-cols-2 gap-2.5 text-xs tabular-nums sm:grid-cols-4 sm:gap-3">
+              <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3 sm:p-3.5">
                 <div className="text-white/55">Jogos Disputados</div>
-                <div className="mt-1 font-display text-2xl font-bold text-white">{coachMerit.totalPlayed}</div>
+                <div className="mt-1 font-display text-xl font-bold text-white sm:text-2xl">{coachMerit.totalPlayed}</div>
               </div>
-              <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3.5">
+              <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3 sm:p-3.5">
                 <div className="text-white/55">Vitórias</div>
-                <div className="mt-1 font-display text-2xl font-bold text-[#10B981]">{coachMerit.won}</div>
+                <div className="mt-1 font-display text-xl font-bold text-[#10B981] sm:text-2xl">{coachMerit.won}</div>
               </div>
-              <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3.5">
+              <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3 sm:p-3.5">
                 <div className="text-white/55">Aproveitamento</div>
-                <div className="mt-1 font-display text-2xl font-bold text-[#6CC4F5]">{coachMerit.aproveitamentoPct}%</div>
+                <div className="mt-1 font-display text-xl font-bold text-[#6CC4F5] sm:text-2xl">{coachMerit.aproveitamentoPct}%</div>
               </div>
-              <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3.5">
+              <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3 sm:p-3.5">
                 <div className="text-white/55">Títulos Conquistados</div>
-                <div className="mt-1 flex items-center gap-1.5 font-display text-2xl font-bold text-[#FFC53D]">
+                <div className="mt-1 flex items-center gap-1.5 font-display text-xl font-bold text-[#FFC53D] sm:text-2xl">
                   <Trophy className="h-4 w-4" aria-hidden="true" />
                   <span>{coachMerit.titlesCount}</span>
                 </div>
@@ -432,22 +594,22 @@ export function NationalTeamView({
         )}
 
         {nationalTeams.length > 0 && (
-          <section className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 backdrop-blur-md">
-            <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-6 py-4">
+          <section className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95">
+            <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-3.5 py-3 sm:px-6 sm:py-4">
               <h3 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                 Ranking FIFA Mundial
               </h3>
-              <span className="text-lg font-light tabular-nums text-white/50">{state.seasonYear}</span>
+              <span className="text-base font-light tabular-nums text-white/50 sm:text-lg">{state.seasonYear}</span>
             </header>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-[13px]">
                 <thead>
-                  <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
-                    <th className="py-3 pr-2 pl-6">#</th>
-                    <th className="py-3 px-3">Seleção</th>
-                    <th className="py-3 px-3">Confederação</th>
-                    <th className="py-3 px-3">Técnico</th>
-                    <th className="py-3 pr-6 pl-3 text-right">Pts FIFA</th>
+                  <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
+                    <th className="py-2.5 pr-1.5 pl-3.5 sm:py-3 sm:pr-2 sm:pl-6">#</th>
+                    <th className="px-2 py-2.5 sm:px-3 sm:py-3">Seleção</th>
+                    <th className="hidden px-3 py-3 sm:table-cell">Confederação</th>
+                    <th className="hidden px-3 py-3 sm:table-cell">Técnico</th>
+                    <th className="py-2.5 pr-3.5 pl-2 text-right sm:py-3 sm:pr-6 sm:pl-3">Pts FIFA</th>
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
@@ -459,11 +621,16 @@ export function NationalTeamView({
                         key={nt.id}
                         className="h-11 border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
                       >
-                        <td className="py-2.5 pr-2 pl-6 font-semibold text-[#FFC53D]">{nt.fifaRank}º</td>
-                        <td className="py-2.5 px-3 font-semibold text-white">{nt.name}</td>
-                        <td className="py-2.5 px-3 text-white/60">{nt.confederation}</td>
-                        <td className="py-2.5 px-3 text-white/75">{nt.coachName}</td>
-                        <td className="py-2.5 pr-6 pl-3 text-right font-bold text-[#6CC4F5]">
+                        <td className="py-2.5 pr-1.5 pl-3.5 font-semibold text-[#FFC53D] sm:pr-2 sm:pl-6">{nt.fifaRank}º</td>
+                        <td className="px-2 py-2.5 sm:px-3">
+                          <div className="font-semibold text-white">{nt.name}</div>
+                          <div className="text-[11px] text-white/55 sm:hidden">
+                            {nt.confederation} · {nt.coachName}
+                          </div>
+                        </td>
+                        <td className="hidden px-3 py-2.5 text-white/60 sm:table-cell">{nt.confederation}</td>
+                        <td className="hidden px-3 py-2.5 text-white/75 sm:table-cell">{nt.coachName}</td>
+                        <td className="py-2.5 pr-3.5 pl-2 text-right font-bold whitespace-nowrap text-[#6CC4F5] sm:pr-6 sm:pl-3">
                           {nt.rankingPoints}
                         </td>
                       </tr>
@@ -479,20 +646,20 @@ export function NationalTeamView({
 
   if (!activeTeam) {
     return (
-      <div className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-6 text-center text-sm text-white/70 backdrop-blur-md">
+      <div className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-6 text-center text-sm text-white/70">
         Nenhuma seleção carregada nesta temporada.
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-5">
+    <div className="mx-auto max-w-[1200px] space-y-3.5 sm:space-y-5">
       {/* Hero Header Card */}
-      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
+      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3 sm:gap-4">
             <div
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[10px] border-2 font-display text-xl font-bold uppercase shadow-lg"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border-2 font-display text-lg font-bold uppercase shadow-lg sm:h-14 sm:w-14 sm:text-xl"
               style={{
                 background: `linear-gradient(135deg, ${activeTeam.colors[0]}, ${activeTeam.colors[1]})`,
                 borderColor: '#FFC53D',
@@ -502,33 +669,33 @@ export function NationalTeamView({
               {activeTeam.shortName}
             </div>
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-2xl font-bold uppercase tracking-wide text-white">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-2xl">
                   {activeTeam.name}
                 </h2>
-                <span className="rounded-full border border-white/[0.12] bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#6CC4F5]">
+                <span className="rounded-full border border-white/[0.12] bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#6CC4F5] sm:px-2.5 sm:text-[11px]">
                   {activeTeam.confederation} · FIFA #{activeTeam.fifaRank}
                 </span>
                 {isUserTeam && (
-                  <span className="rounded-full border border-[#10B981]/40 bg-[#10B981]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#10B981]">
+                  <span className="rounded-full border border-[#10B981]/40 bg-[#10B981]/15 px-2 py-0.5 text-[10px] font-semibold text-[#10B981] sm:px-2.5 sm:text-[11px]">
                     Sua Seleção
                   </span>
                 )}
               </div>
               <p className="mt-1 text-xs tabular-nums text-white/60">
                 Técnico: <strong className="text-white">{activeTeam.coachName}</strong> · Esquema{' '}
-                {activeTeam.formation} · {activeTeam.rankingPoints} pts FIFA · Pressão da Federação:{' '}
+                {activeTeam.formation} · {activeTeam.rankingPoints} pts FIFA · Pressão:{' '}
                 {activeTeam.federationPressure}%
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <select
               aria-label="Selecionar seleção para visualizar"
               value={activeTeam.id}
               onChange={(e) => setViewingTeamId(e.target.value)}
-              className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-3 py-2 text-xs font-semibold text-white"
+              className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-3 py-2 text-xs font-semibold text-white sm:min-h-0 sm:w-auto"
             >
               {nationalTeams.map((nt) => (
                 <option key={nt.id} value={nt.id}>
@@ -541,7 +708,7 @@ export function NationalTeamView({
               <button
                 type="button"
                 onClick={onSimulateNextWindow}
-                className="btn-confirm focus-ring inline-flex items-center gap-1.5 rounded-[9px] px-3.5 py-2 text-xs font-bold"
+                className="btn-confirm focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[9px] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:w-auto"
               >
                 <Play className="h-3.5 w-3.5" />
                 <span>Simular Data FIFA (Dia {nextUnplayedWindowDay})</span>
@@ -551,28 +718,28 @@ export function NationalTeamView({
         </div>
 
         {/* KPI Bar */}
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-4 text-xs tabular-nums sm:grid-cols-4">
-          <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3">
+        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-3 text-xs tabular-nums sm:mt-4 sm:grid-cols-4 sm:gap-3 sm:pt-4">
+          <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-2.5 sm:p-3">
             <div className="text-white/55">Convocados</div>
-            <div className="mt-0.5 font-display text-2xl font-bold text-white">
+            <div className="mt-0.5 font-display text-xl font-bold text-white sm:text-2xl">
               {activeTeam.calledUpPlayerIds.length} / 23
             </div>
           </div>
-          <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3">
+          <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-2.5 sm:p-3">
             <div className="text-white/55">Pool Elegível</div>
-            <div className="mt-0.5 font-display text-2xl font-bold text-[#6CC4F5]">
+            <div className="mt-0.5 font-display text-xl font-bold text-[#6CC4F5] sm:text-2xl">
               {eligiblePool.length} atletas
             </div>
           </div>
-          <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3">
+          <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-2.5 sm:p-3">
             <div className="text-white/55">Confiança da Torcida</div>
-            <div className="mt-0.5 font-display text-2xl font-bold text-[#10B981]">
+            <div className="mt-0.5 font-display text-xl font-bold text-[#10B981] sm:text-2xl">
               {activeTeam.fanConfidence}%
             </div>
           </div>
-          <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3">
+          <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-2.5 sm:p-3">
             <div className="text-white/55">Modo de Carreira</div>
-            <div className="mt-1 text-sm font-bold text-[#FFC53D]">
+            <div className="mt-1 text-xs font-bold text-[#FFC53D] sm:text-sm">
               {state.careerMode === 'dual'
                 ? 'Clube + Seleção'
                 : state.careerMode === 'national'
@@ -592,35 +759,36 @@ export function NationalTeamView({
         )}
       </section>
 
-      {/* Sub-abas horizontais limpas EA FC / Console Clean */}
+      {/* Sub-abas horizontais com wrap fluido no mobile */}
       <nav
         aria-label="Seções da seleção"
-        className="flex items-center gap-6 overflow-x-auto border-b border-white/[0.08] px-1 pb-2.5"
+        className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-white/[0.08] px-0.5 pb-1 sm:flex-nowrap sm:gap-6 sm:overflow-x-auto sm:px-1 sm:pb-2.5"
       >
         {(
           [
-            ['callup', 'Convocação e Elegíveis', Users],
-            ['calendar', 'Calendário Data FIFA e Torneios', Calendar],
-            ['ranking', 'Ranking FIFA das Seleções', Globe],
+            ['callup', 'Convocação', 'Convocação e Elegíveis', Users],
+            ['calendar', 'Data FIFA', 'Calendário Data FIFA e Torneios', Calendar],
+            ['ranking', 'Ranking FIFA', 'Ranking FIFA das Seleções', Globe],
           ] as const
-        ).map(([id, label, Icon]) => {
+        ).map(([id, shortLabel, fullLabel, Icon]) => {
           const active = tab === id;
           return (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`focus-ring relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-sm transition-colors ${
+              className={`focus-ring relative -mb-px inline-flex min-h-[38px] shrink-0 items-center gap-1.5 border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-0 sm:border-b-0 sm:pb-1 sm:text-sm ${
                 active
-                  ? 'font-bold text-white'
-                  : 'font-medium text-white/45 hover:text-white/80'
+                  ? 'border-white font-bold text-white'
+                  : 'border-transparent font-medium text-white/45 hover:text-white/80'
               }`}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{label}</span>
+              <span className="sm:hidden">{shortLabel}</span>
+              <span className="hidden sm:inline">{fullLabel}</span>
               {active && (
                 <span
-                  className="absolute right-0 -bottom-[11px] left-0 h-[2px] rounded-full bg-white"
+                  className="absolute right-0 -bottom-[11px] left-0 hidden h-[2px] rounded-full bg-white sm:block"
                   aria-hidden="true"
                 />
               )}
@@ -630,9 +798,9 @@ export function NationalTeamView({
       </nav>
 
       {tab === 'callup' && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-12">
           {/* Left: Current 23-Man Called-Up Squad */}
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-4 backdrop-blur-md lg:col-span-5">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-4 lg:col-span-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <h3 className="flex items-center gap-1.5 font-display text-base font-bold uppercase tracking-wide text-white">
                 <UserCheck className="h-4 w-4 text-[#10B981]" />
@@ -641,7 +809,7 @@ export function NationalTeamView({
               <button
                 type="button"
                 onClick={() => onAutoPickSquad(activeTeam.id)}
-                className="focus-ring inline-flex items-center gap-1 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-[#FFC53D] hover:bg-white/[0.08]"
+                className="focus-ring inline-flex min-h-[38px] items-center gap-1 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-[#FFC53D] hover:bg-white/[0.08] sm:min-h-0"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Auto-Convocar 23</span>
@@ -672,11 +840,12 @@ export function NationalTeamView({
                   </div>
                   <button
                     type="button"
+                    aria-label={`Cortar ${entry.player.name} da convocação`}
                     onClick={() => onToggleCallUp(activeTeam.id, entry.player.id)}
-                    className="rounded-[9px] border border-[#EF4444]/40 bg-[#EF4444]/10 px-2 py-1.5 text-[11px] font-semibold text-[#FCA5A5] hover:bg-[#EF4444]/20"
+                    className="focus-ring inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[9px] border border-[#EF4444]/40 bg-[#EF4444]/10 px-2 py-1.5 text-[11px] font-semibold text-[#FCA5A5] hover:bg-[#EF4444]/20 sm:min-h-0 sm:min-w-0"
                     title="Cortar da convocação"
                   >
-                    <UserMinus className="h-3.5 w-3.5" />
+                    <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -684,7 +853,7 @@ export function NationalTeamView({
           </section>
 
           {/* Right: Eligible Player Pool Browser */}
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-4 backdrop-blur-md lg:col-span-7">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-4 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <h3 className="flex items-center gap-1.5 font-display text-base font-bold uppercase tracking-wide text-white">
                 <Shield className="h-4 w-4 text-[#6CC4F5]" />
@@ -698,7 +867,7 @@ export function NationalTeamView({
                     onChange={(e) =>
                       onSetNaturalizationRule(activeTeam.id, e.target.value as 'padrao' | 'flexivel')
                     }
-                    className="rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs text-white"
+                    className="min-h-[38px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs text-white sm:min-h-0"
                   >
                     <option value="padrao">Padrão (Nacionalidade)</option>
                     <option value="flexivel">Flexível (Atua no País)</option>
@@ -708,20 +877,20 @@ export function NationalTeamView({
             </div>
 
             <div className="mt-3 flex flex-wrap gap-2">
-              <label className="relative min-w-[180px] flex-1">
-                <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-white/45" />
+              <label className="relative min-w-[160px] flex-1">
+                <Search className="pointer-events-none absolute top-3 left-3 h-3.5 w-3.5 text-white/45 sm:top-2.5" />
                 <input
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Buscar jogador ou clube..."
-                  className="focus-ring w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-2 pr-3 pl-8 text-xs text-white placeholder:text-white/40"
+                  className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-2 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:min-h-0"
                 />
               </label>
               <select
                 value={posFilter}
                 onChange={(e) => setPosFilter(e.target.value)}
-                className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-3 py-2 text-xs text-white"
+                className="focus-ring min-h-[44px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-3 py-2 text-xs text-white sm:min-h-0"
               >
                 <option value="ALL">Todas posições</option>
                 {(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as PlayerPosition[]).map((pos) => (
@@ -732,79 +901,50 @@ export function NationalTeamView({
               </select>
             </div>
 
-            <div className="mt-3 max-h-[410px] overflow-y-auto pr-1">
-              <table className="w-full border-collapse text-left text-[13px]">
-                <thead>
-                  <tr className="sticky top-0 border-b border-white/[0.08] bg-[#0D182A] text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
-                    <th className="px-2.5 py-2.5">Pos</th>
-                    <th className="px-2.5 py-2.5">Atleta</th>
-                    <th className="px-2.5 py-2.5">Clube</th>
-                    <th className="px-2.5 py-2.5 text-right">OVR</th>
-                    <th className="px-2.5 py-2.5 text-right">Nota</th>
-                    <th className="px-2.5 py-2.5 text-right">Ação</th>
-                  </tr>
-                </thead>
-                <tbody className="tabular-nums">
-                  {filteredPool.slice(0, 60).map((entry) => {
-                    const isCalled = calledSet.has(entry.player.id);
-                    return (
-                      <tr
-                        key={entry.player.id}
-                        className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
-                      >
-                        <td className="px-2.5 py-2.5 text-xs font-semibold text-[#6CC4F5]">
-                          {POSITION_LABEL_PT[entry.player.position]}
-                        </td>
-                        <td className="px-2.5 py-2.5">
-                          <div className="font-semibold text-white">{entry.player.name}</div>
-                          <div className="text-[11px] text-white/50">
-                            {entry.player.nationality} · {entry.player.age}a
-                            {entry.isNaturalizedOption ? ' · Naturalizável' : ''}
-                          </div>
-                        </td>
-                        <td className="px-2.5 py-2.5 text-xs text-white/70">{entry.clubShortName}</td>
-                        <td className="px-2.5 py-2.5 text-right font-display text-base font-bold text-[#FFC53D]">
-                          {entry.player.overall}
-                        </td>
-                        <td className="px-2.5 py-2.5 text-right text-xs text-white/70">
-                          {entry.player.averageRating.toFixed(1)}
-                        </td>
-                        <td className="px-2.5 py-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => onToggleCallUp(activeTeam.id, entry.player.id)}
-                            className={`rounded-[9px] px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                              isCalled
-                                ? 'border border-[#10B981]/50 bg-[#10B981]/20 text-[#10B981]'
-                                : 'border border-[#6CC4F5]/40 bg-[#6CC4F5]/15 text-[#6CC4F5] hover:bg-[#6CC4F5]/25'
-                            }`}
-                          >
-                            {isCalled ? (
-                              <span className="inline-flex items-center gap-1">
-                                <Check className="h-3 w-3" /> Convocado
-                              </span>
-                            ) : (
-                              'Convocar'
-                            )}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {(
+                [
+                  ['ALL', 'Todos'],
+                  ['CALLED', 'Convocados'],
+                  ['AVAILABLE', 'Disponíveis'],
+                  ['UNAVAILABLE', 'DM / Suspensos'],
+                ] as const
+              ).map(([id, label]) => (
+                <FilterChip
+                  key={id}
+                  label={label}
+                  active={statusFilter === id}
+                  onClick={() => setStatusFilter(id)}
+                />
+              ))}
+            </div>
+
+            <div className="mt-3">
+              <DataTable
+                ariaLabel="Tabela de atletas elegíveis para a seleção"
+                rows={sortedPool.slice(0, 80)}
+                columns={poolColumns}
+                getRowId={(e) => e.player.id}
+                sort={poolSort}
+                onToggleSort={togglePoolSort}
+                densityMode={responsive.isLandscapeMobile ? 'essencial' : 'completo'}
+                compact={responsive.isLandscapeMobile}
+                maxHeightClass="max-h-[410px]"
+                emptyTitle="Nenhum atleta encontrado"
+                emptyDescription="Ajuste os filtros de posição, situação ou busca."
+              />
             </div>
           </section>
         </div>
       )}
 
       {tab === 'calendar' && (
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-5 backdrop-blur-md">
-          <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3.5">
-            <h3 className="font-display text-lg font-bold uppercase tracking-wide text-white">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3 sm:pb-3.5">
+            <h3 className="font-display text-base font-bold uppercase tracking-wide text-white sm:text-lg">
               Agenda Internacional — {activeTeam.name}
             </h3>
-            <span className="text-lg font-light tabular-nums text-white/50">{state.seasonYear}</span>
+            <span className="text-base font-light tabular-nums text-white/50 sm:text-lg">{state.seasonYear}</span>
           </div>
           <div className="mt-3 divide-y divide-white/[0.06]">
             {teamFixtures.map((fix) => {
@@ -813,16 +953,16 @@ export function NationalTeamView({
               return (
                 <div
                   key={fix.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs sm:py-3.5"
                 >
                   <div>
                     <div className="text-[11px] font-medium tabular-nums text-[#6CC4F5]">
                       {sanitizeUiText(fix.competitionName)} · {sanitizeUiText(fix.stageLabel)} ·{' '}
                       {formatCareerDate(fix.day, state.seasonYear)}
                     </div>
-                    <div className="mt-1 font-display text-lg font-bold uppercase text-white">
+                    <div className="mt-1 font-display text-base font-bold uppercase text-white sm:text-lg">
                       {home?.name ?? fix.homeTeamId}{' '}
-                      <span className="mx-2 tabular-nums text-[#FFC53D]">
+                      <span className="mx-1.5 tabular-nums text-[#FFC53D] sm:mx-2">
                         {fix.played ? `${fix.homeGoals} × ${fix.awayGoals}` : 'vs'}
                       </span>{' '}
                       {away?.name ?? fix.awayTeamId}
@@ -850,23 +990,23 @@ export function NationalTeamView({
       )}
 
       {tab === 'ranking' && (
-        <section className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 backdrop-blur-md">
-          <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-6 py-4">
+        <section className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95">
+          <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-3.5 py-3 sm:px-6 sm:py-4">
             <h3 className="font-display text-lg font-bold uppercase tracking-wide text-white">
               Ranking FIFA Mundial
             </h3>
-            <span className="text-lg font-light tabular-nums text-white/50">{state.seasonYear}</span>
+            <span className="text-base font-light tabular-nums text-white/50 sm:text-lg">{state.seasonYear}</span>
           </header>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
-                <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
-                  <th className="py-3 pr-2 pl-6">#</th>
-                  <th className="py-3 px-3">Seleção</th>
-                  <th className="py-3 px-3">Confederação</th>
-                  <th className="py-3 px-3">Técnico</th>
-                  <th className="py-3 px-3 text-right">Pts FIFA</th>
-                  <th className="py-3 pr-6 pl-3 text-right">Torcida</th>
+                <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
+                  <th className="py-2.5 pr-1.5 pl-3.5 sm:py-3 sm:pr-2 sm:pl-6">#</th>
+                  <th className="px-2 py-2.5 sm:px-3 sm:py-3">Seleção</th>
+                  <th className="hidden px-3 py-3 sm:table-cell">Confederação</th>
+                  <th className="hidden px-3 py-3 sm:table-cell">Técnico</th>
+                  <th className="py-2.5 pr-3.5 pl-2 text-right sm:px-3 sm:py-3">Pts FIFA</th>
+                  <th className="hidden py-3 pr-6 pl-3 text-right sm:table-cell">Torcida</th>
                 </tr>
               </thead>
               <tbody className="tabular-nums">
@@ -881,14 +1021,19 @@ export function NationalTeamView({
                           : 'hover:bg-white/[0.025]'
                       }`}
                     >
-                      <td className="py-2.5 pr-2 pl-6 font-semibold text-[#FFC53D]">{nt.fifaRank}º</td>
-                      <td className="py-2.5 px-3 font-semibold text-white">{nt.name}</td>
-                      <td className="py-2.5 px-3 text-white/60">{nt.confederation}</td>
-                      <td className="py-2.5 px-3 text-white/75">{nt.coachName}</td>
-                      <td className="py-2.5 px-3 text-right font-bold text-[#6CC4F5]">
+                      <td className="py-2.5 pr-1.5 pl-3.5 font-semibold text-[#FFC53D] sm:pr-2 sm:pl-6">{nt.fifaRank}º</td>
+                      <td className="px-2 py-2.5 sm:px-3">
+                        <div className="font-semibold text-white">{nt.name}</div>
+                        <div className="text-[11px] text-white/55 sm:hidden">
+                          {nt.confederation} · {nt.coachName}
+                        </div>
+                      </td>
+                      <td className="hidden px-3 py-2.5 text-white/60 sm:table-cell">{nt.confederation}</td>
+                      <td className="hidden px-3 py-2.5 text-white/75 sm:table-cell">{nt.coachName}</td>
+                      <td className="py-2.5 pr-3.5 pl-2 text-right font-bold whitespace-nowrap text-[#6CC4F5] sm:px-3">
                         {nt.rankingPoints}
                       </td>
-                      <td className="py-2.5 pr-6 pl-3 text-right font-semibold text-[#10B981]">
+                      <td className="hidden py-2.5 pr-6 pl-3 text-right font-semibold text-[#10B981] sm:table-cell">
                         {nt.fanConfidence}%
                       </td>
                     </tr>

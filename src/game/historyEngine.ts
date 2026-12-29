@@ -1,4 +1,12 @@
-import { selectOpponentLineup, type SeededRng, type SimClub } from '../sim';
+import {
+  deriveDefaultClubProfile,
+  findTopTransferTargets,
+  getSimPositionGroup,
+  selectOpponentLineup,
+  type SeededRng,
+  type SimClub,
+  type SimPlayer,
+} from '../sim';
 import { computeStandings } from './matchEngine';
 import {
   DEFAULT_TRANSFER_CLAUSE_CONFIG,
@@ -7,6 +15,7 @@ import {
   validReleaseClauseAmount,
 } from './transferClauses';
 import type {
+  AiTransferDecisionEntry,
   Club,
   ClubExtended,
   ClubHistoryRecord,
@@ -15,13 +24,26 @@ import type {
   FinanceEntry,
   FormationId,
   GameState,
+  LoanAgreement,
   MatchFixture,
   NewsItem,
   OpponentCoachProfile,
   Player,
   PlayerHistoryRecord,
   WorldHistoricalRecord,
+  WorldMemoryCategory,
 } from './types';
+
+export type WorldMemoryItem = NonNullable<GameState['worldMemory']>[number];
+
+export function appendWorldMemory(
+  existing: GameState['worldMemory'] | undefined,
+  entry: Omit<WorldMemoryItem, 'kind'> & { kind: WorldMemoryCategory }
+): WorldMemoryItem[] {
+  const base = existing ? [...existing] : [];
+  if (base.some((m) => m.id === entry.id)) return base;
+  return [entry, ...base].slice(0, 120);
+}
 
 const AI_MANAGER_POOL: Array<{
   name: string;
@@ -215,6 +237,7 @@ export function updateHistoryAfterMatches(params: {
   playerHistory?: Record<string, PlayerHistoryRecord>;
   coachHistory?: CoachHistoryRecord;
   historicalRecords?: WorldHistoricalRecord[];
+  worldMemory?: GameState['worldMemory'];
   coachName: string;
   injuryEvents?: Array<{ player: Pick<Player, 'id' | 'name' | 'overall'>; type: string; days: number }>;
 }): {
@@ -222,11 +245,13 @@ export function updateHistoryAfterMatches(params: {
   playerHistory: Record<string, PlayerHistoryRecord>;
   coachHistory: CoachHistoryRecord;
   historicalRecords: WorldHistoricalRecord[];
+  worldMemory: WorldMemoryItem[];
 } {
   const clubMap = new Map(params.clubs.map((c) => [c.id, c]));
   const clubHistory: Record<string, ClubHistoryRecord> = { ...(params.clubHistory ?? {}) };
   let playerHistory: Record<string, PlayerHistoryRecord> = { ...(params.playerHistory ?? {}) };
   const historicalRecords: WorldHistoricalRecord[] = [...(params.historicalRecords ?? [])];
+  let worldMemory: WorldMemoryItem[] = [...(params.worldMemory ?? [])];
 
   const userClub = clubMap.get(params.userClubId);
   let coachHistory: CoachHistoryRecord = params.coachHistory
@@ -264,6 +289,16 @@ export function updateHistoryAfterMatches(params: {
     if (fix.homeGoals > fix.awayGoals) {
       if (!hRec.bestWin || margin > hRec.bestWin.margin) {
         hRec.bestWin = { label: scoreStr, margin, season: params.seasonYear };
+        if (margin >= 4) {
+          worldMemory = appendWorldMemory(worldMemory, {
+            id: `mem-rec-win-${params.seasonYear}-${home.id}-${fix.id}`,
+            day: params.currentDay,
+            season: params.seasonYear,
+            kind: 'record',
+            clubId: home.id,
+            summary: `Goleada histórica do ${home.shortName}: ${scoreStr}.`,
+          });
+        }
       }
       if (!aRec.worstLoss || margin > aRec.worstLoss.margin) {
         aRec.worstLoss = { label: scoreStr, margin, season: params.seasonYear };
@@ -271,6 +306,16 @@ export function updateHistoryAfterMatches(params: {
     } else if (fix.awayGoals > fix.homeGoals) {
       if (!aRec.bestWin || margin > aRec.bestWin.margin) {
         aRec.bestWin = { label: scoreStr, margin, season: params.seasonYear };
+        if (margin >= 4) {
+          worldMemory = appendWorldMemory(worldMemory, {
+            id: `mem-rec-win-${params.seasonYear}-${away.id}-${fix.id}`,
+            day: params.currentDay,
+            season: params.seasonYear,
+            kind: 'record',
+            clubId: away.id,
+            summary: `Goleada histórica do ${away.shortName}: ${scoreStr}.`,
+          });
+        }
       }
       if (!hRec.worstLoss || margin > hRec.worstLoss.margin) {
         hRec.worstLoss = { label: scoreStr, margin, season: params.seasonYear };
@@ -281,6 +326,41 @@ export function updateHistoryAfterMatches(params: {
     aRec.bestWinStreak = Math.max(aRec.bestWinStreak ?? 0, away.consecutiveWins ?? 0);
     clubHistory[home.id] = hRec;
     clubHistory[away.id] = aRec;
+
+    const isDerby =
+      Boolean(home.rivalries?.includes(away.id)) ||
+      Boolean(away.rivalries?.includes(home.id)) ||
+      (home.state === away.state && (home.id === params.userClubId || away.id === params.userClubId));
+    if (isDerby && (fix.homeGoals !== fix.awayGoals || margin === 0)) {
+      worldMemory = appendWorldMemory(worldMemory, {
+        id: `mem-riv-${params.seasonYear}-${fix.id}`,
+        day: params.currentDay,
+        season: params.seasonYear,
+        kind: 'rivalry',
+        clubId: home.id === params.userClubId ? home.id : away.id === params.userClubId ? away.id : home.id,
+        summary: `Clássico disputado: ${scoreStr} aquece a rivalidade estadual.`,
+      });
+    }
+
+    if ((home.consecutiveLosses ?? 0) >= 3 && home.id === params.userClubId) {
+      worldMemory = appendWorldMemory(worldMemory, {
+        id: `mem-crisis-${params.seasonYear}-d${params.currentDay}-${home.id}`,
+        day: params.currentDay,
+        season: params.seasonYear,
+        kind: 'crisis',
+        clubId: home.id,
+        summary: `Sequência de ${home.consecutiveLosses} derrotas coloca pressão sobre o ${home.shortName}.`,
+      });
+    } else if ((away.consecutiveLosses ?? 0) >= 3 && away.id === params.userClubId) {
+      worldMemory = appendWorldMemory(worldMemory, {
+        id: `mem-crisis-${params.seasonYear}-d${params.currentDay}-${away.id}`,
+        day: params.currentDay,
+        season: params.seasonYear,
+        kind: 'crisis',
+        clubId: away.id,
+        summary: `Sequência de ${away.consecutiveLosses} derrotas coloca pressão sobre o ${away.shortName}.`,
+      });
+    }
 
     if (home.id === params.userClubId || away.id === params.userClubId) {
       const formKey = (userClub?.customSlots?.length ? `${userClub.formation} (Livre)` : userClub?.formation) ?? '4-3-3';
@@ -352,6 +432,15 @@ export function updateHistoryAfterMatches(params: {
         summary: `Conquistou ${comp.name} com o ${champ.name}.`,
       });
     }
+
+    worldMemory = appendWorldMemory(worldMemory, {
+      id: `mem-title-${comp.id}-${params.seasonYear}`,
+      day: params.currentDay,
+      season: params.seasonYear,
+      kind: 'title',
+      clubId: champ.id,
+      summary: `${champ.name} conquistou o título de ${comp.name} (${params.seasonYear}).`,
+    });
   }
 
   return {
@@ -359,6 +448,7 @@ export function updateHistoryAfterMatches(params: {
     playerHistory,
     coachHistory,
     historicalRecords: historicalRecords.slice(0, 120),
+    worldMemory,
   };
 }
 
@@ -371,12 +461,14 @@ export function snapshotSeasonHistoryBeforeRollover(params: {
   playerHistory: Record<string, PlayerHistoryRecord>;
   coachHistory: CoachHistoryRecord;
   historicalRecords: WorldHistoricalRecord[];
+  worldMemory: WorldMemoryItem[];
 } {
   const { state, promotedIds, relegatedIds } = params;
   const clubMap = new Map(state.clubs.map((c) => [c.id, c]));
   const clubHistory: Record<string, ClubHistoryRecord> = { ...(state.clubHistory ?? {}) };
   const playerHistory: Record<string, PlayerHistoryRecord> = { ...(state.playerHistory ?? {}) };
   const historicalRecords: WorldHistoricalRecord[] = [...(state.historicalRecords ?? [])];
+  let worldMemory: WorldMemoryItem[] = [...(state.worldMemory ?? [])];
 
   const userClub = clubMap.get(state.userClubId) ?? state.clubs[0];
   const coachHistory: CoachHistoryRecord = state.coachHistory
@@ -480,8 +572,49 @@ export function snapshotSeasonHistoryBeforeRollover(params: {
           season: state.seasonYear,
           competitionName: lg.shortName ?? lg.name,
         };
+        if (club.id === state.userClubId && row.points >= 65) {
+          worldMemory = appendWorldMemory(worldMemory, {
+            id: `mem-ptsrec-${lg.id}-${state.seasonYear}`,
+            day: state.currentDay,
+            season: state.seasonYear,
+            kind: 'record',
+            clubId: club.id,
+            summary: `${club.shortName} alcançou recorde de ${row.points} pontos na ${lg.shortName ?? lg.name}.`,
+          });
+        }
       }
       clubHistory[club.id] = rec;
+
+      if (isChamp) {
+        worldMemory = appendWorldMemory(worldMemory, {
+          id: `mem-champ-${lg.id}-${state.seasonYear}`,
+          day: state.currentDay,
+          season: state.seasonYear,
+          kind: 'title',
+          clubId: club.id,
+          summary: `${club.name} foi campeão da ${lg.shortName ?? lg.name} em ${state.seasonYear}.`,
+        });
+      }
+      if (isProm && club.id === state.userClubId) {
+        worldMemory = appendWorldMemory(worldMemory, {
+          id: `mem-prom-${lg.id}-${state.seasonYear}-${club.id}`,
+          day: state.currentDay,
+          season: state.seasonYear,
+          kind: 'promotion',
+          clubId: club.id,
+          summary: `${club.name} conquistou o acesso após grande temporada (${pos}º lugar).`,
+        });
+      }
+      if (isRel && club.id === state.userClubId) {
+        worldMemory = appendWorldMemory(worldMemory, {
+          id: `mem-rel-${lg.id}-${state.seasonYear}-${club.id}`,
+          day: state.currentDay,
+          season: state.seasonYear,
+          kind: 'relegation',
+          clubId: club.id,
+          summary: `${club.name} sofreu rebaixamento na ${lg.shortName ?? lg.name} (${pos}º lugar).`,
+        });
+      }
 
       if (isChamp) {
         const titleTag = `${lg.shortName ?? lg.name} ${state.seasonYear}`;
@@ -560,11 +693,29 @@ export function snapshotSeasonHistoryBeforeRollover(params: {
     }
   }
 
+  if (leagueComps.length > 0 && userClub) {
+    const standout = [...userClub.players].sort(
+      (a, b) => b.goals * 2 + b.assists + b.averageRating * 2 - (a.goals * 2 + a.assists + a.averageRating * 2)
+    )[0];
+    if (standout && (standout.goals >= 8 || standout.averageRating >= 7.2)) {
+      worldMemory = appendWorldMemory(worldMemory, {
+        id: `mem-standout-${state.seasonYear}-${standout.id}`,
+        day: state.currentDay,
+        season: state.seasonYear,
+        kind: 'standout_season',
+        clubId: userClub.id,
+        playerId: standout.id,
+        summary: `${standout.name} brilhou na temporada ${state.seasonYear} (${standout.goals}G, ${standout.assists}A, nota ${standout.averageRating.toFixed(1)}).`,
+      });
+    }
+  }
+
   return {
     clubHistory,
     playerHistory,
     coachHistory,
     historicalRecords: historicalRecords.slice(0, 120),
+    worldMemory,
   };
 }
 
@@ -584,6 +735,9 @@ export function runLivingWorldPulse(params: {
   news: NewsItem[];
   playerHistory?: Record<string, PlayerHistoryRecord>;
   finances: FinanceEntry[];
+  loans?: LoanAgreement[];
+  aiTransferLedger?: AiTransferDecisionEntry[];
+  worldMemory?: GameState['worldMemory'];
   rng: SeededRng;
 }): {
   clubs: Array<Club & ClubExtended>;
@@ -591,27 +745,43 @@ export function runLivingWorldPulse(params: {
   news: NewsItem[];
   playerHistory: Record<string, PlayerHistoryRecord>;
   finances: FinanceEntry[];
+  loans: LoanAgreement[];
+  aiTransferLedger: AiTransferDecisionEntry[];
+  aiTransferLedgerEntries: AiTransferDecisionEntry[];
+  worldMemory: WorldMemoryItem[];
 } {
   let nextClubs = params.clubs.map((c) => ({ ...c, players: [...c.players] }));
   let nextFreeAgents = [...params.freeAgents];
   const nextNews = [...params.news];
   let nextPlayerHistory = { ...(params.playerHistory ?? {}) };
   let nextFinances = [...params.finances];
+  const nextLoans = [...(params.loans ?? [])];
+  const ledgerEntries: AiTransferDecisionEntry[] = [];
+  let nextWorldMemory: WorldMemoryItem[] = [...(params.worldMemory ?? [])];
 
   // 1. Periodic AI market activity (every 10 days)
   if (params.currentDay % 10 === 0) {
     const aiClubs = nextClubs.filter((c) => c.id !== params.userClubId);
     if (aiClubs.length >= 2) {
-      // A) Free agent signing by an AI club needing squad depth
+      // A) Free agent signing by an AI club respecting budget, wage ceiling, profile & squad cap (<= 35)
       if (nextFreeAgents.length > 4) {
         const needyClub = aiClubs
           .filter((c) => c.players.length < 27 && c.budget > 1_200_000)
           .sort((a, b) => a.players.length - b.players.length || b.budget - a.budget)[0];
 
         if (needyClub) {
-          const sortedFa = [...nextFreeAgents].sort((a, b) => b.overall - a.overall);
+          const profile = deriveDefaultClubProfile(needyClub as unknown as SimClub);
+          const currentWages = needyClub.players.reduce((s, p) => s + p.weeklyWage, 0);
+          const sortedFa = [...nextFreeAgents].sort((a, b) => {
+            const ageBiasA = profile.archetypes.includes('formador') && a.age <= 23 ? 3 : 0;
+            const ageBiasB = profile.archetypes.includes('formador') && b.age <= 23 ? 3 : 0;
+            return b.overall + ageBiasB - (a.overall + ageBiasA);
+          });
           const candidate = sortedFa.find(
-            (fa) => fa.weeklyWage * 6 < needyClub.budget * 0.25 && fa.overall <= needyClub.reputation + 4
+            (fa) =>
+              fa.weeklyWage * 6 < needyClub.budget * 0.25 &&
+              fa.overall <= needyClub.reputation + 4 &&
+              currentWages + fa.weeklyWage <= needyClub.weeklyWageBudget * 1.18
           );
           if (candidate) {
             const signingBonus = Math.round(candidate.weeklyWage * 6);
@@ -638,6 +808,27 @@ export function runLivingWorldPulse(params: {
               kind: 'free',
             });
 
+            ledgerEntries.push({
+              id: `trf-led-fa-${params.currentDay}-${candidate.id}`,
+              day: params.currentDay,
+              season: params.seasonYear,
+              buyerClubId: needyClub.id,
+              buyerClubName: needyClub.name,
+              buyerShortName: needyClub.shortName,
+              sellerClubId: 'free-agents',
+              sellerClubName: 'Agentes Livres',
+              sellerShortName: 'LIVRE',
+              playerId: candidate.id,
+              playerName: candidate.name,
+              position: candidate.position,
+              overall: candidate.overall,
+              fee: signingBonus,
+              decision: 'accepted',
+              reasons: [
+                `${needyClub.shortName} reforçou o elenco (${needyClub.players.length}/35) respeitando teto salarial e orçamento.`,
+              ],
+            });
+
             if (candidate.overall >= 72) {
               nextNews.unshift({
                 id: `news-ai-fa-${params.currentDay}-${candidate.id}`,
@@ -652,16 +843,32 @@ export function runLivingWorldPulse(params: {
         }
       }
 
-      // B) AI-to-AI club transfer when a wealthy AI club targets a starter/rotation player
+      // B) AI-to-AI club transfer & loans with profile, needs, wage & roster constraints
       if (params.currentDay % 20 === 0) {
-        const richBuyers = aiClubs.filter((c) => c.budget >= 8_000_000 && c.players.length < 28);
-        const sellers = aiClubs.filter((c) => c.players.length >= 22);
-        if (richBuyers.length > 0 && sellers.length > 1) {
-          const buyer = richBuyers[params.rng.int(0, richBuyers.length - 1)];
-          const sellerPool = sellers.filter((s) => s.id !== buyer.id);
-          const seller = sellerPool[params.rng.int(0, sellerPool.length - 1)];
+        const buyerPool = aiClubs
+          .filter((c) => {
+            const prof = deriveDefaultClubProfile(c as unknown as SimClub);
+            const minBudget = prof.archetypes.includes('endividado') ? 10_500_000 : 4_500_000;
+            return c.budget >= minBudget && c.players.length < 30;
+          })
+          .sort((a, b) => b.budget - a.budget);
+        const sellers = aiClubs.filter((c) => c.players.length >= 21);
+
+        if (buyerPool.length > 0 && sellers.length > 1) {
+          const buyer = buyerPool[params.rng.int(0, Math.min(buyerPool.length - 1, 4))];
+          const buyerProfile = deriveDefaultClubProfile(buyer as unknown as SimClub);
+          const sellerCandidates = sellers.filter((s) => s.id !== buyer.id);
+          const seller = sellerCandidates[params.rng.int(0, sellerCandidates.length - 1)];
+
           if (buyer && seller) {
             const gkCount = seller.players.filter((p) => p.position === 'GK').length;
+            const targetSearch = findTopTransferTargets(
+              buyer as unknown as SimClub,
+              [seller as unknown as SimClub],
+              [],
+              5
+            );
+            const topTarget = targetSearch.value.find((t) => t.sellerClubId === seller.id);
             const candidates = seller.players.filter((p) => {
               const buyout = DEFAULT_TRANSFER_CLAUSE_CONFIG.enabled.release
                 ? validReleaseClauseAmount(p.contractClauses?.releaseClauseAmount)
@@ -670,103 +877,260 @@ export function runLivingWorldPulse(params: {
               return (
                 (p.position !== 'GK' || gkCount > 2) &&
                 p.injuredDays === 0 &&
+                !p.loanedOut &&
                 p.marketValue > 600_000 &&
-                askingPrice <= buyer.budget * 0.35
+                askingPrice <= buyer.budget * 0.45
               );
             });
-            if (candidates.length > 0) {
-              const target = candidates[params.rng.int(0, candidates.length - 1)];
-              const fee =
-                (DEFAULT_TRANSFER_CLAUSE_CONFIG.enabled.release
-                  ? validReleaseClauseAmount(target.contractClauses?.releaseClauseAmount)
-                  : undefined) ??
-                Math.round(target.marketValue * 1.05);
-              buyer.budget -= fee;
-              seller.budget += fee;
-              seller.players = seller.players.filter((p) => p.id !== target.id);
-              buyer.players.push({
-                ...target,
-                contractYears: 3,
-                morale: 84,
-                status: 'active',
-              });
-              buyer.startingIds = selectOpponentLineup(
-                buyer as unknown as SimClub,
-                params.rng
-              ).value.startingIds;
-              seller.startingIds = selectOpponentLineup(
-                seller as unknown as SimClub,
-                params.rng
-              ).value.startingIds;
+            const targetFromScout = topTarget
+              ? candidates.find((p) => p.id === topTarget.player.id)
+              : undefined;
+            const chosenTarget =
+              targetFromScout ??
+              candidates[0] ??
+              seller.players.find((p) => p.position !== 'GK' && p.injuredDays === 0);
 
-              const transferId = makeTransferSettlementId(
-                params.currentDay,
-                target.id,
-                seller.id,
-                buyer.id
-              );
-              const settlement = settleSellOnTransfer({
-                player: target,
-                sellerClubId: seller.id,
-                buyerClubId: buyer.id,
-                transferFee: fee,
-                transferId,
-                day: params.currentDay,
-                clubs: nextClubs,
-                finances: nextFinances,
-              });
-              const principalDebitRef = `transfer:${transferId}:debit`;
-              const principalCreditRef = `transfer:${transferId}:credit`;
-              const principalEntries: FinanceEntry[] = [
-                {
-                  id: `fin-${principalDebitRef}`,
+            if (chosenTarget) {
+              const buyout = DEFAULT_TRANSFER_CLAUSE_CONFIG.enabled.release
+                ? validReleaseClauseAmount(chosenTarget.contractClauses?.releaseClauseAmount)
+                : undefined;
+              const fee = buyout ?? Math.round(chosenTarget.marketValue * 1.05);
+              const buyerWages = buyer.players.reduce((s, p) => s + p.weeklyWage, 0);
+              const sameGroupCount = buyer.players.filter(
+                (p) => getSimPositionGroup(p.position) === getSimPositionGroup(chosenTarget.position)
+              ).length;
+              const maxSpendRatio = buyerProfile.archetypes.includes('comprador') || buyerProfile.archetypes.includes('rico')
+                ? 0.45
+                : buyerProfile.archetypes.includes('endividado')
+                  ? 0.2
+                  : 0.35;
+
+              const rejectionReasons: string[] = [];
+              if (seller.players.length <= 19) {
+                rejectionReasons.push(`${seller.shortName} bloqueou saída para não ficar abaixo do elenco mínimo.`);
+              }
+              if (chosenTarget.position === 'GK' && gkCount <= 2) {
+                rejectionReasons.push(`${seller.shortName} recusou venda para preservar o mínimo de goleiros.`);
+              }
+              if (fee > buyer.budget * maxSpendRatio) {
+                rejectionReasons.push(
+                  `Pedido de R$ ${(fee / 1_000_000).toFixed(1)} mi excedeu o teto de investimento do ${buyer.shortName}.`
+                );
+              }
+              if (buyerWages + chosenTarget.weeklyWage > buyer.weeklyWageBudget * 1.18) {
+                rejectionReasons.push(
+                  `Salário de ${chosenTarget.shortName} ultrapassaria a margem da folha do ${buyer.shortName}.`
+                );
+              }
+              if (sameGroupCount >= 10) {
+                rejectionReasons.push(
+                  `${buyer.shortName} desistiu por excesso de concorrência no setor (${chosenTarget.position}).`
+                );
+              }
+
+              // Check U23 loan opportunity if purchase rejected by fee/budget and seller has depth
+              const canLoanInstead =
+                rejectionReasons.length > 0 &&
+                chosenTarget.age <= 23 &&
+                seller.players.length >= 23 &&
+                buyer.players.length < 29 &&
+                chosenTarget.position !== 'GK' &&
+                buyer.budget >= Math.round(chosenTarget.weeklyWage * 4);
+
+              if (canLoanInstead) {
+                const loanFee = Math.round(chosenTarget.weeklyWage * 4);
+                buyer.budget -= loanFee;
+                seller.budget += loanFee;
+                seller.players = seller.players.filter((p) => p.id !== chosenTarget.id);
+                buyer.players.push({
+                  ...chosenTarget,
+                  loanedOut: false,
+                  morale: 82,
+                  status: 'active',
+                });
+                buyer.startingIds = selectOpponentLineup(buyer as unknown as SimClub, params.rng).value.startingIds;
+                seller.startingIds = selectOpponentLineup(seller as unknown as SimClub, params.rng).value.startingIds;
+                nextLoans.push({
+                  id: `loan-ai-${params.seasonYear}-${params.currentDay}-${chosenTarget.id}`,
+                  playerId: chosenTarget.id,
+                  playerName: chosenTarget.name,
+                  fromClubId: seller.id,
+                  toClubId: buyer.id,
+                  toClubShort: buyer.shortName,
+                  weeksRemaining: 20,
+                  feeReceived: loanFee,
+                });
+                nextPlayerHistory = recordPlayerTransferHistory(nextPlayerHistory, {
+                  player: chosenTarget,
+                  season: params.seasonYear,
                   day: params.currentDay,
-                  label: `Transferência · débito do ${buyer.shortName}: ${target.name}`,
-                  amount: -fee,
-                  clubId: buyer.id,
-                  sourceRef: principalDebitRef,
-                  category: 'transferencia' as const,
-                },
-                {
-                  id: `fin-${principalCreditRef}`,
+                  fromClub: seller.name,
+                  toClub: buyer.name,
+                  fee: loanFee,
+                  kind: 'loan',
+                });
+                ledgerEntries.push({
+                  id: `trf-led-loan-${params.currentDay}-${chosenTarget.id}`,
                   day: params.currentDay,
-                  label: `Transferência · crédito ao ${seller.shortName}: ${target.name}`,
-                  amount: fee,
-                  clubId: seller.id,
-                  sourceRef: principalCreditRef,
-                  category: 'transferencia' as const,
-                },
-              ].filter((entry) => !nextFinances.some((existing) => existing.sourceRef === entry.sourceRef));
-              nextClubs = settlement.clubs.map((club) =>
-                club.id === buyer.id
-                  ? {
-                      ...club,
-                      players: club.players.map((player) =>
-                        player.id === target.id ? settlement.player : player
-                      ),
-                    }
-                  : club
-              );
-              nextFinances = [...principalEntries, ...settlement.finances].slice(0, 60);
+                  season: params.seasonYear,
+                  buyerClubId: buyer.id,
+                  buyerClubName: buyer.name,
+                  buyerShortName: buyer.shortName,
+                  sellerClubId: seller.id,
+                  sellerClubName: seller.name,
+                  sellerShortName: seller.shortName,
+                  playerId: chosenTarget.id,
+                  playerName: chosenTarget.name,
+                  position: chosenTarget.position,
+                  overall: chosenTarget.overall,
+                  fee: loanFee,
+                  decision: 'loan',
+                  reasons: [
+                    `${seller.shortName} emprestou ${chosenTarget.shortName} (Sub-23) para ganhar rodagem no ${buyer.shortName}.`,
+                  ],
+                });
+              } else if (rejectionReasons.length > 0) {
+                ledgerEntries.push({
+                  id: `trf-led-rej-${params.currentDay}-${chosenTarget.id}`,
+                  day: params.currentDay,
+                  season: params.seasonYear,
+                  buyerClubId: buyer.id,
+                  buyerClubName: buyer.name,
+                  buyerShortName: buyer.shortName,
+                  sellerClubId: seller.id,
+                  sellerClubName: seller.name,
+                  sellerShortName: seller.shortName,
+                  playerId: chosenTarget.id,
+                  playerName: chosenTarget.name,
+                  position: chosenTarget.position,
+                  overall: chosenTarget.overall,
+                  fee,
+                  decision: 'rejected',
+                  reasons: rejectionReasons,
+                });
+              } else {
+                buyer.budget -= fee;
+                seller.budget += fee;
+                seller.players = seller.players.filter((p) => p.id !== chosenTarget.id);
+                buyer.players.push({
+                  ...chosenTarget,
+                  contractYears: 3,
+                  morale: 84,
+                  status: 'active',
+                });
+                buyer.startingIds = selectOpponentLineup(
+                  buyer as unknown as SimClub,
+                  params.rng
+                ).value.startingIds;
+                seller.startingIds = selectOpponentLineup(
+                  seller as unknown as SimClub,
+                  params.rng
+                ).value.startingIds;
 
-              nextPlayerHistory = recordPlayerTransferHistory(nextPlayerHistory, {
-                player: target,
-                season: params.seasonYear,
-                day: params.currentDay,
-                fromClub: seller.name,
-                toClub: buyer.name,
-                fee,
-                kind: 'transfer',
-              });
+                const transferId = makeTransferSettlementId(
+                  params.currentDay,
+                  chosenTarget.id,
+                  seller.id,
+                  buyer.id
+                );
+                const settlement = settleSellOnTransfer({
+                  player: chosenTarget,
+                  sellerClubId: seller.id,
+                  buyerClubId: buyer.id,
+                  transferFee: fee,
+                  transferId,
+                  day: params.currentDay,
+                  clubs: nextClubs,
+                  finances: nextFinances,
+                });
+                const principalDebitRef = `transfer:${transferId}:debit`;
+                const principalCreditRef = `transfer:${transferId}:credit`;
+                const principalEntries: FinanceEntry[] = [
+                  {
+                    id: `fin-${principalDebitRef}`,
+                    day: params.currentDay,
+                    label: `Transferência · débito do ${buyer.shortName}: ${chosenTarget.name}`,
+                    amount: -fee,
+                    clubId: buyer.id,
+                    sourceRef: principalDebitRef,
+                    category: 'transferencia' as const,
+                  },
+                  {
+                    id: `fin-${principalCreditRef}`,
+                    day: params.currentDay,
+                    label: `Transferência · crédito ao ${seller.shortName}: ${chosenTarget.name}`,
+                    amount: fee,
+                    clubId: seller.id,
+                    sourceRef: principalCreditRef,
+                    category: 'transferencia' as const,
+                  },
+                ].filter((entry) => !nextFinances.some((existing) => existing.sourceRef === entry.sourceRef));
+                nextClubs = settlement.clubs.map((club) =>
+                  club.id === buyer.id
+                    ? {
+                        ...club,
+                        players: club.players.map((player) =>
+                          player.id === chosenTarget.id ? settlement.player : player
+                        ),
+                      }
+                    : club
+                );
+                nextFinances = [...principalEntries, ...settlement.finances].slice(0, 60);
 
-              nextNews.unshift({
-                id: `news-ai-trf-${params.currentDay}-${target.id}`,
-                day: params.currentDay,
-                category: 'transferencias',
-                title: `Transferência na liga: ${target.name} troca ${seller.shortName} pelo ${buyer.shortName}`,
-                body: `Negócio fechado entre clubes por R$ ${(fee / 1_000_000).toFixed(1)} mi. ${target.name} (OVR ${target.overall}) já reforça o ${buyer.name}.`,
-                read: false,
-              });
+                nextPlayerHistory = recordPlayerTransferHistory(nextPlayerHistory, {
+                  player: chosenTarget,
+                  season: params.seasonYear,
+                  day: params.currentDay,
+                  fromClub: seller.name,
+                  toClub: buyer.name,
+                  fee,
+                  kind: 'transfer',
+                });
+
+                const reasons = [
+                  ...targetSearch.reasons.slice(0, 1),
+                  `${buyer.shortName} pagou R$ ${(fee / 1_000_000).toFixed(1)} mi ao ${seller.shortName} dentro da margem de caixa.`,
+                ];
+                ledgerEntries.push({
+                  id: `trf-led-acc-${params.currentDay}-${chosenTarget.id}`,
+                  day: params.currentDay,
+                  season: params.seasonYear,
+                  buyerClubId: buyer.id,
+                  buyerClubName: buyer.name,
+                  buyerShortName: buyer.shortName,
+                  sellerClubId: seller.id,
+                  sellerClubName: seller.name,
+                  sellerShortName: seller.shortName,
+                  playerId: chosenTarget.id,
+                  playerName: chosenTarget.name,
+                  position: chosenTarget.position,
+                  overall: chosenTarget.overall,
+                  fee,
+                  decision: 'accepted',
+                  reasons,
+                });
+
+                if (fee >= 6_000_000) {
+                  nextWorldMemory = appendWorldMemory(nextWorldMemory, {
+                    id: `mem-bigsale-ai-${params.seasonYear}-${params.currentDay}-${chosenTarget.id}`,
+                    day: params.currentDay,
+                    season: params.seasonYear,
+                    kind: 'big_sale',
+                    clubId: seller.id,
+                    playerId: chosenTarget.id,
+                    summary: `${seller.shortName} vendeu ${chosenTarget.name} ao ${buyer.shortName} por R$ ${(fee / 1_000_000).toFixed(1)} mi.`,
+                  });
+                }
+
+                nextNews.unshift({
+                  id: `news-ai-trf-${params.currentDay}-${chosenTarget.id}`,
+                  day: params.currentDay,
+                  category: 'transferencias',
+                  title: `Transferência na liga: ${chosenTarget.name} troca ${seller.shortName} pelo ${buyer.shortName}`,
+                  body: `Negócio fechado entre clubes por R$ ${(fee / 1_000_000).toFixed(1)} mi. ${chosenTarget.name} (OVR ${chosenTarget.overall}) já reforça o ${buyer.name}.`,
+                  read: false,
+                });
+              }
             }
           }
         }
@@ -774,7 +1138,7 @@ export function runLivingWorldPulse(params: {
     }
   }
 
-  // 2. Periodic AI Manager Churn (after Day 60, every 20 days)
+  // 2. Periodic AI Manager Churn (after Day 60, every 20 days) — honors clubProfile archetypes
   if (params.currentDay >= 60 && params.currentDay % 20 === 0) {
     const leagues = params.competitions.filter((c) => c.type === 'league');
     for (const lg of leagues) {
@@ -784,14 +1148,21 @@ export function runLivingWorldPulse(params: {
       for (const row of bottomZone) {
         if (row.clubId === params.userClubId || row.played < 6) continue;
         const club = nextClubs.find((c) => c.id === row.clubId);
-        if (!club || (club.consecutiveLosses ?? 0) < 2) continue;
+        if (!club) continue;
+        const profile = deriveDefaultClubProfile(club as unknown as SimClub);
+        const lossThreshold = profile.archetypes.includes('troca_muito_treinador')
+          ? 2
+          : profile.archetypes.includes('protege_treinador')
+            ? 4
+            : 3;
+        if ((club.consecutiveLosses ?? 0) < lossThreshold) continue;
 
         const usedNames = new Set(nextClubs.map((c) => c.managerName));
         const replacement =
           AI_MANAGER_POOL.find((m) => !usedNames.has(m.name)) ??
           AI_MANAGER_POOL[params.rng.int(0, AI_MANAGER_POOL.length - 1)];
 
-        const prevManager = club.managerName;
+        const prevManager = club.managerName?.trim() || 'técnico interino';
         club.managerName = replacement.name;
         club.formation = replacement.formation;
         club.coachProfile = replacement.profile;
@@ -800,6 +1171,15 @@ export function runLivingWorldPulse(params: {
           club as unknown as SimClub,
           params.rng
         ).value.startingIds;
+
+        nextWorldMemory = appendWorldMemory(nextWorldMemory, {
+          id: `mem-mgr-ai-${params.seasonYear}-${params.currentDay}-${club.id}`,
+          day: params.currentDay,
+          season: params.seasonYear,
+          kind: 'manager_change',
+          clubId: club.id,
+          summary: `${club.shortName} trocou o comando (${prevManager} -> ${replacement.name}).`,
+        });
 
         nextNews.unshift({
           id: `news-ai-mgr-${params.currentDay}-${club.id}`,
@@ -814,11 +1194,17 @@ export function runLivingWorldPulse(params: {
     }
   }
 
+  const nextLedger = [...ledgerEntries, ...(params.aiTransferLedger ?? [])].slice(0, 60);
+
   return {
     clubs: nextClubs,
     freeAgents: nextFreeAgents,
     news: nextNews.slice(0, 45),
     playerHistory: nextPlayerHistory,
     finances: nextFinances,
+    loans: nextLoans,
+    aiTransferLedger: nextLedger,
+    aiTransferLedgerEntries: ledgerEntries,
+    worldMemory: nextWorldMemory,
   };
 }

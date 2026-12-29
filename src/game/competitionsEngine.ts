@@ -1,4 +1,4 @@
-import type { SeededRng } from '../sim';
+import { recordHeadToHeadCoachMemory, type SeededRng, type SimClub } from '../sim';
 import type {
   Club,
   ClubExtended,
@@ -41,6 +41,60 @@ export function getNationalSlotDay(slotIndex: number): number {
 export function getCopaDays(): number[] {
   return CUP_SLOT_INDICES.map((idx) => getNationalSlotDay(idx));
 }
+
+function competitionFixtures(comp: CompetitionState, fixtures: MatchFixture[]): MatchFixture[] {
+  const fromState = fixtures.filter((fixture) => fixture.competitionId === comp.id);
+  return fromState.length > 0 ? fromState : comp.fixtures;
+}
+
+export function competitionHasStarted(
+  comp: CompetitionState,
+  fixtures: MatchFixture[],
+  currentDay: number,
+): boolean {
+  if (comp.status === 'finished') return true;
+  const related = competitionFixtures(comp, fixtures);
+  if (related.some((fixture) => fixture.played)) return true;
+  if (related.length === 0) return false;
+  return currentDay >= Math.min(...related.map((fixture) => fixture.day));
+}
+
+export function formatCompetitionGalleryStatus(params: {
+  competition: CompetitionState;
+  userClubId: string;
+  currentDay: number;
+  fixtures: MatchFixture[];
+  seasonYear: number;
+  championShortName?: string | null;
+}): string {
+  const comp = params.competition;
+  if (comp.status === 'finished') {
+    return `Campeão: ${params.championShortName ?? 'Definido'}`;
+  }
+  const userIn = comp.clubIds.includes(params.userClubId);
+  if (!competitionHasStarted(comp, params.fixtures, params.currentDay)) {
+    return userIn ? `Aguarda início · ${params.seasonYear}` : `Ativa · ${comp.season}`;
+  }
+  if (userIn) {
+    return `Em disputa · ${comp.currentPhase || params.seasonYear}`;
+  }
+  return `Ativa · ${comp.season}`;
+}
+
+export function formatCompetitionPhaseCaption(
+  comp: CompetitionState | undefined,
+  fixtures: MatchFixture[],
+  currentDay: number,
+): string {
+  if (!comp) return 'Eliminatória';
+  if (comp.status === 'finished') return comp.currentPhase ?? 'Encerrada';
+  if (!competitionHasStarted(comp, fixtures, currentDay)) return 'Aguarda início';
+  return comp.currentPhase ?? 'Eliminatória';
+}
+
+// Conflict-free midweek continental days (all 2 mod 4, 2 days away from every 0 mod 4 national/Copa match)
+export const CONTINENTAL_A_DAYS = [62, 118, 178] as const;
+export const CONTINENTAL_B_DAYS = [66, 122, 182] as const;
 
 export function getNationalLeagueSlotDays(totalRounds: number): number[] {
   const cupSet = new Set<number>(CUP_SLOT_INDICES);
@@ -304,6 +358,12 @@ function getCupStageLabel(participantCount: number): string {
   if (participantCount <= 8) return 'Quartas de Final';
   if (participantCount <= 16) return 'Oitavas de Final';
   return '1ª Fase';
+}
+
+export function formatCupQualificationTitle(nextStage: string, competitionLabel: string): string {
+  const article =
+    nextStage === 'Oitavas de Final' || nextStage === 'Quartas de Final' ? 'às' : 'à';
+  return `Classificado ${article} ${nextStage} da ${competitionLabel}!`;
 }
 
 function largestPowerOfTwoAtMost(n: number): number {
@@ -582,6 +642,105 @@ export function buildSimultaneousCompetitions(params: {
     });
   }
 
+  // 4. Competições Continentais (Copa Continental para Top 8 Série A e Copa Sul para 9º–16º Série A)
+  // Agendadas em datas 2 mod 4 (meio de semana livre, sem nenhum conflito com Série A/B ou Copa Nacional)
+  if (includeNationalCup) {
+    const serieAClubs = [...clubs]
+      .filter((c) => getLeagueTierFromId(c.leagueId) === 1)
+      .sort((a, b) => b.reputation - a.reputation || a.id.localeCompare(b.id));
+
+    const buildContinentalCup = (spec: {
+      id: string;
+      name: string;
+      shortName: string;
+      tier: 1 | 2;
+      participants: Array<Club & ClubExtended>;
+      firstDay: number;
+      prizeTable: Record<string, number>;
+    }) => {
+      if (spec.participants.length < 8) return;
+      const seeded = spec.participants.slice(0, 8);
+      const qfFixtures: MatchFixture[] = [];
+      for (let i = 0; i < 4; i++) {
+        const home = seeded[i];
+        const away = seeded[7 - i];
+        const scheduledDay = findConflictFreeDay(allFixtures, home.id, away.id, spec.firstDay, 2);
+        const fix: MatchFixture = {
+          id: `fix-${spec.id}-r1-${i + 1}`,
+          competitionId: spec.id,
+          stageLabel: 'Quartas de Final',
+          round: 1,
+          day: scheduledDay,
+          homeClubId: home.id,
+          awayClubId: away.id,
+          played: false,
+          homeGoals: null,
+          awayGoals: null,
+          extraTime: false,
+          decidedByPenalties: false,
+          events: [],
+          stats: null,
+        };
+        qfFixtures.push(fix);
+        allFixtures.push(fix);
+      }
+
+      competitions.push({
+        id: spec.id,
+        name: spec.name,
+        shortName: spec.shortName,
+        type: 'continental',
+        tier: spec.tier,
+        season: seasonYear,
+        clubIds: seeded.map((c) => c.id),
+        fixtures: qfFixtures,
+        rules: {
+          rounds: 3,
+          homeAndAway: false,
+          extraTimeOnDraw: true,
+          penaltiesOnDraw: true,
+        },
+        prizeTable: spec.prizeTable,
+        status: 'active',
+        currentPhase: 'Quartas de Final',
+      });
+    };
+
+    if (serieAClubs.length >= 8) {
+      buildContinentalCup({
+        id: `sa-continental-${seasonYear}`,
+        name: `Copa Continental ${seasonYear}`,
+        shortName: 'Copa Continental',
+        tier: 1,
+        participants: serieAClubs.slice(0, 8),
+        firstDay: CONTINENTAL_A_DAYS[0],
+        prizeTable: {
+          '8': 1_800_000,
+          '4': 3_500_000,
+          '2': 6_500_000,
+          '1': 14_000_000,
+        },
+      });
+    }
+
+    if (serieAClubs.length >= 16) {
+      buildContinentalCup({
+        id: `sa-sul-${seasonYear}`,
+        name: `Copa Sul-Americana ${seasonYear}`,
+        shortName: 'Copa Sul',
+        tier: 2,
+        participants: serieAClubs.slice(8, 16),
+        firstDay: CONTINENTAL_B_DAYS[0],
+        prizeTable: {
+          '8': 950_000,
+          '4': 1_900_000,
+          '2': 3_600_000,
+          '1': 7_200_000,
+        },
+      });
+    }
+  }
+
   return {
     competitions,
     fixtures: sortFixturesBySchedule(allFixtures),
@@ -604,7 +763,7 @@ export function isKnockoutFixture(
   competitions?: CompetitionState[]
 ): boolean {
   const comp = competitions?.find((c) => c.id === fix.competitionId);
-  if (comp?.type === 'cup') return true;
+  if (comp?.type === 'cup' || comp?.type === 'continental') return true;
   if (comp?.type === 'state' && fix.stageLabel === 'Final') return true;
   if (
     fix.stageLabel === 'Final' ||
@@ -897,8 +1056,8 @@ export function advanceCompetitionStages(params: {
       return { ...comp, fixtures: compFixtures };
     }
 
-    // 2. Copa Nacional: check current round completion & advance bracket
-    if (comp.type === 'cup' && compFixtures.length > 0) {
+    // 2. Copa Nacional e Competições Continentais: avanço de mata-mata até a Final
+    if ((comp.type === 'cup' || comp.type === 'continental') && compFixtures.length > 0) {
       const latestRound = Math.max(...compFixtures.map((f) => f.round));
       const latestFixes = compFixtures.filter((f) => f.round === latestRound);
       if (latestFixes.length > 0 && latestFixes.every((f) => f.played)) {
@@ -995,9 +1154,16 @@ export function advanceCompetitionStages(params: {
         }
 
         const remainingPhasesAfterThis = Math.round(Math.log2(winners.length));
+        const stageDays =
+          comp.type === 'continental'
+            ? comp.id.includes('sul')
+              ? [...CONTINENTAL_B_DAYS]
+              : [...CONTINENTAL_A_DAYS]
+            : copaDays;
         const desiredCupDay =
-          copaDays[Math.max(0, copaDays.length - remainingPhasesAfterThis)] ??
+          stageDays[Math.max(0, stageDays.length - remainingPhasesAfterThis)] ??
           Math.max(...latestFixes.map((f) => f.day)) + 24;
+        const minGap = comp.type === 'continental' ? 2 : 3;
 
         for (let i = 0; i + 1 < winners.length; i += 2) {
           const homeId = nextRound % 2 === 0 ? winners[i + 1] : winners[i];
@@ -1007,7 +1173,7 @@ export function advanceCompetitionStages(params: {
             homeId,
             awayId,
             Math.max(params.currentDay + 4, desiredCupDay),
-            3
+            minGap
           );
           const nextFix: MatchFixture = {
             id: `fix-${comp.id}-r${nextRound}-${i / 2 + 1}`,
@@ -1034,7 +1200,7 @@ export function advanceCompetitionStages(params: {
             id: `news-cup-next-${comp.id}-r${nextRound}`,
             day: params.currentDay,
             category: 'competicoes',
-            title: `Classificado às ${nextStage} da ${comp.shortName ?? comp.name}!`,
+            title: formatCupQualificationTitle(nextStage, comp.shortName ?? comp.name),
             body: `Cota de avanço depositada no caixa. Confira a agenda para o próximo confronto eliminatório.`,
             read: false,
           });
@@ -1154,7 +1320,7 @@ export function scheduleFriendlyMatch(
 
   const nextNews: NewsItem[] = [
     {
-      id: `news-friendly-${Date.now()}`,
+      id: `news-friendly-${state.seasonYear}-d${chosenDay}-${opponent.id}-${state.news.length + 1}`,
       day: state.currentDay,
       category: 'competicoes' as const,
       title: `Amistoso marcado: ${userClub.shortName} x ${opponent.shortName}`,
@@ -1247,6 +1413,7 @@ export function applyMatchImpactOnClubs(
 
       club.consecutiveWins = wonMatch ? (club.consecutiveWins ?? 0) + 1 : 0;
       club.consecutiveLosses = lostMatch ? (club.consecutiveLosses ?? 0) + 1 : 0;
+      const onBadStreak = (club.consecutiveLosses ?? 0) >= 3;
 
       club.players = club.players.map((p: Player) => {
         const played = participated.has(p.id);
@@ -1269,9 +1436,12 @@ export function applyMatchImpactOnClubs(
           : p.averageRating;
 
         const injDays = injDetail ? injDetail.days : p.injuredDays;
+        const servingBan = !played && p.suspensionMatches > 0;
         const susp = hitSuspension
-          ? 1
-          : Math.max(0, played ? p.suspensionMatches - 1 : p.suspensionMatches);
+          ? Math.max(1, servingBan ? p.suspensionMatches : 1)
+          : servingBan
+            ? Math.max(0, p.suspensionMatches - 1)
+            : Math.max(0, played ? p.suspensionMatches - 1 : p.suspensionMatches);
 
         const deepDeltas = computePlayerMatchDeepStatDeltas({
           player: p,
@@ -1284,9 +1454,43 @@ export function applyMatchImpactOnClubs(
           isBigMatch,
         });
 
+        const availableOnBench = !played && p.injuredDays === 0 && p.suspensionMatches === 0;
+        const nextUnused = played ? 0 : availableOnBench ? (p.consecutiveUnusedMatches ?? 0) + 1 : (p.consecutiveUnusedMatches ?? 0);
+        const wantsMinutes =
+          p.importance === 'Pilar' ||
+          p.importance === 'Titular' ||
+          p.squadRole === 'Titular' ||
+          (p.personality?.minutesExpectation ?? 60) >= 65;
+        const benchMoralePenalty =
+          availableOnBench && nextUnused >= 3 && wantsMinutes
+            ? ((p.personality?.patience ?? 55) < 55 ? -4 : -2)
+            : 0;
+        const streakMoralePenalty =
+          onBadStreak && lostMatch
+            ? ((p.personality?.pressureResistance ?? 60) < 58 || (p.personality?.ambition ?? 60) >= 75 ? -3 : -1)
+            : 0;
+
+        const nextPersonality = p.personality
+          ? {
+              ...p.personality,
+              coachRelation: Math.max(
+                10,
+                Math.min(
+                  99,
+                  (p.personality.coachRelation ?? 68) +
+                    (wonMatch && played ? 1 : 0) +
+                    (benchMoralePenalty < 0 ? -2 : 0) +
+                    (streakMoralePenalty <= -3 ? -2 : 0)
+                )
+              ),
+            }
+          : p.personality;
+
         return {
           ...p,
           ...deepDeltas,
+          personality: nextPersonality,
+          consecutiveUnusedMatches: nextUnused,
           goals: p.goals + goals,
           assists: p.assists + assists,
           appearances: nextApps,
@@ -1296,7 +1500,13 @@ export function applyMatchImpactOnClubs(
           stamina: played
             ? Math.max(30, Math.round(staminaEnd[p.id] ?? Math.max(40, p.stamina - 15)))
             : p.stamina,
-          morale: Math.min(99, Math.max(20, p.morale + (wonMatch ? 3 : lostMatch ? -3 : 0))),
+          morale: Math.min(
+            99,
+            Math.max(
+              20,
+              p.morale + (wonMatch ? 3 : lostMatch ? -3 : 0) + benchMoralePenalty + streakMoralePenalty
+            )
+          ),
           injuredDays: injDays,
           injuryType: injDetail ? injDetail.label : p.injuryType,
           injurySeverity: injDetail ? injDetail.severity : p.injurySeverity,
@@ -1350,6 +1560,21 @@ export function applyMatchImpactOnClubs(
       homeWon,
       hg,
       isBigMatch
+    );
+
+    home.aiCoachDetails = recordHeadToHeadCoachMemory(
+      home as unknown as SimClub,
+      away.id,
+      hg,
+      ag,
+      away.tacticalStyle
+    );
+    away.aiCoachDetails = recordHeadToHeadCoachMemory(
+      away as unknown as SimClub,
+      home.id,
+      ag,
+      hg,
+      home.tacticalStyle
     );
 
     return sim.fixture;

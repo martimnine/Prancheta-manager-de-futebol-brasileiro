@@ -47,6 +47,25 @@ test('Prompt 5: Global World Validator passes clean world and detects injected c
   assert.ok(postCodes.has('PLAYER_DUPLICATE_GLOBAL'), 'safe repair must NOT silently delete players');
 });
 
+test('World Validator rejects non-finite availability and core player statistics', () => {
+  const state = createNewGameState({
+    userClubId: CLUB_TEMPLATES[0].id,
+    leagueId: LEAGUE_TEMPLATES[0].id,
+    coach: { name: 'Auditor', nationality: 'Brasil', philosophy: 'equilibrado' },
+  });
+  const corrupted = structuredClone(state);
+  const player = corrupted.clubs[0].players[0];
+  player.injuredDays = Number.NaN;
+  player.suspensionMatches = Number.POSITIVE_INFINITY;
+  player.goals = Number.NaN;
+  player.assists = Number.POSITIVE_INFINITY;
+
+  const report = validateGameWorld(corrupted);
+  const codes = new Set(report.errors.map((error) => error.code));
+  assert.ok(codes.has('PLAYER_NEGATIVE_UNAVAILABILITY'));
+  assert.ok(codes.has('PLAYER_NEGATIVE_DEEP_STATS'));
+});
+
 test('Prompt 5: 10-season automated stress simulation preserves all world invariants every season', () => {
   let state = createNewGameState({
     userClubId: CLUB_TEMPLATES[0].id,

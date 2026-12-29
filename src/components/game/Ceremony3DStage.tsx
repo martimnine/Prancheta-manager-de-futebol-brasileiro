@@ -367,7 +367,14 @@ export function Ceremony3DStage({
   voteShare,
   onClose,
 }: Ceremony3DStageProps) {
-  const isEconomyMode = Boolean(loadSettings().economyMode);
+  const displaySettings = loadSettings();
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const use2DFallback = Boolean(
+    displaySettings.economyMode || displaySettings.reduceMotion || prefersReducedMotion,
+  );
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglFailed, setWebglFailed] = useState<boolean>(() => !isWebGLAvailable());
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -387,7 +394,7 @@ export function Ceremony3DStage({
   }, [onClose]);
 
   useEffect(() => {
-    if (isEconomyMode || webglFailed) {
+    if (use2DFallback || webglFailed) {
       setIsLoading(false);
       return;
     }
@@ -430,7 +437,7 @@ export function Ceremony3DStage({
     renderer.toneMappingExposure = 1.16;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -806,7 +813,7 @@ export function Ceremony3DStage({
     resizeObserver.observe(container);
 
     // --- Animation Loop ---
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
     const handPosL = new THREE.Vector3();
     const handPosR = new THREE.Vector3();
     let elapsed = 0;
@@ -816,7 +823,8 @@ export function Ceremony3DStage({
       if (disposed) return;
       rafId = requestAnimationFrame(animate);
 
-      const delta = Math.min(clock.getDelta(), 0.05);
+      timer.update();
+      const delta = Math.min(Math.max(0, timer.getDelta()), 0.05);
       elapsed += delta;
 
       if (mixer) {
@@ -920,7 +928,7 @@ export function Ceremony3DStage({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [isEconomyMode, webglFailed, mode, clubPrimary, clubSecondary, resolvedVisual]);
+  }, [use2DFallback, webglFailed, mode, clubPrimary, clubSecondary, resolvedVisual]);
 
   const cleanTitle = sanitizeUiText(title);
   const cleanSubtitle = sanitizeUiText(competitionOrSubtitle);
@@ -934,9 +942,9 @@ export function Ceremony3DStage({
       aria-label={cleanTitle}
       className="fixed inset-0 z-[70] flex items-center justify-center bg-[#030711]/92 p-3 backdrop-blur-md sm:p-6"
     >
-      <div className="relative aspect-video w-full max-w-[1160px] overflow-hidden rounded-[14px] border border-white/12 bg-[#050A14] shadow-2xl">
+      <div className="relative aspect-video max-h-full w-full max-w-[1160px] overflow-hidden rounded-[14px] border border-white/12 bg-[#050A14] shadow-2xl">
         {/* 3D Canvas or Clean Fallback */}
-        {isEconomyMode || webglFailed ? (
+        {use2DFallback || webglFailed ? (
           <div
             className="flex h-full w-full flex-col items-center justify-center p-8 text-center"
             style={{
@@ -996,7 +1004,7 @@ export function Ceremony3DStage({
         </div>
 
         {/* Loading indicator */}
-        {isLoading && !isEconomyMode && !webglFailed && (
+        {isLoading && !use2DFallback && !webglFailed && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div className="rounded-full border border-white/10 bg-[#0D182A]/80 px-4 py-1.5 text-xs font-semibold text-white/75 backdrop-blur-md">
               Preparando palco 3D...

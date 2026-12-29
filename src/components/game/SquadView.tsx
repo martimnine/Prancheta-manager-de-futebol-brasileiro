@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -16,20 +16,35 @@ import {
   computeDressingRoomHierarchy,
   computePlayerPersonality,
 } from '../../game/deepSystems';
-import { formatCurrencyShortBRL, getUserClub } from '../../game/simulationLoop';
+import type { ScreenNavigationIntent } from '../../game/careerGuidance';
+import {
+  formatHistoryInjuryReturn,
+  formatInjurySeverity,
+  projectPlayerAvailability,
+} from '../../game/playerAvailability';
+import { getTransferWindowStatus } from '../../game/marketDealsEngine';
+import { formatCurrencyShortBRL, getUserClub, selectSaleBuyerClub } from '../../game/simulationLoop';
 import type {
   GameState,
   IndividualTrainingFocus,
   Player,
   PlayerPosition,
+  PlayerPromise,
   PositionGroup,
+  TeamMeetingTone,
 } from '../../game/types';
 import {
   POSITION_LABEL_PT,
+  formatCareerDate,
   getPlayerImportance,
   getPositionGroup,
 } from '../../game/worldGenerator';
-import { Player3DPreview } from './Player3DPreview';
+import { ClubLifePanel } from './ClubLifePanel';
+import { SquadDataCenter } from './SquadDataCenter';
+
+const Player3DPreview = lazy(() =>
+  import('./Player3DPreview').then((m) => ({ default: m.Player3DPreview }))
+);
 import {
   ContractPenIcon,
   MedicalCrossIcon,
@@ -41,6 +56,8 @@ import {
 
 interface SquadViewProps {
   state: GameState;
+  initialIntent?: (ScreenNavigationIntent & { nonce: number }) | null;
+  actionFeedback?: string | null;
   onRenewContract: (playerId: string, extraYears?: number, weeklyWage?: number) => void;
   onSellPlayer: (playerId: string) => void;
   onLoanPlayer?: (playerId: string, targetClubId: string) => void;
@@ -50,6 +67,14 @@ interface SquadViewProps {
   onStartPlayerConversation?: (playerId: string) => void;
   onAnswerConversation?: (conversationId: string, decision: 'accept' | 'decline') => void;
   onSetIndividualTraining?: (playerId: string, focus: IndividualTrainingFocus) => void;
+  onSetPositionRetraining?: (playerId: string, targetPosition: PlayerPosition | null) => string;
+  onCreateMentoringPair?: (mentorId: string, menteeId: string) => string;
+  onRemoveMentoringPair?: (pairId: string) => void;
+  onMedicalRiskDecision?: (playerId: string, mode: 'poupar' | 'intensivo' | 'sacrificio') => string;
+  onRegisterPromise?: (playerId: string, kind: PlayerPromise['kind']) => string;
+  onHoldTeamMeeting?: (tone: TeamMeetingTone) => string;
+  onPraisePlayer?: (playerId: string) => void;
+  onCriticizePlayer?: (playerId: string) => void;
 }
 
 const POS_MAP_COORDS: Record<PlayerPosition, { x: number; y: number }> = {
@@ -176,6 +201,8 @@ function getFifaBarColor(value: number): string {
 
 export function SquadView({
   state,
+  initialIntent,
+  actionFeedback,
   onRenewContract,
   onSellPlayer,
   onToggleLoanList,
@@ -184,8 +211,17 @@ export function SquadView({
   onStartPlayerConversation,
   onAnswerConversation,
   onSetIndividualTraining,
+  onSetPositionRetraining,
+  onCreateMentoringPair,
+  onRemoveMentoringPair,
+  onMedicalRiskDecision,
+  onRegisterPromise,
+  onHoldTeamMeeting,
+  onPraisePlayer,
+  onCriticizePlayer,
 }: SquadViewProps) {
   const userClub = getUserClub(state);
+  const marketOpen = getTransferWindowStatus(state.currentDay).isOpen;
   const clubAvgOverall = useMemo(
     () =>
       Math.round(
@@ -199,9 +235,38 @@ export function SquadView({
   const [sortDesc, setSortDesc] = useState(false);
   const [playerTab, setPlayerTab] = useState<PlayerTab>('atributos');
   const [selectedId, setSelectedId] = useState<string>(userClub.players[0]?.id ?? '');
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [confirmSellId, setConfirmSellId] = useState<string | null>(null);
   const [renewYears, setRenewYears] = useState<number>(2);
   const [renewWagePct, setRenewWagePct] = useState<number>(12);
+
+  const expiringPlayers = useMemo(
+    () =>
+      userClub.players
+        .filter((p) => p.contractYears <= 1)
+        .sort((a, b) => b.overall - a.overall),
+    [userClub.players]
+  );
+
+  useEffect(() => {
+    if (!initialIntent) return;
+    if (initialIntent.squadFilter) {
+      setFilter(initialIntent.squadFilter);
+      if (initialIntent.squadFilter === 'EXPIRING' && expiringPlayers.length > 0) {
+        setSelectedId((prev) =>
+          expiringPlayers.some((p) => p.id === prev) ? prev : expiringPlayers[0].id
+        );
+      }
+    }
+    if (initialIntent.squadTab) {
+      setPlayerTab(initialIntent.squadTab);
+    }
+    if (initialIntent.squadSortBy) {
+      setSortBy(initialIntent.squadSortBy);
+      setSortDesc(false);
+    }
+    setMobileSheetOpen(false);
+  }, [initialIntent?.nonce]);
 
   const starterSet = useMemo(() => new Set(userClub.startingIds), [userClub.startingIds]);
 
@@ -267,19 +332,26 @@ export function SquadView({
     () => (selectedPlayer ? computePlayerPersonality(selectedPlayer) : null),
     [selectedPlayer]
   );
+  const selectedAvailability = useMemo(
+    () =>
+      selectedPlayer
+        ? projectPlayerAvailability(selectedPlayer, state, userClub.id)
+        : null,
+    [selectedPlayer, state, userClub.id]
+  );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* Dressing-Room Hierarchy Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-[#0D182A]/78 px-4 py-2.5 text-xs backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-3 tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.07] bg-[#0D182A]/95 px-3 py-2 text-[11px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
           <span className="font-semibold uppercase tracking-[0.08em] text-[#6CC4F5]">
             Vestiário · Harmonia {hierarchy.harmonyScore}%
           </span>
           <span className="text-white/55">
             Capitão: <strong className="text-white">{hierarchy.captain?.shortName ?? 'A definir'}</strong>
           </span>
-          <span className="text-white/55">
+          <span className="hidden text-white/55 sm:inline">
             Líderes: <strong className="text-white">{hierarchy.leaders.length}</strong> · Estrelas:{' '}
             <strong className="text-white">{hierarchy.stars.length}</strong> · Sub-21:{' '}
             <strong className="text-white">{hierarchy.youth.length}</strong>
@@ -293,31 +365,67 @@ export function SquadView({
         )}
       </div>
 
+      {/* CT · DM · Vestiário Vivo (Pack 2) */}
+      {onSetPositionRetraining &&
+        onCreateMentoringPair &&
+        onRemoveMentoringPair &&
+        onMedicalRiskDecision &&
+        onRegisterPromise &&
+        onHoldTeamMeeting && (
+          <ClubLifePanel
+            state={state}
+            club={userClub}
+            onSetPositionRetraining={onSetPositionRetraining}
+            onCreateMentoringPair={onCreateMentoringPair}
+            onRemoveMentoringPair={onRemoveMentoringPair}
+            onMedicalRiskDecision={onMedicalRiskDecision}
+            onRegisterPromise={onRegisterPromise}
+            onHoldTeamMeeting={onHoldTeamMeeting}
+          />
+        )}
+
+      {/* Central de Dados Configurável e Contratos (Prioridades 1 e 3) */}
+      <SquadDataCenter
+        state={state}
+        club={userClub}
+        selectedPlayerId={selectedId}
+        onSelectPlayer={(p) => setSelectedId(p.id)}
+        onRenewContract={(pid) => onRenewContract(pid)}
+        onSellPlayer={onSellPlayer}
+        onToggleLoanList={onToggleLoanList}
+        onStartPlayerConversation={onStartPlayerConversation}
+        onSetIndividualTraining={onSetIndividualTraining}
+        initialExpiringOnly={initialIntent?.squadFilter === 'EXPIRING'}
+      />
+
       {/* Header e Filtros */}
-      <div className="flex flex-col gap-3 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/82 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 font-display text-xl font-bold uppercase tracking-wide text-white">
-            <SquadJerseyIcon className="h-5 w-5 shrink-0 text-[#6CC4F5]" aria-hidden />
-            <span>Elenco · {userClub.name} ({userClub.players.length})</span>
+      <div className="flex flex-col gap-2.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-wide text-white sm:text-xl">
+            <SquadJerseyIcon className="h-4 w-4 shrink-0 text-[#6CC4F5] sm:h-5 sm:w-5" aria-hidden />
+            <span className="truncate">Elenco · {userClub.shortName} ({userClub.players.length})</span>
           </h1>
-          <p className="text-xs text-white/55">
-            Selecione um atleta para abrir a ficha completa de 16 atributos, situação e contrato.
+          <p className="text-[11px] text-white/55 sm:text-xs">
+            <span className="lg:hidden">Toque em um atleta para abrir a ficha completa.</span>
+            <span className="hidden lg:inline">
+              Selecione um atleta para abrir a ficha completa de 16 atributos, situação e contrato.
+            </span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <div className="relative">
             <ScoutGlassIcon
-              className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-white/45"
+              className="pointer-events-none absolute top-3 left-3 h-3.5 w-3.5 text-white/45 sm:top-2.5"
               aria-hidden
             />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar jogador..."
+              placeholder="Buscar..."
               aria-label="Buscar jogador no elenco"
-              className="focus-ring w-48 rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40"
+              className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:min-h-0 sm:w-48"
             />
           </div>
 
@@ -325,7 +433,7 @@ export function SquadView({
             aria-label="Ordenar elenco"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortKey)}
-            className="focus-ring rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-3 py-1.5 text-xs font-medium text-white"
+            className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-medium text-white sm:min-h-0 sm:w-auto sm:px-3"
           >
             <option value="position">Ordenar: Posição</option>
             <option value="overall">Ordenar: Overall</option>
@@ -336,10 +444,19 @@ export function SquadView({
         </div>
       </div>
 
-      {/* Filter Tabs — EA FC / Console Clean */}
+      {actionFeedback && (
+        <div
+          role="status"
+          className="rounded-[10px] border border-[#10B981]/35 bg-[#10B981]/12 px-3.5 py-2 text-xs font-semibold text-[#86EFAC] sm:px-4 sm:py-2.5"
+        >
+          {sanitizeAmpersand(actionFeedback)}
+        </div>
+      )}
+
+      {/* Filter Tabs — EA FC / Console Clean (border-b-2 prevents wrapped underline overlap on mobile) */}
       <nav
         aria-label="Filtros de posição e situação do elenco"
-        className="flex items-center gap-5 overflow-x-auto border-b border-white/[0.08] px-1 pb-2.5"
+        className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-b border-white/[0.08] px-1 pb-1 sm:flex-nowrap sm:gap-5 sm:overflow-x-auto sm:pb-0"
       >
         {([
           { id: 'ALL', label: 'Todos' },
@@ -348,8 +465,11 @@ export function SquadView({
           { id: 'MID', label: 'Meio' },
           { id: 'FWD', label: 'Ataque' },
           { id: 'AVAILABLE', label: 'Disponíveis' },
-          { id: 'INJURED', label: 'DM / Suspensos' },
-          { id: 'EXPIRING', label: 'Contrato <= 1a' },
+          { id: 'INJURED', label: 'DM / Susp.' },
+          {
+            id: 'EXPIRING',
+            label: expiringPlayers.length > 0 ? `Contrato ≤ 1a (${expiringPlayers.length})` : 'Contrato ≤ 1a',
+          },
           { id: 'YOUTH', label: 'Sub-21' },
         ] as const).map((item) => {
           const active = filter === item.id;
@@ -358,48 +478,61 @@ export function SquadView({
               key={item.id}
               type="button"
               onClick={() => setFilter(item.id)}
-              className={`focus-ring relative shrink-0 whitespace-nowrap pb-1 text-xs transition-colors ${
+              className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-[34px] sm:pb-2 ${
                 active
-                  ? 'font-bold text-white'
-                  : 'font-medium text-white/45 hover:text-white/80'
+                  ? 'border-white font-bold text-white'
+                  : 'border-transparent font-medium text-white/45 hover:text-white/80'
               }`}
             >
               {item.label}
-              {active && (
-                <span
-                  className="absolute right-0 -bottom-[11px] left-0 h-[2px] rounded-full bg-white"
-                  aria-hidden="true"
-                />
-              )}
             </button>
           );
         })}
       </nav>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {filter === 'EXPIRING' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#FFC53D]/30 bg-[#FFC53D]/10 px-3.5 py-2 text-xs text-white">
+          <span>
+            {expiringPlayers.length > 0
+              ? `${expiringPlayers.length} atleta(s) com até 1 ano de vínculo. Selecione abaixo e abra Contrato para renovar ou negociar.`
+              : 'Nenhum atleta em fim de contrato no elenco atual.'}
+          </span>
+          {selectedPlayer && selectedPlayer.contractYears <= 1 && playerTab !== 'situacao' && (
+            <button
+              type="button"
+              onClick={() => setPlayerTab('situacao')}
+              className="btn-action focus-ring min-h-[36px] shrink-0 rounded-[8px] px-3 py-1 text-[11px] font-bold sm:min-h-0"
+            >
+              Abrir Contrato de {selectedPlayer.shortName}
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
         {/* Squad Table — EA FC / Console Clean */}
-        <div className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/85 backdrop-blur-md lg:col-span-7">
+        <div className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 lg:col-span-7">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
-                <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
-                  <th scope="col" className="py-3.5 pr-2 pl-5">
+                <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
+                  <th scope="col" className="py-3 pr-1.5 pl-3 sm:py-3.5 sm:pr-2 sm:pl-5">
                     <button type="button" onClick={() => handleSortClick('position')} className="hover:text-white">
                       Pos
                     </button>
                   </th>
-                  <th scope="col" className="px-3 py-3.5">Atleta</th>
-                  <th scope="col" className="px-2 py-3.5 text-right">
+                  <th scope="col" className="px-2 py-3 sm:px-3 sm:py-3.5">Atleta</th>
+                  <th scope="col" className="px-1.5 py-3 text-right sm:px-2 sm:py-3.5">
                     <button type="button" onClick={() => handleSortClick('age')} className="hover:text-white">
                       Ida
                     </button>
                   </th>
-                  <th scope="col" className="px-2 py-3.5 text-right text-white/75">
+                  <th scope="col" className="px-1.5 py-3 text-right text-white/75 sm:px-2 sm:py-3.5">
                     <button type="button" onClick={() => handleSortClick('overall')} className="hover:text-white">
                       OVR
                     </button>
                   </th>
-                  <th scope="col" className="px-2 py-3.5 text-right">
+                  <th scope="col" className="py-3 pr-3 pl-1.5 text-right sm:px-2 sm:py-3.5">
                     <button type="button" onClick={() => handleSortClick('stamina')} className="hover:text-white">
                       Cond
                     </button>
@@ -439,6 +572,7 @@ export function SquadView({
                         onClick={() => {
                           setSelectedId(p.id);
                           setConfirmSellId(null);
+                          setMobileSheetOpen(true);
                         }}
                         className={`h-12 cursor-pointer border-b border-white/[0.06] transition-colors last:border-b-0 ${
                           isSelected
@@ -446,23 +580,31 @@ export function SquadView({
                             : 'text-white/80 hover:bg-white/[0.025]'
                         }`}
                       >
-                        <td className="py-3 pr-2 pl-5 text-xs font-semibold text-[#6CC4F5]">
+                        <td className="py-2.5 pr-1.5 pl-3 text-xs font-semibold text-[#6CC4F5] sm:py-3 sm:pr-2 sm:pl-5">
                           {POSITION_LABEL_PT[p.position]}
                         </td>
-                        <td className="px-3 py-3">
-                          <div className={isSelected ? 'font-semibold text-white' : 'font-medium text-white/90'}>
+                        <td className="max-w-[145px] px-2 py-2.5 sm:max-w-none sm:px-3 sm:py-3">
+                          <div className={`truncate ${isSelected ? 'font-semibold text-white' : 'font-medium text-white/90'}`}>
                             {p.name}
                           </div>
-                          <div className="text-[11px] text-white/50">
+                          <div className="truncate text-[11px] text-white/50">
                             {isStarter ? 'Titular' : getPlayerImportance(p, userClub)}
                             {p.injuredDays > 0 && (
                               <span className="inline-flex items-center gap-1 text-[#EF4444]">
                                 {' '}
-                                · <MedicalCrossIcon className="h-3 w-3 shrink-0" aria-hidden /> Lesionado ({p.injuredDays}d)
+                                · <MedicalCrossIcon className="h-3 w-3 shrink-0" aria-hidden /> Lesionado ({p.injuredDays}d · ret.{' '}
+                                {projectPlayerAvailability(p, state, userClub.id).injury
+                                  ?.returnDateLabel ?? 'após a alta'})
                               </span>
                             )}
                             {p.suspensionMatches > 0 && (
-                              <span className="text-[#F59E0B]"> · Suspenso</span>
+                              <span className="text-[#F59E0B]">
+                                {' '}
+                                · Suspenso ({p.suspensionMatches}j · ret.{' '}
+                                {projectPlayerAvailability(p, state, userClub.id).suspension
+                                  ?.returnDateLabel ?? 'após o gancho'}
+                                )
+                              </span>
                             )}
                             {p.contractYears <= 1 && (
                               <span className="text-[#FFC53D]"> · Vence 1a</span>
@@ -472,12 +614,12 @@ export function SquadView({
                             )}
                           </div>
                         </td>
-                        <td className="px-2 py-3 text-right tabular-nums text-white/60">{p.age}</td>
-                        <td className="px-2 py-3 text-right font-display text-base font-bold tabular-nums text-white">
+                        <td className="px-1.5 py-2.5 text-right tabular-nums text-white/60 sm:px-2 sm:py-3">{p.age}</td>
+                        <td className="px-1.5 py-2.5 text-right font-display text-base font-bold tabular-nums text-white sm:px-2 sm:py-3">
                           {p.overall}
                         </td>
                         <td
-                          className={`px-2 py-3 text-right tabular-nums ${
+                          className={`py-2.5 pr-3 pl-1.5 text-right tabular-nums sm:px-2 sm:py-3 ${
                             p.stamina < 70 ? 'font-semibold text-[#FFC53D]' : 'text-white/65'
                           }`}
                         >
@@ -498,10 +640,39 @@ export function SquadView({
           </div>
         </div>
 
-        {/* Estádio 16-Attribute Player Sheet */}
-        <aside className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/85 p-5 backdrop-blur-md lg:col-span-5">
+        {/* Estádio 16-Attribute Player Sheet (Modal/Sheet on < lg, Side column on lg+) */}
+        <aside
+          className={
+            mobileSheetOpen
+              ? 'fixed inset-0 z-40 overflow-y-auto bg-[#060D1A] p-3.5 pb-24 lg:static lg:inset-auto lg:z-auto lg:col-span-5 lg:block lg:rounded-[14px] lg:border lg:border-white/[0.08] lg:bg-[#0D182A]/95 lg:p-5'
+              : 'hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-5 lg:col-span-5 lg:block'
+          }
+        >
           {selectedPlayer ? (
             <div>
+              <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-2.5 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetOpen(false)}
+                  className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-white/15 bg-white/[0.06] px-3 text-xs font-bold text-white"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  <span>Voltar ao elenco</span>
+                </button>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
+                  Ficha do Atleta
+                </span>
+              </div>
+
+              {actionFeedback && (
+                <div
+                  role="status"
+                  className="mb-3 rounded-[10px] border border-[#10B981]/35 bg-[#10B981]/12 px-3 py-2 text-xs font-semibold text-[#86EFAC] lg:hidden"
+                >
+                  {sanitizeAmpersand(actionFeedback)}
+                </div>
+              )}
+
               <div className="flex items-center gap-3.5 border-b border-white/[0.08] pb-3.5">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#10B981] font-display text-2xl font-bold tabular-nums text-[#06130E]">
                   {selectedPlayer.overall}
@@ -517,13 +688,76 @@ export function SquadView({
                 </div>
               </div>
 
+              {selectedAvailability && (
+                <div
+                  className="mt-3 space-y-2 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3 text-xs"
+                  data-testid="player-availability"
+                >
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6CC4F5]">
+                    Disponibilidade
+                  </div>
+                  {selectedAvailability.available ? (
+                    <p className="font-semibold text-[#10B981]">
+                      Liberado pelo DM e apto para o próximo jogo.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {selectedAvailability.injury && (
+                        <div className="rounded-[8px] border border-[#EF4444]/25 bg-[#EF4444]/10 px-2.5 py-2">
+                          <div className="inline-flex items-center gap-1.5 font-semibold text-[#EF4444]">
+                            <MedicalCrossIcon className="h-3.5 w-3.5" aria-hidden />
+                            <span>Lesão · {selectedAvailability.injury.type}</span>
+                          </div>
+                          <p className="mt-1 text-white/75">
+                            {selectedAvailability.injury.remainingDays} dia(s) fora
+                            {formatInjurySeverity(selectedAvailability.injury.severity)
+                              ? ` · gravidade ${formatInjurySeverity(selectedAvailability.injury.severity)}`
+                              : ''}
+                          </p>
+                          <p className="mt-0.5 font-semibold tabular-nums text-white">
+                            Retorno previsto: {selectedAvailability.injury.returnDateLabel}
+                          </p>
+                        </div>
+                      )}
+                      {selectedAvailability.suspension && (
+                        <div className="rounded-[8px] border border-[#F59E0B]/25 bg-[#F59E0B]/10 px-2.5 py-2">
+                          <div className="font-semibold text-[#F59E0B]">
+                            Suspensão · {selectedAvailability.suspension.remainingMatches} jogo(s)
+                          </div>
+                          {selectedAvailability.suspension.lastMissedFixtureDay !== null && (
+                            <p className="mt-1 text-white/75">
+                              Cumpre o gancho até{' '}
+                              {formatCareerDate(
+                                selectedAvailability.suspension.lastMissedFixtureDay,
+                                state.seasonYear
+                              )}
+                            </p>
+                          )}
+                          <p className="mt-0.5 font-semibold tabular-nums text-white">
+                            Retorno previsto: {selectedAvailability.suspension.returnDateLabel}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="mt-3">
-                <Player3DPreview
-                  player={selectedPlayer}
-                  clubPrimary={userClub.colors.primary}
-                  clubSecondary={userClub.colors.secondary}
-                  isCaptain={userClub.captainId === selectedPlayer.id}
-                />
+                <Suspense
+                  fallback={
+                    <div className="flex h-44 items-center justify-center rounded-lg border border-white/10 bg-[#081222] text-xs text-[#9EB2C9]">
+                      Carregando modelo 3D opcional...
+                    </div>
+                  }
+                >
+                  <Player3DPreview
+                    player={selectedPlayer}
+                    clubPrimary={userClub.colors.primary}
+                    clubSecondary={userClub.colors.secondary}
+                    isCaptain={userClub.captainId === selectedPlayer.id}
+                  />
+                </Suspense>
               </div>
 
               {/* CM16 CA / PA Stars + Set pieces summary */}
@@ -574,7 +808,7 @@ export function SquadView({
               <div
                 role="tablist"
                 aria-label="Abas da ficha do atleta"
-                className="mt-4 flex items-center gap-4 overflow-x-auto border-b border-white/[0.08] pb-2"
+                className="mt-4 flex items-center gap-4 overflow-x-auto border-b border-white/[0.08]"
               >
                 {([
                   { id: 'atributos', label: 'Atributos' },
@@ -591,19 +825,13 @@ export function SquadView({
                       role="tab"
                       aria-selected={active}
                       onClick={() => setPlayerTab(t.id)}
-                      className={`focus-ring relative shrink-0 whitespace-nowrap pb-1 text-xs transition-colors ${
+                      className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-[34px] sm:pb-2 ${
                         active
-                          ? 'font-bold text-white'
-                          : 'font-medium text-white/45 hover:text-white/80'
+                          ? 'border-white font-bold text-white'
+                          : 'border-transparent font-medium text-white/45 hover:text-white/80'
                       }`}
                     >
                       {t.label}
-                      {active && (
-                        <span
-                          className="absolute right-0 -bottom-[9px] left-0 h-[2px] rounded-full bg-white"
-                          aria-hidden="true"
-                        />
-                      )}
                     </button>
                   );
                 })}
@@ -777,7 +1005,7 @@ export function SquadView({
                                   e.target.value as IndividualTrainingFocus
                                 )
                               }
-                              className="focus-ring mt-1.5 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-semibold text-white"
+                              className="focus-ring mt-1.5 min-h-[40px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-semibold text-white sm:min-h-0"
                             >
                               {(Object.keys(INDIVIDUAL_TRAINING_LABELS) as IndividualTrainingFocus[]).map(
                                 (focusKey) => (
@@ -823,16 +1051,38 @@ export function SquadView({
                         )}
                       </dd>
                     </div>
-                    <div className="flex justify-between py-2.5">
+                    <div className="flex justify-between gap-3 py-2.5">
                       <dt className="text-white/55">Situação médica</dt>
-                      <dd className="inline-flex items-center gap-1 font-semibold">
-                        {selectedPlayer.injuredDays > 0 ? (
-                          <span className="inline-flex items-center gap-1 text-[#EF4444]">
-                            <MedicalCrossIcon className="h-3.5 w-3.5" aria-hidden />
-                            <span>Lesionado ({selectedPlayer.injuredDays} dias)</span>
+                      <dd className="inline-flex items-center gap-1 text-right font-semibold">
+                        {selectedAvailability?.injury ? (
+                          <span className="inline-flex flex-col items-end gap-0.5 text-[#EF4444]">
+                            <span className="inline-flex items-center gap-1">
+                              <MedicalCrossIcon className="h-3.5 w-3.5" aria-hidden />
+                              <span>
+                                {selectedAvailability.injury.type} ({selectedAvailability.injury.remainingDays} dias)
+                              </span>
+                            </span>
+                            <span className="tabular-nums text-[11px] font-semibold text-white">
+                              Retorno {selectedAvailability.injury.returnDateLabel}
+                            </span>
                           </span>
                         ) : (
                           <span className="text-[#10B981]">Liberado</span>
+                        )}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-2.5">
+                      <dt className="text-white/55">Suspensão</dt>
+                      <dd className="text-right font-semibold">
+                        {selectedAvailability?.suspension ? (
+                          <span className="inline-flex flex-col items-end gap-0.5 text-[#F59E0B]">
+                            <span>{selectedAvailability.suspension.remainingMatches} jogo(s)</span>
+                            <span className="tabular-nums text-[11px] font-semibold text-white">
+                              Retorno {selectedAvailability.suspension.returnDateLabel}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-[#10B981]">Sem gancho</span>
                         )}
                       </dd>
                     </div>
@@ -860,7 +1110,7 @@ export function SquadView({
                     <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3">
                       <div className="flex items-center justify-between border-b border-white/[0.06] pb-1.5">
                         <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6CC4F5]">
-                          Personalidade e Perfil Mental
+                          Personalidade e Relação
                         </span>
                         <span className="text-[11px] font-semibold text-[#FFC53D]">
                           {selectedPersonality.archetype}
@@ -875,97 +1125,136 @@ export function SquadView({
                         <div className="flex justify-between"><span className="text-white/55">Disciplina</span><strong className="text-white">{selectedPersonality.discipline}</strong></div>
                         <div className="flex justify-between"><span className="text-white/55">Toler. Banco</span><strong className="text-white">{selectedPersonality.benchTolerance}</strong></div>
                         <div className="flex justify-between"><span className="text-white/55">Pressão</span><strong className="text-white">{selectedPersonality.pressureResistance}</strong></div>
+                        <div className="flex justify-between"><span className="text-white/55">Paciência</span><strong className="text-white">{selectedPersonality.patience ?? 60}</strong></div>
+                        <div className="flex justify-between"><span className="text-white/55">Adaptação</span><strong className="text-white">{selectedPersonality.adaptation ?? 65}</strong></div>
+                        <div className="flex justify-between"><span className="text-white/55">Relação Técnico</span><strong className="text-[#6CC4F5]">{selectedPersonality.coachRelation ?? 68}</strong></div>
+                        <div className="flex justify-between"><span className="text-white/55">Química</span><strong className="text-[#10B981]">{selectedPersonality.teammateChemistry ?? 66}</strong></div>
                       </div>
+
+                      {(onPraisePlayer || onCriticizePlayer) && (
+                        <div className="mt-3 flex gap-2 border-t border-white/[0.06] pt-2.5">
+                          {onPraisePlayer && (
+                            <button
+                              type="button"
+                              onClick={() => onPraisePlayer(selectedPlayer.id)}
+                              className="focus-ring min-h-[36px] flex-1 rounded-[8px] border border-[#10B981]/35 bg-[#10B981]/12 px-2.5 py-1.5 text-[11px] font-bold text-[#86EFAC] hover:bg-[#10B981]/20 sm:min-h-0"
+                            >
+                              Elogiar na Imprensa
+                            </button>
+                          )}
+                          {onCriticizePlayer && (
+                            <button
+                              type="button"
+                              onClick={() => onCriticizePlayer(selectedPlayer.id)}
+                              className="focus-ring min-h-[36px] flex-1 rounded-[8px] border border-[#FFC53D]/35 bg-[#FFC53D]/10 px-2.5 py-1.5 text-[11px] font-bold text-[#FFC53D] hover:bg-[#FFC53D]/20 sm:min-h-0"
+                            >
+                              Criticar na Imprensa
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
                   {confirmSellId === selectedPlayer.id ? (
                     <div className="space-y-2.5 rounded-[10px] border border-[#EF4444]/35 bg-[#EF4444]/10 p-3">
+                      {(() => {
+                        const saleAmount = Math.round(selectedPlayer.marketValue * 0.9);
+                        const buyer = selectSaleBuyerClub(state, selectedPlayer, saleAmount);
+                        return (
+                      <>
                       <p className="font-semibold text-white">
-                        Vender {selectedPlayer.name} por{' '}
-                        {formatCurrencyShortBRL(Math.round(selectedPlayer.marketValue * 0.9))}? Ele sai do elenco agora.
+                        {buyer
+                          ? `Vender ${selectedPlayer.name} por ${formatCurrencyShortBRL(saleAmount)} ao ${buyer.name}? Ele sai do elenco agora.`
+                          : `Não há clube com vaga no elenco para comprar ${selectedPlayer.name} agora.`}
                       </p>
                       <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSellPlayer(selectedPlayer.id);
-                            setConfirmSellId(null);
-                          }}
-                          className="btn-danger focus-ring flex-1 rounded-[9px] px-3 py-2 font-bold"
-                        >
-                          Confirmar venda
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmSellId(null)}
-                          className="focus-ring flex-1 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3 py-2 font-semibold text-white/80 hover:bg-white/[0.08]"
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-3 pt-1">
-                      <div className="space-y-2.5 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3">
-                        <div className="font-semibold text-white">Proposta de Renovação</div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <label className="block">
-                            <span className="text-white/55">Duração extra</span>
-                            <select
-                              value={renewYears}
-                              onChange={(e) => setRenewYears(Number(e.target.value))}
-                              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs text-white"
-                            >
-                              <option value={1}>+1 ano</option>
-                              <option value={2}>+2 anos</option>
-                              <option value={3}>+3 anos</option>
-                            </select>
-                          </label>
-                          <label className="block">
-                            <span className="text-white/55">Reajuste salarial</span>
-                            <select
-                              value={renewWagePct}
-                              onChange={(e) => setRenewWagePct(Number(e.target.value))}
-                              className="focus-ring mt-1 w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs text-white"
-                            >
-                              <option value={-10}>-10% (redução)</option>
-                              <option value={5}>+5% (moderado)</option>
-                              <option value={12}>+12% (padrão)</option>
-                              <option value={20}>+20% (valorização)</option>
-                            </select>
-                          </label>
-                        </div>
-                        <div className="flex items-center justify-between text-[11px] tabular-nums text-white/55">
-                          <span>Novo salário:</span>
-                          <strong className="text-white">
-                            {formatCurrencyShortBRL(Math.round(selectedPlayer.weeklyWage * (1 + renewWagePct / 100)))}/sem
-                          </strong>
-                        </div>
-                        <div className="flex gap-2">
                           <button
                             type="button"
-                            onClick={() =>
-                              onRenewContract(
-                                selectedPlayer.id,
-                                renewYears,
-                                Math.round(selectedPlayer.weeklyWage * (1 + renewWagePct / 100))
-                              )
-                            }
-                            className="btn-confirm focus-ring inline-flex flex-1 items-center justify-center gap-1.5 rounded-[9px] px-3 py-2 font-bold"
+                            disabled={!buyer}
+                            onClick={() => {
+                              onSellPlayer(selectedPlayer.id);
+                              setConfirmSellId(null);
+                            }}
+                            className="btn-danger focus-ring min-h-[44px] flex-1 rounded-[9px] px-3 py-2 font-bold disabled:opacity-45 sm:min-h-0"
                           >
-                            <ContractPenIcon className="h-3.5 w-3.5" aria-hidden />
-                            <span>Renovar (+{renewYears}a)</span>
+                            Confirmar venda
                           </button>
                           <button
                             type="button"
-                            onClick={() => setConfirmSellId(selectedPlayer.id)}
-                            className="focus-ring rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3.5 py-2 font-semibold text-white/80 hover:bg-white/[0.08]"
+                            onClick={() => setConfirmSellId(null)}
+                            className="focus-ring min-h-[44px] flex-1 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3 py-2 font-semibold text-white/80 hover:bg-white/[0.08] sm:min-h-0"
                           >
-                            Vender
+                            Cancelar
                           </button>
                         </div>
+                      </>
+                        );
+                      })()}
                       </div>
+                    ) : (
+                      <div className="space-y-3 pt-1">
+                        <div className="space-y-2.5 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3">
+                          <div className="font-semibold text-white">Proposta de Renovação</div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="block">
+                              <span className="text-white/55">Duração extra</span>
+                              <select
+                                value={renewYears}
+                                onChange={(e) => setRenewYears(Number(e.target.value))}
+                                className="focus-ring mt-1 min-h-[40px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs text-white sm:min-h-0"
+                              >
+                                <option value={1}>+1 ano</option>
+                                <option value={2}>+2 anos</option>
+                                <option value={3}>+3 anos</option>
+                              </select>
+                            </label>
+                            <label className="block">
+                              <span className="text-white/55">Reajuste salarial</span>
+                              <select
+                                value={renewWagePct}
+                                onChange={(e) => setRenewWagePct(Number(e.target.value))}
+                                className="focus-ring mt-1 min-h-[40px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs text-white sm:min-h-0"
+                              >
+                                <option value={-10}>-10% (redução)</option>
+                                <option value={5}>+5% (moderado)</option>
+                                <option value={12}>+12% (padrão)</option>
+                                <option value={20}>+20% (valorização)</option>
+                              </select>
+                            </label>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] tabular-nums text-white/55">
+                            <span>Novo salário:</span>
+                            <strong className="text-white">
+                              {formatCurrencyShortBRL(Math.round(selectedPlayer.weeklyWage * (1 + renewWagePct / 100)))}/sem
+                            </strong>
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onRenewContract(
+                                  selectedPlayer.id,
+                                  renewYears,
+                                  Math.round(selectedPlayer.weeklyWage * (1 + renewWagePct / 100))
+                                )
+                              }
+                              className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[9px] px-3 py-2 font-bold sm:min-h-0"
+                            >
+                              <ContractPenIcon className="h-3.5 w-3.5" aria-hidden />
+                              <span>Renovar (+{renewYears}a)</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!marketOpen}
+                              title={!marketOpen ? 'Janela de transferências fechada' : undefined}
+                              onClick={() => setConfirmSellId(selectedPlayer.id)}
+                              className="focus-ring min-h-[44px] rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3.5 py-2 font-semibold text-white/80 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0"
+                            >
+                              Vender
+                            </button>
+                          </div>
+                        </div>
 
                       {/* Empréstimos Realistas: Lista de Empréstimo e Propostas Recebidas */}
                       {(() => {
@@ -992,7 +1281,7 @@ export function SquadView({
                               type="button"
                               disabled={!onToggleLoanList}
                               onClick={() => onToggleLoanList?.(selectedPlayer.id)}
-                              className={`focus-ring flex w-full items-center justify-center gap-1.5 rounded-[9px] px-3 py-2 text-xs font-bold transition-colors ${
+                              className={`focus-ring flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[9px] px-3 py-2 text-xs font-bold transition-colors sm:min-h-0 ${
                                 isLoanListed
                                   ? 'border border-[#EF4444]/40 bg-[#EF4444]/10 text-[#FCA5A5] hover:bg-[#EF4444]/20'
                                   : 'btn-action'
@@ -1075,7 +1364,7 @@ export function SquadView({
                                           type="button"
                                           disabled={!onAcceptLoanOffer}
                                           onClick={() => onAcceptLoanOffer?.(offer.id)}
-                                          className="btn-confirm focus-ring inline-flex flex-1 items-center justify-center gap-1 rounded-[9px] px-2.5 py-1.5 text-[11px] font-bold"
+                                          className="btn-confirm focus-ring inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-[9px] px-2.5 py-1.5 text-[11px] font-bold sm:min-h-0"
                                         >
                                           <Check className="h-3.5 w-3.5" aria-hidden="true" />
                                           <span>Aceitar</span>
@@ -1084,7 +1373,7 @@ export function SquadView({
                                           type="button"
                                           disabled={!onRejectLoanOffer}
                                           onClick={() => onRejectLoanOffer?.(offer.id)}
-                                          className="focus-ring inline-flex flex-1 items-center justify-center gap-1 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/[0.08]"
+                                          className="focus-ring inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/[0.08] sm:min-h-0"
                                         >
                                           <X className="h-3.5 w-3.5" aria-hidden="true" />
                                           <span>Recusar</span>
@@ -1124,7 +1413,7 @@ export function SquadView({
                                           type="button"
                                           disabled={!onAcceptLoanOffer}
                                           onClick={() => onAcceptLoanOffer?.(offer.id)}
-                                          className="btn-confirm focus-ring inline-flex flex-1 items-center justify-center gap-1 rounded-[9px] px-2 py-1 text-[10px] font-bold"
+                                          className="btn-confirm focus-ring inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-[9px] px-2 py-1 text-[10px] font-bold sm:min-h-0"
                                         >
                                           <Check className="h-3 w-3" aria-hidden="true" />
                                           <span>Aceitar</span>
@@ -1133,7 +1422,7 @@ export function SquadView({
                                           type="button"
                                           disabled={!onRejectLoanOffer}
                                           onClick={() => onRejectLoanOffer?.(offer.id)}
-                                          className="focus-ring inline-flex flex-1 items-center justify-center gap-1 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-2 py-1 text-[10px] font-semibold text-white/80 hover:bg-white/[0.08]"
+                                          className="focus-ring inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-2 py-1 text-[10px] font-semibold text-white/80 hover:bg-white/[0.08] sm:min-h-0"
                                         >
                                           <X className="h-3 w-3" aria-hidden="true" />
                                           <span>Recusar</span>
@@ -1303,12 +1592,23 @@ export function SquadView({
                           Histórico Médico ({pHist.injuries.length})
                         </div>
                         <div className="mt-1.5 divide-y divide-white/[0.06] text-[11px]">
-                          {pHist.injuries.slice(0, 4).map((inj, idx) => (
-                            <div key={idx} className="flex justify-between gap-2 py-1.5 text-white/75">
-                              <span>{inj.season} (Dia {inj.day}) · {inj.type}</span>
-                              <span className="tabular-nums text-white">{inj.days}d</span>
-                            </div>
-                          ))}
+                          {pHist.injuries.slice(0, 4).map((inj, idx) => {
+                            const historyReturn = formatHistoryInjuryReturn(
+                              inj.day,
+                              inj.days,
+                              inj.season
+                            );
+                            return (
+                              <div key={idx} className="flex justify-between gap-2 py-1.5 text-white/75">
+                                <span>
+                                  {inj.season} ({formatCareerDate(inj.day, inj.season)}) · {inj.type}
+                                </span>
+                                <span className="shrink-0 text-right tabular-nums text-white">
+                                  {inj.days}d · ret. {historyReturn.returnDateLabel}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -1322,7 +1622,7 @@ export function SquadView({
                     <button
                       type="button"
                       onClick={() => onStartPlayerConversation(selectedPlayer.id)}
-                      className="btn-action focus-ring flex w-full items-center justify-center gap-1.5 rounded-[9px] px-3 py-2 text-xs font-bold"
+                      className="btn-action focus-ring flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[9px] px-3 py-2 text-xs font-bold sm:min-h-0"
                     >
                       <SocialFeedIcon className="h-3.5 w-3.5" aria-hidden />
                       <span>Chamar {selectedPlayer.shortName} para conversa</span>
@@ -1357,14 +1657,14 @@ export function SquadView({
                               <button
                                 type="button"
                                 onClick={() => onAnswerConversation(c.id, 'accept')}
-                                className="btn-confirm focus-ring flex-1 rounded-[9px] px-2.5 py-1.5 font-bold"
+                                className="btn-confirm focus-ring min-h-[40px] flex-1 rounded-[9px] px-2.5 py-1.5 font-bold sm:min-h-0"
                               >
                                 Atender pedido (+Moral)
                               </button>
                               <button
                                 type="button"
                                 onClick={() => onAnswerConversation(c.id, 'decline')}
-                                className="focus-ring flex-1 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-2.5 py-1.5 font-semibold text-white/80 hover:bg-white/[0.08]"
+                                className="focus-ring min-h-[40px] flex-1 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-2.5 py-1.5 font-semibold text-white/80 hover:bg-white/[0.08] sm:min-h-0"
                               >
                                 Pedir paciência
                               </button>

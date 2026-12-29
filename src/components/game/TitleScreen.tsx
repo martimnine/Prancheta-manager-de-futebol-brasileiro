@@ -36,6 +36,7 @@ import { SaveLoadSlotsModal } from './SaveLoadSlotsModal';
 
 interface TitleScreenProps {
   saves: SaveSlotSummary[];
+  savesHydrated?: boolean;
   settings: GameSettings;
   activeDataProfile: DataProfileId;
   onNewGame: () => void;
@@ -43,6 +44,7 @@ interface TitleScreenProps {
   onLoadSaveState: (state: GameState) => void;
   onStartChallenge: (challengeId: string) => void;
   onUpdateSettings: (next: GameSettings) => void;
+  showDataPacks?: boolean;
   onOpenDataPacks: () => void;
 }
 
@@ -50,6 +52,7 @@ type TitleModal = null | 'saves' | 'quick_match' | 'challenges' | 'settings' | '
 
 export function TitleScreen({
   saves,
+  savesHydrated = true,
   settings,
   activeDataProfile,
   onNewGame,
@@ -57,9 +60,11 @@ export function TitleScreen({
   onLoadSaveState,
   onStartChallenge,
   onUpdateSettings,
+  showDataPacks = true,
   onOpenDataPacks,
 }: TitleScreenProps) {
   const [modal, setModal] = useState<TitleModal>(null);
+  const [confirmNewCareer, setConfirmNewCareer] = useState(false);
   const [quickHomeId, setQuickHomeId] = useState<string>(CLUB_TEMPLATES[0].id);
   const [quickAwayId, setQuickAwayId] = useState<string>(CLUB_TEMPLATES[1].id);
   const [quickResult, setQuickResult] = useState<{
@@ -72,17 +77,36 @@ export function TitleScreen({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (modal) setModal(null);
-      } else if (e.key === 'Enter' && !modal) {
+        if (confirmNewCareer) setConfirmNewCareer(false);
+        else if (modal) setModal(null);
+      } else if (e.key === 'Enter' && !modal && !confirmNewCareer) {
         const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
         if (activeTag !== 'BUTTON' && activeTag !== 'A') {
-          onNewGame();
+          requestNewGame();
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modal, onNewGame]);
+  }, [modal, confirmNewCareer, onNewGame, latestSave, savesHydrated]);
+
+  useEffect(() => {
+    if (!modal || modal === 'saves') return;
+    const dialog = document.querySelector<HTMLElement>(`[data-title-modal="${modal}"]`);
+    const focusable = dialog?.querySelector<HTMLElement>(
+      'button, [href], select, input, textarea, [tabindex]:not([tabindex="-1"])'
+    );
+    focusable?.focus();
+  }, [modal]);
+
+  const requestNewGame = () => {
+    if (!savesHydrated) return;
+    if (latestSave) {
+      setConfirmNewCareer(true);
+      return;
+    }
+    onNewGame();
+  };
 
   const handleRunQuickMatch = () => {
     const away =
@@ -108,7 +132,7 @@ export function TitleScreen({
   return (
     <div
       className="relative flex min-h-screen flex-col justify-between overflow-x-hidden"
-      style={{ color: 'var(--color-text-primary)', backgroundColor: '#060D1A' }}
+      style={{ color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-primary)' }}
     >
       {/* Fundo full-bleed cinematográfico de vestiário */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
@@ -141,30 +165,32 @@ export function TitleScreen({
       </div>
 
       {/* Topo minimalista — apenas ícones discretos no canto superior direito */}
-      <header className="relative z-20 flex items-center justify-end gap-2 px-5 pt-4 sm:px-8 sm:pt-5">
+      <header className="safe-area-top safe-area-x relative z-20 flex items-center justify-end gap-2 [--safe-pad-top:1rem] [--safe-pad-x:1.25rem] sm:[--safe-pad-top:1.25rem] sm:[--safe-pad-x:2rem]">
         <div className="flex items-center gap-2">
           <OfflineIndicator />
           <div className="hidden sm:block">
             <PWAInstallButton compact />
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenDataPacks}
-            aria-label={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
-            title={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
-            className="glass-pill focus-ring inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-xs font-semibold text-white/85 transition-all hover:border-white/30 hover:text-white"
-          >
-            <Database className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
-            <span className="hidden sm:inline">Base de Dados</span>
-          </button>
+          {showDataPacks && (
+            <button
+              type="button"
+              onClick={onOpenDataPacks}
+              aria-label={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
+              title={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
+              className="glass-pill focus-ring inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-xs font-semibold text-white/90 transition-all hover:border-white/30 hover:text-white"
+            >
+              <Database className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
+              <span className="hidden sm:inline">Base de Dados</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => setModal('settings')}
             aria-label="Configurações"
             title="Configurações"
-            className="glass-pill focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:border-white/30 hover:text-white"
+            className="glass-pill focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-white/90 transition-all hover:border-white/30 hover:text-white"
           >
             <Settings className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -174,7 +200,7 @@ export function TitleScreen({
             onClick={() => setModal('credits')}
             aria-label={`Sobre · ${GAME_VERSION}`}
             title={`Sobre · ${GAME_VERSION}`}
-            className="glass-pill focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full text-white/80 transition-all hover:border-white/30 hover:text-white"
+            className="glass-pill focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-white/90 transition-all hover:border-white/30 hover:text-white"
           >
             <Info className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -182,11 +208,14 @@ export function TitleScreen({
       </header>
 
       {/* Conteúdo Principal à Esquerda — Logo Grande + Cards de Vidro Translúcido */}
-      <main className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center px-5 py-6 sm:px-10 lg:px-14">
+      <main className="safe-area-x relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center py-6 [--safe-pad-x:1.25rem] sm:[--safe-pad-x:2.5rem] lg:[--safe-pad-x:3.5rem]">
         <section className="w-full max-w-md">
           {/* Logo Grande PRANCHETA + Subtítulo limpo */}
           <div className="flex items-center gap-4">
-            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-[#0A1424]/90 shadow-[0_12px_32px_rgba(0,0,0,0.5)] sm:h-[72px] sm:w-[72px]">
+            <div
+              className="h-16 w-16 shrink-0 overflow-hidden border border-white/20 bg-[var(--color-bg-secondary)]/90 shadow-[var(--shadow-float)] sm:h-[72px] sm:w-[72px]"
+              style={{ borderRadius: 'var(--radius-card)' }}
+            >
               <img
                 src="/assets/aistudio/logo_prancheta_7904ff49.jpeg"
                 alt="Emblema oficial do Prancheta"
@@ -197,8 +226,11 @@ export function TitleScreen({
               <h1 className="font-display text-5xl font-bold uppercase leading-none tracking-wider text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.65)] sm:text-6xl">
                 {GAME_TITLE}
               </h1>
-              <p className="mt-1.5 font-mono text-xs font-medium tracking-wide text-emerald-300/90 sm:text-sm">
-                {GAME_TAGLINE} · Temporada {BRAND_CONFIG.seasonYear}
+              <p
+                className="mt-1.5 text-xs font-semibold tracking-wide sm:text-sm"
+                style={{ color: 'var(--color-text-secondary)' }}
+              >
+                {GAME_TAGLINE} · Temporada {latestSave?.seasonYear ?? BRAND_CONFIG.seasonYear}
               </p>
             </div>
           </div>
@@ -208,27 +240,41 @@ export function TitleScreen({
             {/* Continuar */}
             <button
               type="button"
-              disabled={!latestSave}
+              disabled={!latestSave || !savesHydrated}
               onClick={onContinue}
-              className="glass-pill focus-ring group flex w-full items-center justify-between rounded-xl px-4 py-3.5 text-left transition-all hover:border-emerald-400/50 hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-45"
+              className="glass-pill focus-ring group flex min-h-12 w-full items-center justify-between px-4 py-3.5 text-left transition-all hover:border-[var(--color-info)]/50 hover:bg-[var(--color-info)]/12 disabled:cursor-not-allowed"
+              style={{
+                borderRadius: 'var(--radius-card)',
+                opacity: latestSave && savesHydrated ? 1 : 0.78,
+              }}
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center"
+                  style={{
+                    borderRadius: 'var(--radius-control)',
+                    backgroundColor: 'rgba(108, 196, 245, 0.16)',
+                    color: 'var(--color-info)',
+                    boxShadow: 'inset 0 0 0 1px rgba(108, 196, 245, 0.35)',
+                  }}
+                >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <div className="font-display text-lg font-bold uppercase tracking-wide text-white leading-tight">
                     Continuar
                   </div>
-                  <div className="truncate font-mono text-[11px] text-white/65">
-                    {latestSave
-                      ? `${latestSave.clubName} · R${latestSave.round}/${latestSave.totalRounds} · ${latestSave.seasonYear}`
-                      : 'Nenhuma carreira salva ainda'}
+                  <div className="truncate text-[12px] tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
+                    {!savesHydrated
+                      ? 'Recuperando carreira salva...'
+                      : latestSave
+                        ? `${latestSave.clubName} · R${latestSave.round}/${latestSave.totalRounds} · ${latestSave.seasonYear}`
+                        : 'Nenhuma carreira salva ainda'}
                   </div>
                 </div>
               </div>
               <ChevronRight
-                className="h-4 w-4 shrink-0 text-white/45 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-300"
+                className="h-4 w-4 shrink-0 text-white/55 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--color-info)]"
                 aria-hidden="true"
               />
             </button>
@@ -237,24 +283,33 @@ export function TitleScreen({
             <button
               type="button"
               data-start="true"
-              onClick={onNewGame}
-              className="glass-pill focus-ring group flex w-full items-center justify-between rounded-xl border-emerald-400/35 bg-emerald-500/15 px-4 py-3.5 text-left transition-all hover:border-emerald-300/65 hover:bg-emerald-500/25"
+              disabled={!savesHydrated}
+              onClick={requestNewGame}
+              className="glass-pill focus-ring group flex min-h-12 w-full items-center justify-between border-[var(--color-action)]/45 bg-[var(--color-action)]/14 px-4 py-3.5 text-left transition-all hover:border-[var(--color-action)]/70 hover:bg-[var(--color-action)]/22"
+              style={{ borderRadius: 'var(--radius-card)' }}
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500 text-slate-950 shadow-[0_0_16px_rgba(16,185,129,0.4)]">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center"
+                  style={{
+                    borderRadius: 'var(--radius-control)',
+                    backgroundColor: 'var(--color-action)',
+                    color: 'var(--color-on-action)',
+                  }}
+                >
                   <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <div className="font-display text-lg font-bold uppercase tracking-wide text-white leading-tight">
                     Nova Carreira
                   </div>
-                  <div className="truncate font-mono text-[11px] text-emerald-200/80">
+                  <div className="truncate text-[12px]" style={{ color: 'var(--color-action)' }}>
                     Assuma o comando técnico · Enter
                   </div>
                 </div>
               </div>
               <ChevronRight
-                className="h-4 w-4 shrink-0 text-emerald-300 transition-transform group-hover:translate-x-0.5"
+                className="h-4 w-4 shrink-0 text-[var(--color-action)] transition-transform group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </button>
@@ -264,12 +319,13 @@ export function TitleScreen({
               <button
                 type="button"
                 onClick={() => setModal('saves')}
-                className="glass-pill focus-ring group flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-left transition-all hover:border-white/25 hover:bg-white/10 sm:flex-col sm:items-start sm:gap-2"
+                className="glass-pill focus-ring group flex min-h-12 items-center gap-2.5 px-3.5 py-3 text-left transition-all hover:border-white/25 hover:bg-white/10 sm:flex-col sm:items-start sm:gap-2"
+                style={{ borderRadius: 'var(--radius-card)' }}
               >
                 <FolderOpen className="h-4 w-4 shrink-0 text-[#6CC4F5]" aria-hidden="true" />
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-white">Carregar</div>
-                  <div className="font-mono text-[10px] text-white/55">
+                  <div className="text-[11px] tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
                     {saves.length} {saves.length === 1 ? 'slot' : 'slots'}
                   </div>
                 </div>
@@ -281,24 +337,26 @@ export function TitleScreen({
                   setQuickResult(null);
                   setModal('quick_match');
                 }}
-                className="glass-pill focus-ring group flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-left transition-all hover:border-white/25 hover:bg-white/10 sm:flex-col sm:items-start sm:gap-2"
+                className="glass-pill focus-ring group flex min-h-12 items-center gap-2.5 px-3.5 py-3 text-left transition-all hover:border-white/25 hover:bg-white/10 sm:flex-col sm:items-start sm:gap-2"
+                style={{ borderRadius: 'var(--radius-card)' }}
               >
                 <QuickPlayIcon className="h-4 w-4 shrink-0 text-[#FFC53D]" aria-hidden />
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-white">Jogo Rápido</div>
-                  <div className="font-mono text-[10px] text-white/55">Amistoso</div>
+                  <div className="text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>Amistoso</div>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setModal('challenges')}
-                className="glass-pill focus-ring group flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-left transition-all hover:border-white/25 hover:bg-white/10 sm:flex-col sm:items-start sm:gap-2"
+                className="glass-pill focus-ring group flex min-h-12 items-center gap-2.5 px-3.5 py-3 text-left transition-all hover:border-white/25 hover:bg-white/10 sm:flex-col sm:items-start sm:gap-2"
+                style={{ borderRadius: 'var(--radius-card)' }}
               >
-                <ChallengeBadgeIcon className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden />
+                <ChallengeBadgeIcon className="h-4 w-4 shrink-0 text-[var(--color-success)]" aria-hidden />
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-white">Desafios</div>
-                  <div className="font-mono text-[10px] text-white/55">Cenários</div>
+                  <div className="text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>Cenários</div>
                 </div>
               </button>
             </div>
@@ -307,12 +365,69 @@ export function TitleScreen({
       </main>
 
       {/* Rodapé minimalista discreto */}
-      <footer className="relative z-10 flex items-center justify-between px-5 pb-4 text-[11px] text-white/45 sm:px-10 lg:px-14">
-        <span className="font-mono">
+      <footer
+        className="safe-area-bottom safe-area-x relative z-10 flex items-center justify-between gap-2 text-[12px] [--safe-pad-bottom:1rem] [--safe-pad-x:1.25rem] sm:[--safe-pad-x:2.5rem] lg:[--safe-pad-x:3.5rem]"
+        style={{ color: 'var(--color-text-secondary)' }}
+      >
+        <span className="tabular-nums">
           {GAME_TITLE} {GAME_VERSION} · {DATA_PROFILE_LABELS[activeDataProfile]}
         </span>
-        <span className="hidden font-mono sm:inline">Enter Iniciar · Esc Fechar</span>
+        <span className="hidden sm:inline">Enter Iniciar · Esc Fechar</span>
       </footer>
+
+      {confirmNewCareer && latestSave && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-new-career-title"
+          data-title-modal="confirm_new_career"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setConfirmNewCareer(false)}
+        >
+          <div
+            className="stadium-panel w-full max-w-md p-5"
+            style={{ boxShadow: 'var(--shadow-float)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h2 id="confirm-new-career-title" className="font-display text-lg font-bold uppercase">
+                Substituir carreira salva?
+              </h2>
+              <button
+                type="button"
+                aria-label="Cancelar nova carreira"
+                onClick={() => setConfirmNewCareer(false)}
+                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-4 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+              Já existe uma carreira salva de {latestSave.clubName}. Começar uma nova carreira substitui o
+              save automático. Cancelar preserva a carreira atual.
+            </p>
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setConfirmNewCareer(false)}
+                className="focus-ring min-h-11 flex-1 rounded-[var(--radius-control)] border border-white/15 px-3 py-2 text-xs font-semibold text-white/90 hover:bg-white/10"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmNewCareer(false);
+                  onNewGame();
+                }}
+                className="btn-action focus-ring min-h-11 flex-1 rounded-[var(--radius-control)] px-3 py-2 text-xs font-bold"
+              >
+                Começar nova carreira
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <SaveLoadSlotsModal
         isOpen={modal === 'saves'}
@@ -330,9 +445,15 @@ export function TitleScreen({
           role="dialog"
           aria-modal="true"
           aria-labelledby="quick-match-title"
+          data-title-modal="quick_match"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setModal(null)}
         >
-          <div className="stadium-panel w-full max-w-lg p-5" style={{ boxShadow: 'var(--shadow-float)' }}>
+          <div
+            className="stadium-panel w-full max-w-lg p-5"
+            style={{ boxShadow: 'var(--shadow-float)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h2 id="quick-match-title" className="font-display text-lg font-bold uppercase">
                 Jogo Rápido (Amistoso)
@@ -341,7 +462,7 @@ export function TitleScreen({
                 type="button"
                 aria-label="Fechar jogo rápido"
                 onClick={() => setModal(null)}
-                className="focus-ring rounded p-1.5 hover:bg-white/10"
+                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -386,7 +507,7 @@ export function TitleScreen({
             <button
               type="button"
               onClick={handleRunQuickMatch}
-              className="btn-confirm focus-ring touch-target mt-4 w-full rounded-[6px] px-4 py-2.5 text-xs font-bold"
+              className="btn-confirm focus-ring touch-target mt-4 w-full rounded-[var(--radius-control)] px-4 py-2.5 text-xs font-bold"
             >
               Simular Partida Agora
             </button>
@@ -402,7 +523,7 @@ export function TitleScreen({
                     />
                     <span className="font-bold">{quickResult.homeClub.shortName}</span>
                   </div>
-                  <div className="font-mono text-2xl font-bold tabular-nums">
+                  <div className="font-display text-[length:var(--text-score)] font-bold leading-none tabular-nums">
                     {quickResult.fixture.homeGoals} - {quickResult.fixture.awayGoals}
                   </div>
                   <div className="flex items-center gap-2">
@@ -420,7 +541,7 @@ export function TitleScreen({
                 <div className="mt-2 max-h-32 space-y-1 overflow-y-auto border-t border-white/10 pt-2">
                   {quickResult.fixture.events.map((ev, i) => (
                     <div key={`${ev.minute}-${i}`}>
-                      <strong className="font-mono" style={{ color: 'var(--color-accent)' }}>
+                      <strong className="tabular-nums" style={{ color: 'var(--color-accent)' }}>
                         {ev.minute}&apos;
                       </strong>{' '}
                       {ev.text}
@@ -439,9 +560,15 @@ export function TitleScreen({
           role="dialog"
           aria-modal="true"
           aria-labelledby="challenges-modal-title"
+          data-title-modal="challenges"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setModal(null)}
         >
-          <div className="stadium-panel w-full max-w-lg p-5" style={{ boxShadow: 'var(--shadow-float)' }}>
+          <div
+            className="stadium-panel max-h-[86vh] w-full max-w-lg overflow-y-auto p-5"
+            style={{ boxShadow: 'var(--shadow-float)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h2 id="challenges-modal-title" className="font-display text-lg font-bold uppercase">
                 Desafios da Diretoria
@@ -450,7 +577,7 @@ export function TitleScreen({
                 type="button"
                 aria-label="Fechar desafios"
                 onClick={() => setModal(null)}
-                className="focus-ring rounded p-1.5 hover:bg-white/10"
+                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -484,7 +611,7 @@ export function TitleScreen({
                           setModal(null);
                           onStartChallenge(chg.id);
                         }}
-                        className="btn-action focus-ring shrink-0 rounded px-3 py-1.5 text-xs font-bold"
+                        className="btn-action focus-ring min-h-11 shrink-0 rounded-[var(--radius-control)] px-3 py-1.5 text-xs font-bold"
                       >
                         Assumir
                       </button>
@@ -509,9 +636,15 @@ export function TitleScreen({
           role="dialog"
           aria-modal="true"
           aria-labelledby="settings-modal-title"
+          data-title-modal="settings"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setModal(null)}
         >
-          <div className="stadium-panel w-full max-w-md p-5" style={{ boxShadow: 'var(--shadow-float)' }}>
+          <div
+            className="stadium-panel w-full max-w-md p-5"
+            style={{ boxShadow: 'var(--shadow-float)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h2 id="settings-modal-title" className="font-display text-lg font-bold uppercase">
                 Configurações
@@ -520,7 +653,7 @@ export function TitleScreen({
                 type="button"
                 aria-label="Fechar configurações"
                 onClick={() => setModal(null)}
-                className="focus-ring rounded p-1.5 hover:bg-white/10"
+                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -609,7 +742,7 @@ export function TitleScreen({
               <label className="block">
                 <div className="flex justify-between">
                   <span style={{ color: 'var(--color-text-secondary)' }}>Volume efeitos (apito/gol)</span>
-                  <span className="font-mono font-bold">{settings.sfxVolume ?? 80}%</span>
+                  <span className="font-bold tabular-nums">{settings.sfxVolume ?? 80}%</span>
                 </div>
                 <input
                   type="range"
@@ -693,9 +826,15 @@ export function TitleScreen({
           role="dialog"
           aria-modal="true"
           aria-labelledby="credits-modal-title"
+          data-title-modal="credits"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setModal(null)}
         >
-          <div className="stadium-panel w-full max-w-md p-5" style={{ boxShadow: 'var(--shadow-float)' }}>
+          <div
+            className="stadium-panel w-full max-w-md p-5"
+            style={{ boxShadow: 'var(--shadow-float)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h2 id="credits-modal-title" className="font-display text-lg font-bold uppercase">
                 Sobre · {GAME_TITLE}
@@ -704,7 +843,7 @@ export function TitleScreen({
                 type="button"
                 aria-label="Fechar créditos"
                 onClick={() => setModal(null)}
-                className="focus-ring rounded p-1.5 hover:bg-white/10"
+                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -714,7 +853,7 @@ export function TitleScreen({
                 <strong style={{ color: 'var(--color-text-primary)' }}>{GAME_TITLE}</strong> ({GAME_VERSION}) é uma propriedade intelectual independente de gerenciamento esportivo brasileiro, offline-first PWA.
               </p>
               <p>
-                32 clubes brasileiros originais, ficha de 16 atributos, prancheta tática, intervalo de vestiário aos 45&apos;, negociação multi-rodadas, comissão técnica e IndexedDB em 4 slots + auto-save.
+                56 clubes brasileiros originais, ficha de 16 atributos, prancheta tática, intervalo de vestiário aos 45&apos;, negociação multi-rodadas, comissão técnica e IndexedDB em 4 slots + auto-save.
               </p>
             </div>
           </div>

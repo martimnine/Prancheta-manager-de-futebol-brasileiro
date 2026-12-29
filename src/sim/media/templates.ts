@@ -20,6 +20,11 @@ export interface MediaContext {
   boardConfidence: number;
   supporterConfidence: number;
   starPlayerName?: string;
+  formation?: string;
+  tacticalStyle?: string;
+  userPossession?: number;
+  userShots?: number;
+  recentMemorySummary?: string;
   recentMediaHistory: Array<{ key: string; day: number }>;
 }
 
@@ -100,7 +105,7 @@ const TEMPLATES: MediaTemplateDef[] = [
     build: (ctx) => ({
       category: 'imprensa',
       title: `${ctx.clubShort} consolida campanha no G4 após bater o ${ctx.oppShort}`,
-      body: `A vitória por ${ctx.goalsFor} x ${ctx.goalsAgainst} mantém o ${ctx.clubName} entre os líderes na Rodada ${ctx.round}.`,
+      body: `A vitória por ${ctx.goalsFor} x ${ctx.goalsAgainst} mantém o ${ctx.clubName} entre os líderes na Rodada ${ctx.round}.${ctx.recentMemorySummary ? ` Embalado pela memória recente (${ctx.recentMemorySummary}), o grupo ganha ainda mais confiança.` : ''}`,
       pressPrompt: {
         question: `A equipe ocupa a ${ctx.rank}ª posição com desempenho sólido. Qual o diferencial hoje?`,
         options: [
@@ -187,15 +192,77 @@ const TEMPLATES: MediaTemplateDef[] = [
     }),
   },
   {
+    key: 'tactical_control_dominance',
+    category: 'imprensa',
+    condition: (ctx) => ctx.won && (ctx.userPossession ?? 0) >= 56,
+    build: (ctx) => ({
+      category: 'imprensa',
+      title: `Domínio com a bola: ${ctx.clubShort} controla ${ctx.oppShort} (${ctx.userPossession}% posse)`,
+      body: `Com o esquema ${ctx.formation ?? 'equilibrado'}, a equipe de ${ctx.coachName} impôs ritmo e venceu por ${ctx.goalsFor} x ${ctx.goalsAgainst}.`,
+      pressPrompt: {
+        question: `Com ${ctx.userPossession}% de posse no ${ctx.formation ?? 'sistema atual'}, o controle territorial passa a ser a marca do seu trabalho?`,
+        options: [
+          {
+            id: 'control_plan',
+            label: 'Sim. Quando ditamos o ritmo com a bola, reduzimos os riscos atrás.',
+            moraleDelta: 2,
+            boardDelta: 3,
+            supporterDelta: 2,
+            headline: `${ctx.coachName} defende modelo de posse no ${ctx.clubShort}.`,
+          },
+          {
+            id: 'adaptable_plan',
+            label: 'Sabemos ter a bola, mas ajustamos o plano conforme cada adversário.',
+            moraleDelta: 3,
+            boardDelta: 2,
+            supporterDelta: 2,
+            headline: `${ctx.coachName} destaca flexibilidade tática após triunfo.`,
+          },
+        ],
+      },
+    }),
+  },
+  {
+    key: 'tactical_counter_efficiency',
+    category: 'imprensa',
+    condition: (ctx) => ctx.won && (ctx.userPossession ?? 50) <= 45,
+    build: (ctx) => ({
+      category: 'imprensa',
+      title: `Eficiência vertical: ${ctx.clubShort} vence o ${ctx.oppShort} mesmo com menor posse`,
+      body: `Organizado no ${ctx.formation ?? 'sistema tático'}, o ${ctx.clubName} foi letal nas transições e fechou o placar em ${ctx.goalsFor} x ${ctx.goalsAgainst}.`,
+      pressPrompt: {
+        question: `Mesmo com ${ctx.userPossession ?? 42}% de posse, sua equipe levou os 3 pontos. A estratégia reativa foi pensada para este duelo?`,
+        options: [
+          {
+            id: 'compact_block',
+            label: 'Fechamos os espaços certos e aceleramos no momento exato da retomada.',
+            moraleDelta: 3,
+            boardDelta: 3,
+            supporterDelta: 2,
+            headline: `${ctx.coachName} exalta disciplina defensiva e contra-ataque letal.`,
+          },
+          {
+            id: 'want_more_ball',
+            label: 'Eficiência contou hoje, mas queremos controlar mais o jogo em casa.',
+            moraleDelta: 1,
+            boardDelta: 2,
+            supporterDelta: 3,
+            headline: `${ctx.coachName} valoriza vitória e projeta evolução com a bola.`,
+          },
+        ],
+      },
+    }),
+  },
+  {
     key: 'post_match_general',
     category: 'imprensa',
     condition: () => true,
     build: (ctx) => ({
       category: 'imprensa',
       title: `${ctx.clubShort} fecha Rodada ${ctx.round} contra o ${ctx.oppShort}`,
-      body: `${ctx.clubName} ocupa a ${ctx.rank}ª colocação após placar de ${ctx.goalsFor} x ${ctx.goalsAgainst}.`,
+      body: `${ctx.clubName} ocupa a ${ctx.rank}ª colocação após placar de ${ctx.goalsFor} x ${ctx.goalsAgainst}.${ctx.recentMemorySummary ? ` Contexto recente do clube: ${ctx.recentMemorySummary}.` : ''}`,
       pressPrompt: {
-        question: `Após a Rodada ${ctx.round}, qual o principal foco da comissão para a semana de treinos?`,
+        question: `Após a Rodada ${ctx.round}${ctx.formation ? ` atuando no ${ctx.formation}` : ''}, qual o principal foco da comissão para a semana de treinos?`,
         options: [
           {
             id: 'work_week',

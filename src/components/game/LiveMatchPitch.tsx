@@ -6,7 +6,15 @@ import type { GameSettings, MatchEvent } from '../../game/types';
 import { getBallMotionDurationMs, getPlayerMotionDurationMs } from '../../game/matchPresentation/motionProfiles';
 import { resolveMatchVisualSettings, type MatchVisualProfile } from '../../game/matchPresentation/matchVisualSettings';
 import { resolveMatchVisualCue } from '../../game/matchPresentation/visualEventResolver';
+import { resolvePitchWeatherVisuals } from '../../game/matchPresentation/pitchWeatherVisuals';
+import { resolveMatchEnvironment } from '../../sim/match/environment';
 import './LiveMatchPitchEffects.css';
+
+function pitchPlayerLabel(shortName: string): string {
+  const parts = shortName.trim().split(/\s+/).filter(Boolean);
+  const last = parts[parts.length - 1] ?? shortName;
+  return last.length > 11 ? `${last.slice(0, 10)}.` : last;
+}
 
 interface LiveMatchPitchProps {
   snapshot: LiveHalftimeSnapshot;
@@ -54,10 +62,31 @@ export function LiveMatchPitch({
     reduceMotion,
     prefersReducedMotion,
   });
+  const matchEnvironment = useMemo(
+    () => resolveMatchEnvironment(snapshot.fixture),
+    [snapshot.fixture]
+  );
+  const pitchWeather = useMemo(
+    () =>
+      resolvePitchWeatherVisuals(matchEnvironment, minute, {
+        reducedMotion: visualSettings.reducedMotion,
+        economyMode,
+      }),
+    [matchEnvironment, minute, visualSettings.reducedMotion, economyMode]
+  );
   const ballMotionDuration = getBallMotionDurationMs(visualSettings, matchSpeed);
   const previousBallRef = useRef({ x: ballSvgX, y: ballSvgY });
-  const trailStart = previousBallRef.current;
+  const hasEngineOrigin =
+    typeof snapshot.ballOriginX === 'number' && typeof snapshot.ballOriginY === 'number';
+  const trailStart = hasEngineOrigin
+    ? {
+        x: 24 + ((snapshot.ballOriginX ?? ballPctX) / 100) * 712,
+        y: 24 + ((snapshot.ballOriginY ?? ballPctY) / 100) * 392,
+      }
+    : previousBallRef.current;
   const ballMoved = Math.hypot(ballSvgX - trailStart.x, ballSvgY - trailStart.y) > 5;
+  const playType = snapshot.lastPlayType ?? 'pass';
+  const isShotOrGoalVector = playType === 'goal' || playType === 'shot' || playType === 'save';
   useEffect(() => {
     previousBallRef.current = { x: ballSvgX, y: ballSvgY };
   }, [ballSvgX, ballSvgY]);
@@ -212,10 +241,10 @@ export function LiveMatchPitch({
       data-reduced-motion={visualSettings.reducedMotion ? 'true' : 'false'}
     >
       {/* 2D Animated CM16 Tactical Pitch */}
-      <div className="relative overflow-hidden rounded-[6px] border border-white/15 bg-[#0E3422]">
+      <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/15 bg-[#0E3422]">
         <svg
           viewBox="0 0 760 440"
-          className="block w-full select-none"
+          className="mx-auto block h-auto max-h-[min(46vh,420px)] w-full select-none"
           role="img"
           aria-label={`Campo tático ao vivo: ${snapshot.homeClub.shortName} contra ${snapshot.awayClub.shortName} aos ${minute} minutos`}
         >
@@ -261,10 +290,24 @@ export function LiveMatchPitch({
               <stop offset="0%" stopColor="#DCFCE7" stopOpacity="0.07" />
               <stop offset="100%" stopColor="#DCFCE7" stopOpacity="0" />
             </radialGradient>
+            <linearGradient id="prancheta-wet-sheen" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.65" />
+              <stop offset="48%" stopColor="#E0F2FE" stopOpacity="0.08" />
+              <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.45" />
+            </linearGradient>
+            <radialGradient id="prancheta-heat-glow" cx="76%" cy="16%" r="64%">
+              <stop offset="0%" stopColor="#FDE68A" stopOpacity="0.85" />
+              <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="prancheta-pitch-wear" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#4E3B22" stopOpacity="0.9" />
+              <stop offset="70%" stopColor="#3F321D" stopOpacity="0.35" />
+              <stop offset="100%" stopColor="#3F321D" stopOpacity="0" />
+            </radialGradient>
           </defs>
 
-          {/* Mowed Turf Stripes */}
-          <rect x="0" y="0" width="760" height="440" fill="#133D29" />
+          {/* Mowed Turf Stripes (adapted to simulated weather) */}
+          <rect x="0" y="0" width="760" height="440" fill={pitchWeather.turfBase} />
           {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
             <rect
               key={i}
@@ -272,9 +315,53 @@ export function LiveMatchPitch({
               y="0"
               width="48"
               height="440"
-              fill="#174831"
+              fill={pitchWeather.turfStripe}
             />
           ))}
+          {/* Progressive midfield & goalmouth wear patina across 90' */}
+          {pitchWeather.wearOpacity > 0.01 && (
+            <g opacity={pitchWeather.wearOpacity} pointerEvents="none" aria-hidden="true">
+              <ellipse cx="380" cy="220" rx="145" ry="72" fill="url(#prancheta-pitch-wear)" />
+              <ellipse cx="64" cy="220" rx="34" ry="44" fill="url(#prancheta-pitch-wear)" />
+              <ellipse cx="696" cy="220" rx="34" ry="44" fill="url(#prancheta-pitch-wear)" />
+            </g>
+          )}
+          {pitchWeather.wetSheenOpacity > 0 && (
+            <rect
+              x="0"
+              y="0"
+              width="760"
+              height="440"
+              fill="url(#prancheta-wet-sheen)"
+              fillOpacity={pitchWeather.wetSheenOpacity}
+              pointerEvents="none"
+              aria-hidden="true"
+            />
+          )}
+          {pitchWeather.heatGlowOpacity > 0 && (
+            <rect
+              x="0"
+              y="0"
+              width="760"
+              height="440"
+              fill="url(#prancheta-heat-glow)"
+              fillOpacity={pitchWeather.heatGlowOpacity}
+              pointerEvents="none"
+              aria-hidden="true"
+            />
+          )}
+          {pitchWeather.cloudTintOpacity > 0 && (
+            <rect
+              x="0"
+              y="0"
+              width="760"
+              height="440"
+              fill="#0B192C"
+              fillOpacity={pitchWeather.cloudTintOpacity}
+              pointerEvents="none"
+              aria-hidden="true"
+            />
+          )}
           {visualSettings.atmosphere && (
             <rect
               x="0"
@@ -335,7 +422,7 @@ export function LiveMatchPitch({
               />
 
               {/* Zone Labels & Percentages */}
-              <g fontFamily="IBM Plex Mono, monospace" textAnchor="middle">
+              <g fontFamily="Plus Jakarta Sans, sans-serif" textAnchor="middle">
                 <text x="142" y="196" fill="#FFFFFF" fillOpacity={activeZone === 'def' ? 1 : 0.72} fontSize="13" fontWeight="800">
                   DEFESA ({snapshot.homeClub.shortName})
                 </text>
@@ -436,8 +523,9 @@ export function LiveMatchPitch({
               const stam = Math.round(snapshot.homeSide.staminaById[id] ?? 80);
               const booked = snapshot.homeSide.yellowCardedIds.has(id);
               const isUser = snapshot.homeClub.id === snapshot.userClubId;
-              const shortLabel = p.shortName.slice(0, 9);
+              const shortLabel = pitchPlayerLabel(p.shortName);
               const labelW = Math.max(36, shortLabel.length * 5.2 + 10);
+              const labelY = idx % 2 === 0 ? 20.5 : 31;
               return (
                 <g
                   key={`h-${id}`}
@@ -467,7 +555,7 @@ export function LiveMatchPitch({
                     fill="#FFFFFF"
                     fontSize="10"
                     fontWeight="800"
-                    fontFamily="IBM Plex Mono, monospace"
+                    fontFamily="Plus Jakarta Sans, sans-serif"
                     style={{ textShadow: '0 1px 2px rgba(0,0,0,0.8)' }}
                   >
                     {p.shirtNumber ?? idx + 1}
@@ -489,7 +577,7 @@ export function LiveMatchPitch({
                   {/* Translucent Dark Label Pill behind Short Name */}
                   <rect
                     x={-labelW / 2}
-                    y={20.5}
+                    y={labelY}
                     width={labelW}
                     height={11}
                     rx={3}
@@ -498,12 +586,12 @@ export function LiveMatchPitch({
                     strokeWidth="0.6"
                   />
                   <text
-                    y={28.5}
+                    y={labelY + 8}
                     textAnchor="middle"
                     fill="#F8FAFC"
                     fontSize="8.3"
                     fontWeight="700"
-                    fontFamily="Source Sans 3, sans-serif"
+                    fontFamily="Plus Jakarta Sans, sans-serif"
                   >
                     {shortLabel}
                   </text>
@@ -521,8 +609,9 @@ export function LiveMatchPitch({
               const stam = Math.round(snapshot.awaySide.staminaById[id] ?? 80);
               const booked = snapshot.awaySide.yellowCardedIds.has(id);
               const isUser = snapshot.awayClub.id === snapshot.userClubId;
-              const shortLabel = p.shortName.slice(0, 9);
+              const shortLabel = pitchPlayerLabel(p.shortName);
               const labelW = Math.max(36, shortLabel.length * 5.2 + 10);
+              const labelY = idx % 2 === 0 ? 20.5 : 31;
               return (
                 <g
                   key={`a-${id}`}
@@ -552,7 +641,7 @@ export function LiveMatchPitch({
                     fill="#FFFFFF"
                     fontSize="10"
                     fontWeight="800"
-                    fontFamily="IBM Plex Mono, monospace"
+                    fontFamily="Plus Jakarta Sans, sans-serif"
                     style={{ textShadow: '0 1px 2px rgba(0,0,0,0.8)' }}
                   >
                     {p.shirtNumber ?? idx + 1}
@@ -572,7 +661,7 @@ export function LiveMatchPitch({
                   {/* Translucent Dark Label Pill behind Short Name */}
                   <rect
                     x={-labelW / 2}
-                    y={20.5}
+                    y={labelY}
                     width={labelW}
                     height={11}
                     rx={3}
@@ -581,12 +670,12 @@ export function LiveMatchPitch({
                     strokeWidth="0.6"
                   />
                   <text
-                    y={28.5}
+                    y={labelY + 8}
                     textAnchor="middle"
                     fill="#E2E8F0"
                     fontSize="8.3"
                     fontWeight="700"
-                    fontFamily="Source Sans 3, sans-serif"
+                    fontFamily="Plus Jakarta Sans, sans-serif"
                   >
                     {shortLabel}
                   </text>
@@ -596,18 +685,43 @@ export function LiveMatchPitch({
           </g>
 
           {visualSettings.ballTrail && ballMoved && (
-            <line
-              key={`${minute}-${ballSvgX}-${ballSvgY}`}
-              x1={trailStart.x}
-              y1={trailStart.y}
-              x2={ballSvgX}
-              y2={ballSvgY}
-              stroke={homeHasBall ? snapshot.homeClub.colors.primary : snapshot.awayClub.colors.primary}
-              strokeWidth="6"
-              strokeLinecap="round"
-              className="match-presentation__ball-trail"
-              aria-hidden="true"
-            />
+            <g aria-hidden="true">
+              <circle
+                cx={trailStart.x}
+                cy={trailStart.y}
+                r={isShotOrGoalVector ? 4.5 : 3}
+                fill={
+                  playType === 'goal'
+                    ? '#FFC53D'
+                    : isShotOrGoalVector
+                      ? '#F59E0B'
+                      : homeHasBall
+                        ? snapshot.homeClub.colors.primary
+                        : snapshot.awayClub.colors.primary
+                }
+                fillOpacity={0.75}
+              />
+              <line
+                key={`${minute}-${trailStart.x}-${trailStart.y}-${ballSvgX}-${ballSvgY}`}
+                x1={trailStart.x}
+                y1={trailStart.y}
+                x2={ballSvgX}
+                y2={ballSvgY}
+                stroke={
+                  playType === 'goal'
+                    ? '#FFC53D'
+                    : isShotOrGoalVector
+                      ? '#F59E0B'
+                      : homeHasBall
+                        ? snapshot.homeClub.colors.primary
+                        : snapshot.awayClub.colors.primary
+                }
+                strokeWidth={isShotOrGoalVector ? '4.5' : '6'}
+                strokeDasharray={playType === 'corner' || isShotOrGoalVector ? '8 5' : undefined}
+                strokeLinecap="round"
+                className="match-presentation__ball-trail"
+              />
+            </g>
           )}
           {/* Animated Pro Football (Preserved) */}
           <g
@@ -659,16 +773,35 @@ export function LiveMatchPitch({
             {/* Crisp Outer Rim */}
             <circle r={8.5} fill="none" stroke="#0F172A" strokeWidth="0.9" />
           </g>
+
+          {/* Deterministic rain overlay (disabled automatically on reducedMotion or economyMode) */}
+          {pitchWeather.showRain && pitchWeather.rainStreaks.length > 0 && (
+            <g pointerEvents="none" aria-hidden="true">
+              {pitchWeather.rainStreaks.map((drop, idx) => (
+                <line
+                  key={idx}
+                  x1={drop.x1}
+                  y1={drop.y1}
+                  x2={drop.x2}
+                  y2={drop.y2}
+                  stroke="#CFE9FF"
+                  strokeWidth="1.15"
+                  strokeOpacity={drop.opacity}
+                  strokeLinecap="round"
+                />
+              ))}
+            </g>
+          )}
         </svg>
 
         {/* Compact TV Broadcast Scorebug — Top Left */}
         <div
           aria-label={`Placar ao vivo: ${minute} minutos, ${snapshot.homeClub.shortName} ${snapshot.homeGoals} a ${snapshot.awayGoals} ${snapshot.awayClub.shortName}`}
-          className="pointer-events-none absolute left-2.5 top-2 z-10 flex items-center overflow-hidden rounded-[4px] border border-white/15 font-mono text-[11px] font-bold text-white shadow-lg backdrop-blur-md"
-          style={{ backgroundColor: 'rgba(6, 13, 26, 0.9)' }}
+          className="pointer-events-none absolute left-2 top-1.5 z-10 flex items-center overflow-hidden rounded-[var(--radius-control)] border border-white/15 tabular-nums text-[10px] font-bold text-white shadow-lg sm:left-2.5 sm:top-2 sm:text-[11px]"
+          style={{ backgroundColor: 'rgba(6, 13, 26, 0.94)' }}
         >
           <span
-            className="px-2 py-1 tabular-nums"
+            className="px-1.5 py-0.5 tabular-nums sm:px-2 sm:py-1"
             style={{
               backgroundColor: isGoalFlash ? '#157A3A' : 'rgba(255, 255, 255, 0.08)',
               color: isGoalFlash ? '#FFFFFF' : '#FFC53D',
@@ -677,29 +810,29 @@ export function LiveMatchPitch({
             {minute}&apos;
           </span>
           <span className="h-4 w-px bg-white/15" aria-hidden="true" />
-          <span className="flex items-center gap-1.5 px-2 py-1">
+          <span className="flex items-center gap-1 px-1.5 py-0.5 sm:gap-1.5 sm:px-2 sm:py-1">
             <span
-              className="inline-block h-3.5 w-[3px] shrink-0 rounded-[1px]"
+              className="inline-block h-3 w-[3px] shrink-0 rounded-[1px] sm:h-3.5"
               style={{ backgroundColor: snapshot.homeClub.colors.primary }}
               aria-hidden="true"
             />
             <span className="tracking-wide text-[#F8FAFC]">{snapshot.homeClub.shortName}</span>
-            <span className="rounded-[3px] bg-black/55 px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums text-white">
+            <span className="rounded-[3px] bg-black/55 px-1 py-0.5 text-[10px] font-extrabold tabular-nums text-white sm:px-1.5 sm:text-[11px]">
               {snapshot.homeGoals} - {snapshot.awayGoals}
             </span>
             <span className="tracking-wide text-[#F8FAFC]">{snapshot.awayClub.shortName}</span>
             <span
-              className="inline-block h-3.5 w-[3px] shrink-0 rounded-[1px]"
+              className="inline-block h-3 w-[3px] shrink-0 rounded-[1px] sm:h-3.5"
               style={{ backgroundColor: snapshot.awayClub.colors.primary }}
               aria-hidden="true"
             />
           </span>
         </div>
 
-        {/* Compact Formations Tag — Top Right */}
+        {/* Compact Formations Tag — Top Right (desktop/tablet so 390px phone keeps pitch clean) */}
         <div
-          className="pointer-events-none absolute right-2.5 top-2 z-10 flex items-center gap-2 rounded-[4px] border border-white/12 px-2 py-1 font-mono text-[10px] font-bold text-[#CBD5E1] backdrop-blur-sm"
-          style={{ backgroundColor: 'rgba(6, 13, 26, 0.82)' }}
+          className="pointer-events-none absolute right-2.5 top-2 z-10 hidden items-center gap-2 rounded-[var(--radius-control)] border border-white/12 px-2 py-1 tabular-nums text-[10px] font-bold text-[#CBD5E1] sm:flex"
+          style={{ backgroundColor: 'rgba(6, 13, 26, 0.88)' }}
         >
           <span className="inline-flex items-center gap-1">
             <span
@@ -719,7 +852,7 @@ export function LiveMatchPitch({
         </div>
 
         {(visualSettings.pressureField || (visualSettings.eventLabels && visualCue) || activeShoutLabel) && (
-          <div className="pointer-events-none absolute bottom-11 left-2.5 z-10 flex max-w-[72%] flex-col items-start gap-1">
+          <div className="pointer-events-none absolute bottom-11 left-2.5 z-10 hidden max-w-[72%] flex-col items-start gap-1 sm:flex">
             {visualSettings.pressureField && (
               <span className="match-presentation__readout">
                 ÍMPETO · {pressureClub.shortName} {currentMomentum > 0 ? '+' : ''}{currentMomentum} · POSSE {homeHasBall ? snapshot.homeClub.shortName : snapshot.awayClub.shortName}
@@ -739,9 +872,9 @@ export function LiveMatchPitch({
         )}
 
         {/* Broadcast Clean Narration Strip — Bottom of Pitch */}
-        <div className="pointer-events-none absolute bottom-2 left-2.5 right-[128px] z-10">
+        <div className="pointer-events-none absolute bottom-1.5 left-2 right-[92px] z-10 sm:bottom-2 sm:left-2.5 sm:right-[132px]">
           <div
-            className="flex items-center gap-2 truncate rounded-[4px] border px-2.5 py-1 font-sans text-[11px] font-semibold shadow-md backdrop-blur-sm"
+            className="flex items-center gap-2 truncate rounded-[var(--radius-control)] border px-2 py-1 font-sans text-[10px] font-semibold shadow-md sm:px-2.5 sm:text-[11px]"
             style={
               isGoalFlash
                 ? {
@@ -773,25 +906,25 @@ export function LiveMatchPitch({
         <button
           type="button"
           onClick={() => setPitchMode((prev) => (prev === 'pitch' ? 'zones' : 'pitch'))}
-          className="focus-ring absolute bottom-2 right-2.5 z-20 inline-flex items-center gap-1.5 rounded-[4px] border border-white/20 bg-[#060D1A]/90 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#E2E8F0] shadow hover:border-[#6CC4F5] hover:text-white"
+          className="focus-ring absolute bottom-1.5 right-2 z-20 inline-flex min-h-[34px] items-center gap-1 rounded-[var(--radius-control)] border border-white/20 bg-[#060D1A]/90 px-2 py-1 tabular-nums text-[10px] font-bold uppercase text-[#E2E8F0] shadow hover:border-[#6CC4F5] hover:text-white sm:bottom-2 sm:right-2.5 sm:min-h-0 sm:gap-1.5 sm:px-2.5"
           title="Alternar entre Campo 2D (22 jogadores) e Zonas de Ação (CM16)"
         >
           {pitchMode === 'pitch' ? (
             <>
               <Layers className="h-3 w-3 text-[#FFC53D]" aria-hidden="true" />
-              <span>Zonas de Ação</span>
+              <span>Zonas</span>
             </>
           ) : (
             <>
               <Users className="h-3 w-3 text-[#4ADE80]" aria-hidden="true" />
-              <span>Campo 2D (22)</span>
+              <span>Campo 2D</span>
             </>
           )}
         </button>
 
         {/* Goal Flash Banner */}
         {isGoalFlash && latestEvent && (
-          <div className="pointer-events-none absolute inset-x-4 bottom-11 z-10 rounded-[4px] border border-[#FFC53D] bg-[#157A3A]/95 px-4 py-2 text-center shadow-lg">
+          <div className="pointer-events-none absolute inset-x-4 bottom-11 z-10 rounded-[var(--radius-control)] border border-[#FFC53D] bg-[#157A3A]/95 px-4 py-2 text-center shadow-lg">
             <div className="font-display text-lg font-bold uppercase tracking-wider text-white">
               {latestEvent.minute}&apos; {latestEvent.text}
             </div>
@@ -801,7 +934,26 @@ export function LiveMatchPitch({
 
       {/* CM16 3-Zone Action Bar + Stadium & Attendance Sports Footer */}
       <div className="stadium-panel-alt space-y-2 px-3 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] font-bold uppercase tracking-wider">
+        {(visualSettings.pressureField || (visualSettings.eventLabels && visualCue) || activeShoutLabel) && (
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-white/10 pb-1.5 sm:hidden">
+            {visualSettings.pressureField && (
+              <span className="match-presentation__readout">
+                ÍMPETO · {pressureClub.shortName} {currentMomentum > 0 ? '+' : ''}{currentMomentum} · POSSE {homeHasBall ? snapshot.homeClub.shortName : snapshot.awayClub.shortName}
+              </span>
+            )}
+            {visualSettings.eventLabels && visualCue && (
+              <span className="match-presentation__readout" style={{ borderColor: cueToneColor, color: cueToneColor }}>
+                {latestEvent?.minute}&apos; · {visualCue.label}
+              </span>
+            )}
+            {activeShoutLabel && (
+              <span className="match-presentation__readout match-presentation__readout--shout">
+                BEIRA DE CAMPO · {activeShoutLabel}
+              </span>
+            )}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums text-[10px] font-bold uppercase tracking-wider">
           <span className="text-[#93C5FD]">Defesa {actionZones.defPct}%</span>
           <span className="text-[#4ADE80]">Meio {actionZones.midPct}%</span>
           <span className="text-[#FFC53D]">Ataque {actionZones.attPct}%</span>
@@ -820,12 +972,15 @@ export function LiveMatchPitch({
             className="transition-all duration-300"
           />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-1.5 font-mono text-[10px] text-[#9EB2C9]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-white/10 pt-1.5 tabular-nums text-[10px] text-[#9EB2C9]">
           <span className="truncate">
             Estádio: <strong className="text-white">{snapshot.homeClub.stadium}</strong>
           </span>
+          <span className="truncate text-[#CBD5E1]" title={matchEnvironment.pitchLabel}>
+            {pitchWeather.footerWeatherLabel} · {pitchWeather.footerPitchShort}
+          </span>
           <span className="shrink-0 tabular-nums">
-            Público estimado:{' '}
+            Público:{' '}
             <strong className="text-[#E2E8F0]">
               {estimatedAttendance.toLocaleString('pt-BR')}
             </strong>
@@ -835,7 +990,7 @@ export function LiveMatchPitch({
 
       {/* CM16 Minute-by-Minute Momentum Chart */}
       <div className="stadium-panel-alt px-3 py-2">
-        <div className="mb-1 flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-[#9EB2C9]">
+        <div className="mb-1 flex items-center justify-between tabular-nums text-[10px] uppercase tracking-wider text-[#9EB2C9]">
           <span>
             Ímpeto · {snapshot.homeClub.shortName} (Cima) vs {snapshot.awayClub.shortName} (Baixo)
           </span>

@@ -661,7 +661,7 @@ export function MatchHighlight3DStage({
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -955,7 +955,7 @@ export function MatchHighlight3DStage({
     resizeObserver.observe(container);
 
     // ================= ANIMATION LOOP =================
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
     const startMs = performance.now();
     let flashTriggered = false;
     let rafId = 0;
@@ -964,7 +964,8 @@ export function MatchHighlight3DStage({
       if (disposed) return;
       rafId = window.requestAnimationFrame(animate);
 
-      const dt = Math.min(0.05, clock.getDelta());
+      timer.update();
+      const dt = Math.min(0.05, Math.max(0, timer.getDelta()));
       for (const m of mixers) m.update(dt);
 
       const elapsed = performance.now() - startMs;

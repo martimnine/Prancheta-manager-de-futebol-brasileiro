@@ -1,10 +1,15 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Award, Trophy } from 'lucide-react';
+import { formatCompetitionPhaseCaption } from '../../game/competitionsEngine';
 import { computeStandings } from '../../game/matchEngine';
 import { getUserClub } from '../../game/simulationLoop';
 import type { Club, CompetitionState, GameState } from '../../game/types';
 import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
+import {
+  CalendarCongestionTable,
+  EnrichedStandingsAnalyticsPanel,
+} from './StandingsAndCalendarTables';
 
 interface StandingsViewProps {
   state: GameState;
@@ -113,6 +118,7 @@ export function StandingsView({ state }: StandingsViewProps) {
   }, [state.competitions, userClub.id]);
 
   const [selectedCompId, setSelectedCompId] = useState<string>(state.leagueId);
+  const [viewMode, setViewMode] = useState<'classic' | 'analytics' | 'calendar'>('classic');
   const activeComp: CompetitionState | undefined =
     orderedCompetitions.find((c) => c.id === selectedCompId) ??
     orderedCompetitions.find((c) => c.id === state.leagueId) ??
@@ -204,12 +210,12 @@ export function StandingsView({ state }: StandingsViewProps) {
   const competitionShort = sanitizeUiText(activeComp?.shortName ?? state.leagueName);
 
   return (
-    <div className="mx-auto max-w-[1120px] space-y-5">
+    <div className="mx-auto max-w-[1120px] space-y-3.5 sm:space-y-5">
       {/* Sub-navegação horizontal limpa estilo EA FC / Console Clean */}
       {orderedCompetitions.length > 1 && (
         <nav
           aria-label="Seletor de competições"
-          className="flex items-center gap-6 overflow-x-auto border-b border-white/[0.08] px-1 pb-2.5"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-white/[0.08] px-1 pb-1 sm:flex-nowrap sm:gap-6 sm:overflow-x-auto sm:pb-0"
         >
           {orderedCompetitions.map((comp) => {
             const active = comp.id === compId;
@@ -219,10 +225,10 @@ export function StandingsView({ state }: StandingsViewProps) {
                 key={comp.id}
                 type="button"
                 onClick={() => setSelectedCompId(comp.id)}
-                className={`focus-ring relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap pb-1 text-sm transition-colors ${
+                className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center gap-1.5 border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-[34px] sm:pb-2 sm:text-sm ${
                   active
-                    ? 'font-bold text-white'
-                    : 'font-medium text-white/45 hover:text-white/80'
+                    ? 'border-white font-bold text-white'
+                    : 'border-transparent font-medium text-white/45 hover:text-white/80'
                 }`}
               >
                 <span>{sanitizeUiText(comp.shortName ?? comp.name)}</span>
@@ -234,22 +240,61 @@ export function StandingsView({ state }: StandingsViewProps) {
                     aria-hidden="true"
                   />
                 )}
-                {active && (
-                  <span
-                    className="absolute right-0 -bottom-[11px] left-0 h-[2px] rounded-full bg-white"
-                    aria-hidden="true"
-                  />
-                )}
               </button>
             );
           })}
         </nav>
       )}
 
-      {/* Painel Central em Vidro Fosco */}
-      {isCup ? (
-        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/85 backdrop-blur-md">
-          <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-6 py-4">
+      {/* Modo de Visualização: Clássica / Analítica (xG e Valor) / Calendário */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-lg border border-white/10 bg-[#07111F] p-1">
+          {(
+            [
+              ['classic', 'Classificação'],
+              ['analytics', 'Análise xG e Valor'],
+              ['calendar', 'Calendário e Rodízio'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setViewMode(id)}
+              className={`min-h-[34px] rounded-md px-3 py-1 text-xs font-bold transition-colors ${
+                viewMode === id
+                  ? 'bg-[#2E7CF6] text-white'
+                  : 'text-[#9EB2C9] hover:text-white'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {viewMode === 'analytics' && (
+        isCup ? (
+          <section className="stadium-panel p-4 text-xs text-[#9EB2C9]">
+            A análise de pontos, xG e valor de elenco se aplica às competições de pontos corridos ou fase de grupos. Selecione uma liga acima para analisar.
+          </section>
+        ) : (
+          <EnrichedStandingsAnalyticsPanel
+            state={state}
+            competitionId={compId}
+            competitionTitle={competitionTitle}
+            userClubId={userClub.id}
+          />
+        )
+      )}
+
+      {viewMode === 'calendar' && (
+        <CalendarCongestionTable state={state} userClubId={userClub.id} />
+      )}
+
+      {/* Painel Central */}
+      {viewMode === 'classic' && (isCup ? (
+        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/95">
+          <header className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-3.5 py-3 sm:gap-4 sm:px-6 sm:py-4">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.1] bg-white/[0.04]">
                 <Award className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
@@ -261,7 +306,7 @@ export function StandingsView({ state }: StandingsViewProps) {
                 <p className="text-xs text-white/50">
                   {activeComp?.status === 'finished'
                     ? `Campeão: ${clubMap.get(activeComp.championClubId ?? '')?.name ?? 'Definido'}`
-                    : `${sanitizeUiText(activeComp?.currentPhase ?? 'Eliminatória')} · Jogo único com prorrogação e pênaltis`}
+                    : `${sanitizeUiText(formatCompetitionPhaseCaption(activeComp, state.fixtures, state.currentDay))} · Jogo único com prorrogação e pênaltis`}
                 </p>
               </div>
             </div>
@@ -270,7 +315,7 @@ export function StandingsView({ state }: StandingsViewProps) {
             </span>
           </header>
 
-          <div className="divide-y divide-white/[0.06] px-6 py-4">
+          <div className="divide-y divide-white/[0.06] px-3.5 py-3 sm:px-6 sm:py-4">
             {cupPhases.map(([stage, matches]) => (
               <div key={stage} className="py-4 first:pt-1 last:pb-1">
                 <div className="mb-3 flex items-center gap-3">
@@ -373,15 +418,15 @@ export function StandingsView({ state }: StandingsViewProps) {
           </div>
         </section>
       ) : (
-        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/85 backdrop-blur-md">
+        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/95">
           {/* Cabeçalho Limpo: Ícone + Título em Negrito à Esquerda, Ano em Fonte Leve à Direita */}
-          <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-6 py-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.1] bg-white/[0.04]">
+          <header className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-3.5 py-3 sm:gap-4 sm:px-6 sm:py-4">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.1] bg-white/[0.04] sm:h-9 sm:w-9">
                 <Trophy className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-bold tracking-tight text-white">
+                <h1 className="truncate text-base font-bold tracking-tight text-white sm:text-lg">
                   {competitionTitle}
                 </h1>
                 {isState && activeComp?.status === 'finished' && (
@@ -391,13 +436,13 @@ export function StandingsView({ state }: StandingsViewProps) {
                 )}
               </div>
             </div>
-            <span className="shrink-0 text-xl font-light tabular-nums text-white/55">
+            <span className="shrink-0 text-lg font-light tabular-nums text-white/55 sm:text-xl">
               {state.seasonYear}
             </span>
           </header>
 
           {stateFinalFixture && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.03] px-6 py-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.03] px-3.5 py-2.5 text-xs sm:px-6 sm:py-3">
               <span className="font-semibold uppercase tracking-[0.12em] text-[#FFC53D]">
                 Final Estadual · {formatCareerDate(stateFinalFixture.day, state.seasonYear)}
               </span>
@@ -426,41 +471,41 @@ export function StandingsView({ state }: StandingsViewProps) {
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
-                <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
-                  <th scope="col" className="w-12 py-3.5 pr-2 pl-6 text-center">
+                <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
+                  <th scope="col" className="w-8 py-3 pr-1 pl-2.5 text-center sm:w-12 sm:py-3.5 sm:pr-2 sm:pl-6">
                     Pos
                   </th>
-                  <th scope="col" className="py-3.5 px-3">
+                  <th scope="col" className="px-2 py-3 sm:px-3 sm:py-3.5">
                     Clube
                   </th>
-                  <th scope="col" className="w-12 py-3.5 px-2 text-right">
+                  <th scope="col" className="w-9 px-1.5 py-3 text-right sm:w-12 sm:px-2 sm:py-3.5">
                     J
                   </th>
-                  <th scope="col" className="w-12 py-3.5 px-2 text-right">
+                  <th scope="col" className="w-9 px-1.5 py-3 text-right sm:w-12 sm:px-2 sm:py-3.5">
                     V
                   </th>
-                  <th scope="col" className="w-12 py-3.5 px-2 text-right">
+                  <th scope="col" className="hidden w-12 px-2 py-3.5 text-right sm:table-cell">
                     E
                   </th>
-                  <th scope="col" className="w-12 py-3.5 px-2 text-right">
+                  <th scope="col" className="hidden w-12 px-2 py-3.5 text-right sm:table-cell">
                     D
                   </th>
-                  <th scope="col" className="hidden w-12 py-3.5 px-2 text-right sm:table-cell">
+                  <th scope="col" className="hidden w-12 px-2 py-3.5 text-right sm:table-cell">
                     GP
                   </th>
-                  <th scope="col" className="hidden w-12 py-3.5 px-2 text-right sm:table-cell">
+                  <th scope="col" className="hidden w-12 px-2 py-3.5 text-right sm:table-cell">
                     GC
                   </th>
-                  <th scope="col" className="w-14 py-3.5 px-2 text-right">
+                  <th scope="col" className="w-10 px-1.5 py-3 text-right sm:w-14 sm:px-2 sm:py-3.5">
                     SG
                   </th>
-                  <th scope="col" className="w-16 py-3.5 px-3 text-right text-white/75">
+                  <th scope="col" className="w-11 py-3 pr-3 pl-1.5 text-right text-white/75 sm:w-16 sm:px-3 sm:py-3.5">
                     Pts
                   </th>
-                  <th scope="col" className="hidden py-3.5 px-3 text-right md:table-cell">
+                  <th scope="col" className="hidden px-3 py-3.5 text-right md:table-cell">
                     Forma
                   </th>
-                  <th scope="col" className="py-3.5 pr-6 pl-3 text-right">
+                  <th scope="col" className="hidden py-3.5 pr-6 pl-3 text-right sm:table-cell">
                     Próximo
                   </th>
                 </tr>
@@ -486,7 +531,7 @@ export function StandingsView({ state }: StandingsViewProps) {
                             : 'text-white/75 hover:bg-white/[0.025]'
                         }`}
                       >
-                        <td className="py-3 pr-2 pl-6 text-center tabular-nums">
+                        <td className="py-2.5 pr-1 pl-2.5 text-center tabular-nums sm:py-3 sm:pr-2 sm:pl-6">
                           <span
                             className={`text-xs font-semibold ${
                               isUser ? 'text-white' : 'text-white/55'
@@ -496,8 +541,8 @@ export function StandingsView({ state }: StandingsViewProps) {
                           </span>
                         </td>
 
-                        <td className="py-3 px-3">
-                          <div className="flex items-center gap-3">
+                        <td className="max-w-[138px] px-2 py-2.5 sm:max-w-none sm:px-3 sm:py-3">
+                          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                             <ClubCrest
                               shortName={row.shortName}
                               colors={row.colors}
@@ -516,32 +561,32 @@ export function StandingsView({ state }: StandingsViewProps) {
                           </div>
                         </td>
 
-                        <td className="py-3 px-2 text-right tabular-nums text-white/60">
+                        <td className="px-1.5 py-2.5 text-right tabular-nums text-white/60 sm:px-2 sm:py-3">
                           {row.played}
                         </td>
-                        <td className="py-3 px-2 text-right tabular-nums text-white/60">
+                        <td className="px-1.5 py-2.5 text-right tabular-nums text-white/60 sm:px-2 sm:py-3">
                           {row.won}
                         </td>
-                        <td className="py-3 px-2 text-right tabular-nums text-white/60">
+                        <td className="hidden px-2 py-3 text-right tabular-nums text-white/60 sm:table-cell">
                           {row.drawn}
                         </td>
-                        <td className="py-3 px-2 text-right tabular-nums text-white/60">
+                        <td className="hidden px-2 py-3 text-right tabular-nums text-white/60 sm:table-cell">
                           {row.lost}
                         </td>
-                        <td className="hidden py-3 px-2 text-right tabular-nums text-white/50 sm:table-cell">
+                        <td className="hidden px-2 py-3 text-right tabular-nums text-white/50 sm:table-cell">
                           {row.goalsFor}
                         </td>
-                        <td className="hidden py-3 px-2 text-right tabular-nums text-white/50 sm:table-cell">
+                        <td className="hidden px-2 py-3 text-right tabular-nums text-white/50 sm:table-cell">
                           {row.goalsAgainst}
                         </td>
-                        <td className="py-3 px-2 text-right tabular-nums text-white/75">
+                        <td className="px-1.5 py-2.5 text-right tabular-nums text-white/75 sm:px-2 sm:py-3">
                           {row.goalDiff > 0 ? `+${row.goalDiff}` : row.goalDiff}
                         </td>
-                        <td className="py-3 px-3 text-right text-sm font-bold tabular-nums text-white">
+                        <td className="py-2.5 pr-3 pl-1.5 text-right text-sm font-bold tabular-nums text-white sm:px-3 sm:py-3">
                           {row.points}
                         </td>
 
-                        <td className="hidden py-3 px-3 text-right md:table-cell">
+                        <td className="hidden px-3 py-3 text-right md:table-cell">
                           {row.recentForm.length === 0 ? (
                             <span className="text-white/30">—</span>
                           ) : (
@@ -571,7 +616,7 @@ export function StandingsView({ state }: StandingsViewProps) {
                           )}
                         </td>
 
-                        <td className="py-3 pr-6 pl-3 text-right">
+                        <td className="hidden py-3 pr-6 pl-3 text-right sm:table-cell">
                           {nextMatch ? (
                             <div className="inline-flex items-center justify-end gap-2">
                               <span className="text-xs font-medium text-white/70">
@@ -590,7 +635,7 @@ export function StandingsView({ state }: StandingsViewProps) {
                       {/* Faixa de zona integrada em linha (estilo "Siguiente fase") */}
                       {divider && (
                         <tr aria-hidden="true">
-                          <td colSpan={12} className="px-6 py-0">
+                          <td colSpan={12} className="px-3 py-0 sm:px-6">
                             <div className="flex items-center gap-3 py-2">
                               <div
                                 className="h-px flex-1"
@@ -614,11 +659,11 @@ export function StandingsView({ state }: StandingsViewProps) {
             </table>
           </div>
         </section>
-      )}
+      ))}
 
       {/* Artilharia da Competição no mesmo padrão Console Clean */}
-      <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/85 backdrop-blur-md">
-        <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-6 py-4">
+      <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/95">
+        <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-3.5 py-3 sm:px-6 sm:py-4">
           <h2 className="text-base font-bold tracking-tight text-white">
             Artilharia · {competitionShort}
           </h2>
@@ -628,7 +673,7 @@ export function StandingsView({ state }: StandingsViewProps) {
         </header>
 
         {topScorers.length === 0 ? (
-          <p className="px-6 py-6 text-xs text-white/45">
+          <p className="px-4 py-5 text-xs text-white/45 sm:px-6 sm:py-6">
             Nenhum gol marcado ainda nesta temporada pelos clubes desta competição.
           </p>
         ) : (
@@ -636,19 +681,19 @@ export function StandingsView({ state }: StandingsViewProps) {
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">
-                  <th scope="col" className="w-12 py-3 pr-2 pl-6 text-center">
+                  <th scope="col" className="w-9 py-3 pr-1 pl-3 text-center sm:w-12 sm:pr-2 sm:pl-6">
                     #
                   </th>
-                  <th scope="col" className="py-3 px-3">
+                  <th scope="col" className="px-2 py-3 sm:px-3">
                     Atleta
                   </th>
-                  <th scope="col" className="py-3 px-3">
+                  <th scope="col" className="hidden px-3 py-3 sm:table-cell">
                     Clube
                   </th>
-                  <th scope="col" className="w-20 py-3 px-3 text-right text-white/75">
+                  <th scope="col" className="w-14 px-2 py-3 text-right text-white/75 sm:w-20 sm:px-3">
                     Gols
                   </th>
-                  <th scope="col" className="w-24 py-3 pr-6 pl-3 text-right">
+                  <th scope="col" className="w-16 py-3 pr-3 pl-2 text-right sm:w-24 sm:pr-6 sm:pl-3">
                     Assist.
                   </th>
                 </tr>
@@ -663,25 +708,30 @@ export function StandingsView({ state }: StandingsViewProps) {
                         isUserClub ? 'bg-white/[0.06] text-white' : 'text-white/75'
                       }`}
                     >
-                      <td className="py-3 pr-2 pl-6 text-center text-xs font-semibold tabular-nums text-white/50">
+                      <td className="py-2.5 pr-1 pl-3 text-center text-xs font-semibold tabular-nums text-white/50 sm:py-3 sm:pr-2 sm:pl-6">
                         {idx + 1}
                       </td>
-                      <td className="py-3 px-3 font-medium text-white">
-                        <span className="mr-2 text-[11px] font-semibold text-[#6CC4F5]">
-                          {POSITION_LABEL_PT[player.position]}
-                        </span>
-                        {player.name}
+                      <td className="px-2 py-2.5 font-medium text-white sm:px-3 sm:py-3">
+                        <div className="truncate">
+                          <span className="mr-1.5 text-[11px] font-semibold text-[#6CC4F5] sm:mr-2">
+                            {POSITION_LABEL_PT[player.position]}
+                          </span>
+                          {player.name}
+                        </div>
+                        <div className="text-[10px] text-white/50 sm:hidden">
+                          {club.shortName}
+                        </div>
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="hidden px-3 py-3 sm:table-cell">
                         <div className="flex items-center gap-2 text-white/65">
                           <span>{club.name}</span>
                           {isUserClub && <UserStarBadge />}
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-right font-bold tabular-nums text-white">
+                      <td className="px-2 py-2.5 text-right font-bold tabular-nums text-white sm:px-3 sm:py-3">
                         {player.goals}
                       </td>
-                      <td className="py-3 pr-6 pl-3 text-right tabular-nums text-white/55">
+                      <td className="py-2.5 pr-3 pl-2 text-right tabular-nums text-white/55 sm:py-3 sm:pr-6 sm:pl-3">
                         {player.assists}
                       </td>
                     </tr>

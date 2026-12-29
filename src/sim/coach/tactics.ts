@@ -37,20 +37,28 @@ export function buildPreMatchOpponentTactics(
     width: club.width ?? 'normal',
   };
 
+  const coachDetails = club.aiCoachDetails;
+  const preferredFormation =
+    coachDetails?.preferredFormations?.length && diff <= -5 && coachDetails.preferredFormations.length > 1
+      ? coachDetails.preferredFormations[1]
+      : club.formation;
+
   if (profile === 'ofensivo') {
     tactics = {
       ...tactics,
+      formation: preferredFormation,
       mentality: diff >= -5 ? 'ofensiva' : 'equilibrada',
       pressing: 'alto',
       defensiveLine: diff >= 0 ? 'alta' : 'media',
       tempo: 'rapido',
       width: 'aberta',
-      tacticalStyle: 'pressao_alta',
+      tacticalStyle: (coachDetails?.possessionVsTransition ?? 65) >= 65 ? 'posse' : 'pressao_alta',
     };
     reasons.push(`${club.shortName} (perfil ofensivo) joga com linhas adiantadas, largura aberta e ritmo alto.`);
   } else if (profile === 'reativo') {
     tactics = {
       ...tactics,
+      formation: preferredFormation,
       mentality: diff > 8 ? 'equilibrada' : 'defensiva',
       pressing: 'baixo',
       defensiveLine: 'baixa',
@@ -62,6 +70,7 @@ export function buildPreMatchOpponentTactics(
   } else if (profile === 'formador') {
     tactics = {
       ...tactics,
+      formation: preferredFormation,
       mentality: diff >= 3 ? 'ofensiva' : 'equilibrada',
       pressing: 'medio',
       defensiveLine: 'media',
@@ -73,6 +82,7 @@ export function buildPreMatchOpponentTactics(
   } else {
     tactics = {
       ...tactics,
+      formation: preferredFormation,
       mentality: diff >= 5 ? 'ofensiva' : diff <= -6 ? 'defensiva' : 'equilibrada',
       pressing: isHome && diff >= -2 ? 'alto' : 'medio',
       defensiveLine: diff <= -6 ? 'baixa' : 'media',
@@ -81,6 +91,33 @@ export function buildPreMatchOpponentTactics(
       tacticalStyle: diff >= 4 ? 'posse' : diff <= -5 ? 'contra-ataque' : 'equilibrado',
     };
     reasons.push(`${club.shortName} (perfil equilibrado) calibrou postura pela força relativa (${diff >= 0 ? '+' : ''}${diff.toFixed(1)} OVR).`);
+  }
+
+  // Apply opponent-style prep overrides if defined
+  const prep = coachDetails?.opponentPrepByStyle?.[opponent.tacticalStyle];
+  if (prep) {
+    if (prep.pressing) tactics.pressing = prep.pressing;
+    if (prep.defensiveLine) tactics.defensiveLine = prep.defensiveLine;
+    if (prep.tempo) tactics.tempo = prep.tempo;
+    if (prep.width) tactics.width = prep.width;
+  }
+
+  // Apply Head-to-Head tactical memory against this specific club
+  const h2h = coachDetails?.headToHeadMemory?.[opponent.id];
+  if (h2h && h2h.matches >= 1) {
+    if (h2h.losses > h2h.wins && h2h.lastGoalsAgainst >= 2) {
+      tactics.defensiveLine = 'baixa';
+      tactics.pressing = tactics.pressing === 'alto' ? 'medio' : tactics.pressing;
+      tactics.tacticalStyle = 'contra-ataque';
+      reasons.push(
+        `Memória de confronto (${h2h.wins}V-${h2h.draws}E-${h2h.losses}D vs ${opponent.shortName}): ajusta bloco mais protegido.`
+      );
+    } else if (h2h.wins > h2h.losses && (coachDetails?.riskTolerance ?? 50) >= 60) {
+      tactics.pressing = 'alto';
+      reasons.push(
+        `Memória favorável contra ${opponent.shortName}: mantém pressão alta desde o início.`
+      );
+    }
   }
 
   return { value: tactics, reasons };

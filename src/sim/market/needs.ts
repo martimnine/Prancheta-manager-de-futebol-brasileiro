@@ -94,10 +94,17 @@ export function scoreTransferTarget(
   const matchingNeed = needs.find((n) => n.group === playerGroup);
   const urgency = matchingNeed?.urgency ?? 20;
 
+  const archetypes = buyer.clubProfile?.archetypes ?? [];
+  const isFormador = archetypes.includes('formador') || archetypes.includes('dependente_base');
+  const isComprador = archetypes.includes('comprador') || archetypes.includes('rico');
+  const isVendedor = archetypes.includes('vendedor') || archetypes.includes('endividado');
+
   const encaixe = 0.75 + (urgency / 100) * 0.65; // 0.75..1.40
   const qualidade = Math.max(0.55, player.overall / 75);
   const potencial = Math.max(0.75, player.potential / 80);
-  const idade = player.age <= 23 ? 1.2 : player.age <= 27 ? 1.05 : player.age <= 30 ? 0.88 : 0.68;
+  let idade = player.age <= 23 ? 1.2 : player.age <= 27 ? 1.05 : player.age <= 30 ? 0.88 : 0.68;
+  if (isFormador && player.age <= 22) idade *= 1.18;
+  if (isVendedor && sellerClubId === null) idade *= 1.1;
 
   const val = player.marketValue || computeSimMarketValue(player);
   const askingPrice =
@@ -106,7 +113,9 @@ export function scoreTransferTarget(
       : Math.round(val * (player.transferListed ? 0.92 : 1.15));
 
   const budgetRatio = askingPrice / Math.max(250_000, buyer.budget);
-  const preco = budgetRatio > 0.85 ? 0.25 : budgetRatio > 0.5 ? 0.72 : 1.15;
+  let preco = budgetRatio > 0.85 ? 0.25 : budgetRatio > 0.5 ? 0.72 : 1.15;
+  if (isComprador && player.overall >= 76) preco *= 1.12;
+  if (isVendedor && sellerClubId !== null && askingPrice > buyer.budget * 0.35) preco *= 0.6;
 
   const score = Number((encaixe * qualidade * potencial * idade * preco * 100).toFixed(2));
   const reasons = [
@@ -130,6 +139,15 @@ export function findTopTransferTargets(
 ): DecisionResult<SimTransferCandidate[]> {
   const { value: needs, reasons } = evaluateSquadNeeds(buyer);
   const candidates: SimTransferCandidate[] = [];
+  const archetypes = buyer.clubProfile?.archetypes ?? [];
+  const maxSpendShare =
+    archetypes.includes('endividado')
+      ? 0.25
+      : archetypes.includes('vendedor') || archetypes.includes('pequeno_sustentavel')
+        ? 0.45
+        : archetypes.includes('comprador') || archetypes.includes('rico')
+          ? 0.8
+          : 0.7;
 
   for (const fa of freeAgents) {
     const c = scoreTransferTarget(buyer, fa, null, needs);
@@ -143,7 +161,7 @@ export function findTopTransferTargets(
     for (const p of club.players) {
       if (p.injuredDays > 20 || p.importance === 'Pilar') continue;
       const c = scoreTransferTarget(buyer, p, club.id, needs);
-      if (c.askingPrice <= buyer.budget * 0.70) {
+      if (c.askingPrice <= buyer.budget * maxSpendShare) {
         candidates.push(c);
       }
     }

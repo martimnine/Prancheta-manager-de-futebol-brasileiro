@@ -8,6 +8,7 @@ import type {
   Player,
   PlayerPersonality,
   TrainingFocus,
+  WorldMemoryCategory,
 } from './types';
 import { resolveMatchEnvironment } from '../sim/match/environment';
 
@@ -213,29 +214,38 @@ function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
-/** Deterministic 8-trait player personality profile. */
+/** Deterministic 14-trait player personality profile. */
 export function computePlayerPersonality(player: Player): PlayerPersonality & { archetype: string } {
-  if (player.personality) {
-    return {
-      ...player.personality,
-      archetype: describePersonalityArchetype(player.personality, player.age),
-    };
-  }
   const h = hashString(player.id + ':' + player.name);
   const spread = (shift: number) => ((h >>> shift) & 31) - 15; // -15..+16
 
-  const leadership = clamp(player.attributes.ldr + spread(0) * 0.4 + (player.age >= 28 ? 8 : -4), 25, 99);
-  const ambition = clamp(60 + (player.potential - 70) * 0.8 + spread(5), 30, 99);
-  const professionalism = clamp(65 + (player.attributes.dec ?? 68) * 0.2 - 10 + spread(10), 30, 99);
-  const ego = clamp(50 + (player.overall - 68) * 1.1 + spread(15), 20, 99);
-  const loyalty = clamp(66 + (player.age >= 27 ? 6 : 0) - Math.max(0, ego - 75) * 0.5 + spread(20), 25, 99);
-  const discipline = clamp(72 - ((player.attributes.phy ?? 65) - 65) * 0.35 + spread(3), 30, 99);
-  const benchTolerance = clamp(74 - Math.max(0, ego - 60) * 0.65 - (player.overall >= 78 ? 12 : 0) + spread(8), 20, 95);
-  const pressureResistance = clamp(
-    (player.attributes.dec ?? 68) * 0.65 + (player.age >= 25 ? 18 : 10) + spread(12) * 0.4,
-    25,
-    99
-  );
+  const base = player.personality;
+  const leadership = base?.leadership ?? clamp(player.attributes.ldr + spread(0) * 0.4 + (player.age >= 28 ? 8 : -4), 25, 99);
+  const ambition = base?.ambition ?? clamp(60 + (player.potential - 70) * 0.8 + spread(5), 30, 99);
+  const professionalism = base?.professionalism ?? clamp(65 + (player.attributes.dec ?? 68) * 0.2 - 10 + spread(10), 30, 99);
+  const ego = base?.ego ?? clamp(50 + (player.overall - 68) * 1.1 + spread(15), 20, 99);
+  const loyalty = base?.loyalty ?? clamp(66 + (player.age >= 27 ? 6 : 0) - Math.max(0, ego - 75) * 0.5 + spread(20), 25, 99);
+  const discipline = base?.discipline ?? clamp(72 - ((player.attributes.phy ?? 65) - 65) * 0.35 + spread(3), 30, 99);
+  const benchTolerance = base?.benchTolerance ?? clamp(74 - Math.max(0, ego - 60) * 0.65 - (player.overall >= 78 ? 12 : 0) + spread(8), 20, 95);
+  const pressureResistance =
+    base?.pressureResistance ??
+    clamp((player.attributes.dec ?? 68) * 0.65 + (player.age >= 25 ? 18 : 10) + spread(12) * 0.4, 25, 99);
+
+  const patience = base?.patience ?? clamp((benchTolerance + loyalty) * 0.45 + 10 + spread(7) * 0.3, 20, 99);
+  const adaptation = base?.adaptation ?? clamp(58 + (player.age <= 24 ? 8 : -2) + (professionalism - 65) * 0.35 + spread(11) * 0.4, 25, 99);
+  const coachRelation = base?.coachRelation ?? clamp(68 + (professionalism - 65) * 0.2 + spread(13) * 0.25, 25, 99);
+  const teammateChemistry = base?.teammateChemistry ?? clamp(66 + (loyalty - 60) * 0.25 - Math.max(0, ego - 75) * 0.3 + spread(17) * 0.3, 25, 99);
+  const minutesExpectation =
+    base?.minutesExpectation ??
+    clamp(
+      (player.importance === 'Pilar' ? 88 : player.squadRole === 'Titular' ? 76 : player.squadRole === 'Rodízio' ? 54 : 36) +
+        (ambition - 60) * 0.25,
+      20,
+      99
+    );
+  const wageExpectation =
+    base?.wageExpectation ??
+    clamp(50 + (player.overall - 68) * 1.4 + (ego - 55) * 0.35 + (ambition - 60) * 0.2, 20, 99);
 
   const traits: PlayerPersonality = {
     leadership,
@@ -246,6 +256,12 @@ export function computePlayerPersonality(player: Player): PlayerPersonality & { 
     discipline,
     benchTolerance,
     pressureResistance,
+    patience,
+    adaptation,
+    coachRelation,
+    teammateChemistry,
+    minutesExpectation,
+    wageExpectation,
   };
   return {
     ...traits,
@@ -495,10 +511,11 @@ export function computePreMatchBriefing(state: GameState, fixture: MatchFixture)
 export function recordWorldMemory(
   state: GameState,
   entry: {
-    kind: 'title' | 'derby' | 'transfer' | 'crisis' | 'promise' | 'promotion' | 'relegation' | 'record';
+    kind: WorldMemoryCategory;
     summary: string;
     clubId?: string;
     playerId?: string;
+    meta?: Record<string, string | number>;
   }
 ): NonNullable<GameState['worldMemory']> {
   const existing = state.worldMemory ?? [];
@@ -510,8 +527,9 @@ export function recordWorldMemory(
     clubId: entry.clubId,
     playerId: entry.playerId,
     summary: entry.summary,
+    meta: entry.meta,
   };
-  return [nextItem, ...existing].slice(0, 60);
+  return [nextItem, ...existing].slice(0, 120);
 }
 
 /**

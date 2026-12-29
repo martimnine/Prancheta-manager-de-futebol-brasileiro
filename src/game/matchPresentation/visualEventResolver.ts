@@ -27,6 +27,10 @@ export function resolveMatchVisualCue(
     return { kind: 'shout', label: shout ? `TÉCNICO · ${shout}` : 'INSTRUÇÃO DO TÉCNICO', tone: 'info' };
   }
 
+  if (event.type === 'chance' && event.playerName.startsWith('Tática Rival')) {
+    return { kind: 'shout', label: 'AJUSTE RIVAL', tone: 'yellow' };
+  }
+
   switch (event.type) {
     case 'chance':
       return { kind: 'chance', label: 'CHANCE', tone: 'info' };

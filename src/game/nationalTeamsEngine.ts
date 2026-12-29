@@ -472,7 +472,7 @@ export function toggleNationalTeamCallUp(
 
   const nextNews: NewsItem[] = [
     {
-      id: `news-callup-${Date.now()}-${playerId}`,
+      id: `news-callup-${state.seasonYear}-d${state.currentDay}-${teamId}-${playerId}-${state.news.length + 1}`,
       day: state.currentDay,
       category: 'selecao' as const,
       title: actionText,

@@ -14,9 +14,12 @@ interface StoredSlotRecord {
   state: GameState;
 }
 
+let dbPromise: Promise<IDBDatabase | null> | null = null;
+
 function openDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-  return new Promise((resolve) => {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve) => {
     try {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
@@ -28,17 +31,32 @@ function openDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(STORE_META, { keyPath: 'key' });
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = () => {
+          dbPromise = null;
+        };
+        db.onversionchange = () => {
+          db.close();
+          dbPromise = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => {
+        dbPromise = null;
+        resolve(null);
+      };
     } catch {
+      dbPromise = null;
       resolve(null);
     }
   });
+  return dbPromise;
 }
 
-export async function saveSlotToIndexedDb(slotKey: SlotKey, state: GameState): Promise<void> {
+export async function saveSlotToIndexedDb(slotKey: SlotKey, state: GameState): Promise<boolean> {
   const db = await openDb();
-  if (!db) return;
+  if (!db) return false;
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_SAVES, 'readwrite');
@@ -49,18 +67,18 @@ export async function saveSlotToIndexedDb(slotKey: SlotKey, state: GameState): P
         updatedAt: state.updatedAt,
         state: { ...state, slotKey, version: state.version ?? '1.4' },
       };
-      store.put(record);
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
+      const existingReq = store.get(slotKey);
+      existingReq.onsuccess = () => {
+        const existing = existingReq.result as StoredSlotRecord | undefined;
+        if (!existing || String(record.updatedAt ?? '') >= String(existing.updatedAt ?? '')) {
+          store.put(record);
+        }
       };
-      tx.onerror = () => {
-        db.close();
-        resolve();
-      };
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
     } catch {
-      db.close();
-      resolve();
+      resolve(false);
     }
   });
 }
@@ -81,15 +99,10 @@ export async function loadAllIndexedDbSlots(): Promise<Partial<Record<SlotKey, G
             map[rec.slotKey] = rec.state;
           }
         }
-        db.close();
         resolve(map);
       };
-      req.onerror = () => {
-        db.close();
-        resolve({});
-      };
+      req.onerror = () => resolve({});
     } catch {
-      db.close();
       resolve({});
     }
   });
@@ -102,16 +115,10 @@ export async function deleteIndexedDbSlot(slotKey: SlotKey): Promise<void> {
     try {
       const tx = db.transaction(STORE_SAVES, 'readwrite');
       tx.objectStore(STORE_SAVES).delete(slotKey);
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve();
-      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
     } catch {
-      db.close();
       resolve();
     }
   });
@@ -124,19 +131,17 @@ export async function saveSettingsToIndexedDb(settings: GameSettings): Promise<v
     try {
       const tx = db.transaction(STORE_META, 'readwrite');
       tx.objectStore(STORE_META).put({ key: 'settings', value: settings });
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve();
-      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
     } catch {
-      db.close();
       resolve();
     }
   });
+}
+
+export function resetIndexedDbConnectionForTests(): void {
+  dbPromise = null;
 }
 
 export async function loadSettingsFromIndexedDb(): Promise<GameSettings | null> {
@@ -148,15 +153,10 @@ export async function loadSettingsFromIndexedDb(): Promise<GameSettings | null> 
       const req = tx.objectStore(STORE_META).get('settings');
       req.onsuccess = () => {
         const res = req.result as { key: string; value?: GameSettings } | undefined;
-        db.close();
         resolve(res?.value ?? null);
       };
-      req.onerror = () => {
-        db.close();
-        resolve(null);
-      };
+      req.onerror = () => resolve(null);
     } catch {
-      db.close();
       resolve(null);
     }
   });

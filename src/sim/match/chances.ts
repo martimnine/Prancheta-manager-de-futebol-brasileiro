@@ -1,4 +1,5 @@
 import type {
+  MatchImportance,
   SimPlayer,
   SimTactics,
   SimTeamSectorRatings,
@@ -83,11 +84,11 @@ function pickFouler(players: SimPlayer[], rng: SeededRng): SimPlayer | null {
 
 /**
  * Evaluates a single minute (1..90) following IA_DO_GAME.md rules:
- * 1. Possession: mid_A^2 / (mid_A^2 + mid_B^2) adjusted by mentality & pressing
- * 2. Dangerous attack: base 0.22 adjusted by tempo, width & tactics
+ * 1. Possession: mid_A^2 / (mid_A^2 + mid_B^2) adjusted by mentality, pressing, tempo & transition
+ * 2. Dangerous attack: base 0.22 adjusted by tempo, width, late-match urgency & tactics
  * 3. Shot: attack vs defense -> xG 0.03..0.45
- * 4. Goal: clamp(xG * finisher / gk, 0.01, 0.75)
- * 5. Fouls, cards & penalties
+ * 4. Goal: clamp(xG * finisher / gk, 0.01, 0.75) * physical ball/climate multiplier
+ * 5. Fouls, cards & penalties modulated by pressing & match importance
  */
 export function evaluateMatchMinute(params: {
   homeStr: SimTeamSectorRatings;
@@ -98,17 +99,38 @@ export function evaluateMatchMinute(params: {
   awayOnPitch: SimPlayer[];
   rng: SeededRng;
   environment?: MatchEnvironment;
+  minute?: number;
+  matchImportance?: MatchImportance;
+  homePenaltyTakerId?: string | null;
+  awayPenaltyTakerId?: string | null;
 }): MinuteChanceEvaluation {
   const { homeStr, awayStr, homeTactics, awayTactics, homeOnPitch, awayOnPitch, rng } = params;
   const environment = params.environment ?? NEUTRAL_MATCH_ENVIRONMENT;
+  const minute = params.minute;
+  const matchImportance = params.matchImportance ?? 'normal';
 
-  // 1. Possession calculation
+  // 1. Possession calculation (midfield dominance + mentality/pressing/style/tempo)
+  const homeStyleMid =
+    homeTactics.tacticalStyle === 'posse'
+      ? 1.05
+      : homeTactics.tacticalStyle === 'contra-ataque' || homeTactics.tacticalStyle === 'jogo_direto'
+        ? 0.94
+        : 1.0;
+  const awayStyleMid =
+    awayTactics.tacticalStyle === 'posse'
+      ? 1.05
+      : awayTactics.tacticalStyle === 'contra-ataque' || awayTactics.tacticalStyle === 'jogo_direto'
+        ? 0.94
+        : 1.0;
+
   const homeMidAdj =
     homeStr.midfield *
+    homeStyleMid *
     (homeTactics.mentality === 'ofensiva' ? 1.03 : homeTactics.mentality === 'defensiva' ? 0.96 : 1) *
     (homeTactics.pressing === 'alto' ? 1.03 : 1);
   const awayMidAdj =
     awayStr.midfield *
+    awayStyleMid *
     (awayTactics.mentality === 'ofensiva' ? 1.03 : awayTactics.mentality === 'defensiva' ? 0.96 : 1) *
     (awayTactics.pressing === 'alto' ? 1.03 : 1);
 
@@ -117,12 +139,19 @@ export function evaluateMatchMinute(params: {
   const homePossShare = clampNum(hSq / Math.max(1, hSq + aSq), 0.28, 0.72);
   let attackingSide: 'home' | 'away' = rng.chance(homePossShare) ? 'home' : 'away';
 
-  // High tempo turnover / high press steal chance
+  // High tempo turnover / high press steal / counter-transition chance
   const atkTacticsBefore = attackingSide === 'home' ? homeTactics : awayTactics;
   const defTacticsBefore = attackingSide === 'home' ? awayTactics : homeTactics;
-  const turnoverRisk =
+  const atkPossSafety = atkTacticsBefore.tacticalStyle === 'posse' ? -0.01 : atkTacticsBefore.tacticalStyle === 'jogo_direto' ? 0.014 : 0;
+  const defCounterEdge = defTacticsBefore.tacticalStyle === 'contra-ataque' ? 0.018 : 0;
+  const turnoverRisk = clampNum(
     (atkTacticsBefore.tempo === 'rapido' ? 0.045 : atkTacticsBefore.tempo === 'lento' ? 0.012 : 0.025) +
-    (defTacticsBefore.pressing === 'alto' ? 0.03 : 0);
+      (defTacticsBefore.pressing === 'alto' ? 0.03 : 0) +
+      atkPossSafety +
+      defCounterEdge,
+    0.008,
+    0.11
+  );
 
   let isTurnover = false;
   let isCounterAttack = false;
@@ -139,27 +168,55 @@ export function evaluateMatchMinute(params: {
   const atkPlayers = attackingSide === 'home' ? homeOnPitch : awayOnPitch;
   const defPlayers = attackingSide === 'home' ? awayOnPitch : homeOnPitch;
 
-  // 2. Fouls & disciplinary check in this minute
-  const homeFoulBase = homeTactics.pressing === 'alto' ? 0.145 : homeTactics.pressing === 'baixo' ? 0.095 : 0.12;
-  const awayFoulBase = awayTactics.pressing === 'alto' ? 0.145 : awayTactics.pressing === 'baixo' ? 0.095 : 0.12;
+  // 2. Fouls & disciplinary check in this minute (modulated by pressing & match importance)
+  const importanceFoulMult =
+    matchImportance === 'classico' || matchImportance === 'mata_mata'
+      ? 1.14
+      : matchImportance === 'decisivo'
+        ? 1.09
+        : matchImportance === 'amistoso'
+          ? 0.68
+          : 1.0;
+  const homeFoulBase =
+    (homeTactics.pressing === 'alto' ? 0.145 : homeTactics.pressing === 'baixo' ? 0.095 : 0.12) *
+    importanceFoulMult;
+  const awayFoulBase =
+    (awayTactics.pressing === 'alto' ? 0.145 : awayTactics.pressing === 'baixo' ? 0.095 : 0.12) *
+    importanceFoulMult;
   let foulSide: 'home' | 'away' | null = null;
   if (rng.chance(homeFoulBase + awayFoulBase)) {
     foulSide = rng.chance(homeFoulBase / (homeFoulBase + awayFoulBase)) ? 'home' : 'away';
   }
-  const isYellowCard = foulSide !== null && rng.chance(0.145);
-  const isRedCard = foulSide !== null && !isYellowCard && rng.chance(0.0055);
+  const importanceCardMult =
+    matchImportance === 'classico' ? 1.12 : matchImportance === 'amistoso' ? 0.6 : 1.0;
+  const isYellowCard = foulSide !== null && rng.chance(0.145 * importanceCardMult);
+  const isRedCard = foulSide !== null && !isYellowCard && rng.chance(0.0055 * importanceCardMult);
 
-  // 3. Dangerous attack probability (base 0.22)
+  // 3. Dangerous attack probability (base 0.22 + tempo, mentality, width, sector diff, counter, minute urgency)
   const tempoMult = atkTactics.tempo === 'rapido' ? 1.12 : atkTactics.tempo === 'lento' ? 0.9 : 1.0;
   const mentalityMult = atkTactics.mentality === 'ofensiva' ? 1.1 : atkTactics.mentality === 'defensiva' ? 0.88 : 1.0;
   const widthMult = atkTactics.width === 'aberta' ? 1.04 : atkTactics.width === 'fechada' ? 0.98 : 1.0;
   const sectorDiffMult = clampNum(1 + (atkStr.attack - defStr.defense) * 0.007, 0.72, 1.32);
-  const counterMult = isCounterAttack ? 1.25 : 1.0;
+  const counterMult = isCounterAttack
+    ? atkTactics.tacticalStyle === 'contra-ataque'
+      ? 1.34
+      : 1.25
+    : 1.0;
+  const minutePhaseMult =
+    minute !== undefined
+      ? minute >= 75
+        ? 1.07
+        : minute <= 15
+          ? 0.96
+          : 1.0
+      : 1.0;
+  const importanceAtkMult =
+    matchImportance === 'amistoso' ? 1.03 : matchImportance === 'decisivo' ? 0.97 : 1.0;
 
   const dangerousProb = clampNum(
-    0.22 * tempoMult * mentalityMult * widthMult * sectorDiffMult * counterMult,
+    0.22 * tempoMult * mentalityMult * widthMult * sectorDiffMult * counterMult * minutePhaseMult * importanceAtkMult,
     0.09,
-    0.42
+    0.44
   );
 
   const isDangerousAttack = rng.chance(dangerousProb);
@@ -190,7 +247,14 @@ export function evaluateMatchMinute(params: {
   const penaltyChance = defTactics.pressing === 'alto' ? 0.017 : 0.012;
   const isPenalty = rng.chance(penaltyChance);
 
-  const shooter = pickShooter(atkPlayers, rng);
+  const rolledShooter = pickShooter(atkPlayers, rng);
+  const designatedTakerId =
+    attackingSide === 'home' ? params.homePenaltyTakerId : params.awayPenaltyTakerId;
+  const designatedTaker =
+    isPenalty && designatedTakerId
+      ? atkPlayers.find((p) => p.id === designatedTakerId) ?? null
+      : null;
+  const shooter = designatedTaker ?? rolledShooter;
   const goalkeeper = defPlayers.find((p) => p.position === 'GK') ?? defPlayers[0] ?? null;
 
   // Does dangerous attack become a shot?
@@ -244,6 +308,11 @@ export function evaluateMatchMinute(params: {
     } else if (defTactics.defensiveLine === 'baixa' && defTactics.mentality === 'defensiva') {
       xG *= 0.90; // Tight low block reduces clear looks
     }
+    if (atkTactics.tacticalStyle === 'contra-ataque' && isCounterAttack) {
+      xG *= 1.08;
+    } else if (atkTactics.tacticalStyle === 'jogo_direto' && atkTactics.tempo === 'rapido') {
+      xG *= 1.04;
+    }
     if (atkTactics.width === 'aberta' && assister) {
       const crossingEdge = ((assister.attributes.crossing ?? assister.attributes.pas) - 70) * 0.002;
       const headEdge = ((shooter.attributes.heading ?? shooter.attributes.phy) - 70) * 0.002;
@@ -273,9 +342,19 @@ export function evaluateMatchMinute(params: {
 
   // Goal check: xG * finisher / gk clamped to [0.01, 0.75]
   const skillRatio = shooterFinisher / Math.max(40, gkRating);
+  const homeEdgeMult =
+    attackingSide === 'home'
+      ? matchImportance === 'amistoso'
+        ? 1.06
+        : matchImportance === 'decisivo' || matchImportance === 'mata_mata'
+          ? 1.16
+          : 1.14
+      : matchImportance === 'amistoso'
+        ? 0.92
+        : 0.84;
   const baseGoalProbability = isPenalty
     ? clampNum(0.75 * (0.9 + (skillRatio - 1) * 0.2), 0.55, 0.75)
-    : clampNum(xG * skillRatio * (attackingSide === 'home' ? 1.14 : 0.84), 0.01, 0.75);
+    : clampNum(xG * skillRatio * homeEdgeMult, 0.01, 0.75);
   const physics = isPenalty
     ? { multiplier: 1 }
     : evaluateShotWeatherImpact({

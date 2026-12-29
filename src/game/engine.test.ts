@@ -9,8 +9,11 @@ import {
 } from './matchEngine';
 import {
   advanceDay,
+  advanceToNextEventSmart,
   answerPlayerConversation,
   answerPressConference,
+  skipPlayerConversation,
+  skipPressConference,
   buyPlayerFromClub,
   commitLiveUserMatchResult,
   getNextUserFixture,
@@ -170,6 +173,9 @@ test('transfers, youth academy promotion, press conference, and quick match work
 
   // Press conference
   assert.ok(state.pendingPress);
+  const skippedPress = skipPressConference(state);
+  assert.equal(skippedPress.pendingPress, null);
+  assert.equal(skippedPress.boardConfidence, state.boardConfidence);
   state = answerPressConference(state, state.pendingPress!.options[0].id);
   assert.equal(state.pendingPress, null);
 
@@ -244,6 +250,19 @@ test('16 attributes, career scene resolution, cohesion, and player conversations
   }
   assert.ok((state.conversations ?? []).length >= 1);
   const convId = state.conversations![0].id;
+  const skippedConv = (state.conversations ?? []).reduce(
+    (acc, conv) => skipPlayerConversation(acc, conv.id),
+    state,
+  );
+  assert.ok((skippedConv.conversations ?? []).every((conv) => conv.resolved));
+  assert.equal(skippedConv.conversations![0].promiseMade, undefined);
+  const afterSkip = advanceToNextEventSmart({
+    ...skippedConv,
+    pendingPress: null,
+    pendingScene: null,
+  });
+  assert.notEqual(afterSkip.trigger, 'conversa_urgente');
+
   state = answerPlayerConversation(state, convId, 'accept');
   assert.equal(state.conversations![0].resolved, true);
   assert.ok(state.conversations![0].promiseMade);
@@ -320,12 +339,20 @@ test('hireStaffMember, upgradeClubFacility, and requestBoardFavor enforce rules 
   assert.equal(userAfterHire.budget, startBudget - marketTarget.salaryMonthly * 2);
   assert.ok(userAfterHire.staff!.some((s) => s.id === marketTarget.id));
 
-  // Upgrade stadium facility (check cap at 5 and capacity boost)
+  // Upgrade stadium facility starts a timed work; capacity waits for the deadline
   const startCap = userAfterHire.stadiumCapacity;
   const startSocio = userAfterHire.socioCount ?? 15000;
   const up1 = upgradeClubFacility(state, 'stadiumLevel');
   assert.equal(up1.error, undefined);
   state = up1.state;
+  assert.equal(getUserClub(state).stadiumCapacity, startCap);
+  assert.equal(getUserClub(state).socioCount, startSocio);
+  assert.equal(getUserClub(state).stadiumWork?.remainingDays, 14);
+  assert.equal(state.finances[0]?.category, 'obra');
+  for (let day = 0; day < 14; day++) {
+    state = advanceDay(state);
+  }
+  assert.equal(getUserClub(state).stadiumWork ?? null, null);
   assert.equal(getUserClub(state).stadiumCapacity, startCap + 4500);
   assert.equal(getUserClub(state).socioCount, startSocio + 2800);
 

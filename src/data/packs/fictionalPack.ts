@@ -1,31 +1,24 @@
 import { CLUB_TEMPLATES, LEAGUE_TEMPLATES } from '../seed/clubs';
 import type { ClubSeed, CompetitionSeed, DataPack, PlayerSeed, StaffSeed } from './types';
 import type { PlayerPosition, StaffRole } from '../../game/types';
+import { pickUniqueBrazilianName } from '../../game/nameGenerator';
+import { reserveAllPrivateRealCatalogNames } from './privateRealCatalog';
+import {
+  STANDARD_SENIOR_SQUAD_POSITIONS,
+  STANDARD_YOUTH_SQUAD_POSITIONS,
+  buildPlayableSeedStats,
+  generatedSeniorAge,
+  generatedYouthAge,
+  nationalityForClub,
+  pickClubPlayerName,
+  seniorOverallBand,
+  youthOverallBand,
+  type ClubSquadIdentity,
+} from '../../game/squadPopulation';
 
 export const FICTIONAL_DATAPACK_ID = 'prancheta-fictional-2026';
 
-export const STANDARD_SENIOR_SQUAD_POSITIONS: PlayerPosition[] = [
-  'GK', 'GK', 'GK',
-  'LB', 'CB', 'CB', 'CB', 'CB', 'RB', 'LB',
-  'DM', 'DM', 'CM', 'CM', 'CM', 'AM', 'AM',
-  'LW', 'LW', 'RW', 'RW', 'ST', 'ST',
-];
-
-const FIRST_NAMES = [
-  'Lucas', 'Matheus', 'Gabriel', 'Rafael', 'Bruno', 'Felipe', 'Gustavo', 'Rodrigo',
-  'Thiago', 'Leonardo', 'Diego', 'Danilo', 'Henrique', 'Caio', 'Igor', 'Vinícius',
-  'Pedro', 'João', 'Eduardo', 'Marcelo', 'André', 'Cauã', 'Murilo', 'Enzo',
-  'Breno', 'Nicolas', 'Arthur', 'Fernando', 'Guilherme', 'Samuel', 'Vítor', 'Renan',
-  'Luan', 'Yuri', 'Otávio', 'Heitor', 'Ruan', 'Kauan', 'Sávio', 'Wallace',
-];
-
-const LAST_NAMES = [
-  'Silva', 'Santos', 'Oliveira', 'Souza', 'Pereira', 'Costa', 'Rodrigues', 'Almeida',
-  'Nascimento', 'Lima', 'Araújo', 'Fernandes', 'Carvalho', 'Gomes', 'Martins', 'Rocha',
-  'Ribeiro', 'Alves', 'Monteiro', 'Mendes', 'Barros', 'Freitas', 'Barbosa', 'Cardoso',
-  'Teixeira', 'Correia', 'Dias', 'Moreira', 'Nogueira', 'Campos', 'Farias', 'Pinto',
-  'Batista', 'Machado', 'Vieira', 'Cavalcanti', 'Lopes', 'Rezende', 'Peixoto', 'Borges',
-];
+export { STANDARD_SENIOR_SQUAD_POSITIONS };
 
 function createSeedRng(seed: number) {
   let state = seed >>> 0;
@@ -36,16 +29,22 @@ function createSeedRng(seed: number) {
 }
 
 function pickUniqueName(rng: () => number, used: Set<string>, fallbackId: string): string {
-  for (let i = 0; i < 30; i++) {
-    const f = FIRST_NAMES[Math.floor(rng() * FIRST_NAMES.length)];
-    const l = LAST_NAMES[Math.floor(rng() * LAST_NAMES.length)];
-    const candidate = `${f} ${l}`;
-    if (!used.has(candidate)) {
-      used.add(candidate);
-      return candidate;
-    }
-  }
-  return `Atleta ${fallbackId}`;
+  return pickUniqueBrazilianName(rng, used, fallbackId);
+}
+
+function toClubIdentity(club: ClubSeed): ClubSquadIdentity {
+  return {
+    id: club.id,
+    name: club.name,
+    shortName: club.shortName,
+    city: club.city,
+    state: club.state,
+    country: club.country,
+    reputation: club.reputation,
+    youthStrength: club.youthStrength,
+    formation: club.preferredFormation,
+    coachProfile: club.coachProfile,
+  };
 }
 
 /**
@@ -57,7 +56,7 @@ export function buildFictionalDataPack(
   options?: { includeLowerDivisions?: boolean }
 ): DataPack {
   const rng = createSeedRng(seed);
-  const usedNames = new Set<string>();
+  const usedNames = reserveAllPrivateRealCatalogNames(new Set<string>());
   const activeLeagues = options?.includeLowerDivisions
     ? LEAGUE_TEMPLATES
     : LEAGUE_TEMPLATES.filter((l) => l.tier <= 2);
@@ -83,6 +82,7 @@ export function buildFictionalDataPack(
     leagueId: tpl.leagueId,
     preferredFormation: tpl.formation,
     coachProfile: tpl.tier === 'grande' ? 'ofensivo' : tpl.tier === 'pequeno' ? 'formador' : 'equilibrado',
+    youthStrength: tpl.reputation >= 80 ? 86 : tpl.reputation >= 70 ? 74 : 68,
   }));
 
   const players: PlayerSeed[] = [];
@@ -90,35 +90,68 @@ export function buildFictionalDataPack(
   const staffRoles: StaffRole[] = ['auxiliar', 'preparador', 'goleiros', 'olheiro', 'base'];
 
   for (const club of clubs) {
-    const baseTarget = club.reputation - 8;
+    const identity = toClubIdentity(club);
     STANDARD_SENIOR_SQUAD_POSITIONS.forEach((pos, idx) => {
+      const band = seniorOverallBand(identity, idx < 11);
       const variance = Math.floor(rng() * 9) - 4;
-      const overall = Math.max(60, Math.min(89, (idx < 11 ? baseTarget + 2 : baseTarget - 3) + variance));
-      const age = Math.max(19, Math.min(34, 19 + Math.floor(rng() * 14)));
-      players.push({
-        id: `${club.id}-p${idx + 1}`,
-        name: pickUniqueName(rng, usedNames, `${club.id}-p${idx + 1}`),
-        age,
-        nationality: rng() > 0.85 ? 'Argentina' : 'Brasil',
+      const overall = Math.max(band.min, Math.min(band.max, band.target + variance));
+      const age = generatedSeniorAge(identity, rng);
+      const id = `${club.id}-p${idx + 1}`;
+      const stats = buildPlayableSeedStats({
+        id,
         position: pos,
         overall,
-        potential: Math.min(93, overall + (age <= 22 ? 8 : 2)),
+        age,
+        club: identity,
+      });
+      players.push({
+        id,
+        name: pickClubPlayerName(rng, usedNames, id, identity, pos, false),
+        age,
+        nationality: nationalityForClub(identity, rng),
+        position: pos,
+        overall,
+        potential: stats.potential,
+        attributes: stats.attributes,
+        weeklyWage: stats.weeklyWage,
+        marketValue: stats.marketValue,
+        contractYears: stats.contractYears,
+        preferredFoot: stats.preferredFoot,
+        secondaryPositions: stats.secondaryPositions,
         clubId: club.id,
         status: 'active',
         isYouthProspect: false,
+        shirtNumber: idx + 1,
       });
     });
 
-    (['GK', 'CB', 'CM', 'LW', 'ST'] as PlayerPosition[]).forEach((pos, idx) => {
-      const overall = Math.max(54, Math.min(72, baseTarget - 12 + Math.floor(rng() * 6) - 3));
+    STANDARD_YOUTH_SQUAD_POSITIONS.forEach((pos, idx) => {
+      const band = youthOverallBand(identity);
+      const overall = Math.max(band.min, Math.min(band.max, band.target + Math.floor(rng() * 6) - 3));
+      const age = generatedYouthAge(rng);
+      const id = `${club.id}-y${idx + 1}`;
+      const stats = buildPlayableSeedStats({
+        id,
+        position: pos,
+        overall,
+        age,
+        isYouth: true,
+        club: identity,
+      });
       players.push({
-        id: `${club.id}-y${idx + 1}`,
-        name: pickUniqueName(rng, usedNames, `${club.id}-y${idx + 1}`),
-        age: 16 + Math.floor(rng() * 4),
+        id,
+        name: pickClubPlayerName(rng, usedNames, id, identity, pos, true),
+        age,
         nationality: 'Brasil',
         position: pos,
         overall,
-        potential: Math.min(91, overall + 14),
+        potential: Math.min(91, Math.max(stats.potential, overall + 12)),
+        attributes: stats.attributes,
+        weeklyWage: stats.weeklyWage,
+        marketValue: stats.marketValue,
+        contractYears: stats.contractYears,
+        preferredFoot: stats.preferredFoot,
+        secondaryPositions: stats.secondaryPositions,
         clubId: club.id,
         status: 'active',
         isYouthProspect: true,
@@ -141,14 +174,23 @@ export function buildFictionalDataPack(
   for (let i = 0; i < 24; i++) {
     const pos = faPositions[i % faPositions.length];
     const overall = 68 + Math.floor(rng() * 10);
+    const age = 20 + Math.floor(rng() * 12);
+    const id = `fa-${i + 1}`;
+    const stats = buildPlayableSeedStats({ id, position: pos, overall, age });
     players.push({
-      id: `fa-${i + 1}`,
-      name: pickUniqueName(rng, usedNames, `fa-${i + 1}`),
-      age: 20 + Math.floor(rng() * 12),
+      id,
+      name: pickUniqueName(rng, usedNames, id),
+      age,
       nationality: rng() > 0.8 ? 'Uruguai' : 'Brasil',
       position: pos,
       overall,
-      potential: Math.min(88, overall + 4),
+      potential: Math.min(88, stats.potential),
+      attributes: stats.attributes,
+      weeklyWage: stats.weeklyWage,
+      marketValue: stats.marketValue,
+      contractYears: stats.contractYears,
+      preferredFoot: stats.preferredFoot,
+      secondaryPositions: stats.secondaryPositions,
       clubId: null,
       status: 'free_agent',
     });

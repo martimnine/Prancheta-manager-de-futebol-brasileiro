@@ -1,0 +1,1789 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeftRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Move,
+  RotateCcw,
+  SlidersHorizontal,
+  Wand2,
+  Grid3x3,
+} from 'lucide-react';
+import {
+  DEFAULT_CM16_INSTRUCTIONS,
+  PLAYER_ROLES_BY_POSITION,
+  computeCm16TacticalOverview,
+  computeRoleSuitability,
+  getDefaultRoleForPosition,
+  getRoleDefById,
+} from '../../game/cm16Systems';
+import { evaluateClubTacticalStrength } from '../../game/matchEngine';
+import { computeClubPitchPartnerships } from '../../game/pranchetaProEngine';
+import {
+  CORNER_ATTACK_OPTIONS,
+  FREE_KICK_ATTACK_OPTIONS,
+  SET_PIECE_DEFENSE_OPTIONS,
+  computeSetPieceModifiers,
+  resolveClubSetPieceTactics,
+} from '../../game/setPieceTactics';
+import { getNextUserFixture, getUserClub } from '../../game/simulationLoop';
+import { computeTouchRadii } from '../../game/tacticsTouchTargets';
+import type {
+  Cm16TeamInstructions,
+  CornerAttackRoutine,
+  CustomTacticSlot,
+  DefensiveLine,
+  FieldWidth,
+  FormationId,
+  FreeKickAttackRoutine,
+  GameState,
+  MatchTempo,
+  Mentality,
+  Player,
+  PlayerDuty,
+  PlayerPosition,
+  Pressing,
+  SetPieceDefenseMarking,
+  SetPieceTactics,
+  SlotRoleAssignment,
+  TacticalStyle,
+} from '../../game/types';
+import { POSITION_LABEL_PT, getPositionFitScore } from '../../game/worldGenerator';
+import {
+  FORMATION_PITCH_COORDS,
+  SIM_FORMATION_SLOTS,
+  buildPresetCustomSlots,
+  computePitchZoneOccupancy,
+  findPrimaryOccupantForZone,
+  formatPitchSectorHeader,
+  getSimPositionGroup,
+  inferRoleFromPitchCoords,
+  type PitchZoneId,
+} from '../../sim';
+import { TacticalPitchSideTable } from './TacticalPitchSideTable';
+import { TacticalZoneOverlay, TacticalZoneReadout } from './TacticalZoneBoard';
+
+interface TacticsViewProps {
+  state: GameState;
+  onUpdateTactics: (patch: {
+    formation?: FormationId;
+    customSlots?: CustomTacticSlot[] | null;
+    slotRoles?: Record<number, SlotRoleAssignment>;
+    teamInstructions?: Cm16TeamInstructions;
+    mentality?: Mentality;
+    pressing?: Pressing;
+    tacticalStyle?: TacticalStyle;
+    defensiveLine?: DefensiveLine;
+    tempo?: MatchTempo;
+    width?: FieldWidth;
+    captainId?: string | null;
+    penaltyTakerId?: string | null;
+    freeKickTakerId?: string | null;
+    cornerTakerId?: string | null;
+    setPieceTactics?: SetPieceTactics;
+    autoPick?: boolean;
+  }) => void;
+  onSwapPlayers: (playerIdA: string, playerIdB: string) => void;
+}
+
+const DUTY_LABEL_PT: Record<PlayerDuty, string> = {
+  defender: 'Defender',
+  apoiar: 'Apoiar',
+  atacar: 'Atacar',
+};
+
+const DUTY_SHORT_PT: Record<PlayerDuty, string> = {
+  defender: 'DEF',
+  apoiar: 'APO',
+  atacar: 'ATQ',
+};
+
+const ALL_FORMATIONS: FormationId[] = [
+  '4-3-3',
+  '4-4-2',
+  '3-5-2',
+  '4-2-3-1',
+  '5-4-1',
+  '4-1-4-1',
+  '3-4-3',
+  '3-2-4-1',
+  '4-2-2-2',
+  '4-3-2-1',
+];
+
+type DefenseBuildUpMode = 'curto' | 'equilibrado' | 'direto';
+type FullbackSupportMode = 'ficar_atras' | 'equilibrado' | 'subir_juntos';
+type SetPiecePostureMode = 'mista' | 'zona' | 'individual';
+type OffensiveTransitionMode = 'contra_rapido' | 'equilibrada' | 'armacao_lenta';
+
+interface ExtraGameInstructions {
+  defenseBuildUp: DefenseBuildUpMode;
+  fullbackSupport: FullbackSupportMode;
+  setPiecePosture: SetPiecePostureMode;
+  offensiveTransition: OffensiveTransitionMode;
+}
+
+const DEFAULT_EXTRA_GAME_INSTRUCTIONS: ExtraGameInstructions = {
+  defenseBuildUp: 'curto',
+  fullbackSupport: 'equilibrado',
+  setPiecePosture: 'mista',
+  offensiveTransition: 'equilibrada',
+};
+
+function loadExtraGameInstructions(clubId: string): ExtraGameInstructions {
+  try {
+    const raw = window.localStorage.getItem(`prancheta_extra_tactics_${clubId}`);
+    if (!raw) return DEFAULT_EXTRA_GAME_INSTRUCTIONS;
+    const parsed = JSON.parse(raw) as Partial<ExtraGameInstructions>;
+    return {
+      defenseBuildUp: parsed.defenseBuildUp ?? DEFAULT_EXTRA_GAME_INSTRUCTIONS.defenseBuildUp,
+      fullbackSupport: parsed.fullbackSupport ?? DEFAULT_EXTRA_GAME_INSTRUCTIONS.fullbackSupport,
+      setPiecePosture: parsed.setPiecePosture ?? DEFAULT_EXTRA_GAME_INSTRUCTIONS.setPiecePosture,
+      offensiveTransition:
+        parsed.offensiveTransition ?? DEFAULT_EXTRA_GAME_INSTRUCTIONS.offensiveTransition,
+    };
+  } catch {
+    return DEFAULT_EXTRA_GAME_INSTRUCTIONS;
+  }
+}
+
+function clampSvgX(x: number): number {
+  return Math.max(48, Math.min(712, Math.round(x)));
+}
+
+function clampSvgY(y: number): number {
+  return Math.max(42, Math.min(416, Math.round(y)));
+}
+
+export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsViewProps) {
+  const userClub = getUserClub(state);
+  const nextFix = getNextUserFixture(state);
+  const oppClub = nextFix
+    ? state.clubs.find(
+        (c) =>
+          c.id === (nextFix.homeClubId === userClub.id ? nextFix.awayClubId : nextFix.homeClubId)
+      )
+    : null;
+
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const [inspectedSlotIdx, setInspectedSlotIdx] = useState<number>(10);
+  const [confirmNotice, setConfirmNotice] = useState<string | null>(null);
+  const [draggedPlayerId, setDraggedPlayerId] = useState<string | null>(null);
+  const [hoverTargetId, setHoverTargetId] = useState<string | null>(null);
+  const [boardMode, setBoardMode] = useState<'swap' | 'free'>(
+    userClub.customSlots && userClub.customSlots.length === 11 ? 'free' : 'swap'
+  );
+  const [showInstructionsDrawer, setShowInstructionsDrawer] = useState<boolean>(false);
+  const [showZones, setShowZones] = useState<boolean>(true);
+  const [selectedZoneId, setSelectedZoneId] = useState<PitchZoneId | null>(null);
+  const [extraInstructions, setExtraInstructions] = useState<ExtraGameInstructions>(() =>
+    loadExtraGameInstructions(userClub.id)
+  );
+
+  useEffect(() => {
+    setExtraInstructions(loadExtraGameInstructions(userClub.id));
+  }, [userClub.id]);
+
+  const updateExtraInstructions = (patch: Partial<ExtraGameInstructions>) => {
+    setExtraInstructions((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem(
+          `prancheta_extra_tactics_${userClub.id}`,
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage quota or private mode errors
+      }
+      return next;
+    });
+  };
+  const [draftCustomSlots, setDraftCustomSlots] = useState<CustomTacticSlot[] | null>(null);
+  const [pitchDragState, setPitchDragState] = useState<{
+    mode: 'swap' | 'free';
+    slotIndex: number;
+    playerId: string;
+    startX: number;
+    startY: number;
+    currX: number;
+    currY: number;
+    moved: boolean;
+  } | null>(null);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const activeSlots: CustomTacticSlot[] = useMemo(() => {
+    if (draftCustomSlots && draftCustomSlots.length === 11) {
+      return draftCustomSlots;
+    }
+    if (Array.isArray(userClub.customSlots) && userClub.customSlots.length === 11) {
+      return userClub.customSlots;
+    }
+    return buildPresetCustomSlots(userClub.formation);
+  }, [draftCustomSlots, userClub.customSlots, userClub.formation]);
+
+  const isCustomActive =
+    Boolean(draftCustomSlots) ||
+    (Array.isArray(userClub.customSlots) && userClub.customSlots.length === 11);
+
+  const starters = useMemo(
+    () =>
+      userClub.startingIds
+        .map((id) => userClub.players.find((p) => p.id === id))
+        .filter((p): p is Player => Boolean(p)),
+    [userClub.players, userClub.startingIds]
+  );
+
+  const starterIdSet = new Set(starters.map((s) => s.id));
+  const bench = userClub.players
+    .filter((p) => !starterIdSet.has(p.id))
+    .sort((a, b) => b.overall - a.overall);
+
+  const blockedStarters = starters.filter(
+    (p) => p.injuredDays > 0 || p.suspensionMatches > 0
+  );
+  const effectiveClub = useMemo(
+    () => (draftCustomSlots ? { ...userClub, customSlots: draftCustomSlots } : userClub),
+    [draftCustomSlots, userClub]
+  );
+  const strength = evaluateClubTacticalStrength(effectiveClub, true);
+  const cm16Overview = useMemo(() => computeCm16TacticalOverview(effectiveClub), [effectiveClub]);
+  const instructions: Cm16TeamInstructions = useMemo(
+    () => ({ ...DEFAULT_CM16_INSTRUCTIONS, ...(userClub.teamInstructions ?? {}) }),
+    [userClub.teamInstructions]
+  );
+
+  const safeInspectedIdx = Math.max(0, Math.min(starters.length - 1, inspectedSlotIdx));
+  const inspectedStarter = starters[safeInspectedIdx];
+  const inspectedSlotPos: PlayerPosition =
+    activeSlots[safeInspectedIdx]?.role ?? inspectedStarter?.position ?? 'ST';
+  const inspectedAssignment: SlotRoleAssignment =
+    userClub.slotRoles?.[safeInspectedIdx] ?? getDefaultRoleForPosition(inspectedSlotPos);
+  const inspectedRoleDef = getRoleDefById(inspectedAssignment.roleId, inspectedSlotPos);
+  const inspectedRoleOptions = PLAYER_ROLES_BY_POSITION[inspectedSlotPos] ?? PLAYER_ROLES_BY_POSITION.CM;
+  const inspectedSuitability = inspectedStarter
+    ? computeRoleSuitability(inspectedStarter, inspectedRoleDef.id, inspectedSlotPos)
+    : 75;
+
+  const updateSlotRole = (slotIndex: number, roleId: string, duty: PlayerDuty) => {
+    const nextRoles: Record<number, SlotRoleAssignment> = {
+      ...(userClub.slotRoles ?? {}),
+      [slotIndex]: { roleId, duty },
+    };
+    onUpdateTactics({ slotRoles: nextRoles });
+  };
+
+  const updateTeamInstruction = (patch: Partial<Cm16TeamInstructions>) => {
+    onUpdateTactics({ teamInstructions: { ...instructions, ...patch } });
+  };
+
+  const sectorCount = useMemo(() => {
+    let def = 0;
+    let mid = 0;
+    let fwd = 0;
+    activeSlots.forEach((s) => {
+      const grp = getSimPositionGroup(s.role);
+      if (grp === 'DEF') def++;
+      else if (grp === 'MID') mid++;
+      else if (grp === 'FWD') fwd++;
+    });
+    return { def, mid, fwd };
+  }, [activeSlots]);
+
+  const zoneOccupancy = useMemo(
+    () => computePitchZoneOccupancy(userClub.formation, activeSlots, userClub.startingIds),
+    [activeSlots, userClub.formation, userClub.startingIds]
+  );
+
+  const touchRadii = useMemo(() => computeTouchRadii(activeSlots), [activeSlots]);
+
+  const handleSelectZone = (zoneId: PitchZoneId) => {
+    setSelectedZoneId(zoneId);
+    const occupant = findPrimaryOccupantForZone(zoneOccupancy, zoneId);
+    if (occupant) setInspectedSlotIdx(occupant.slotIndex);
+    if (selectedPlayerId && occupant?.playerId && selectedPlayerId !== occupant.playerId) {
+      trySwapWithGuard(selectedPlayerId, occupant.playerId);
+      setSelectedPlayerId(null);
+    }
+  };
+
+  const handleDropPlayerOnZone = (zoneId: PitchZoneId, playerId: string) => {
+    const occupant = findPrimaryOccupantForZone(zoneOccupancy, zoneId);
+    setSelectedZoneId(zoneId);
+    if (occupant) setInspectedSlotIdx(occupant.slotIndex);
+    if (occupant?.playerId && occupant.playerId !== playerId) {
+      trySwapWithGuard(playerId, occupant.playerId);
+      setSelectedPlayerId(null);
+    } else if (!occupant) {
+      setConfirmNotice('Esta zona está vazia. Troque um titular de uma zona vizinha ou use a prancheta livre.');
+    }
+  };
+
+  const clientToSvgCoords = (clientX: number, clientY: number): { x: number; y: number } => {
+    const svg = svgRef.current;
+    if (!svg) return { x: 380, y: 230 };
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return { x: 380, y: 230 };
+    const x = ((clientX - rect.left) / rect.width) * 760;
+    const y = ((clientY - rect.top) / rect.height) * 460;
+    return { x: clampSvgX(x), y: clampSvgY(y) };
+  };
+
+  const trySwapWithGuard = (idA: string, idB: string) => {
+    if (idA === idB) return;
+    const pA = userClub.players.find((p) => p.id === idA);
+    const pB = userClub.players.find((p) => p.id === idB);
+    if (!pA || !pB) return;
+    const isBlocked = (p: Player) => p.injuredDays > 0 || p.suspensionMatches > 0 || Boolean(p.loanedOut);
+    const aIsStarter = starterIdSet.has(idA);
+    const bIsStarter = starterIdSet.has(idB);
+
+    if ((aIsStarter && !bIsStarter && isBlocked(pB)) || (bIsStarter && !aIsStarter && isBlocked(pA))) {
+      const blockedPlayer = isBlocked(pB) ? pB : pA;
+      setConfirmNotice(
+        `${blockedPlayer.shortName} está ${
+          blockedPlayer.injuredDays > 0 ? 'lesionado' : 'suspenso'
+        } e não pode assumir vaga titular.`
+      );
+      return;
+    }
+    setConfirmNotice(null);
+    onSwapPlayers(idA, idB);
+  };
+
+  const handleSelectOrSwap = (playerId: string) => {
+    setConfirmNotice(null);
+    if (!selectedPlayerId) {
+      setSelectedPlayerId(playerId);
+      return;
+    }
+    if (selectedPlayerId !== playerId) {
+      trySwapWithGuard(selectedPlayerId, playerId);
+    }
+    setSelectedPlayerId(null);
+  };
+
+  const handleConfirmLineup = () => {
+    if (blockedStarters.length > 0) {
+      setConfirmNotice(
+        `Impedimento: ${blockedStarters[0].name} está ${
+          blockedStarters[0].injuredDays > 0 ? 'lesionado' : 'suspenso'
+        }. Troque para confirmar.`
+      );
+      return;
+    }
+    const shapeLabel = isCustomActive
+      ? `${sectorCount.def}-${sectorCount.mid}-${sectorCount.fwd} (Livre)`
+      : userClub.formation;
+    setConfirmNotice(
+      `Escalação ${shapeLabel} confirmada (Entrosamento ${strength.cohesion}%). ${zoneOccupancy.summary}.`
+    );
+  };
+
+  const handleToggleBoardMode = (mode: 'swap' | 'free') => {
+    setBoardMode(mode);
+    setSelectedPlayerId(null);
+    setPitchDragState(null);
+    if (mode === 'free' && (!userClub.customSlots || userClub.customSlots.length !== 11)) {
+      const initialCustom = buildPresetCustomSlots(userClub.formation);
+      onUpdateTactics({ customSlots: initialCustom });
+    }
+  };
+
+  const handleResetCustomShape = () => {
+    setDraftCustomSlots(null);
+    setBoardMode('swap');
+    onUpdateTactics({ customSlots: null });
+    setConfirmNotice(`Prancheta restaurada para o esquema ${userClub.formation}.`);
+  };
+
+  const handleSvgPointerDown = (
+    e: React.PointerEvent<SVGElement>,
+    slotIndex: number,
+    playerId: string
+  ) => {
+    e.stopPropagation();
+    const pt = clientToSvgCoords(e.clientX, e.clientY);
+    try {
+      svgRef.current?.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore synthetic test events
+    }
+    if (boardMode === 'free') {
+      setDraftCustomSlots(activeSlots.map((s) => ({ ...s })));
+    }
+    setPitchDragState({
+      mode: boardMode,
+      slotIndex,
+      playerId,
+      startX: pt.x,
+      startY: pt.y,
+      currX: pt.x,
+      currY: pt.y,
+      moved: false,
+    });
+  };
+
+  const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!pitchDragState) return;
+    const pt = clientToSvgCoords(e.clientX, e.clientY);
+    const dist = Math.hypot(pt.x - pitchDragState.startX, pt.y - pitchDragState.startY);
+    const moved = pitchDragState.moved || dist >= 8;
+
+    if (pitchDragState.mode === 'free' && moved) {
+      const nextRole = inferRoleFromPitchCoords(pt.x, pt.y, pitchDragState.slotIndex);
+      setDraftCustomSlots((prev) => {
+        const base = prev && prev.length === 11 ? prev : activeSlots;
+        return base.map((slot, idx) =>
+          idx === pitchDragState.slotIndex ? { x: pt.x, y: pt.y, role: nextRole } : slot
+        );
+      });
+    } else if (pitchDragState.mode === 'swap' && moved) {
+      let nearestId: string | null = null;
+      let nearestDist = 42;
+      activeSlots.forEach((slot, idx) => {
+        const p = starters[idx];
+        if (!p || p.id === pitchDragState.playerId) return;
+        const d = Math.hypot(pt.x - slot.x, pt.y - slot.y);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearestId = p.id;
+        }
+      });
+      setHoverTargetId(nearestId);
+    }
+
+    setPitchDragState((prev) => (prev ? { ...prev, currX: pt.x, currY: pt.y, moved } : null));
+  };
+
+  const handleSvgPointerUp = () => {
+    if (!pitchDragState) return;
+    if (!pitchDragState.moved) {
+      setInspectedSlotIdx(pitchDragState.slotIndex);
+      handleSelectOrSwap(pitchDragState.playerId);
+    } else if (pitchDragState.mode === 'free') {
+      const committed = draftCustomSlots ?? activeSlots;
+      setDraftCustomSlots(null);
+      onUpdateTactics({ customSlots: committed });
+      setConfirmNotice(
+        `Posicionamento livre salvo (${sectorCount.def}-${sectorCount.mid}-${sectorCount.fwd}).`
+      );
+    } else if (pitchDragState.mode === 'swap' && hoverTargetId) {
+      trySwapWithGuard(pitchDragState.playerId, hoverTargetId);
+      setSelectedPlayerId(null);
+    }
+    setHoverTargetId(null);
+    setPitchDragState(null);
+  };
+
+  return (
+    <div className="space-y-3 sm:space-y-3.5">
+      {/* Top Controls Bar */}
+      <div className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
+          <div className="min-w-0">
+            <h1 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-2xl">
+              Prancheta {oppClub ? `· vs ${oppClub.shortName}` : ''} ·{' '}
+              {isCustomActive
+                ? `${sectorCount.def}-${sectorCount.mid}-${sectorCount.fwd} (Livre)`
+                : userClub.formation}
+            </h1>
+            <p className="hidden text-xs text-white/55 sm:block">
+              {boardMode === 'free'
+                ? 'Arraste qualquer jogador pelo campo para ajustar seu setor e função livremente.'
+                : 'Arraste do banco ao campo ou toque em dois atletas para trocar de vaga.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="inline-flex rounded-[10px] border border-white/[0.08] bg-[#0B1526] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => handleToggleBoardMode('swap')}
+                aria-pressed={boardMode === 'swap'}
+                className="focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] px-2 py-1.5 font-semibold transition-colors sm:min-h-0 sm:px-2.5"
+                style={
+                  boardMode === 'swap'
+                    ? { backgroundColor: 'var(--color-accent)', color: '#0B1220' }
+                    : { color: 'rgba(255, 255, 255, 0.7)' }
+                }
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sm:hidden">Trocar</span>
+                <span className="hidden sm:inline">Trocar vagas</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleBoardMode('free')}
+                aria-pressed={boardMode === 'free'}
+                className="focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] px-2 py-1.5 font-semibold transition-colors sm:min-h-0 sm:px-2.5"
+                style={
+                  boardMode === 'free'
+                    ? { backgroundColor: 'var(--color-accent)', color: '#0B1220' }
+                    : { color: 'rgba(255, 255, 255, 0.7)' }
+                }
+              >
+                <Move className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sm:hidden">Livre</span>
+                <span className="hidden sm:inline">Prancheta Livre</span>
+              </button>
+            </div>
+
+            {isCustomActive && (
+              <button
+                type="button"
+                onClick={handleResetCustomShape}
+                className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-3"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Restaurar</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowZones((prev) => !prev)}
+              aria-pressed={showZones}
+              className="focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:gap-1.5 sm:px-3"
+              style={
+                showZones
+                  ? { backgroundColor: 'rgba(108, 196, 245, 0.16)', color: '#6CC4F5' }
+                  : undefined
+              }
+            >
+              <Grid3x3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Zonas</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateTactics({ autoPick: true })}
+              className="focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:gap-1.5 sm:px-3"
+            >
+              <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Auto</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmLineup}
+              className="btn-confirm focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] px-3 py-2 text-xs font-bold sm:min-h-0 sm:gap-1.5 sm:px-4"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sm:hidden">Confirmar</span>
+              <span className="hidden sm:inline">Confirmar escalação</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Compact Row: Formação (<select>) + Estilo (<select>) + Instruções toggle (keeps pitch above fold!) */}
+        <div className="mt-2 grid grid-cols-2 gap-1.5 sm:hidden">
+          <label className="block text-xs">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+              Formação
+            </span>
+            <select
+              aria-label="Formação tática"
+              value={userClub.formation}
+              onChange={(e) => {
+                setDraftCustomSlots(null);
+                setBoardMode('swap');
+                setConfirmNotice(null);
+                setSelectedZoneId(null);
+                onUpdateTactics({
+                  formation: e.target.value as FormationId,
+                  customSlots: null,
+                });
+              }}
+              className="focus-ring mt-0.5 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-bold tabular-nums text-white"
+            >
+              {ALL_FORMATIONS.map((fmt) => (
+                <option key={fmt} value={fmt}>
+                  {fmt}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block text-xs">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+              Estilo
+            </span>
+            <select
+              aria-label="Estilo tático"
+              value={userClub.tacticalStyle}
+              onChange={(e) => onUpdateTactics({ tacticalStyle: e.target.value as TacticalStyle })}
+              className="focus-ring mt-0.5 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white"
+            >
+              <option value="equilibrado">Equilíbrio</option>
+              <option value="posse">Posse de Bola</option>
+              <option value="contra-ataque">Contra-ataque</option>
+              <option value="pressao_alta">Pressão Alta</option>
+              <option value="bloco_baixo">Bloco Baixo</option>
+              <option value="pelas_laterais">Pelas Laterais</option>
+              <option value="jogo_direto">Jogo Direto</option>
+            </select>
+          </label>
+        </div>
+
+        {/* Desktop 10 Quick Formation Presets + Collapsible Instructions Toggle */}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 sm:mt-2.5">
+          <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
+            {ALL_FORMATIONS.map((fmt) => {
+              const active = !isCustomActive && userClub.formation === fmt;
+              return (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => {
+                    setDraftCustomSlots(null);
+                    setBoardMode('swap');
+                    setConfirmNotice(null);
+                    setSelectedZoneId(null);
+                    onUpdateTactics({ formation: fmt, customSlots: null });
+                  }}
+                  aria-pressed={active}
+                  className="focus-ring min-h-[44px] rounded-[9px] border px-2.5 py-1 text-xs font-bold tabular-nums transition-colors sm:min-h-0"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--color-accent)',
+                          color: '#0B1220',
+                          borderColor: 'var(--color-accent)',
+                        }
+                      : {
+                          backgroundColor: 'rgba(11, 21, 38, 0.7)',
+                          borderColor: 'rgba(255, 255, 255, 0.1)',
+                          color: 'rgba(255, 255, 255, 0.8)',
+                        }
+                  }
+                >
+                  {fmt}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+            <span className="rounded-[9px] border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-white/75">
+              Fam.{' '}
+              <strong style={{ color: cm16Overview.familiarity >= 78 ? '#10B981' : '#FFC53D' }}>
+                {cm16Overview.familiarity}%
+              </strong>
+            </span>
+            <button
+              type="button"
+              aria-expanded={showInstructionsDrawer}
+              onClick={() => setShowInstructionsDrawer((prev) => !prev)}
+              className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-[#0B1526] px-3 py-1.5 text-xs font-semibold text-[#6CC4F5] transition-colors hover:bg-white/[0.08] sm:min-h-0"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="sm:hidden">Ajustes e Bolas Paradas</span>
+              <span className="hidden sm:inline">Instruções e Bolas Paradas</span>
+              {showInstructionsDrawer ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {confirmNotice && (
+          <div
+            role="status"
+            className="mt-2.5 flex items-center gap-2 rounded-[10px] border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs font-semibold"
+            style={{
+              color: blockedStarters.length > 0 ? '#EF4444' : '#FFC53D',
+            }}
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{confirmNotice}</span>
+          </div>
+        )}
+
+        {/* Core 5 Match Tactical Parameters (Always visible on sm+; folded under drawer on mobile) */}
+        <div
+          className={`mt-2.5 gap-2 sm:grid sm:grid-cols-5 ${
+            showInstructionsDrawer ? 'grid grid-cols-2 border-t border-white/[0.08] pt-2.5 sm:border-t-0 sm:pt-0' : 'hidden'
+          }`}
+        >
+          <label className="hidden text-xs sm:block">
+            <span className="text-white/55">Estilo</span>
+            <select
+              value={userClub.tacticalStyle}
+              onChange={(e) => onUpdateTactics({ tacticalStyle: e.target.value as TacticalStyle })}
+              className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+            >
+              <option value="equilibrado">Equilíbrio</option>
+              <option value="posse">Posse de Bola</option>
+              <option value="contra-ataque">Contra-ataque</option>
+              <option value="pressao_alta">Pressão Alta</option>
+              <option value="bloco_baixo">Bloco Baixo</option>
+              <option value="pelas_laterais">Pelas Laterais</option>
+              <option value="jogo_direto">Jogo Direto</option>
+            </select>
+          </label>
+
+          <label className="block text-xs">
+            <span className="text-white/55">Mentalidade</span>
+            <select
+              value={userClub.mentality}
+              onChange={(e) => onUpdateTactics({ mentality: e.target.value as Mentality })}
+              className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+            >
+              <option value="defensiva">Defensiva</option>
+              <option value="equilibrada">Equilibrada</option>
+              <option value="ofensiva">Ofensiva</option>
+            </select>
+          </label>
+
+          <label className="block text-xs">
+            <span className="text-white/55">Linha</span>
+            <select
+              value={userClub.defensiveLine}
+              onChange={(e) => onUpdateTactics({ defensiveLine: e.target.value as DefensiveLine })}
+              className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+            >
+              <option value="baixa">Baixa</option>
+              <option value="media">Média</option>
+              <option value="alta">Alta</option>
+            </select>
+          </label>
+
+          <label className="block text-xs">
+            <span className="text-white/55">Ritmo</span>
+            <select
+              value={userClub.tempo}
+              onChange={(e) => onUpdateTactics({ tempo: e.target.value as MatchTempo })}
+              className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+            >
+              <option value="lento">Cadenciado</option>
+              <option value="medio">Médio</option>
+              <option value="rapido">Acelerado</option>
+            </select>
+          </label>
+
+          <label className="block text-xs">
+            <span className="text-white/55">Largura</span>
+            <select
+              value={userClub.width ?? 'normal'}
+              onChange={(e) => onUpdateTactics({ width: e.target.value as FieldWidth })}
+              className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+            >
+              <option value="fechada">Fechada</option>
+              <option value="normal">Normal</option>
+              <option value="aberta">Aberta</option>
+            </select>
+          </label>
+        </div>
+
+        {/* Collapsible Drawer: Set Pieces, Collective Instructions & Extra Instructions */}
+        {showInstructionsDrawer && (
+          <div className="mt-3 space-y-3 border-t border-white/[0.08] pt-3">
+            {/* Set Pieces */}
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <label className="block text-xs">
+                <span className="text-white/55">Capitão</span>
+                <select
+                  value={userClub.captainId ?? ''}
+                  onChange={(e) => onUpdateTactics({ captainId: e.target.value })}
+                  className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                >
+                  {starters.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.shortName} (L{p.attributes.ldr})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-xs">
+                <span className="text-white/55">Pênaltis</span>
+                <select
+                  value={userClub.penaltyTakerId ?? ''}
+                  onChange={(e) => onUpdateTactics({ penaltyTakerId: e.target.value })}
+                  className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                >
+                  {starters.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.shortName} (F{p.attributes.sho})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-xs">
+                <span className="text-white/55">Faltas</span>
+                <select
+                  value={userClub.freeKickTakerId ?? userClub.penaltyTakerId ?? ''}
+                  onChange={(e) => onUpdateTactics({ freeKickTakerId: e.target.value })}
+                  className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                >
+                  {starters.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.shortName} (P{p.attributes.pas})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block text-xs">
+                <span className="text-white/55">Escanteios</span>
+                <select
+                  value={userClub.cornerTakerId ?? userClub.freeKickTakerId ?? userClub.penaltyTakerId ?? ''}
+                  onChange={(e) => onUpdateTactics({ cornerTakerId: e.target.value })}
+                  className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                >
+                  {starters.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.shortName} (C{p.attributes.crossing ?? p.attributes.pas})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {/* Team Instructions and Familiarity Bar */}
+            <div className="grid grid-cols-1 gap-3 border-t border-white/[0.08] pt-3 lg:grid-cols-12">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:col-span-8">
+                <label className="block text-xs">
+                  <span className="text-white/55">Estilo de Passe</span>
+                  <select
+                    aria-label="Estilo de passe coletivo"
+                    value={instructions.passingStyle}
+                    onChange={(e) =>
+                      updateTeamInstruction({
+                        passingStyle: e.target.value as Cm16TeamInstructions['passingStyle'],
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="curto">Curto (Toque)</option>
+                    <option value="misto">Misto</option>
+                    <option value="direto">Direto (Vertical)</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Desarme</span>
+                  <select
+                    aria-label="Intensidade de desarme"
+                    value={instructions.tackling}
+                    onChange={(e) =>
+                      updateTeamInstruction({
+                        tackling: e.target.value as Cm16TeamInstructions['tackling'],
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="leve">Cauteloso</option>
+                    <option value="normal">Normal</option>
+                    <option value="duro">Duro (Pegada)</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Foco de Ataque</span>
+                  <select
+                    aria-label="Foco de ataque coletivo"
+                    value={instructions.attackFocus}
+                    onChange={(e) =>
+                      updateTeamInstruction({
+                        attackFocus: e.target.value as Cm16TeamInstructions['attackFocus'],
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="centro">Pelo Centro</option>
+                    <option value="misto">Misto</option>
+                    <option value="pontas">Pelas Pontas</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Marcação</span>
+                  <select
+                    aria-label="Tipo de marcação"
+                    value={instructions.marking}
+                    onChange={(e) =>
+                      updateTeamInstruction({
+                        marking: e.target.value as Cm16TeamInstructions['marking'],
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="zona">Por Zona</option>
+                    <option value="individual">Individual (H/H)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex flex-col justify-between gap-2 lg:col-span-4">
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-white/85">
+                    <input
+                      type="checkbox"
+                      checked={instructions.offsideTrap}
+                      onChange={(e) => updateTeamInstruction({ offsideTrap: e.target.checked })}
+                      className="h-4 w-4 accent-[#6CC4F5]"
+                    />
+                    <span>Linha de Impedimento</span>
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-white/85">
+                    <input
+                      type="checkbox"
+                      checked={instructions.counterPress}
+                      onChange={(e) => updateTeamInstruction({ counterPress: e.target.checked })}
+                      className="h-4 w-4 accent-[#10B981]"
+                    />
+                    <span>Contra-Pressão</span>
+                  </label>
+                </div>
+
+                <div className="space-y-1 text-xs">
+                  <div className="flex items-center justify-between tabular-nums">
+                    <span className="text-white/55">
+                      Familiaridade Tática · Adeq. Funções {cm16Overview.avgRoleSuitability}%
+                    </span>
+                    <strong style={{ color: cm16Overview.familiarity >= 78 ? '#10B981' : '#FFC53D' }}>
+                      {cm16Overview.familiarity}%
+                    </strong>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${cm16Overview.familiarity}%`,
+                        backgroundColor: cm16Overview.familiarity >= 78 ? '#10B981' : '#FFC53D',
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Instruções Extras de Jogo */}
+            <div className="border-t border-white/[0.08] pt-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6CC4F5]">
+                  Instruções Extras de Jogo
+                </span>
+                <span className="text-[11px] text-white/50">
+                  {extraInstructions.defenseBuildUp === 'curto'
+                    ? 'Saída curta'
+                    : extraInstructions.defenseBuildUp === 'direto'
+                      ? 'Ligação direta'
+                      : 'Saída equilibrada'}{' '}
+                  ·{' '}
+                  {extraInstructions.fullbackSupport === 'subir_juntos'
+                    ? 'Laterais avançados'
+                    : extraInstructions.fullbackSupport === 'ficar_atras'
+                      ? 'Laterais presos'
+                      : 'Laterais equilibrados'}{' '}
+                  ·{' '}
+                  {extraInstructions.setPiecePosture === 'mista'
+                    ? 'Bola parada mista'
+                    : extraInstructions.setPiecePosture === 'zona'
+                      ? 'Bola parada em zona'
+                      : 'Bola parada individual'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <label className="block text-xs">
+                  <span className="text-white/55">Construção desde a Defesa</span>
+                  <select
+                    aria-label="Construção desde a defesa"
+                    value={extraInstructions.defenseBuildUp}
+                    onChange={(e) =>
+                      updateExtraInstructions({
+                        defenseBuildUp: e.target.value as DefenseBuildUpMode,
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="curto">Sair jogando curto</option>
+                    <option value="equilibrado">Equilibrada</option>
+                    <option value="direto">Ligação direta</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Apoio dos Laterais</span>
+                  <select
+                    aria-label="Apoio dos laterais"
+                    value={extraInstructions.fullbackSupport}
+                    onChange={(e) =>
+                      updateExtraInstructions({
+                        fullbackSupport: e.target.value as FullbackSupportMode,
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="equilibrado">Equilibrado</option>
+                    <option value="subir_juntos">Subir juntos</option>
+                    <option value="ficar_atras">Ficar atrás</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Postura nas Bolas Paradas</span>
+                  <select
+                    aria-label="Postura nas bolas paradas"
+                    value={extraInstructions.setPiecePosture}
+                    onChange={(e) =>
+                      updateExtraInstructions({
+                        setPiecePosture: e.target.value as SetPiecePostureMode,
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="mista">Marcação mista</option>
+                    <option value="zona">Zona</option>
+                    <option value="individual">Individual</option>
+                  </select>
+                </label>
+
+                <label className="block text-xs">
+                  <span className="text-white/55">Transição Ofensiva</span>
+                  <select
+                    aria-label="Transição ofensiva"
+                    value={extraInstructions.offensiveTransition}
+                    onChange={(e) =>
+                      updateExtraInstructions({
+                        offensiveTransition: e.target.value as OffensiveTransitionMode,
+                      })
+                    }
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    <option value="equilibrada">Equilibrada</option>
+                    <option value="contra_rapido">Contra-ataque rápido</option>
+                    <option value="armacao_lenta">Armação paciente</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            {/* Bolas Paradas Ensaiadas (persistidas no clube e aplicadas na simulação) */}
+            {(() => {
+              const sp = resolveClubSetPieceTactics(userClub);
+              const spMod = computeSetPieceModifiers(userClub);
+              const updateSetPiece = (patch: Partial<SetPieceTactics>) => {
+                onUpdateTactics({
+                  setPieceTactics: {
+                    ...sp,
+                    ...patch,
+                  },
+                });
+              };
+              return (
+                <div className="border-t border-white/[0.08] pt-3">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FFC53D]">
+                      Bolas Paradas Ensaiadas
+                    </span>
+                    <span className="text-[11px] tabular-nums text-white/60">
+                      Ataque {spMod.attackBonus >= 0 ? `+${spMod.attackBonus.toFixed(1)}` : spMod.attackBonus.toFixed(1)} · Defesa{' '}
+                      {spMod.defenseBonus >= 0 ? `+${spMod.defenseBonus.toFixed(1)}` : spMod.defenseBonus.toFixed(1)} ·{' '}
+                      {spMod.summary}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <label className="block text-xs">
+                      <span className="text-white/55">Escanteio Ofensivo</span>
+                      <select
+                        aria-label="Jogada de escanteio ofensivo"
+                        value={sp.cornerAttack}
+                        onChange={(e) =>
+                          updateSetPiece({ cornerAttack: e.target.value as CornerAttackRoutine })
+                        }
+                        className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                      >
+                        {CORNER_ATTACK_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block text-xs">
+                      <span className="text-white/55">Falta Ofensiva</span>
+                      <select
+                        aria-label="Jogada de falta ofensiva"
+                        value={sp.freeKickAttack}
+                        onChange={(e) =>
+                          updateSetPiece({ freeKickAttack: e.target.value as FreeKickAttackRoutine })
+                        }
+                        className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                      >
+                        {FREE_KICK_ATTACK_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block text-xs">
+                      <span className="text-white/55">Marcação Defensiva</span>
+                      <select
+                        aria-label="Marcação defensiva em bola parada"
+                        value={sp.defensiveMarking}
+                        onChange={(e) =>
+                          updateSetPiece({
+                            defensiveMarking: e.target.value as SetPieceDefenseMarking,
+                          })
+                        }
+                        className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                      >
+                        {SET_PIECE_DEFENSE_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {(cm16Overview.summaryNotes.length > 0 || (strength.reasons ?? []).length > 0) && (
+              <div className="text-xs text-white/55">
+                Leitura tática: {(cm16Overview.summaryNotes[0] ?? (strength.reasons ?? [])[0] ?? '').replace(/\s*&\s*/g, ' e ')}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Horizontal Pitch + Bench / Out-of-squad */}
+      <div className="grid grid-cols-1 gap-3.5 sm:gap-4 lg:grid-cols-12">
+        <div className="tactical-grid-overlay rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:p-4 lg:col-span-8">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px] sm:mb-3 sm:gap-2 sm:text-xs">
+            <span className="font-semibold tabular-nums text-white">
+              {formatPitchSectorHeader(zoneOccupancy)} · Entr.{' '}
+              {strength.cohesion}%
+            </span>
+            <span className="font-semibold tabular-nums text-white/60">
+              ATQ {Math.round(strength.attack)} · MEI {Math.round(strength.midfield)} · DEF{' '}
+              {Math.round(strength.defense)}
+            </span>
+            {showZones && (
+              <span className="font-semibold tabular-nums text-[#6CC4F5]">{zoneOccupancy.summary}</span>
+            )}
+          </div>
+
+          <svg
+            ref={svgRef}
+            viewBox="0 0 760 460"
+            className="w-full touch-none select-none rounded-[10px] border border-white/[0.12]"
+            role="img"
+            aria-label={`Campo tático horizontal ${userClub.formation}`}
+            onPointerMove={handleSvgPointerMove}
+            onPointerUp={handleSvgPointerUp}
+            onPointerCancel={handleSvgPointerUp}
+          >
+            {/* Turf horizontal stripes */}
+            <rect x="0" y="0" width="760" height="460" fill="#133D29" />
+            <rect x="0" y="0" width="95" height="460" fill="#164630" />
+            <rect x="190" y="0" width="95" height="460" fill="#164630" />
+            <rect x="380" y="0" width="95" height="460" fill="#164630" />
+            <rect x="570" y="0" width="95" height="460" fill="#164630" />
+
+            {showZones && (
+              <TacticalZoneOverlay
+                occupancy={zoneOccupancy}
+                selectedZoneId={selectedZoneId}
+                onSelectZone={handleSelectZone}
+                onDropPlayerOnZone={handleDropPlayerOnZone}
+              />
+            )}
+
+            {/* Subtle Sector Guides in Free Board mode */}
+            {boardMode === 'free' && (
+              <g stroke="rgba(108,196,245,0.18)" strokeDasharray="6 6" strokeWidth="1.5">
+                <line x1="285" y1="20" x2="285" y2="440" />
+                <line x1="510" y1="20" x2="510" y2="440" />
+              </g>
+            )}
+
+            {/* Chalk Pitch Lines */}
+            <g stroke="rgba(237,243,238,0.42)" strokeWidth="2" fill="none">
+              <rect x="20" y="20" width="720" height="420" rx="4" />
+              <line x1="380" y1="20" x2="380" y2="440" />
+              <circle cx="380" cy="230" r="62" />
+              <circle cx="380" cy="230" r="3" fill="rgba(237,243,238,0.65)" />
+              {/* Left GK Box */}
+              <rect x="20" y="120" width="108" height="220" />
+              <rect x="20" y="175" width="42" height="110" />
+              {/* Right Attack Box */}
+              <rect x="632" y="120" width="108" height="220" />
+              <rect x="698" y="175" width="42" height="110" />
+            </g>
+
+            {/* Entrosamento de Duplas (Pitch Partnerships) */}
+            {computeClubPitchPartnerships(userClub).links.map((link) => {
+              const sA = activeSlots[link.slotA] ?? FORMATION_PITCH_COORDS[userClub.formation]?.[link.slotA];
+              const sB = activeSlots[link.slotB] ?? FORMATION_PITCH_COORDS[userClub.formation]?.[link.slotB];
+              if (!sA || !sB) return null;
+              const isStrong = link.level === 'forte';
+              return (
+                <g key={link.id} opacity={isStrong ? 0.85 : 0.65}>
+                  <line
+                    x1={sA.x}
+                    y1={sA.y}
+                    x2={sB.x}
+                    y2={sB.y}
+                    stroke={isStrong ? '#36D399' : '#FFC53D'}
+                    strokeWidth={isStrong ? 3.2 : 2.2}
+                    strokeDasharray={isStrong ? undefined : '7 5'}
+                    strokeLinecap="round"
+                  >
+                    <title>{`${link.label}: ${link.playerAName} + ${link.playerBName} (${link.matchesTogether} jogos juntos · ${isStrong ? 'Entrosamento Forte' : 'Formando Dupla'})`}</title>
+                  </line>
+                </g>
+              );
+            })}
+
+            {/* Swap drag connector line */}
+            {pitchDragState && pitchDragState.mode === 'swap' && pitchDragState.moved && (
+              <line
+                x1={pitchDragState.startX}
+                y1={pitchDragState.startY}
+                x2={pitchDragState.currX}
+                y2={pitchDragState.currY}
+                stroke="#6CC4F5"
+                strokeWidth="3"
+                strokeDasharray="6 4"
+              />
+            )}
+
+            {/* Drawn under every token so an enlarged target never covers a neighbour's circle or label */}
+            {starters.map((player, idx) => {
+              const slot = activeSlots[idx];
+              const radius = touchRadii[idx];
+              if (!slot || !radius) return null;
+              return (
+                <circle
+                  key={`touch-${player.id}`}
+                  className="tactics-touch-target"
+                  data-touch-slot={idx}
+                  cx={slot.x}
+                  cy={slot.y}
+                  r={radius}
+                  fill="transparent"
+                  onPointerDown={(e) => handleSvgPointerDown(e, idx, player.id)}
+                />
+              );
+            })}
+
+            {/* 11 Starting Nodes with Duty Run Arrows and Role Labels */}
+            {starters.map((player, idx) => {
+              const fallbackCoord =
+                FORMATION_PITCH_COORDS[userClub.formation]?.[idx] ?? { x: 380, y: 230 };
+              const fallbackRole =
+                SIM_FORMATION_SLOTS[userClub.formation]?.[idx] ?? player.position;
+              const slot = activeSlots[idx] ?? { ...fallbackCoord, role: fallbackRole };
+              const pos = { x: slot.x, y: slot.y };
+              const slotPos: PlayerPosition = slot.role;
+              const fit = getPositionFitScore(player, slotPos);
+              const isImprovised = fit < 0.92;
+              const isBlocked = player.injuredDays > 0 || player.suspensionMatches > 0;
+              const isSelected = selectedPlayerId === player.id;
+              const isInspected = safeInspectedIdx === idx;
+              const isHovered = hoverTargetId === player.id;
+              const isDraggingThis = pitchDragState?.playerId === player.id && pitchDragState.moved;
+              const isCap = userClub.captainId === player.id;
+
+              const assignedRole =
+                userClub.slotRoles?.[idx] ?? getDefaultRoleForPosition(slotPos);
+              const roleDef = getRoleDefById(assignedRole.roleId, slotPos);
+              const duty = assignedRole.duty;
+              const arrowEndX = Math.min(726, pos.x + (duty === 'atacar' ? 54 : 38));
+
+              return (
+                <g
+                  key={player.id}
+                  onPointerDown={(e) => handleSvgPointerDown(e, idx, player.id)}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setHoverTargetId(player.id);
+                  }}
+                  onDragLeave={() => setHoverTargetId((prev) => (prev === player.id ? null : prev))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const sourceId = draggedPlayerId || e.dataTransfer.getData('text/plain');
+                    setHoverTargetId(null);
+                    setDraggedPlayerId(null);
+                    if (sourceId) {
+                      trySwapWithGuard(sourceId, player.id);
+                      setSelectedPlayerId(null);
+                    }
+                  }}
+                  className={boardMode === 'free' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
+                >
+                  {/* CM16 Duty Run Arrow */}
+                  {slotPos !== 'GK' && duty === 'atacar' && (
+                    <g opacity="0.9">
+                      <line
+                        x1={pos.x + 24}
+                        y1={pos.y}
+                        x2={arrowEndX}
+                        y2={pos.y}
+                        stroke="#4ADE80"
+                        strokeWidth="2.5"
+                      />
+                      <polygon
+                        points={`${arrowEndX + 7},${pos.y} ${arrowEndX - 1},${pos.y - 5} ${arrowEndX - 1},${pos.y + 5}`}
+                        fill="#4ADE80"
+                      />
+                    </g>
+                  )}
+                  {slotPos !== 'GK' && duty === 'apoiar' && (
+                    <g opacity="0.82">
+                      <line
+                        x1={pos.x + 24}
+                        y1={pos.y}
+                        x2={arrowEndX}
+                        y2={pos.y}
+                        stroke="#6CC4F5"
+                        strokeWidth="2"
+                        strokeDasharray="4 2"
+                      />
+                      <polygon
+                        points={`${arrowEndX + 5},${pos.y} ${arrowEndX - 1},${pos.y - 4} ${arrowEndX - 1},${pos.y + 4}`}
+                        fill="#6CC4F5"
+                      />
+                    </g>
+                  )}
+                  {slotPos !== 'GK' && duty === 'defender' && (
+                    <path
+                      d={`M ${pos.x - 27} ${pos.y - 12} A 29 29 0 0 0 ${pos.x - 27} ${pos.y + 12}`}
+                      fill="none"
+                      stroke="#D9E2EA"
+                      strokeWidth="2"
+                      opacity="0.7"
+                    />
+                  )}
+
+                  {(isSelected || isHovered || isDraggingThis || isInspected) && (
+                    <circle
+                      cx={pos.x}
+                      cy={pos.y}
+                      r={31}
+                      fill="none"
+                      stroke={isHovered ? '#157A3A' : isInspected && !isSelected ? '#FFC53D' : '#6CC4F5'}
+                      strokeWidth={isSelected || isHovered ? 2.5 : 1.75}
+                      strokeDasharray="4 3"
+                    />
+                  )}
+                  <circle
+                    cx={pos.x}
+                    cy={pos.y}
+                    r={23}
+                    fill={
+                      isSelected || isHovered
+                        ? '#6CC4F5'
+                        : isBlocked
+                          ? '#9B1C1C'
+                          : '#0B1220'
+                    }
+                    stroke={
+                      isSelected || isHovered
+                        ? '#FFFFFF'
+                        : isBlocked
+                          ? '#FF8A80'
+                          : isImprovised
+                            ? '#FFC53D'
+                            : duty === 'atacar'
+                              ? '#4ADE80'
+                              : '#6CC4F5'
+                    }
+                    strokeWidth={isSelected || isHovered ? 3 : 2}
+                    strokeDasharray={isImprovised && !isSelected ? '4 3' : undefined}
+                  />
+                  <text
+                    x={pos.x}
+                    y={pos.y + 4}
+                    textAnchor="middle"
+                    fill={isSelected || isHovered ? '#0B1220' : '#FFFFFF'}
+                    fontSize="14"
+                    fontWeight="700"
+                    fontFamily="Barlow Condensed, Arial Narrow, sans-serif"
+                  >
+                    {player.overall}
+                  </text>
+                  {/* Stamina bar below node */}
+                  <rect
+                    x={pos.x - 20}
+                    y={pos.y + 25}
+                    width="40"
+                    height="3.5"
+                    rx="1.5"
+                    fill="rgba(0,0,0,0.65)"
+                  />
+                  <rect
+                    x={pos.x - 20}
+                    y={pos.y + 25}
+                    width={Math.round((player.stamina / 100) * 40)}
+                    height="3.5"
+                    rx="1.5"
+                    fill={player.stamina < 70 ? '#FFC53D' : '#10B981'}
+                  />
+                  {/* Label tag (Name + Role/Duty) */}
+                  <rect
+                    x={pos.x - 48}
+                    y={pos.y + 30}
+                    width="96"
+                    height="26"
+                    rx="4"
+                    fill="#0B1220"
+                    fillOpacity="0.93"
+                  />
+                  <text
+                    x={pos.x}
+                    y={pos.y + 41}
+                    textAnchor="middle"
+                    fill="#F5F7FA"
+                    fontSize="9.5"
+                    fontWeight="700"
+                    fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+                  >
+                    {POSITION_LABEL_PT[slotPos]}·{player.shortName}
+                    {isCap ? ' ©' : ''}
+                    {isImprovised ? ' !' : ''}
+                  </text>
+                  <text
+                    x={pos.x}
+                    y={pos.y + 52}
+                    textAnchor="middle"
+                    fill={duty === 'atacar' ? '#10B981' : duty === 'apoiar' ? '#6CC4F5' : '#D9E2EA'}
+                    fontSize="8.5"
+                    fontWeight="700"
+                    fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+                  >
+                    {roleDef.shortLabel} · {DUTY_SHORT_PT[duty]}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+
+          {showZones && (
+            <TacticalZoneReadout
+              occupancy={zoneOccupancy}
+              players={userClub.players}
+              selectedZoneId={selectedZoneId}
+              onSelectZone={handleSelectZone}
+            />
+          )}
+
+          {/* Entrosamento de Duplas Readout */}
+          {(() => {
+            const pMod = computeClubPitchPartnerships(userClub);
+            return (
+              <div
+                aria-label="Entrosamento de Duplas"
+                className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-white/[0.08] bg-[#0B1526]/80 px-3 py-2 text-[11px]"
+              >
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-bold uppercase tracking-wide text-[#36D399]">
+                    Entrosamento de Duplas
+                  </span>
+                  {pMod.links.length === 0 ? (
+                    <span className="text-[#9EB2C9]">
+                      Mantenha os mesmos titulares juntos para formar conexões verdes no campo.
+                    </span>
+                  ) : (
+                    pMod.links.map((lk) => (
+                      <span key={lk.id} className="text-white/85 tabular-nums">
+                        <strong style={{ color: lk.level === 'forte' ? '#36D399' : '#FFC53D' }}>
+                          {lk.playerAName}–{lk.playerBName}
+                        </strong>{' '}
+                        <span className="text-[#9EB2C9]">({lk.label} · {lk.matchesTogether}j)</span>
+                      </span>
+                    ))
+                  )}
+                </div>
+                {pMod.links.length > 0 && (
+                  <span className="font-mono font-bold text-[#36D399] tabular-nums shrink-0">
+                    +{pMod.attackBonus} ATQ · +{pMod.midfieldBonus} MEI · +{pMod.defenseBonus} DEF
+                  </span>
+                )}
+              </div>
+            );
+          })()}
+
+          <div className="mt-3">
+            <TacticalPitchSideTable
+              club={effectiveClub}
+              selectedSlotIndex={safeInspectedIdx}
+              onSelectSlot={(slotIdx) => setInspectedSlotIdx(slotIdx)}
+            />
+          </div>
+        </div>
+
+        {/* Individual Role Inspector + Starters + Bench */}
+        <div className="space-y-4 lg:col-span-4">
+          {inspectedStarter && (
+            <section
+              className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4"
+              aria-label="Função e tarefa individual do atleta"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6CC4F5]">
+                    Função Individual · {POSITION_LABEL_PT[inspectedSlotPos]}
+                  </div>
+                  <h2 className="truncate font-display text-base font-bold uppercase text-white">
+                    {inspectedStarter.name}
+                  </h2>
+                </div>
+                <div className="shrink-0 text-right text-xs tabular-nums">
+                  <div
+                    style={{ color: inspectedSuitability >= 80 ? '#10B981' : '#FFC53D' }}
+                    className="font-bold"
+                  >
+                    {inspectedSuitability}% Adeq.
+                  </div>
+                  <div className="text-[10px] text-white/50">
+                    OVR {inspectedStarter.overall}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 space-y-2.5 text-xs">
+                <label className="block">
+                  <span className="text-white/55">Papel Tático</span>
+                  <select
+                    aria-label="Papel tático do jogador selecionado"
+                    value={inspectedRoleDef.id}
+                    onChange={(e) => {
+                      const nextDef = getRoleDefById(e.target.value, inspectedSlotPos);
+                      const nextDuty = nextDef.allowedDuties.includes(inspectedAssignment.duty)
+                        ? inspectedAssignment.duty
+                        : nextDef.defaultDuty;
+                      updateSlotRole(safeInspectedIdx, nextDef.id, nextDuty);
+                    }}
+                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                  >
+                    {inspectedRoleOptions.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.label.replace(/\s*&\s*/g, ' e ')} ({computeRoleSuitability(inspectedStarter, r.id, inspectedSlotPos)}%)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div>
+                  <div className="mb-1 text-white/55">
+                    Tarefa em Campo
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['defender', 'apoiar', 'atacar'] as PlayerDuty[]).map((dutyOption) => {
+                      const allowed = inspectedRoleDef.allowedDuties.includes(dutyOption);
+                      const active = inspectedAssignment.duty === dutyOption;
+                      return (
+                        <button
+                          key={dutyOption}
+                          type="button"
+                          disabled={!allowed}
+                          onClick={() => updateSlotRole(safeInspectedIdx, inspectedRoleDef.id, dutyOption)}
+                          className="focus-ring min-h-[44px] rounded-[9px] px-2 py-1.5 text-[11px] font-bold uppercase whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-35 sm:min-h-0"
+                          style={
+                            active
+                              ? {
+                                  backgroundColor:
+                                    dutyOption === 'atacar'
+                                      ? '#10B981'
+                                      : dutyOption === 'apoiar'
+                                        ? '#6CC4F5'
+                                        : '#D9E2EA',
+                                  color: '#060D1A',
+                                }
+                              : { backgroundColor: 'rgba(255, 255, 255, 0.05)', color: 'rgba(255, 255, 255, 0.75)' }
+                          }
+                        >
+                          {DUTY_LABEL_PT[dutyOption]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <p className="text-[11px] leading-snug text-white/55">
+                  {inspectedRoleDef.desc.replace(/\s*&\s*/g, ' e ')}
+                </p>
+              </div>
+            </section>
+          )}
+
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4">
+            <h2 className="border-b border-white/[0.08] pb-2 font-display text-base font-bold uppercase text-white">
+              11 Titulares (Toque p/ Função ou Troca)
+            </h2>
+            <div className="mt-2 max-h-52 divide-y divide-white/[0.06] overflow-y-auto text-xs">
+              {starters.map((player, idx) => {
+                const slotPos = activeSlots[idx]?.role ?? player.position;
+                const assignedRole =
+                  userClub.slotRoles?.[idx] ?? getDefaultRoleForPosition(slotPos);
+                const roleDef = getRoleDefById(assignedRole.roleId, slotPos);
+                const fitPct = computeRoleSuitability(player, roleDef.id, slotPos);
+                const selected = selectedPlayerId === player.id;
+                const inspected = safeInspectedIdx === idx;
+                const hovered = hoverTargetId === player.id;
+                const blocked = player.injuredDays > 0 || player.suspensionMatches > 0;
+                return (
+                  <button
+                    key={player.id}
+                    type="button"
+                    draggable
+                    onDragStart={(e) => {
+                      setDraggedPlayerId(player.id);
+                      e.dataTransfer.setData('text/plain', player.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedPlayerId(null);
+                      setHoverTargetId(null);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setHoverTargetId(player.id);
+                    }}
+                    onDragLeave={() => setHoverTargetId((prev) => (prev === player.id ? null : prev))}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const sourceId = draggedPlayerId || e.dataTransfer.getData('text/plain');
+                      setDraggedPlayerId(null);
+                      setHoverTargetId(null);
+                      if (sourceId) {
+                        trySwapWithGuard(sourceId, player.id);
+                        setSelectedPlayerId(null);
+                      }
+                    }}
+                    onClick={() => {
+                      setInspectedSlotIdx(idx);
+                      handleSelectOrSwap(player.id);
+                    }}
+                    className="focus-ring flex min-h-[44px] w-full items-center justify-between rounded-[6px] px-2 py-2 text-left transition-colors sm:min-h-0"
+                    style={
+                      selected || hovered
+                        ? { backgroundColor: 'rgba(108, 196, 245, 0.2)' }
+                        : inspected
+                          ? { backgroundColor: 'rgba(255, 197, 61, 0.12)' }
+                          : undefined
+                    }
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <span className="w-8 font-semibold text-[#6CC4F5]">
+                        {POSITION_LABEL_PT[slotPos]}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-white">
+                          {player.name}
+                          {blocked ? ' (Indisp.)' : ''}
+                        </span>
+                        <span className="block truncate text-[10px] text-white/50">
+                          {roleDef.shortLabel} · {DUTY_SHORT_PT[assignedRole.duty]}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-2 tabular-nums">
+                      <span style={{ color: fitPct < 75 ? '#FFC53D' : 'rgba(255, 255, 255, 0.55)' }}>
+                        {fitPct}%
+                      </span>
+                      <strong className="font-display text-sm text-white">{player.overall}</strong>
+                      <ArrowLeftRight className="h-3 w-3 text-white/40" aria-hidden="true" />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4">
+            <h2 className="border-b border-white/[0.08] pb-2 font-display text-base font-bold uppercase text-white">
+              Banco de Reservas ({bench.length})
+            </h2>
+            <div className="mt-2 max-h-60 divide-y divide-white/[0.06] overflow-y-auto text-xs">
+              {bench.map((player) => {
+                const selected = selectedPlayerId === player.id;
+                const hovered = hoverTargetId === player.id;
+                const blocked = player.injuredDays > 0 || player.suspensionMatches > 0;
+                return (
+                  <button
+                    key={player.id}
+                    type="button"
+                    draggable={!blocked}
+                    onDragStart={(e) => {
+                      if (blocked) {
+                        e.preventDefault();
+                        setConfirmNotice(
+                          `${player.shortName} está indisponível e não pode ser escalado.`
+                        );
+                        return;
+                      }
+                      setDraggedPlayerId(player.id);
+                      e.dataTransfer.setData('text/plain', player.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedPlayerId(null);
+                      setHoverTargetId(null);
+                    }}
+                    onDragOver={(e) => {
+                      if (!blocked) {
+                        e.preventDefault();
+                        setHoverTargetId(player.id);
+                      }
+                    }}
+                    onDragLeave={() => setHoverTargetId((prev) => (prev === player.id ? null : prev))}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const sourceId = draggedPlayerId || e.dataTransfer.getData('text/plain');
+                      setDraggedPlayerId(null);
+                      setHoverTargetId(null);
+                      if (sourceId) {
+                        trySwapWithGuard(sourceId, player.id);
+                        setSelectedPlayerId(null);
+                      }
+                    }}
+                    onClick={() => handleSelectOrSwap(player.id)}
+                    className="focus-ring flex min-h-[44px] w-full items-center justify-between rounded-[6px] px-2 py-2 text-left transition-colors sm:min-h-0"
+                    style={
+                      selected || hovered
+                        ? { backgroundColor: 'rgba(108, 196, 245, 0.2)' }
+                        : blocked
+                          ? { opacity: 0.55 }
+                          : undefined
+                    }
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                      <span className="w-8 font-semibold text-white/55">
+                        {POSITION_LABEL_PT[player.position]}
+                      </span>
+                      <span className="truncate text-white/85">
+                        {player.name}
+                        {player.injuredDays > 0
+                          ? ' · Lesionado'
+                          : player.suspensionMatches > 0
+                            ? ' · Suspenso'
+                            : ''}
+                      </span>
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-2 tabular-nums">
+                      <span className="text-white/55">{player.stamina}%</span>
+                      <strong className="font-display text-sm text-white">{player.overall}</strong>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

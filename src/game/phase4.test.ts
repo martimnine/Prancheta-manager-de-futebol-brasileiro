@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createSeededRng } from '../sim';
 import {
   advanceCompetitionStages,
+  formatCompetitionGalleryStatus,
+  formatCompetitionPhaseCaption,
+  formatCupQualificationTitle,
   getFixtureWinnerId,
   resolveKnockoutDrawOnResult,
   scheduleFriendlyMatch,
@@ -20,6 +23,57 @@ function createRng(seed = 2026) {
   const rng = createSeededRng(seed);
   return () => rng.next();
 }
+
+test('cup qualification headlines use the correct Portuguese article', () => {
+  assert.equal(
+    formatCupQualificationTitle('Oitavas de Final', 'Copa Nacional'),
+    'Classificado às Oitavas de Final da Copa Nacional!',
+  );
+  assert.equal(
+    formatCupQualificationTitle('Quartas de Final', 'Copa Continental'),
+    'Classificado às Quartas de Final da Copa Continental!',
+  );
+  assert.equal(
+    formatCupQualificationTitle('Semifinal', 'Copa Continental'),
+    'Classificado à Semifinal da Copa Continental!',
+  );
+  assert.equal(
+    formatCupQualificationTitle('Final', 'Copa Nacional'),
+    'Classificado à Final da Copa Nacional!',
+  );
+});
+
+test('continental cups wait for the first match instead of showing quarterfinals on day 1', () => {
+  const state = createNewGameState({
+    userClubId: 'clb-alviverde',
+    leagueId: 'br-serie-a-2026',
+    coach: { name: 'Abelardo', nationality: 'Brasil', philosophy: 'equilibrado' },
+    seed: 4040,
+  });
+  const continental = (state.competitions ?? []).find((comp) => comp.id === `sa-continental-${state.seasonYear}`);
+  assert.ok(continental);
+  assert.equal(continental!.currentPhase, 'Quartas de Final');
+  const userIn = continental!.clubIds.includes(state.userClubId);
+  const status = formatCompetitionGalleryStatus({
+    competition: continental!,
+    userClubId: state.userClubId,
+    currentDay: state.currentDay,
+    fixtures: state.fixtures,
+    seasonYear: state.seasonYear,
+  });
+  assert.equal(status.includes('Quartas'), false, status);
+  assert.equal(status, userIn ? `Aguarda início · ${state.seasonYear}` : `Ativa · ${continental!.season}`);
+  assert.equal(formatCompetitionPhaseCaption(continental, state.fixtures, state.currentDay), 'Aguarda início');
+
+  const firstDay = Math.min(
+    ...state.fixtures.filter((fixture) => fixture.competitionId === continental!.id).map((fixture) => fixture.day),
+  );
+  assert.ok(firstDay > 1);
+  assert.equal(
+    formatCompetitionPhaseCaption(continental, state.fixtures, firstDay),
+    'Quartas de Final',
+  );
+});
 
 test('Phase 4: simultaneous competitions cover all 32 clubs with zero same-day calendar conflicts', () => {
   const state = createNewGameState({

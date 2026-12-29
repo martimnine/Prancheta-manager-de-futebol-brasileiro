@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import React, { Suspense, useMemo, useState } from 'react';
 import {
   Award,
   BarChart3,
@@ -23,7 +23,14 @@ import type {
   RankingEntry,
 } from '../../game/types';
 import { POSITION_LABEL_PT } from '../../game/worldGenerator';
-import { Ceremony3DStage, type CeremonyPlayerInfo } from './Ceremony3DStage';
+import type { CeremonyPlayerInfo } from './Ceremony3DStage';
+import { DataTable, type DataTableColumn } from '../data/DataTable';
+import { TableToolbar } from '../data/TableToolbar';
+import { useResponsiveTable } from '../../hooks/useResponsiveTable';
+
+const LazyCeremony3DStage = React.lazy(() =>
+  import('./Ceremony3DStage').then((m) => ({ default: m.Ceremony3DStage }))
+);
 
 interface AwardsRankingsViewProps {
   state: GameState;
@@ -78,7 +85,7 @@ function AwardCard({
 }) {
   return (
     <div
-      className={`stadium-panel flex flex-col justify-between p-4 ${
+      className={`stadium-panel flex flex-col justify-between p-3 sm:p-4 ${
         isUserClubWinner ? 'border border-[#10B981]/45 ring-1 ring-[#FFC53D]/25' : ''
       }`}
     >
@@ -88,18 +95,18 @@ function AwardCard({
             {cat.title}
           </div>
           {isUserClubWinner && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#10B981]/45 bg-[#10B981]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#10B981]">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#10B981]/45 bg-[#10B981]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#10B981]">
               <Sparkles className="h-2.5 w-2.5 text-[#FFC53D]" aria-hidden="true" />
               <span>Seu Clube</span>
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-[11px] text-[#9EB2C9]">{cat.subtitle}</p>
+        <p className="mt-0.5 hidden text-[11px] text-[#9EB2C9] sm:block">{cat.subtitle}</p>
         {cat.winner ? (
-          <div className="mt-3 rounded-lg border border-[#FFC53D]/35 bg-[#0B1220] p-3">
+          <div className="mt-2.5 rounded-lg border border-[#FFC53D]/35 bg-[#0B1220] p-2.5 sm:mt-3 sm:p-3">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="truncate font-display text-xl font-bold uppercase text-white">
+                <div className="truncate font-display text-base font-bold uppercase text-white sm:text-xl">
                   {cat.winner.name}
                 </div>
                 <div className="truncate text-xs text-[#6CC4F5]">
@@ -107,19 +114,19 @@ function AwardCard({
                   {cat.winner.position ? ` · ${POSITION_LABEL_PT[cat.winner.position]}` : ''}
                 </div>
               </div>
-              <div className="text-right tabular-nums">
+              <div className="shrink-0 text-right tabular-nums">
                 <div className="text-sm font-bold text-[#FFC53D]">{cat.winner.voteShare ?? 38}%</div>
                 <div className="text-[10px] text-[#9EB2C9]">votos</div>
               </div>
             </div>
-            <div className="mt-1.5 text-[11px] tabular-nums text-[#D9E2EA]">
+            <div className="mt-1 text-[11px] tabular-nums text-[#D9E2EA] sm:mt-1.5">
               {cat.winner.statsSummary}
             </div>
             {isUserClubWinner && onOpenCeremony && (
               <button
                 type="button"
                 onClick={onOpenCeremony}
-                className="focus-ring mt-2.5 inline-flex items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/40 bg-[#FFC53D]/15 px-3 py-1.5 text-[11px] font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/25"
+                className="focus-ring mt-2 inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/40 bg-[#FFC53D]/15 px-3 py-1.5 text-[11px] font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/25 sm:mt-2.5 sm:min-h-0"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Abrir Cerimônia 3D</span>
@@ -127,18 +134,21 @@ function AwardCard({
             )}
           </div>
         ) : (
-          <p className="mt-3 text-xs text-[#9EB2C9]">Aguardando jogos oficiais para definir candidato.</p>
+          <p className="mt-2.5 text-xs text-[#9EB2C9] sm:mt-3">Aguardando jogos oficiais para definir candidato.</p>
         )}
       </div>
 
       {cat.candidates.length > 1 && (
-        <div className="mt-3 space-y-1 border-t border-white/10 pt-2.5 text-[11px]">
+        <div className="mt-2.5 space-y-1 border-t border-white/10 pt-2 text-[11px] sm:mt-3 sm:pt-2.5">
           {cat.candidates.slice(1, 4).map((cand, idx) => (
-            <div key={cand.entityId} className="flex items-center justify-between gap-2">
+            <div
+              key={cand.entityId}
+              className={`${idx > 0 ? 'hidden sm:flex' : 'flex'} items-center justify-between gap-2`}
+            >
               <span className="truncate text-[#D9E2EA]">
                 {idx + 2}º <strong>{cand.name}</strong> ({cand.clubName})
               </span>
-              <span className="tabular-nums text-[#9EB2C9]">{cand.voteShare ?? 18}%</span>
+              <span className="shrink-0 tabular-nums text-[#9EB2C9]">{cand.voteShare ?? 18}%</span>
             </div>
           ))}
         </div>
@@ -152,8 +162,11 @@ export function AwardsRankingsView({
   onTriggerAwardsCeremony,
 }: AwardsRankingsViewProps) {
   void onTriggerAwardsCeremony;
+  const responsive = useResponsiveTable();
   const [tab, setTab] = useState<AwardsTab>('awards');
   const [rankingBucket, setRankingBucket] = useState<RankingBucket>('clubs');
+  const [rankingSearch, setRankingSearch] = useState('');
+  const [statsSearch, setStatsSearch] = useState('');
   const [statsSort, setStatsSort] = useState<'xg' | 'xa' | 'goals' | 'rating' | 'overall'>('rating');
   const [activeCeremony, setActiveCeremony] = useState<ActiveGalaCeremony | null>(null);
 
@@ -332,29 +345,213 @@ export function AwardsRankingsView({
     });
   }, [state.clubs, statsSort]);
 
+  const filteredDeepPlayers = useMemo(() => {
+    const q = statsSearch.trim().toLowerCase();
+    if (!q) return deepPlayers;
+    return deepPlayers.filter(
+      ({ player, club }) =>
+        player.name.toLowerCase().includes(q) ||
+        club.name.toLowerCase().includes(q) ||
+        club.shortName.toLowerCase().includes(q) ||
+        POSITION_LABEL_PT[player.position].toLowerCase().includes(q)
+    );
+  }, [deepPlayers, statsSearch]);
+
   const currentRankingList: RankingEntry[] = liveRankings[rankingBucket] ?? [];
+  const filteredRankingList = useMemo(() => {
+    const q = rankingSearch.trim().toLowerCase();
+    if (!q) return currentRankingList;
+    return currentRankingList.filter(
+      (e) =>
+        e.name.toLowerCase().includes(q) ||
+        e.subtitle.toLowerCase().includes(q) ||
+        e.reason.toLowerCase().includes(q)
+    );
+  }, [currentRankingList, rankingSearch]);
+
+  const rankingColumns = useMemo<DataTableColumn<RankingEntry>[]>(
+    () => [
+      {
+        id: 'rank',
+        label: 'Pos',
+        essential: true,
+        sortable: false,
+        render: (e) => <span className="font-mono font-bold text-[#FFC53D]">{e.rank}º</span>,
+      },
+      {
+        id: 'trend',
+        label: 'Var.',
+        essential: false,
+        sortable: false,
+        render: (e) =>
+          e.trend === 'up' ? (
+            <span className="inline-flex items-center gap-0.5 text-[#4ADE80]">
+              <TrendingUp className="h-3 w-3" />+{e.delta}
+            </span>
+          ) : e.trend === 'down' ? (
+            <span className="inline-flex items-center gap-0.5 text-[#D66666]">
+              <TrendingDown className="h-3 w-3" />
+              {e.delta}
+            </span>
+          ) : (
+            <span className="text-[#9EB2C9]">—</span>
+          ),
+      },
+      {
+        id: 'name',
+        label: 'Nome',
+        sticky: true,
+        essential: true,
+        sortable: false,
+        render: (e) => (
+          <div>
+            <div className="font-bold text-white">{e.name}</div>
+            <div className="text-[10px] text-[#9EB2C9]">{e.subtitle}</div>
+          </div>
+        ),
+      },
+      {
+        id: 'reason',
+        label: 'Motivo / Destaque',
+        essential: false,
+        sortable: false,
+        render: (e) => <span className="text-[#D9E2EA]">{e.reason}</span>,
+      },
+      {
+        id: 'range',
+        label: 'Melhor/Pior',
+        essential: false,
+        align: 'right',
+        sortable: false,
+        render: (e) => (
+          <span className="font-mono text-[#9EB2C9]">
+            #{e.bestRank} / #{e.worstRank}
+          </span>
+        ),
+      },
+      {
+        id: 'score',
+        label: 'Índice',
+        essential: true,
+        align: 'right',
+        sortable: false,
+        render: (e) => <span className="font-mono font-bold text-[#6CC4F5]">{e.score.toFixed(1)}</span>,
+      },
+    ],
+    []
+  );
+
+  const deepStatsColumns = useMemo<DataTableColumn<{ player: Player; club: Club }>[]>(
+    () => [
+      {
+        id: 'player',
+        label: 'Atleta',
+        sticky: true,
+        essential: true,
+        sortable: false,
+        render: ({ player, club }) => (
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="rounded bg-[#0B1220] px-1.5 py-0.5 text-[10px] font-bold text-[#6CC4F5]">
+                {POSITION_LABEL_PT[player.position]}
+              </span>
+              <strong className="text-white">{player.name}</strong>
+            </div>
+            <div className="text-[10px] text-[#9EB2C9]">{club.shortName}</div>
+          </div>
+        ),
+      },
+      {
+        id: 'ovr',
+        label: 'OVR',
+        essential: true,
+        align: 'right',
+        sortable: false,
+        render: ({ player }) => <span className="font-mono font-bold text-[#FFC53D]">{player.overall}</span>,
+      },
+      {
+        id: 'apps',
+        label: 'J (Min)',
+        essential: false,
+        align: 'right',
+        sortable: false,
+        render: ({ player }) => (
+          <span className="font-mono text-[#C6D4E5]">
+            {player.appearances} ({player.minutesPlayed ?? 0}&apos;)
+          </span>
+        ),
+      },
+      {
+        id: 'ga',
+        label: 'G / A',
+        essential: true,
+        align: 'right',
+        sortable: false,
+        render: ({ player }) => (
+          <span className="font-mono text-white">
+            {player.goals} / {player.assists}
+          </span>
+        ),
+      },
+      {
+        id: 'xgxa',
+        label: 'xG / xA',
+        essential: true,
+        align: 'right',
+        sortable: false,
+        render: ({ player }) => (
+          <span className="font-mono text-[#6CC4F5]">
+            {(player.xg ?? 0).toFixed(2)} / {(player.xa ?? 0).toFixed(2)}
+          </span>
+        ),
+      },
+      {
+        id: 'rating',
+        label: 'Nota',
+        essential: true,
+        align: 'right',
+        sortable: false,
+        render: ({ player }) => (
+          <span className="font-mono font-bold text-[#4ADE80]">{player.averageRating.toFixed(1)}</span>
+        ),
+      },
+      {
+        id: 'ga90',
+        label: 'G+A/90',
+        essential: false,
+        align: 'right',
+        sortable: false,
+        render: ({ player }) => {
+          const mins = player.minutesPlayed ?? 0;
+          const gaPer90 = mins > 0 ? (((player.goals + player.assists) * 90) / mins).toFixed(2) : '0.00';
+          return <span className="font-mono font-semibold text-white">{gaPer90}</span>;
+        },
+      },
+    ],
+    []
+  );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5 sm:space-y-5">
       {/* Header Banner */}
-      <section className="stadium-panel cut-corner-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#FFC53D]">
-              <Crown className="h-4 w-4" />
-              <span>Central de Prêmios, Rankings e Estatísticas Profundas · {state.seasonYear}</span>
+      <section className="stadium-panel cut-corner-card p-3.5 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#FFC53D] sm:text-xs">
+              <Crown className="h-4 w-4 shrink-0" />
+              <span>Central de Prêmios · {state.seasonYear}</span>
             </div>
-            <h2 className="mt-1 font-display text-2xl font-bold uppercase text-white">
-              Bola de Ouro, Seleções da Temporada e Índices Avançados
+            <h2 className="mt-1 font-display text-lg font-bold uppercase text-white sm:text-2xl">
+              Bola de Ouro, Seleções e Índices
             </h2>
-            <p className="mt-1 text-xs text-[#B8C7D9]">
+            <p className="mt-1 hidden text-xs text-[#B8C7D9] sm:block">
               Premiação calculada por desempenho real (nota, gols, assistências, xG/xA, títulos e jogos grandes — nunca só overall).
             </p>
           </div>
           <button
             type="button"
             onClick={openMainGalaCeremony}
-            className="btn-action focus-ring inline-flex items-center gap-2 rounded-[9px] px-4 py-2.5 text-xs font-bold"
+            className="btn-action focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[9px] px-4 py-2 text-xs font-bold sm:min-h-0 sm:w-auto sm:py-2.5"
           >
             <GalaTrophyIcon className="h-4 w-4" />
             <span>Abrir Gala de Premiação</span>
@@ -362,16 +559,16 @@ export function AwardsRankingsView({
         </div>
 
         {primaryGalaHonoree && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#10B981]/35 bg-[#10B981]/10 px-4 py-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFC53D]/20 text-[#FFC53D]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] border border-[#10B981]/35 bg-[#10B981]/10 px-3 py-2.5 sm:mt-4 sm:gap-3 sm:px-4 sm:py-3">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFC53D]/20 text-[#FFC53D] sm:h-9 sm:w-9">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#10B981]">
-                  Destaque do Seu Clube na Gala · {userClubHonorees.length} premiação(ões)
+                <div className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#10B981] sm:text-[11px] sm:tracking-[0.12em]">
+                  Destaque do Clube · {userClubHonorees.length} premiação(ões)
                 </div>
-                <div className="truncate text-sm font-bold text-white">
+                <div className="truncate text-xs font-bold text-white sm:text-sm">
                   {primaryGalaHonoree.cand.name} — {primaryGalaHonoree.title}
                 </div>
               </div>
@@ -379,10 +576,10 @@ export function AwardsRankingsView({
             <button
               type="button"
               onClick={openMainGalaCeremony}
-              className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/45 bg-[#FFC53D]/15 px-3.5 py-2 text-xs font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/25"
+              className="focus-ring inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/45 bg-[#FFC53D]/15 px-3 py-1.5 text-xs font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/25 sm:min-h-0 sm:px-3.5 sm:py-2"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Abrir Cerimônia 3D</span>
+              <span>Cerimônia 3D</span>
             </button>
           </div>
         )}
@@ -390,16 +587,16 @@ export function AwardsRankingsView({
         <div
           role="tablist"
           aria-label="Seções de prêmios e estatísticas"
-          className="mt-4 flex items-center gap-6 overflow-x-auto border-b border-white/10 pt-2"
+          className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/10 pt-1 sm:mt-4 sm:flex-nowrap sm:gap-6 sm:overflow-x-auto sm:pt-2"
         >
           {(
             [
-              ['awards', 'Prêmios Individuais', Award],
-              ['best_xi', 'Seleção do Campeonato e Mundial', Users],
-              ['rankings', 'Rankings Históricos', Trophy],
-              ['deep_stats', 'Estatísticas xG/xA', BarChart3],
+              ['awards', 'Prêmios', 'Prêmios Individuais', Award],
+              ['best_xi', 'Seleções XI', 'Seleção do Campeonato e Mundial', Users],
+              ['rankings', 'Rankings', 'Rankings Históricos', Trophy],
+              ['deep_stats', 'Stats xG/xA', 'Estatísticas xG/xA', BarChart3],
             ] as const
-          ).map(([id, label, Icon]) => {
+          ).map(([id, shortLabel, fullLabel, Icon]) => {
             const isActive = tab === id;
             return (
               <button
@@ -408,7 +605,7 @@ export function AwardsRankingsView({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setTab(id)}
-                className={`focus-ring relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-2.5 pt-1 text-xs font-bold uppercase tracking-[0.06em] transition-colors duration-150 ${
+                className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center gap-1.5 border-b-2 pb-2 pt-1 text-xs font-bold uppercase tracking-[0.06em] transition-colors duration-150 sm:min-h-0 sm:gap-2 sm:pb-2.5 ${
                   isActive
                     ? 'border-[#FFC53D] text-white'
                     : 'border-transparent text-[#9EB2C9] hover:border-white/25 hover:text-white'
@@ -418,7 +615,8 @@ export function AwardsRankingsView({
                   className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-[#FFC53D]' : 'text-current'}`}
                   aria-hidden="true"
                 />
-                <span className="whitespace-nowrap">{label}</span>
+                <span className="whitespace-nowrap sm:hidden">{shortLabel}</span>
+                <span className="hidden whitespace-nowrap sm:inline">{fullLabel}</span>
               </button>
             );
           })}
@@ -426,8 +624,8 @@ export function AwardsRankingsView({
       </section>
 
       {tab === 'awards' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-3 sm:space-y-4">
+          <div className="grid grid-cols-1 gap-2.5 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[
               liveReport.bestInWorld,
               liveReport.bestInLeague,
@@ -474,25 +672,25 @@ export function AwardsRankingsView({
       )}
 
       {tab === 'best_xi' && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-2">
           {[
             { title: `Seleção da ${state.leagueName}`, list: liveReport.teamOfSeason },
             { title: `Seleção Mundial da Temporada ${state.seasonYear}`, list: liveReport.worldXI },
           ].map((block) => (
-            <section key={block.title} className="stadium-panel p-5">
-              <h3 className="font-display text-lg font-bold uppercase text-[#FFC53D]">{block.title}</h3>
-              <div className="mt-3 space-y-2">
+            <section key={block.title} className="stadium-panel p-3.5 sm:p-5">
+              <h3 className="font-display text-base font-bold uppercase text-[#FFC53D] sm:text-lg">{block.title}</h3>
+              <div className="mt-2.5 space-y-2 sm:mt-3">
                 {block.list.map((p, idx) => {
                   const fromUser = isCandidateFromUserClub(p);
                   return (
                     <div
                       key={`${block.title}-${p.entityId}-${idx}`}
-                      className={`stadium-panel-alt flex items-center justify-between gap-2 px-3 py-2 text-xs ${
+                      className={`stadium-panel-alt flex items-center justify-between gap-2 px-2.5 py-2 text-xs sm:px-3 ${
                         fromUser ? 'border border-[#10B981]/40 bg-[#10B981]/10' : ''
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="w-9 rounded bg-[#0B1220] py-0.5 text-center text-[10px] font-bold text-[#6CC4F5]">
+                        <span className="w-8 shrink-0 rounded bg-[#0B1220] py-0.5 text-center text-[10px] font-bold text-[#6CC4F5] sm:w-9">
                           {p.position ? POSITION_LABEL_PT[p.position] : 'XI'}
                         </span>
                         <div className="min-w-0">
@@ -501,7 +699,7 @@ export function AwardsRankingsView({
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <div className="text-right text-[11px] tabular-nums text-[#D9E2EA]">
+                        <div className="max-w-[115px] truncate text-right text-[11px] tabular-nums text-[#D9E2EA] sm:max-w-none">
                           {p.statsSummary}
                         </div>
                         {fromUser && (
@@ -516,7 +714,7 @@ export function AwardsRankingsView({
                                 )
                               )
                             }
-                            className="focus-ring inline-flex items-center gap-1 rounded-[9px] border border-[#FFC53D]/40 bg-[#FFC53D]/15 px-2 py-1 text-[10px] font-bold text-[#FFC53D] hover:bg-[#FFC53D]/25"
+                            className="focus-ring inline-flex min-h-[36px] items-center gap-1 rounded-[9px] border border-[#FFC53D]/40 bg-[#FFC53D]/15 px-2 py-1 text-[10px] font-bold text-[#FFC53D] hover:bg-[#FFC53D]/25 sm:min-h-0"
                           >
                             <Sparkles className="h-3 w-3" aria-hidden="true" />
                             <span>3D</span>
@@ -533,17 +731,17 @@ export function AwardsRankingsView({
       )}
 
       {tab === 'rankings' && (
-        <section className="stadium-panel p-5">
+        <section className="stadium-panel p-3.5 sm:p-5">
           <div className="flex flex-wrap gap-1.5 border-b border-white/10 pb-3">
             {(Object.keys(RANKING_LABELS) as RankingBucket[]).map((key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setRankingBucket(key)}
-                className={`rounded px-2.5 py-1.5 text-xs font-bold ${
+                className={`min-h-[36px] rounded px-2.5 py-1.5 text-[11px] font-bold sm:min-h-0 sm:text-xs ${
                   rankingBucket === key
                     ? 'bg-[#6CC4F5] text-[#0B1220]'
-                    : 'bg-[#172235] text-[#D9E2EA] border border-[#2C4261] hover:border-[#6CC4F5]'
+                    : 'border border-[#2C4261] bg-[#172235] text-[#D9E2EA] hover:border-[#6CC4F5]'
                 }`}
               >
                 {RANKING_LABELS[key]}
@@ -551,66 +749,34 @@ export function AwardsRankingsView({
             ))}
           </div>
 
-          <div className="mt-3 overflow-x-auto">
-            {currentRankingList.length === 0 ? (
-              <p className="py-6 text-center text-xs text-[#9EB2C9]">
-                Ainda não há registros suficientes para este ranking. Simule mais rodadas!
-              </p>
-            ) : (
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/10 text-[11px] uppercase text-[#9EB2C9]">
-                  <tr>
-                    <th className="py-2 px-2">Pos</th>
-                    <th className="py-2 px-2">Var.</th>
-                    <th className="py-2 px-2">Nome</th>
-                    <th className="py-2 px-2">Motivo / Destaque</th>
-                    <th className="py-2 px-2 text-right">Melhor/Pior</th>
-                    <th className="py-2 px-2 text-right">Índice</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/10 tabular-nums">
-                  {currentRankingList.slice(0, 25).map((entry) => (
-                    <tr key={entry.id} className="hover:bg-white/5">
-                      <td className="py-2 px-2 font-bold text-[#FFC53D]">{entry.rank}º</td>
-                      <td className="py-2 px-2">
-                        {entry.trend === 'up' ? (
-                          <span className="inline-flex items-center gap-0.5 text-[#4ADE80]">
-                            <TrendingUp className="h-3 w-3" />+{entry.delta}
-                          </span>
-                        ) : entry.trend === 'down' ? (
-                          <span className="inline-flex items-center gap-0.5 text-[#D66666]">
-                            <TrendingDown className="h-3 w-3" />
-                            {entry.delta}
-                          </span>
-                        ) : (
-                          <span className="text-[#9EB2C9]">—</span>
-                        )}
-                      </td>
-                      <td className="py-2 px-2 font-sans">
-                        <div className="font-bold text-white">{entry.name}</div>
-                        <div className="text-[11px] text-[#9EB2C9]">{entry.subtitle}</div>
-                      </td>
-                      <td className="py-2 px-2 font-sans text-[#D9E2EA]">{entry.reason}</td>
-                      <td className="py-2 px-2 text-right text-[#9EB2C9]">
-                        #{entry.bestRank} / #{entry.worstRank}
-                      </td>
-                      <td className="py-2 px-2 text-right font-bold text-[#6CC4F5]">
-                        {entry.score.toFixed(1)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+          <div className="mt-3 space-y-2.5">
+            <TableToolbar
+              searchValue={rankingSearch}
+              onSearchChange={setRankingSearch}
+              searchPlaceholder="Buscar no ranking..."
+              totalCount={currentRankingList.length}
+              filteredCount={filteredRankingList.length}
+            />
+            <DataTable
+              ariaLabel="Tabela de rankings globais e históricos"
+              rows={filteredRankingList.slice(0, 40)}
+              columns={rankingColumns}
+              getRowId={(e) => e.id}
+              densityMode={responsive.isLandscapeMobile ? 'essencial' : 'completo'}
+              compact={responsive.isLandscapeMobile}
+              maxHeightClass="max-h-[440px]"
+              emptyTitle="Ainda não há registros suficientes"
+              emptyDescription="Simule mais rodadas ou limpe a busca para visualizar este ranking."
+            />
           </div>
         </section>
       )}
 
       {tab === 'deep_stats' && (
-        <section className="stadium-panel p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+        <section className="stadium-panel space-y-3 p-3.5 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10 pb-3 sm:gap-3">
             <div>
-              <h3 className="font-display text-lg font-bold uppercase text-white">
+              <h3 className="font-display text-base font-bold uppercase text-white sm:text-lg">
                 Estatísticas Avançadas da Temporada
               </h3>
               <p className="text-xs text-[#9EB2C9]">
@@ -620,7 +786,7 @@ export function AwardsRankingsView({
             <select
               value={statsSort}
               onChange={(e) => setStatsSort(e.target.value as typeof statsSort)}
-              className="stadium-panel-alt px-3 py-1.5 text-xs font-semibold"
+              className="stadium-panel-alt min-h-[40px] w-full px-3 py-1.5 text-xs font-semibold sm:min-h-0 sm:w-auto"
             >
               <option value="rating">Ordenar por Nota Média</option>
               <option value="goals">Ordenar por Gols</option>
@@ -630,75 +796,52 @@ export function AwardsRankingsView({
             </select>
           </div>
 
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/10 text-[11px] uppercase text-[#9EB2C9]">
-                <tr>
-                  <th className="py-2 px-2">Atleta</th>
-                  <th className="py-2 px-2">Clube</th>
-                  <th className="py-2 px-2 text-right">OVR</th>
-                  <th className="py-2 px-2 text-right">J (Min)</th>
-                  <th className="py-2 px-2 text-right">G / A</th>
-                  <th className="py-2 px-2 text-right">xG / xA</th>
-                  <th className="py-2 px-2 text-right">Nota</th>
-                  <th className="py-2 px-2 text-right">G+A / 90</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/10 tabular-nums">
-                {deepPlayers.slice(0, 35).map(({ player, club }) => {
-                  const mins = player.minutesPlayed ?? 0;
-                  const gaPer90 =
-                    mins > 0 ? (((player.goals + player.assists) * 90) / mins).toFixed(2) : '0.00';
-                  return (
-                    <tr key={player.id} className="hover:bg-white/5">
-                      <td className="py-2 px-2">
-                        <span className="mr-1.5 rounded bg-[#0B1220] px-1.5 py-0.5 text-[10px] font-bold text-[#6CC4F5]">
-                          {POSITION_LABEL_PT[player.position]}
-                        </span>
-                        <strong className="text-white">{player.name}</strong>
-                      </td>
-                      <td className="py-2 px-2 font-sans text-[#D9E2EA]">{club.shortName}</td>
-                      <td className="py-2 px-2 text-right font-bold text-[#FFC53D]">{player.overall}</td>
-                      <td className="py-2 px-2 text-right">
-                        {player.appearances} ({mins}&apos;)
-                      </td>
-                      <td className="py-2 px-2 text-right">
-                        {player.goals} / {player.assists}
-                      </td>
-                      <td className="py-2 px-2 text-right text-[#6CC4F5]">
-                        {(player.xg ?? 0).toFixed(2)} / {(player.xa ?? 0).toFixed(2)}
-                      </td>
-                      <td className="py-2 px-2 text-right font-bold text-[#4ADE80]">
-                        {player.averageRating.toFixed(1)}
-                      </td>
-                      <td className="py-2 px-2 text-right font-semibold tabular-nums text-white">
-                        {gaPer90}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <TableToolbar
+            searchValue={statsSearch}
+            onSearchChange={setStatsSearch}
+            searchPlaceholder="Filtrar atleta, clube ou posição..."
+            totalCount={deepPlayers.length}
+            filteredCount={filteredDeepPlayers.length}
+          />
+
+          <DataTable
+            ariaLabel="Tabela de estatísticas avançadas da temporada"
+            rows={filteredDeepPlayers.slice(0, 50)}
+            columns={deepStatsColumns}
+            getRowId={({ player }) => player.id}
+            densityMode={responsive.isLandscapeMobile ? 'essencial' : 'completo'}
+            compact={responsive.isLandscapeMobile}
+            maxHeightClass="max-h-[460px]"
+            emptyTitle="Nenhum atleta encontrado"
+            emptyDescription="Ajuste a busca para listar estatísticas individuais."
+          />
         </section>
       )}
 
       {activeCeremony && (
-        <Ceremony3DStage
-          mode="gala"
-          title={activeCeremony.title}
-          competitionOrSubtitle={activeCeremony.subtitle}
-          seasonYear={state.seasonYear}
-          clubName={activeCeremony.clubName}
-          clubShortName={activeCeremony.clubShortName}
-          clubPrimary={activeCeremony.clubPrimary}
-          clubSecondary={activeCeremony.clubSecondary}
-          isUserClub={activeCeremony.isUserClub}
-          player={activeCeremony.player}
-          statsSummary={activeCeremony.statsSummary}
-          voteShare={activeCeremony.voteShare}
-          onClose={() => setActiveCeremony(null)}
-        />
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 text-xs font-semibold text-white">
+              Carregando palco 3D da cerimônia...
+            </div>
+          }
+        >
+          <LazyCeremony3DStage
+            mode="gala"
+            title={activeCeremony.title}
+            competitionOrSubtitle={activeCeremony.subtitle}
+            seasonYear={state.seasonYear}
+            clubName={activeCeremony.clubName}
+            clubShortName={activeCeremony.clubShortName}
+            clubPrimary={activeCeremony.clubPrimary}
+            clubSecondary={activeCeremony.clubSecondary}
+            isUserClub={activeCeremony.isUserClub}
+            player={activeCeremony.player}
+            statsSummary={activeCeremony.statsSummary}
+            voteShare={activeCeremony.voteShare}
+            onClose={() => setActiveCeremony(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

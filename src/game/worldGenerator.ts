@@ -11,6 +11,20 @@ import {
   buildInternationalSchedule,
 } from './nationalTeamsEngine';
 import { computeWorldRankings } from './awardsAndRankingsEngine';
+import { pickUniqueBrazilianName } from './nameGenerator';
+import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCatalog';
+import {
+  clubNameFlavor,
+  contractYearsForAge,
+  generatedSeniorAge,
+  generatedYouthAge,
+  marketValueFor,
+  pickClubPlayerName,
+  type ClubSquadIdentity,
+} from './squadPopulation';
+import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
+import { deriveClubOpeningDebt } from '../sim/club/finance';
+import { buildOpeningCareerNews } from './careerNews';
 import type {
   BoardObjective,
   CareerMode,
@@ -62,18 +76,7 @@ export function generateStaffMember(
   rng: () => number,
   usedNames: Set<string>
 ): StaffMember {
-  let name = '';
-  for (let i = 0; i < 20; i++) {
-    const f = FIRST_NAMES[Math.floor(rng() * FIRST_NAMES.length)];
-    const l = LAST_NAMES[Math.floor(rng() * LAST_NAMES.length)];
-    const cand = `${f} ${l}`;
-    if (!usedNames.has(cand)) {
-      name = cand;
-      usedNames.add(cand);
-      break;
-    }
-  }
-  if (!name) name = `Prof. ${id}`;
+  const name = pickUniqueBrazilianName(rng, usedNames, id);
   const rating = clamp(targetRating + (rng() * 10 - 5), 58, 92);
   const salaryMonthly = Math.round(((rating - 40) ** 1.7) * 850 + 18_000);
   const pool = STAFF_SPECIALTIES[role];
@@ -153,22 +156,6 @@ export function getPlayerImportance(player: Player, club: Club): PlayerImportanc
   return 'Rodízio';
 }
 
-const FIRST_NAMES = [
-  'Lucas', 'Matheus', 'Gabriel', 'Rafael', 'Bruno', 'Felipe', 'Gustavo', 'Rodrigo',
-  'Thiago', 'Leonardo', 'Diego', 'Danilo', 'Henrique', 'Caio', 'Igor', 'Vinícius',
-  'Pedro', 'João', 'Eduardo', 'Marcelo', 'André', 'Cauã', 'Murilo', 'Enzo',
-  'Breno', 'Nicolas', 'Arthur', 'Fernando', 'Guilherme', 'Samuel', 'Vítor', 'Renan',
-  'Luan', 'Yuri', 'Otávio', 'Heitor', 'Ruan', 'Kauan', 'Sávio', 'Wallace',
-];
-
-const LAST_NAMES = [
-  'Silva', 'Santos', 'Oliveira', 'Souza', 'Pereira', 'Costa', 'Rodrigues', 'Almeida',
-  'Nascimento', 'Lima', 'Araújo', 'Fernandes', 'Carvalho', 'Gomes', 'Martins', 'Rocha',
-  'Ribeiro', 'Alves', 'Monteiro', 'Mendes', 'Barros', 'Freitas', 'Barbosa', 'Cardoso',
-  'Teixeira', 'Correia', 'Dias', 'Moreira', 'Nogueira', 'Campos', 'Farias', 'Pinto',
-  'Batista', 'Machado', 'Vieira', 'Cavalcanti', 'Lopes', 'Rezende', 'Peixoto', 'Borges',
-];
-
 const NATIONALITIES = [
   'Brasil', 'Brasil', 'Brasil', 'Brasil', 'Brasil',
   'Argentina', 'Uruguai', 'Colômbia', 'Paraguai',
@@ -239,28 +226,22 @@ export function buildGeneratedPlayer(
   baseTarget: number,
   rng: () => number,
   usedNames: Set<string>,
-  options?: { isYouth?: boolean; squadRole?: Player['squadRole'] }
+  options?: { isYouth?: boolean; squadRole?: Player['squadRole']; club?: ClubSquadIdentity }
 ): Player {
-  let fullName = '';
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const f = FIRST_NAMES[Math.floor(rng() * FIRST_NAMES.length)];
-    const l = LAST_NAMES[Math.floor(rng() * LAST_NAMES.length)];
-    const candidate = `${f} ${l}`;
-    if (!usedNames.has(candidate)) {
-      fullName = candidate;
-      usedNames.add(candidate);
-      break;
-    }
-  }
-  if (!fullName) fullName = `Atleta ${id}`;
-
   const isYouth = Boolean(options?.isYouth);
+  const club = options?.club;
+  const fullName = club
+    ? pickClubPlayerName(rng, usedNames, id, club, position, isYouth)
+    : pickUniqueBrazilianName(rng, usedNames, id, clubNameFlavor({ country: 'Brasil' }, position, isYouth));
+
   const variance = Math.floor(rng() * 11) - 5;
   const minOverall = baseTarget < 55 ? (isYouth ? 48 : 52) : (isYouth ? 54 : 60);
   const overall = clamp(baseTarget + variance, minOverall, 90);
   const age = isYouth
-    ? clamp(16 + Math.floor(rng() * 4), 16, 19)
-    : clamp(19 + Math.floor(rng() * 15), 19, 34);
+    ? generatedYouthAge(rng)
+    : club
+      ? generatedSeniorAge(club, rng)
+      : clamp(19 + Math.floor(rng() * 15), 19, 34);
   const potential = clamp(
     overall + (age <= 21 ? Math.floor(rng() * 12) + 5 : age <= 24 ? Math.floor(rng() * 6) + 2 : 1),
     overall,
@@ -327,7 +308,7 @@ export function buildGeneratedPlayer(
     96
   );
 
-  const marketValue = Math.round(((overall - 48) ** 2.32) * 1900 * (age <= 23 ? 1.28 : 0.92));
+  const marketValue = marketValueFor(overall, age);
   const weeklyWage = Math.round(marketValue * 0.0052 + (isYouth ? 1800 : 4800));
   const secPool = SECONDARY_MAP[position];
   const secondaryPositions = secPool.length > 0 && rng() > 0.3 ? [secPool[0]] : [];
@@ -345,7 +326,10 @@ export function buildGeneratedPlayer(
     name: fullName,
     shortName: makeShortName(fullName),
     age,
-    nationality: NATIONALITIES[Math.floor(rng() * NATIONALITIES.length)],
+    nationality:
+      club && club.country && club.country !== 'Brasil'
+        ? club.country
+        : NATIONALITIES[Math.floor(rng() * NATIONALITIES.length)],
     position,
     secondaryPositions,
     preferredFoot,
@@ -362,7 +346,7 @@ export function buildGeneratedPlayer(
     redCards: 0,
     injuredDays: 0,
     suspensionMatches: 0,
-    contractYears: isYouth ? 3 : clamp(1 + Math.floor(rng() * 4), 1, 5),
+    contractYears: contractYearsForAge(age, isYouth, rng),
     weeklyWage,
     marketValue,
     squadRole: options?.squadRole ?? (isYouth ? 'Jovem' : 'Rodízio'),
@@ -515,7 +499,7 @@ export function createNewGameState(params: {
 }): GameState {
   const seed = params.seed ?? Date.now();
   const rng = createRng(seed);
-  const usedNames = new Set<string>();
+  const usedNames = reserveAllPrivateRealCatalogNames(new Set<string>());
 
   const challenge = params.challengeId
     ? CHALLENGE_SCENARIOS.find((c) => c.id === params.challengeId)
@@ -549,6 +533,16 @@ export function createNewGameState(params: {
 
   const clubs: Club[] = leagueClubTemplates.map((tpl) => {
     const baseOverall = tpl.reputation - 8;
+    const clubIdentity: ClubSquadIdentity = {
+      id: tpl.id,
+      name: tpl.name,
+      shortName: tpl.shortName,
+      city: tpl.city,
+      state: tpl.state,
+      country: tpl.country,
+      reputation: tpl.reputation,
+      formation: tpl.formation,
+    };
     const players = squadPositions.map((pos, idx) =>
       buildGeneratedPlayer(
         `${tpl.id}-p${idx + 1}`,
@@ -556,7 +550,7 @@ export function createNewGameState(params: {
         idx < 11 ? baseOverall + 2 : baseOverall - 4,
         rng,
         usedNames,
-        { squadRole: idx < 11 ? 'Titular' : 'Reserva' }
+        { squadRole: idx < 11 ? 'Titular' : 'Reserva', club: clubIdentity }
       )
     );
     const youthAcademy = youthPositions.map((pos, idx) =>
@@ -566,7 +560,7 @@ export function createNewGameState(params: {
         baseOverall - 12,
         rng,
         usedNames,
-        { isYouth: true, squadRole: 'Jovem' }
+        { isYouth: true, squadRole: 'Jovem', club: clubIdentity }
       )
     );
 
@@ -683,6 +677,17 @@ export function createNewGameState(params: {
     } as Club & ClubExtended;
   });
 
+  for (const club of clubs) {
+    const extended = club as Club & ClubExtended;
+    extended.clubProfile = deriveDefaultClubProfile(
+      extended as unknown as Parameters<typeof deriveDefaultClubProfile>[0]
+    );
+    extended.aiCoachDetails = deriveDefaultAiCoachDetails(
+      extended as unknown as Parameters<typeof deriveDefaultAiCoachDetails>[0]
+    );
+    extended.debt = deriveClubOpeningDebt(extended);
+  }
+
   const freeAgentRoles: PlayerPosition[] = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
   const freeAgents: Player[] = Array.from({ length: 24 }).map((_, idx) => {
     const pos = freeAgentRoles[idx % freeAgentRoles.length];
@@ -783,7 +788,7 @@ export function createNewGameState(params: {
   const initialState: GameState = {
     version: CURRENT_SAVE_VERSION,
     slotKey: 'auto',
-    saveId: `save-${Date.now()}`,
+    saveId: params.seed !== undefined ? `save-${params.seed}` : `save-${Date.now()}`,
     createdAt: nowIso,
     updatedAt: nowIso,
     dataProfile: 'fictional',
@@ -825,24 +830,16 @@ export function createNewGameState(params: {
         category: 'patrocinio',
       },
     ],
-    news: [
-      {
-        id: 'news-welcome',
-        day: 1,
-        category: 'clube',
-        title: `${params.coach.name} assume o comando do ${userClub.name}`,
-        body: `A diretoria apresentou oficialmente o técnico ${params.coach.name} para a temporada ${SEASON_YEAR} da ${leagueTpl.name}. A expectativa principal é terminar entre os ${targetRank} primeiros.`,
-        read: false,
-      },
-      {
-        id: 'news-academy',
-        day: 1,
-        category: 'diretoria',
-        title: 'Relatório inicial das categorias de base disponível',
-        body: `Cinco jovens promessas do Sub-20 estão disponíveis para avaliação e promoção no painel do clube.`,
-        read: false,
-      },
-    ],
+    news: buildOpeningCareerNews({
+      day: 1,
+      coachName: params.coach.name,
+      club: userClub as Club & ClubExtended,
+      leagueName: leagueTpl.name,
+      targetRank,
+      fixtures,
+      clubs,
+      seasonYear: SEASON_YEAR,
+    }),
     pendingPress: {
       id: 'press-intro',
       day: 1,

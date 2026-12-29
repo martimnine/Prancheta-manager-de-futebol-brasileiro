@@ -80,6 +80,21 @@ export function evaluateBoardConfidence(
     reasons.push(`Saldo negativo em caixa prejudica a nota de governança.`);
   }
 
+  // Persistent club profile effects (patience / crowd pressure)
+  const archetypes = club.clubProfile?.archetypes ?? [];
+  if (!won) {
+    if (archetypes.includes('troca_muito_treinador')) {
+      delta -= 1;
+      reasons.push(`Cultura imediatista do clube acelera a cobrança sobre resultados.`);
+    } else if (archetypes.includes('protege_treinador') && !drew) {
+      delta += 1;
+      reasons.push(`Diretoria costuma dar respaldo de médio prazo ao trabalho técnico.`);
+    }
+  }
+  if (isHome && archetypes.includes('torcida_grande')) {
+    delta += won ? 1 : drew ? 0 : -1;
+  }
+
   const nextConfidence = Math.max(5, Math.min(99, Math.round(previousConfidence + delta)));
   const alertActive = nextConfidence < 35;
 
