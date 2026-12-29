@@ -11,6 +11,7 @@ import type {
   TouchlineShoutId,
 } from './types';
 import { TOUCHLINE_SHOUTS } from './cm16Systems';
+import { registrarLanceDoCampo, type LanceDoCampo } from './matchPresentation/lancesDoCampo';
 import {
   rebalanceLiveOnPitchForFormation,
   resolveRedCardReorgPlan,
@@ -182,6 +183,8 @@ export interface LiveHalftimeSnapshot {
   ballOriginY?: number;
   lastPlayType?: 'pass' | 'shot' | 'goal' | 'corner' | 'save' | 'foul';
   ballOwnerClubId?: string;
+  /** Registro visual por minuto; só em memória e sem efeito na simulação. */
+  lancesDoCampo?: LanceDoCampo[];
   activeShoutId?: TouchlineShoutId | null;
   liveRatings?: Record<string, number>;
   lastOpponentTacticalShift?: {
@@ -381,6 +384,22 @@ function stepLiveMinutes(
       snap.ballY = Math.max(12, Math.min(88, Math.round(50 + (visualRng.next() - 0.5) * 64)));
       snap.lastPlayType = outcome.foulSide ? 'foul' : 'pass';
     }
+    if (!snap.lancesDoCampo) snap.lancesDoCampo = [];
+    snap.lancesDoCampo.push(
+      registrarLanceDoCampo(
+        minute,
+        outcome,
+        {
+          tipo: snap.lastPlayType,
+          origemX: snap.ballOriginX,
+          origemY: snap.ballOriginY,
+          destinoX: snap.ballX,
+          destinoY: snap.ballY,
+        },
+        snap.homeClub.id,
+        snap.awayClub.id
+      )
+    );
     snap.currentMinute = minute;
   }
 
@@ -477,6 +496,7 @@ export function simulateFirstHalf(
 
   snap.currentMinute = 0;
   snap.momentum = [];
+  snap.lancesDoCampo = [];
   snap.ballX = 50;
   snap.ballY = 50;
   snap.ballOriginX = 50;
@@ -522,6 +542,7 @@ function cloneLiveSnapshot(snapshot: LiveHalftimeSnapshot): LiveHalftimeSnapshot
     yellowCardPlayerIds: [...snapshot.yellowCardPlayerIds],
     redCardPlayerIds: [...snapshot.redCardPlayerIds],
     momentum: [...(snapshot.momentum ?? [])],
+    lancesDoCampo: [...(snapshot.lancesDoCampo ?? [])],
     liveRatings: { ...(snapshot.liveRatings ?? {}) },
     lastOpponentTacticalShift: snapshot.lastOpponentTacticalShift
       ? { ...snapshot.lastOpponentTacticalShift }
@@ -642,6 +663,7 @@ export function createLiveMatchState(
     seed,
     currentMinute: 0,
     momentum: [],
+    lancesDoCampo: [],
     ballX: 50,
     ballY: 50,
     ballOriginX: 50,
@@ -1110,6 +1132,7 @@ export function simulateSecondHalf(
     injuredDetails: [...snapshot.injuredDetails],
     yellowCardPlayerIds: [...snapshot.yellowCardPlayerIds],
     redCardPlayerIds: [...snapshot.redCardPlayerIds],
+    lancesDoCampo: [...(snapshot.lancesDoCampo ?? [])],
   };
 
   const isUserHome = snap.homeClub.id === snap.userClubId;
