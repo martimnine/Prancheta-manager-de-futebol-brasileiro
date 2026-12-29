@@ -14,10 +14,10 @@ import {
   takeClubCredit,
 } from './simulationLoop';
 import { evaluateCareerClubFinances } from './clubFinanceCycle';
-import { buildMonthlyFinanceNews, isPlaceholderNewsHeadline } from './careerNews';
+import { buildMonthlyFinanceNews, buildUserMatchNews, isPlaceholderNewsHeadline } from './careerNews';
 import { migrateGameState } from './migration';
 import { normalizeLoadedSave } from './storage';
-import type { GameState } from './types';
+import type { GameState, MatchFixture } from './types';
 
 const coach = {
   name: 'Rafael Mendes',
@@ -84,6 +84,77 @@ test('a indebted opening club reports its real debt in the inbox', () => {
   assert.ok(text.includes(books.debt.toLocaleString('pt-BR')));
   assert.ok(text.includes(club.shortName));
   assertNoPlaceholderNews(state);
+});
+
+test('away match news cites the stadium of the fixture, not the user club', () => {
+  const state = makeCareer('clb-alviverde', 'br-serie-a-2026', 2026);
+  const userClub = getUserClub(state);
+  const awayFix = state.fixtures.find((fixture) => fixture.awayClubId === userClub.id);
+  assert.ok(awayFix, 'a carreira precisa ter um jogo fora');
+  const home = state.clubs.find((club) => club.id === awayFix!.homeClubId);
+  assert.ok(home);
+  assert.notEqual(home!.stadium, userClub.stadium);
+
+  const fixture: MatchFixture = {
+    ...awayFix!,
+    played: true,
+    homeGoals: 2,
+    awayGoals: 1,
+    events: [],
+    stats: null,
+  };
+  const [news] = buildUserMatchNews({
+    fixture,
+    home: home!,
+    away: userClub,
+    userClub,
+    opponent: home!,
+    isUserHome: false,
+    rank: 8,
+    competitionLabel: 'Série A',
+    stageLabel: 'Rodada 2',
+    day: fixture.day,
+    isLeague: true,
+    injuries: [],
+  });
+  assert.ok(news.body.includes(`Estádio: ${home!.stadium}`), news.body);
+  assert.equal(news.body.includes(userClub.stadium), false, news.body);
+});
+
+test('penalty news tells the shootout result instead of treating 1 a 1 as the final score', () => {
+  const state = makeCareer('clb-alviverde', 'br-serie-a-2026', 2026);
+  const userClub = getUserClub(state);
+  const awayFix = state.fixtures.find((fixture) => fixture.awayClubId === userClub.id);
+  assert.ok(awayFix);
+  const home = state.clubs.find((club) => club.id === awayFix!.homeClubId)!;
+  const fixture: MatchFixture = {
+    ...awayFix!,
+    played: true,
+    homeGoals: 1,
+    awayGoals: 1,
+    decidedByPenalties: true,
+    penaltyHome: 6,
+    penaltyAway: 7,
+    events: [],
+    stats: null,
+  };
+  const [news] = buildUserMatchNews({
+    fixture,
+    home,
+    away: userClub,
+    userClub,
+    opponent: home,
+    isUserHome: false,
+    rank: 4,
+    competitionLabel: 'Copa Nacional',
+    stageLabel: 'Oitavas de Final',
+    day: fixture.day,
+    isLeague: false,
+    injuries: [],
+  });
+  assert.ok(news.title.includes('6x7 pên.'), news.title);
+  assert.match(news.body, /vence fora .* nos pênaltis por 7 a 6, após 1 a 1/);
+  assert.equal(/vence .* por 1 a 1/.test(news.body), false, news.body);
 });
 
 test('match news uses the real score, scorers and keeps the social feed', () => {

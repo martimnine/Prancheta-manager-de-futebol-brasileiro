@@ -25,6 +25,7 @@ import {
 } from '../../game/deepSystems';
 import {
   buildDeadlineDayOpportunities,
+  formatTransferWindowHeadline,
   getTransferWindowStatus,
 } from '../../game/marketDealsEngine';
 import {
@@ -568,9 +569,7 @@ export function ClubOpsView({
                   aria-hidden="true"
                 />
                 <span>
-                  {transferWindow.isDeadlineDay
-                    ? `ÚLTIMO DIA DA JANELA · ${transferWindow.windowName}`
-                    : transferWindow.windowName}
+                  {formatTransferWindowHeadline(transferWindow)}
                 </span>
               </div>
               <span className="tabular-nums text-[11px] font-semibold text-white/70">

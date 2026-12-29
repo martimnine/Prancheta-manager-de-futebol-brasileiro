@@ -395,7 +395,7 @@ export function DataPackModal({
                   {activeProfile === 'fictional' && <CheckCircle2 className="h-4 w-4 text-[#6CC4F5]" />}
                 </div>
                 <div className="mt-1 text-[#B8C7D9]">
-                  100% fictício e isolado: 32 clubes brasileiros originais + 8 seleções fictícias. Zero vazamento de dados privados.
+                  100% fictício e isolado: 56 clubes brasileiros originais + 8 seleções fictícias. Zero vazamento de dados privados.
                 </div>
               </button>
 

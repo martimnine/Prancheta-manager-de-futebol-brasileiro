@@ -783,7 +783,7 @@ export function TitleScreen({
                 <strong style={{ color: 'var(--color-text-primary)' }}>{GAME_TITLE}</strong> ({GAME_VERSION}) é uma propriedade intelectual independente de gerenciamento esportivo brasileiro, offline-first PWA.
               </p>
               <p>
-                32 clubes brasileiros originais, ficha de 16 atributos, prancheta tática, intervalo de vestiário aos 45&apos;, negociação multi-rodadas, comissão técnica e IndexedDB em 4 slots + auto-save.
+                56 clubes brasileiros originais, ficha de 16 atributos, prancheta tática, intervalo de vestiário aos 45&apos;, negociação multi-rodadas, comissão técnica e IndexedDB em 4 slots + auto-save.
               </p>
             </div>
           </div>

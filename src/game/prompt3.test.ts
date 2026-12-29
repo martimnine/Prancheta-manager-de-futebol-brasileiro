@@ -134,6 +134,48 @@ test('Club profiles and AI coach details differentiate finances, board tolerance
   assert.equal(lineup.value.startingIds.length, 11);
 });
 
+test('AI manager change news names the outgoing coach instead of undefined', () => {
+  const state = makeBaseState();
+  const league = (state.competitions ?? []).find((comp) => comp.type === 'league' && comp.clubIds.includes(state.userClubId));
+  assert.ok(league);
+  const clubs = state.clubs.map((club) => ({
+    ...club,
+    players: club.players.map((player) => ({ ...player })),
+    managerName: undefined,
+    consecutiveLosses: club.id === state.userClubId ? 0 : 5,
+  }));
+  const fixtures = state.fixtures.map((fixture) => {
+    if (fixture.competitionId !== league!.id) return fixture;
+    const roundPlayed = fixture.round <= 6;
+    return roundPlayed
+      ? { ...fixture, played: true, homeGoals: 1, awayGoals: 0 }
+      : fixture;
+  });
+
+  const pulse = runLivingWorldPulse({
+    clubs,
+    freeAgents: state.freeAgents.map((player) => ({ ...player })),
+    fixtures,
+    competitions: state.competitions ?? [],
+    userClubId: state.userClubId,
+    currentDay: 60,
+    seasonYear: state.seasonYear,
+    news: [],
+    playerHistory: state.playerHistory,
+    finances: [],
+    loans: [],
+    aiTransferLedger: [],
+    worldMemory: [],
+    rng: createSeededRng(60),
+  });
+
+  const changeNews = pulse.news.find((item) => item.title.startsWith('Troca de técnico'));
+  assert.ok(changeNews, 'o pulso do dia 60 precisa registrar uma troca de técnico');
+  assert.equal(changeNews!.title.includes('undefined'), false, changeNews!.title);
+  assert.ok(changeNews!.title.includes('sai técnico interino'), changeNews!.title);
+  assert.ok(/entra .+/.test(changeNews!.title), changeNews!.title);
+});
+
 test('runLivingWorldPulse is deterministic and records AI transfer ledger decisions', () => {
   const state = makeBaseState();
   const inputA = {

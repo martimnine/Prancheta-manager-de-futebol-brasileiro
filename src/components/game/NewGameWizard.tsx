@@ -642,7 +642,7 @@ export function NewGameWizard({
                 {activeDataProfile === 'fictional' && <Check className="h-5 w-5 text-[#6CC4F5]" />}
               </div>
               <p className="mt-2 text-xs text-[#D9E2EA]">
-                32 clubes brasileiros originais, 8 seleções fictícias e atletas 100% ficcionais. Isolamento total: zero vazamento de nomes reais ou assets privados.
+                56 clubes brasileiros originais, 8 seleções fictícias e atletas 100% ficcionais. Isolamento total: zero vazamento de nomes reais ou assets privados.
               </p>
               <div className="mt-3 text-[11px] font-semibold text-[#4ADE80]">
                 100% seguro para distribuição pública · Sem marcas reais
