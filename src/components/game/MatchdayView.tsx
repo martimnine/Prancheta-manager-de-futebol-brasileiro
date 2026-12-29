@@ -273,8 +273,12 @@ export function MatchdayView({
   // timeStamp is when the finger touched, even if loading the 3D replay delayed the click.
   const isStrayResumeTap = (event: React.MouseEvent) => event.timeStamp < resumeTapsIgnoredUntilRef.current;
 
-  // Closing the alert brings speed buttons back under the finger: drop a repeated tap on that same spot.
+  // Closing the alert brings speed or "Ir p/ Fim" back under the finger: drop a repeated tap on that same spot.
   const alertClosingTapRef = useRef<{ button: DOMRect; at: number } | null>(null);
+  const rememberAlertClosingTap = (event: React.MouseEvent) => {
+    if (!pendingAlert || document.documentElement.dataset.ui !== 'mobile') return;
+    alertClosingTapRef.current = { button: event.currentTarget.getBoundingClientRect(), at: event.timeStamp };
+  };
   const dropRepeatedAlertTap = (event: React.MouseEvent) => {
     const closing = alertClosingTapRef.current;
     if (!closing || event.timeStamp - closing.at > ALERT_TAP_GUARD_MS) return;
@@ -1697,12 +1701,7 @@ export function MatchdayView({
                     type="button"
                     onClick={(event) => {
                       if (isStrayResumeTap(event)) return;
-                      if (document.documentElement.dataset.ui === 'mobile') {
-                        alertClosingTapRef.current = {
-                          button: event.currentTarget.getBoundingClientRect(),
-                          at: event.timeStamp,
-                        };
-                      }
+                      rememberAlertClosingTap(event);
                       setLiveSim((prev) => (prev ? { ...prev, paused: false, pendingAlert: null } : null));
                     }}
                     className="btn-action min-h-[40px] rounded-[var(--radius-control)] px-3 py-1 text-[11px] font-bold sm:min-h-0"
@@ -1720,6 +1719,7 @@ export function MatchdayView({
                     aria-pressed={liveSim.paused}
                     onClick={(event) => {
                       if (isStrayResumeTap(event)) return;
+                      rememberAlertClosingTap(event);
                       setLiveSim((prev) =>
                         prev ? { ...prev, paused: !prev.paused, pendingAlert: null } : null
                       );
