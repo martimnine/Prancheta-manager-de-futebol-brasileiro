@@ -521,7 +521,7 @@ export function NewGameWizard({
       <StadiumBackdrop intensity="ambient" />
 
       <header
-        className="stadium-header-bar sticky top-0 z-20"
+        className="stadium-header-bar safe-area-top safe-area-x sticky top-0 z-20"
         style={{
           backgroundColor: 'rgba(11, 18, 32, 0.96)',
           color: '#F5F7FA',
@@ -540,7 +540,8 @@ export function NewGameWizard({
             </button>
             <div className="min-w-0">
               <h1 className="truncate font-display text-lg font-bold tracking-wide uppercase leading-tight text-white">
-                {GAME_TITLE} · {stepMeta[step].title}
+                <span className="hidden sm:inline">{GAME_TITLE} · </span>
+                {stepMeta[step].title}
               </h1>
               <p className="truncate text-xs font-semibold text-[#9EB2C9]">
                 {stepMeta[step].sub}

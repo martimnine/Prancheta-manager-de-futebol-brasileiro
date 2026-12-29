@@ -142,6 +142,12 @@ function playerPortraitAppearance(player: {
   };
 }
 
+function decisionPriorityColor(priority: DecisionCenterRow['priority']): string {
+  if (priority === 'Alta') return 'text-[#F87171]';
+  if (priority === 'Média') return 'text-[#FFC53D]';
+  return 'text-[#6CC4F5]';
+}
+
 export function DashboardView({
   state,
   onNavigate,
@@ -327,6 +333,37 @@ export function DashboardView({
     onNavigate(item.targetScreen, item.navigationIntent);
   };
 
+  const renderDecisionAction = (r: DecisionCenterRow) => (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        handleDecisionAction({
+          id: r.id,
+          priority:
+            r.priority === 'Alta'
+              ? 'urgent'
+              : r.priority === 'Média'
+                ? 'important'
+                : 'info',
+          category:
+            r.category === 'financas'
+              ? 'diretoria'
+              : (r.category as PendingDecisionItem['category']),
+          title: r.pendency,
+          detail: r.detail,
+          ctaLabel: r.actionLabel,
+          targetScreen: r.targetScreen,
+          actionKind: r.actionKind,
+          navigationIntent: r.navigationIntent,
+        });
+      }}
+      className="focus-ring min-h-[44px] rounded-md bg-[#2E7CF6] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#3B88FF] sm:min-h-[32px]"
+    >
+      {r.actionLabel}
+    </button>
+  );
+
   return (
     <div className="space-y-3 sm:space-y-4">
       <RecentMatchesStrip state={state} />
@@ -357,7 +394,7 @@ export function DashboardView({
                   role="tab"
                   aria-selected={onboardingTab === 'week_1'}
                   onClick={() => setOnboardingTab('week_1')}
-                  className={`focus-ring rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`focus-ring min-h-[44px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-0 ${
                     onboardingTab === 'week_1'
                       ? 'bg-[#2E7CF6] text-white'
                       : 'text-[#9EB2C9] hover:text-white'
@@ -370,7 +407,7 @@ export function DashboardView({
                   role="tab"
                   aria-selected={onboardingTab === 'transfer_window'}
                   onClick={() => setOnboardingTab('transfer_window')}
-                  className={`focus-ring rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`focus-ring min-h-[44px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-0 ${
                     onboardingTab === 'transfer_window'
                       ? 'bg-[#2E7CF6] text-white'
                       : 'text-[#9EB2C9] hover:text-white'
@@ -442,100 +479,85 @@ export function DashboardView({
             </div>
           </div>
 
-          <DataTable<DecisionCenterRow>
-            ariaLabel="Tabela de decisões pendentes do clube"
-            rows={decisionTableRows}
-            getRowId={(r) => r.id}
-            compact
-            maxHeightClass="max-h-[260px]"
-            columns={
-              [
-                {
-                  id: 'priority',
-                  label: 'Prioridade',
-                  sticky: true,
-                  essential: true,
-                  sortable: false,
-                  render: (r) => (
-                    <span
-                      className={`font-bold ${
-                        r.priority === 'Alta'
-                          ? 'text-[#F87171]'
-                          : r.priority === 'Média'
-                            ? 'text-[#FFC53D]'
-                            : 'text-[#6CC4F5]'
-                      }`}
-                    >
-                      {r.priority}
-                    </span>
-                  ),
-                },
-                {
-                  id: 'pendency',
-                  label: 'Pendência',
-                  essential: true,
-                  sortable: false,
-                  render: (r) => (
-                    <div className="min-w-[180px] max-w-md whitespace-normal">
-                      <div className="font-semibold text-white">{r.pendency}</div>
-                      <div className="text-[11px] text-[#9EB2C9]">{r.detail}</div>
-                    </div>
-                  ),
-                },
-                {
-                  id: 'impact',
-                  label: 'Impacto',
-                  essential: false,
-                  sortable: false,
-                  render: (r) => <span className="text-[#C6D4E5]">{r.impact}</span>,
-                },
-                {
-                  id: 'deadline',
-                  label: 'Prazo',
-                  essential: true,
-                  sortable: false,
-                  render: (r) => <span className="font-mono text-[#FFC53D]">{r.deadline}</span>,
-                },
-                {
-                  id: 'action',
-                  label: 'Ação',
-                  essential: true,
-                  sortable: false,
-                  align: 'right',
-                  render: (r) => (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDecisionAction({
-                          id: r.id,
-                          priority:
-                            r.priority === 'Alta'
-                              ? 'urgent'
-                              : r.priority === 'Média'
-                                ? 'important'
-                                : 'info',
-                          category:
-                            r.category === 'financas'
-                              ? 'diretoria'
-                              : (r.category as PendingDecisionItem['category']),
-                          title: r.pendency,
-                          detail: r.detail,
-                          ctaLabel: r.actionLabel,
-                          targetScreen: r.targetScreen,
-                          actionKind: r.actionKind,
-                          navigationIntent: r.navigationIntent,
-                        });
-                      }}
-                      className="focus-ring min-h-[32px] rounded-md bg-[#2E7CF6] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#3B88FF]"
-                    >
-                      {r.actionLabel}
-                    </button>
-                  ),
-                },
-              ] satisfies DataTableColumn<DecisionCenterRow>[]
-            }
-          />
+          <ul className="space-y-2 md:hidden" aria-label="Decisões pendentes do clube">
+            {decisionTableRows.map((r) => (
+              <li
+                key={r.id}
+                className="rounded-lg border border-white/10 bg-[#0A1628]/90 p-3 text-xs [&>button]:mt-2.5 [&>button]:w-full"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className={`font-bold ${decisionPriorityColor(r.priority)}`}>{r.priority}</span>
+                  <span className="text-[#FFC53D]">{r.deadline}</span>
+                </div>
+                <div className="mt-1 text-sm font-semibold text-white">{r.pendency}</div>
+                <div className="mt-0.5 text-[#9EB2C9]">{r.detail}</div>
+                <div className="mt-1 text-[#C6D4E5]">Impacto: {r.impact}</div>
+                {renderDecisionAction(r)}
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden md:block">
+            <DataTable<DecisionCenterRow>
+              ariaLabel="Tabela de decisões pendentes do clube"
+              rows={decisionTableRows}
+              getRowId={(r) => r.id}
+              compact
+              maxHeightClass="max-h-[260px]"
+              columns={
+                [
+                  {
+                    id: 'priority',
+                    label: 'Prioridade',
+                    sticky: true,
+                    essential: true,
+                    sortable: false,
+                    render: (r) => (
+                      <span
+                        className={`font-bold ${decisionPriorityColor(r.priority)}`}
+                      >
+                        {r.priority}
+                      </span>
+                    ),
+                  },
+                  {
+                    id: 'pendency',
+                    label: 'Pendência',
+                    essential: true,
+                    sortable: false,
+                    render: (r) => (
+                      <div className="min-w-[180px] max-w-md whitespace-normal">
+                        <div className="font-semibold text-white">{r.pendency}</div>
+                        <div className="text-[11px] text-[#9EB2C9]">{r.detail}</div>
+                      </div>
+                    ),
+                  },
+                  {
+                    id: 'impact',
+                    label: 'Impacto',
+                    essential: false,
+                    sortable: false,
+                    render: (r) => <span className="text-[#C6D4E5]">{r.impact}</span>,
+                  },
+                  {
+                    id: 'deadline',
+                    label: 'Prazo',
+                    essential: true,
+                    sortable: false,
+                    render: (r) => <span className="font-mono text-[#FFC53D]">{r.deadline}</span>,
+                  },
+                  {
+                    id: 'action',
+                    label: 'Ação',
+                    essential: true,
+                    sortable: false,
+                    align: 'right',
+                    render: renderDecisionAction,
+                  },
+                ] satisfies DataTableColumn<DecisionCenterRow>[]
+              }
+            />
+          </div>
         </section>
       )}
 

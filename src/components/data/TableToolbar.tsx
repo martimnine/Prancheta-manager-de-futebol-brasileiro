@@ -41,9 +41,9 @@ export function TableToolbar({
   return (
     <div className="space-y-2 rounded-lg border border-white/10 bg-[#0A1628]/90 p-2.5 sm:p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1">
           {onSearchChange !== undefined && (
-            <label className="relative min-w-[180px] flex-1 sm:max-w-xs">
+            <label className="relative w-full basis-full sm:max-w-xs sm:basis-auto sm:min-w-[180px] sm:flex-1">
               <Search
                 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9EB2C9]"
                 aria-hidden="true"
@@ -54,7 +54,7 @@ export function TableToolbar({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label={searchPlaceholder}
-                className="focus-ring min-h-[36px] w-full rounded-md border border-white/15 bg-[#07111F] pl-8 pr-2.5 text-xs text-white placeholder:text-[#7A90A8]"
+                className="focus-ring min-h-[44px] w-full rounded-md border border-white/15 bg-[#07111F] pl-8 pr-2.5 text-xs text-white placeholder:text-[#7A90A8] sm:min-h-[36px]"
               />
             </label>
           )}
@@ -89,7 +89,7 @@ export function TableToolbar({
                   key={mode}
                   type="button"
                   onClick={() => onDensityChange(mode)}
-                  className={`min-h-[30px] rounded px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`min-h-[44px] rounded px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-[30px] ${
                     densityMode === mode
                       ? 'bg-[#2E7CF6] text-white'
                       : 'text-[#9EB2C9] hover:text-white'

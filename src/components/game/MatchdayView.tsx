@@ -240,6 +240,19 @@ export function MatchdayView({
   const lastShownHighlightKeyRef = useRef<string>('');
   const lastChance3DMinuteRef = useRef<number>(-99);
 
+  const livePitchRef = useRef<HTMLDivElement>(null);
+  const isLiveMatchOnPitch = liveSim !== null && liveSim.phase !== 'halftime';
+  // Each half opens with pause and pitch on screen. A landscape phone has no room for the scoreboard too.
+  useEffect(() => {
+    if (!isLiveMatchOnPitch || document.documentElement.dataset.ui !== 'mobile') return;
+    const pitch = livePitchRef.current;
+    if (window.matchMedia('(orientation: landscape) and (max-height: 540px)').matches) {
+      pitch?.scrollIntoView({ block: 'start' });
+    } else {
+      pitch?.closest('main')?.scrollTo({ top: 0 });
+    }
+  }, [isLiveMatchOnPitch]);
+
   useEffect(() => {
     if (settings.economyMode) {
       setShow3DHighlights(false);
@@ -602,6 +615,23 @@ export function MatchdayView({
       paused: false,
     });
   };
+
+  const renderSpeedButton = (sp: Exclude<MatchPlaybackSpeed, 'instant'>) => (
+    <button
+      key={sp}
+      type="button"
+      aria-pressed={liveSim?.speed === sp}
+      onClick={() => setLiveSim((prev) => (prev ? { ...prev, speed: sp } : null))}
+      className="focus-ring min-h-[44px] rounded-[var(--radius-control)] px-2.5 py-1.5 font-bold tabular-nums sm:min-h-0"
+      style={
+        liveSim?.speed === sp
+          ? { backgroundColor: 'var(--color-action)', color: 'var(--color-on-action)' }
+          : { backgroundColor: 'var(--color-panel-alt)' }
+      }
+    >
+      {sp === 'summary' ? 'Resumo' : sp === 'highlights' ? 'Lances' : sp}
+    </button>
+  );
 
   const handleSkipLive = () => {
     if (!liveSim) return;
@@ -1484,7 +1514,7 @@ export function MatchdayView({
           </section>
         ) : (
         <section className="stadium-panel cut-corner-card p-3.5 sm:p-5" aria-live="polite">
-          <div className="sticky top-0 z-20 -mx-3.5 mb-3 border-b border-white/10 bg-[rgba(6,13,26,0.96)] px-3.5 pb-3 pt-1 sm:-mx-5 sm:px-5">
+          <div className="live-match-hud sticky top-0 z-20 -mx-3.5 mb-3 border-b border-white/10 bg-[rgba(6,13,26,0.96)] px-3.5 pb-3 pt-1 sm:-mx-5 sm:px-5">
           {/* Broadcast Top Scoreboard */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5 text-xs sm:pb-3">
             <span className="font-bold uppercase tabular-nums" style={{ color: 'var(--color-info)' }}>
@@ -1548,7 +1578,7 @@ export function MatchdayView({
           </div>
 
           {/* Score Strip */}
-          <div className="stadium-panel-alt mt-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2.5 py-2 sm:mt-3 sm:grid-cols-3 sm:gap-3 sm:px-4 sm:py-3">
+          <div className="live-match-score stadium-panel-alt mt-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2.5 py-2 sm:mt-3 sm:grid-cols-3 sm:gap-3 sm:px-4 sm:py-3">
             <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
               <ClubCrest
                 shortName={resultHome.shortName}
@@ -1605,7 +1635,7 @@ export function MatchdayView({
               {liveSim.pendingAlert && (
                 <div
                   role="alert"
-                  className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border px-3 py-2 text-xs font-bold"
+                  className="live-match-alert mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border px-3 py-2 text-xs font-bold"
                   style={{
                     borderColor: 'rgba(214,102,102,0.55)',
                     backgroundColor: 'rgba(155,28,28,0.28)',
@@ -1625,8 +1655,9 @@ export function MatchdayView({
                 </div>
               )}
 
-              <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                <div className="grid grid-cols-4 gap-1.5 text-xs sm:flex sm:flex-wrap">
+              <div className="live-match-controls mt-2.5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <div className="live-match-speeds flex flex-wrap gap-1.5 text-xs">
+                  <div className="live-match-playback contents">
                   <button
                     type="button"
                     aria-pressed={liveSim.paused}
@@ -1635,7 +1666,7 @@ export function MatchdayView({
                         prev ? { ...prev, paused: !prev.paused, pendingAlert: null } : null
                       )
                     }
-                    className="stadium-panel-alt focus-ring col-span-2 inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[var(--radius-control)] px-3 py-1.5 font-bold sm:min-h-0"
+                    className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[var(--radius-control)] px-3 py-1.5 font-bold sm:min-h-0"
                   >
                     {liveSim.paused ? (
                       <>
@@ -1649,22 +1680,11 @@ export function MatchdayView({
                       </>
                     )}
                   </button>
-                  {(['1x', '2x', '4x', '8x', 'highlights', 'summary'] as const).map((sp) => (
-                    <button
-                      key={sp}
-                      type="button"
-                      aria-pressed={liveSim.speed === sp}
-                      onClick={() => setLiveSim((prev) => (prev ? { ...prev, speed: sp } : null))}
-                      className="focus-ring min-h-[44px] rounded-[var(--radius-control)] px-2.5 py-1.5 font-bold tabular-nums sm:min-h-0"
-                      style={
-                        liveSim.speed === sp
-                          ? { backgroundColor: 'var(--color-action)', color: 'var(--color-on-action)' }
-                          : { backgroundColor: 'var(--color-panel-alt)' }
-                      }
-                    >
-                      {sp === 'summary' ? 'Resumo' : sp === 'highlights' ? 'Lances' : sp}
-                    </button>
-                  ))}
+                  {(['1x', '2x', '4x', '8x'] as const).map(renderSpeedButton)}
+                  </div>
+                  <div className="live-match-modes contents">
+                    {(['highlights', 'summary'] as const).map(renderSpeedButton)}
+                  </div>
                 </div>
 
                 <button
@@ -1676,14 +1696,14 @@ export function MatchdayView({
                   <span>Ir p/ Fim (90&apos;)</span>
                 </button>
               </div>
-              <p className="mt-1.5 text-[11px] sm:hidden" style={{ color: 'var(--color-text-secondary)' }}>
+              <p className="mt-1.5 text-[11px] sm:hidden pointer-coarse:hidden" style={{ color: 'var(--color-text-secondary)' }}>
                 Espaço pausa ou retoma a partida.
               </p>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
             {/* Left 8 Cols: Animated 2D Pitch + Momentum + Touchline Shouts + Playback Controls */}
-            <div className="space-y-3.5 lg:col-span-8">
+            <div className="live-match-main space-y-3.5 lg:col-span-8">
               <div className="stadium-panel-alt flex flex-col gap-2.5 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#9EB2C9]">
@@ -1723,7 +1743,7 @@ export function MatchdayView({
                   </span>
                 )}
               </div>
-              <div className="relative overflow-hidden rounded-[6px]">
+              <div ref={livePitchRef} className="live-match-pitch relative isolate overflow-hidden rounded-[6px]">
                 <LiveMatchPitch
                   snapshot={liveSim.snapshot}
                   minute={liveSim.minute}
@@ -2231,7 +2251,7 @@ export function MatchdayView({
                     role="tab"
                     aria-selected={broadcastTab === tab.id}
                     onClick={() => setBroadcastTab(tab.id)}
-                    className="focus-ring min-h-[42px] rounded-[var(--radius-control)] px-1.5 py-1.5 font-bold truncate sm:min-h-0"
+                    className="focus-ring min-h-[44px] rounded-[var(--radius-control)] px-1.5 py-1.5 font-bold truncate sm:min-h-0"
                     style={
                       broadcastTab === tab.id
                         ? { backgroundColor: 'var(--color-info)', color: 'var(--color-on-info)' }

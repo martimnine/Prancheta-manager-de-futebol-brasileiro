@@ -13,10 +13,24 @@ import type {
   AppPhase,
   GameSettings,
   GameState,
+  LayoutMode,
   SaveSlotSummary,
   ScreenId,
   ThemeMode,
 } from '../game/types';
+
+function detectUiMode(layoutMode: LayoutMode | undefined): 'desktop' | 'mobile' {
+  if (layoutMode === 'desktop') return 'desktop';
+  if (layoutMode === 'mobile') return 'mobile';
+  if (typeof window === 'undefined') return 'desktop';
+  const coarsePointer =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const shortLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 540;
+  if (window.innerWidth < 1024 || (coarsePointer && shortLandscape)) {
+    return 'mobile';
+  }
+  return 'desktop';
+}
 
 function resolveDocumentTheme(mode: ThemeMode): 'stadium' | 'light' | 'dark' {
   if (mode === 'system') {
@@ -127,6 +141,19 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
     }
     return undefined;
   }, [settings.theme, settings.textSize, settings.reduceMotion, settings.oneHandMode, settings.economyMode]);
+
+  useEffect(() => {
+    const applyUiMode = () => {
+      document.documentElement.dataset.ui = detectUiMode(settings.layoutMode);
+    };
+    applyUiMode();
+    window.addEventListener('resize', applyUiMode);
+    window.addEventListener('orientationchange', applyUiMode);
+    return () => {
+      window.removeEventListener('resize', applyUiMode);
+      window.removeEventListener('orientationchange', applyUiMode);
+    };
+  }, [settings.layoutMode]);
 
   useEffect(() => {
     if (phase === 'playing') {

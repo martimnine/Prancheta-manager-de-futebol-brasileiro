@@ -863,7 +863,6 @@ export interface GameSettings {
   reduceMotion: boolean;
   economyMode?: boolean;
   videosEnabled?: boolean;
-  landscapeHintDismissed?: boolean;
   oneHandMode?: boolean;
   aiDifficulty?: AiDifficulty;
   sfxVolume?: number;

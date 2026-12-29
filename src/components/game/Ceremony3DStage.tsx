@@ -942,7 +942,7 @@ export function Ceremony3DStage({
       aria-label={cleanTitle}
       className="fixed inset-0 z-[70] flex items-center justify-center bg-[#030711]/92 p-3 backdrop-blur-md sm:p-6"
     >
-      <div className="relative aspect-video w-full max-w-[1160px] overflow-hidden rounded-[14px] border border-white/12 bg-[#050A14] shadow-2xl">
+      <div className="relative aspect-video max-h-full w-full max-w-[1160px] overflow-hidden rounded-[14px] border border-white/12 bg-[#050A14] shadow-2xl">
         {/* 3D Canvas or Clean Fallback */}
         {use2DFallback || webglFailed ? (
           <div

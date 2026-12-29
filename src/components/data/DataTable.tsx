@@ -129,7 +129,7 @@ export function DataTable<T>({
                       <button
                         type="button"
                         onClick={() => onToggleSort(col.id, col.defaultSortDir ?? 'desc')}
-                        className={`inline-flex items-center gap-1 hover:text-white transition-colors ${
+                        className={`inline-flex min-h-[40px] items-center gap-1 hover:text-white transition-colors sm:min-h-0 ${
                           col.align === 'right'
                             ? 'flex-row-reverse'
                             : col.align === 'center'

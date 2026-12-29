@@ -919,7 +919,7 @@ export function ClubOpsView({
                                     : `Favoritar ${hit.player.name} na lista`
                                 }
                                 onClick={() => onToggleShortlist?.(hit.player.id)}
-                                className="focus-ring inline-flex min-h-[30px] min-w-[26px] shrink-0 items-center justify-center rounded sm:hidden"
+                                className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
                                 style={{ color: hit.isShortlisted ? '#FFC53D' : '#64748B' }}
                               >
                                 <Star className={`h-3.5 w-3.5 ${hit.isShortlisted ? 'fill-current' : ''}`} />
@@ -1084,7 +1084,7 @@ export function ClubOpsView({
                                       : `Favoritar ${p.name} na lista`
                                   }
                                   onClick={() => onToggleShortlist?.(p.id)}
-                                  className="focus-ring inline-flex min-h-[30px] min-w-[26px] shrink-0 items-center justify-center rounded sm:hidden"
+                                  className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
                                   style={{ color: row.isShortlisted ? '#FFC53D' : '#64748B' }}
                                 >
                                   <Star className={`h-3.5 w-3.5 ${row.isShortlisted ? 'fill-current' : ''}`} />
@@ -1192,7 +1192,7 @@ export function ClubOpsView({
                                 type="button"
                                 aria-label={isShort ? `Remover ${p.name} da lista` : `Favoritar ${p.name} na lista`}
                                 onClick={() => onToggleShortlist?.(p.id)}
-                                className="focus-ring inline-flex min-h-[30px] min-w-[26px] shrink-0 items-center justify-center rounded sm:hidden"
+                                className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
                                 style={{ color: isShort ? '#FFC53D' : '#64748B' }}
                               >
                                 <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
@@ -1265,7 +1265,7 @@ export function ClubOpsView({
                                 type="button"
                                 aria-label={isShort ? `Remover ${p.name} da lista` : `Favoritar ${p.name} na lista`}
                                 onClick={() => onToggleShortlist?.(p.id)}
-                                className="focus-ring inline-flex min-h-[30px] min-w-[26px] shrink-0 items-center justify-center rounded sm:hidden"
+                                className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
                                 style={{ color: isShort ? '#FFC53D' : '#64748B' }}
                               >
                                 <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
