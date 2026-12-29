@@ -201,24 +201,20 @@ export function buildUserMatchNews(params: {
     params.fixture.penaltyAway != null
       ? ` (${params.fixture.penaltyHome}x${params.fixture.penaltyAway} pên.)`
       : '';
+  const userPens = params.isUserHome ? params.fixture.penaltyHome : params.fixture.penaltyAway;
+  const oppPens = params.isUserHome ? params.fixture.penaltyAway : params.fixture.penaltyHome;
+  const decidedOnPenalties =
+    Boolean(params.fixture.decidedByPenalties) && userPens != null && oppPens != null;
   const resultWord =
-    userGoals > oppGoals ||
-    Boolean(
-      params.fixture.decidedByPenalties &&
-        (params.isUserHome
-          ? (params.fixture.penaltyHome ?? 0) > (params.fixture.penaltyAway ?? 0)
-          : (params.fixture.penaltyAway ?? 0) > (params.fixture.penaltyHome ?? 0)),
-    )
+    userGoals > oppGoals || Boolean(decidedOnPenalties && (userPens ?? 0) > (oppPens ?? 0))
       ? 'vence'
-      : userGoals < oppGoals ||
-          Boolean(
-            params.fixture.decidedByPenalties &&
-              (params.isUserHome
-                ? (params.fixture.penaltyHome ?? 0) < (params.fixture.penaltyAway ?? 0)
-                : (params.fixture.penaltyAway ?? 0) < (params.fixture.penaltyHome ?? 0)),
-          )
+      : userGoals < oppGoals || Boolean(decidedOnPenalties && (userPens ?? 0) < (oppPens ?? 0))
         ? 'perde'
         : 'empata';
+  const venueWord = params.isUserHome ? 'em casa' : 'fora';
+  const outcomeSentence = decidedOnPenalties
+    ? `O ${params.userClub.shortName} ${resultWord} ${venueWord} para o ${params.opponent.shortName} nos pênaltis por ${userPens} a ${oppPens}, após ${userGoals} a ${oppGoals} no tempo regulamentar.`
+    : `O ${params.userClub.shortName} ${resultWord} ${venueWord} para o ${params.opponent.shortName} por ${userGoals} a ${oppGoals}.`;
 
   const homeScorers = (params.fixture.events ?? [])
     .filter((event) => event.type === 'goal' && event.clubId === params.home.id)
@@ -242,7 +238,7 @@ export function buildUserMatchNews(params: {
   const tableLine = params.isLeague
     ? `O ${params.userClub.shortName} ocupa a ${params.rank}ª posição na ${params.competitionLabel}.`
     : `${params.competitionLabel} · ${params.stageLabel}.`;
-  const venue = params.isUserHome ? params.home.stadium : params.away.stadium;
+  const venue = params.home.stadium;
   const gateLine =
     params.gateAmount != null
       ? params.gateLabel
@@ -256,7 +252,7 @@ export function buildUserMatchNews(params: {
       params.day,
       'competicoes',
       `${params.competitionLabel} · ${params.stageLabel}: ${params.home.shortName} ${homeGoals} x ${awayGoals} ${params.away.shortName}${penaltyTag}`,
-      `O ${params.userClub.shortName} ${resultWord} ${params.isUserHome ? 'em casa' : 'fora'} para o ${params.opponent.shortName} por ${userGoals} a ${oppGoals}${penaltyTag}. ${scorerLines.join(' ')} ${tableLine} Estádio: ${venue}.${motm ? ` Destaque: ${motm}.` : ''}${gateLine}`.replace(/\s+/g, ' ').trim(),
+      `${outcomeSentence} ${scorerLines.join(' ')} ${tableLine} Estádio: ${venue}.${motm ? ` Destaque: ${motm}.` : ''}${gateLine}`.replace(/\s+/g, ' ').trim(),
     ),
   ];
 

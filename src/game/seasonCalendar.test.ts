@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { CLUB_TEMPLATES, LEAGUE_TEMPLATES } from '../data/seed/clubs';
 import {
   findTransferWindowForDay,
+  formatTransferWindowHeadline,
   getTransferWindowStatus,
   SEASON_TRANSFER_WINDOWS,
 } from './marketDealsEngine';
@@ -39,6 +40,24 @@ test('career day 1 maps to 10 Jan of the season year', () => {
   assert.equal(formatCareerDate(1, 2026), '10 Jan 2026');
   assert.equal(utcDateToCareerDay(careerDayToUtcDate(1, 2026), 2026), 1);
   assert.equal(utcDateToCareerDay(careerDayToUtcDate(65, 2026), 2026), 65);
+});
+
+test('deadline window headline matches the remaining days', () => {
+  assert.equal(
+    formatTransferWindowHeadline(getTransferWindowStatus(63)),
+    '2 DIAS RESTANTES DA JANELA · Janela de Início de Temporada',
+  );
+  assert.equal(
+    formatTransferWindowHeadline(getTransferWindowStatus(64)),
+    '1 DIA RESTANTE DA JANELA · Janela de Início de Temporada',
+  );
+  assert.equal(
+    formatTransferWindowHeadline(getTransferWindowStatus(65)),
+    'ÚLTIMO DIA DA JANELA · Janela de Início de Temporada',
+  );
+  assert.equal(getTransferWindowStatus(63).daysRemaining, 2);
+  assert.equal(getTransferWindowStatus(64).daysRemaining, 1);
+  assert.equal(getTransferWindowStatus(65).daysRemaining, 0);
 });
 
 test('season transfer windows match the market window rules', () => {

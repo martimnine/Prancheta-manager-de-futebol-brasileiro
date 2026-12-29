@@ -44,6 +44,20 @@ export const SEASON_TRANSFER_WINDOWS: readonly TransferWindowDefinition[] = [
   },
 ];
 
+export function formatTransferWindowHeadline(status: TransferWindowStatus): string {
+  if (!status.isOpen) return status.windowName;
+  if (status.daysRemaining === 0) {
+    return `ÚLTIMO DIA DA JANELA · ${status.windowName}`;
+  }
+  if (status.daysRemaining === 1) {
+    return `1 DIA RESTANTE DA JANELA · ${status.windowName}`;
+  }
+  if (status.isDeadlineDay) {
+    return `${status.daysRemaining} DIAS RESTANTES DA JANELA · ${status.windowName}`;
+  }
+  return status.windowName;
+}
+
 export function getTransferWindowStatus(currentDay: number): TransferWindowStatus {
   const first = SEASON_TRANSFER_WINDOWS[0];
   const second = SEASON_TRANSFER_WINDOWS[1];

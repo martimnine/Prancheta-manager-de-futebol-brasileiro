@@ -1162,7 +1162,7 @@ export function runLivingWorldPulse(params: {
           AI_MANAGER_POOL.find((m) => !usedNames.has(m.name)) ??
           AI_MANAGER_POOL[params.rng.int(0, AI_MANAGER_POOL.length - 1)];
 
-        const prevManager = club.managerName;
+        const prevManager = club.managerName?.trim() || 'técnico interino';
         club.managerName = replacement.name;
         club.formation = replacement.formation;
         club.coachProfile = replacement.profile;
@@ -1178,7 +1178,7 @@ export function runLivingWorldPulse(params: {
           season: params.seasonYear,
           kind: 'manager_change',
           clubId: club.id,
-          summary: `${club.shortName} trocou o comando (${prevManager ?? 'interino'} -> ${replacement.name}).`,
+          summary: `${club.shortName} trocou o comando (${prevManager} -> ${replacement.name}).`,
         });
 
         nextNews.unshift({

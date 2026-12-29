@@ -310,6 +310,12 @@ function getCupStageLabel(participantCount: number): string {
   return '1ª Fase';
 }
 
+export function formatCupQualificationTitle(nextStage: string, competitionLabel: string): string {
+  const article =
+    nextStage === 'Oitavas de Final' || nextStage === 'Quartas de Final' ? 'às' : 'à';
+  return `Classificado ${article} ${nextStage} da ${competitionLabel}!`;
+}
+
 function largestPowerOfTwoAtMost(n: number): number {
   let p = 1;
   while (p * 2 <= n) p *= 2;
@@ -1144,7 +1150,7 @@ export function advanceCompetitionStages(params: {
             id: `news-cup-next-${comp.id}-r${nextRound}`,
             day: params.currentDay,
             category: 'competicoes',
-            title: `Classificado às ${nextStage} da ${comp.shortName ?? comp.name}!`,
+            title: formatCupQualificationTitle(nextStage, comp.shortName ?? comp.name),
             body: `Cota de avanço depositada no caixa. Confira a agenda para o próximo confronto eliminatório.`,
             read: false,
           });

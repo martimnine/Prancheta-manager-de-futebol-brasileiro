@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createSeededRng } from '../sim';
 import {
   advanceCompetitionStages,
+  formatCupQualificationTitle,
   getFixtureWinnerId,
   resolveKnockoutDrawOnResult,
   scheduleFriendlyMatch,
@@ -20,6 +21,25 @@ function createRng(seed = 2026) {
   const rng = createSeededRng(seed);
   return () => rng.next();
 }
+
+test('cup qualification headlines use the correct Portuguese article', () => {
+  assert.equal(
+    formatCupQualificationTitle('Oitavas de Final', 'Copa Nacional'),
+    'Classificado às Oitavas de Final da Copa Nacional!',
+  );
+  assert.equal(
+    formatCupQualificationTitle('Quartas de Final', 'Copa Continental'),
+    'Classificado às Quartas de Final da Copa Continental!',
+  );
+  assert.equal(
+    formatCupQualificationTitle('Semifinal', 'Copa Continental'),
+    'Classificado à Semifinal da Copa Continental!',
+  );
+  assert.equal(
+    formatCupQualificationTitle('Final', 'Copa Nacional'),
+    'Classificado à Final da Copa Nacional!',
+  );
+});
 
 test('Phase 4: simultaneous competitions cover all 32 clubs with zero same-day calendar conflicts', () => {
   const state = createNewGameState({
