@@ -163,7 +163,7 @@ export function TitleScreen({
       </div>
 
       {/* Topo minimalista — apenas ícones discretos no canto superior direito */}
-      <header className="relative z-20 flex items-center justify-end gap-2 px-5 pt-4 sm:px-8 sm:pt-5">
+      <header className="safe-area-top safe-area-x relative z-20 flex items-center justify-end gap-2 px-5 pt-4 sm:px-8 sm:pt-5">
         <div className="flex items-center gap-2">
           <OfflineIndicator />
           <div className="hidden sm:block">
@@ -204,7 +204,7 @@ export function TitleScreen({
       </header>
 
       {/* Conteúdo Principal à Esquerda — Logo Grande + Cards de Vidro Translúcido */}
-      <main className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center px-5 py-6 sm:px-10 lg:px-14">
+      <main className="safe-area-x relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center px-5 py-6 sm:px-10 lg:px-14">
         <section className="w-full max-w-md">
           {/* Logo Grande PRANCHETA + Subtítulo limpo */}
           <div className="flex items-center gap-4">
@@ -362,7 +362,7 @@ export function TitleScreen({
 
       {/* Rodapé minimalista discreto */}
       <footer
-        className="relative z-10 flex items-center justify-between px-5 pb-4 text-[12px] sm:px-10 lg:px-14"
+        className="safe-area-bottom safe-area-x relative z-10 flex items-center justify-between gap-2 px-5 pb-4 text-[12px] sm:px-10 lg:px-14"
         style={{ color: 'var(--color-text-secondary)' }}
       >
         <span className="tabular-nums">

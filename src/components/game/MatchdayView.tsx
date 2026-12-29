@@ -2231,7 +2231,7 @@ export function MatchdayView({
                     role="tab"
                     aria-selected={broadcastTab === tab.id}
                     onClick={() => setBroadcastTab(tab.id)}
-                    className="focus-ring min-h-[42px] rounded-[var(--radius-control)] px-1.5 py-1.5 font-bold truncate sm:min-h-0"
+                    className="focus-ring min-h-[44px] rounded-[var(--radius-control)] px-1.5 py-1.5 font-bold truncate sm:min-h-0"
                     style={
                       broadcastTab === tab.id
                         ? { backgroundColor: 'var(--color-info)', color: 'var(--color-on-info)' }

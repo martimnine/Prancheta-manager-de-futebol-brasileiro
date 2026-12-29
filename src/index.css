@@ -38,6 +38,19 @@
     line-height: var(--leading-body);
     overflow-x: clip;
     overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  button,
+  a,
+  [role='button'],
+  [role='tab'],
+  summary,
+  label,
+  select {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: rgba(108, 196, 245, 0.22);
   }
 
   * {
@@ -93,8 +106,47 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+.safe-area-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Retrato e toque: alvos grandes, campos que cabem, sem zoom acidental no iOS */
+:root[data-ui='mobile'] {
+  --mobile-tap: 44px;
+}
+
+:root[data-ui='mobile'] button,
+:root[data-ui='mobile'] [role='button'],
+:root[data-ui='mobile'] [role='tab'] {
+  min-height: var(--mobile-tap);
+  min-width: var(--mobile-tap);
+}
+
+:root[data-ui='mobile'] input:not([type='checkbox']):not([type='radio']),
+:root[data-ui='mobile'] select,
+:root[data-ui='mobile'] textarea {
+  font-size: 16px;
+  min-height: var(--mobile-tap);
+}
+
+:root[data-ui='mobile'] input[type='checkbox'],
+:root[data-ui='mobile'] input[type='radio'] {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+:root[data-ui='mobile'] table td,
+:root[data-ui='mobile'] table th {
+  padding-top: 0.7rem;
+  padding-bottom: 0.7rem;
+}
+
+:root[data-ui='mobile'] .game-shell-main {
+  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* Mobile landscape optimization (short viewport height <= 540px in landscape) */
@@ -105,7 +157,7 @@
   }
 
   .landscape-compact-main {
-    padding: 0.625rem 0.75rem 3.5rem 0.75rem !important;
+    padding: 0.625rem 0.75rem calc(5.75rem + env(safe-area-inset-bottom, 0px)) 0.75rem !important;
   }
 
   .landscape-two-col {

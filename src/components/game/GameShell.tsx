@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import {
   Activity,
@@ -149,7 +149,6 @@ export function GameShell({
   const [slotsOpen, setSlotsOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [optimisticTab, setOptimisticTab] = useState<ScreenId>(activeScreen);
-  const [, startTransition] = useTransition();
   const [detectedLayout, setDetectedLayout] = useState<'desktop' | 'mobile'>(() =>
     detectAutoLayout()
   );
@@ -164,9 +163,7 @@ export function GameShell({
     (nextScreen: ScreenId) => {
       setMoreMenuOpen(false);
       setOptimisticTab(nextScreen);
-      startTransition(() => {
-        onSelectScreen(nextScreen);
-      });
+      onSelectScreen(nextScreen);
     },
     [onSelectScreen]
   );
@@ -253,7 +250,9 @@ export function GameShell({
     <div
       data-layout={effectiveLayout}
       className={`relative flex flex-col ${
-        isDesktopLayout ? 'h-screen overflow-hidden lg:h-screen lg:overflow-hidden' : 'min-h-screen'
+        isDesktopLayout
+          ? 'h-screen overflow-hidden lg:h-screen lg:overflow-hidden'
+          : 'h-[100dvh] overflow-hidden'
       }`}
       style={{ color: 'var(--color-text-primary)' }}
     >
@@ -268,19 +267,21 @@ export function GameShell({
 
       {/* Barra Superior Flutuante Horizontal estilo Empire Eleven 2026 (h-14) — ZERO Sidebar fixa */}
       <header
-        className={`broadcast-topbar safe-area-x z-30 h-14 shrink-0 ${
-          isDesktopLayout ? 'relative' : 'sticky top-0'
+        className={`broadcast-topbar safe-area-x safe-area-top z-30 shrink-0 ${
+          isDesktopLayout ? 'relative h-14' : 'sticky top-0 min-h-14'
         }`}
         style={{
           borderTop: `2px solid ${clubAccent}`,
           boxShadow: `0 6px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 ${clubAccent}33`,
         }}
       >
-        <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-1.5 px-2 sm:gap-2 sm:px-4">
-          {/* Esquerda em Mobile (< lg): Saldo compacto visível sem desperdiçar espaço */}
-          <div className="flex min-w-0 items-center gap-1.5 lg:flex-1">
+        <div className="mx-auto flex h-full min-h-14 max-w-[1600px] items-center justify-between gap-1.5 px-2 sm:gap-2 sm:px-4">
+          {/* Esquerda em Mobile: Saldo compacto visível sem desperdiçar espaço */}
+          <div className={`flex min-w-0 items-center gap-1.5 ${isDesktopLayout ? 'lg:flex-1' : ''}`}>
             <div
-              className="glass-pill inline-flex h-8 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[10px] tabular-nums lg:hidden"
+              className={`glass-pill inline-flex h-11 max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] tabular-nums ${
+                isDesktopLayout ? 'lg:hidden' : ''
+              }`}
               title="Saldo disponível em caixa"
             >
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true" />
@@ -293,7 +294,9 @@ export function GameShell({
           {/* Centro: Pílula Glass Central (rounded-full) com os 9 ícones esportivos autorais */}
           <nav
             aria-label="Navegação principal do clube"
-            className="glass-pill hidden h-10 max-w-full items-center gap-0.5 overflow-x-auto rounded-full px-1.5 md:flex"
+            className={`glass-pill h-10 max-w-full items-center gap-0.5 overflow-x-auto rounded-full px-1.5 ${
+              isDesktopLayout ? 'flex' : 'hidden'
+            }`}
           >
             {ALL_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -358,7 +361,8 @@ export function GameShell({
               </strong>
             </div>
 
-            {/* Ícone Slots (Salvar/Carregar) */}
+            {/* Ícone Slots (Salvar/Carregar) — no celular fica no menu de pausa */}
+            {isDesktopLayout && (
             <button
               type="button"
               onClick={() => setSlotsOpen(true)}
@@ -368,6 +372,7 @@ export function GameShell({
             >
               <HardDrive className="h-3.5 w-3.5 text-[#6CC4F5] sm:h-4 sm:w-4" aria-hidden="true" />
             </button>
+            )}
 
             {/* Ícone discreto de Menu de Pausa */}
             <button
@@ -375,7 +380,9 @@ export function GameShell({
               aria-label="Abrir menu de pausa"
               title="Menu / Pausa (Esc)"
               onClick={() => onTogglePause(true)}
-              className="glass-pill focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:border-white/25 hover:text-white sm:h-9 sm:w-9"
+              className={`glass-pill focus-ring inline-flex shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:border-white/25 hover:text-white ${
+                isDesktopLayout ? 'h-8 w-8 sm:h-9 sm:w-9' : 'h-11 w-11'
+              }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
             </button>
@@ -384,16 +391,18 @@ export function GameShell({
             <div
               title={`Data atual: ${fullCareerDate}`}
               aria-live="polite"
-              className={`glass-pill inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-semibold tabular-nums transition-colors duration-200 sm:h-9 sm:gap-1.5 sm:px-3 sm:text-[11px] ${
+              className={`glass-pill inline-flex shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-semibold tabular-nums transition-colors duration-200 sm:gap-1.5 sm:px-3 sm:text-[11px] ${
+                isDesktopLayout ? 'h-8 sm:h-9' : 'h-11'
+              } ${
                 datePulse
                   ? 'border-emerald-400/80 bg-emerald-500/20 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.45)]'
                   : 'text-white/90'
               }`}
             >
               <Calendar
-                className={`h-3 w-3 shrink-0 transition-colors duration-300 sm:h-3.5 sm:w-3.5 ${
-                  datePulse ? 'text-emerald-300' : 'text-[#6CC4F5]'
-                }`}
+                className={`shrink-0 transition-colors duration-300 ${
+                  isDesktopLayout ? 'h-3 w-3 sm:h-3.5 sm:w-3.5' : 'hidden h-3.5 w-3.5 min-[420px]:block'
+                } ${datePulse ? 'text-emerald-300' : 'text-[#6CC4F5]'}`}
                 aria-hidden="true"
               />
               <span className="whitespace-nowrap">{compactCareerDate}</span>
@@ -404,7 +413,9 @@ export function GameShell({
               <button
                 type="button"
                 onClick={() => handleSelectScreen('matchday')}
-                className="focus-ring inline-flex h-8 items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11px] font-bold uppercase tracking-wider text-white shadow-[0_0_18px_rgba(16,185,129,0.42)] transition-colors duration-150 hover:bg-emerald-500 whitespace-nowrap sm:h-9 sm:px-4 sm:text-xs"
+                className={`focus-ring inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11px] font-bold uppercase tracking-wider text-white shadow-[0_0_18px_rgba(16,185,129,0.42)] transition-colors duration-150 hover:bg-emerald-500 whitespace-nowrap sm:px-4 sm:text-xs ${
+                  isDesktopLayout ? 'h-8 sm:h-9' : 'h-11'
+                }`}
               >
                 <MatchWhistleIcon className="h-3.5 w-3.5" aria-hidden={true} />
                 <span>PARTIDA</span>
@@ -425,7 +436,9 @@ export function GameShell({
                   type="button"
                   disabled={isAdvancing}
                   onClick={onAdvanceToMatchday ?? onAdvanceDay}
-                  className="btn-action focus-ring inline-flex h-8 items-center gap-0.5 rounded-full px-2.5 text-[11px] font-bold uppercase tracking-wider shadow-[0_4px_16px_rgba(255,197,61,0.28)] transition-colors duration-150 disabled:cursor-wait disabled:opacity-80 whitespace-nowrap sm:h-9 sm:gap-1 sm:px-4 sm:text-xs"
+                  className={`btn-action focus-ring inline-flex items-center gap-0.5 rounded-full px-2.5 text-[11px] font-bold uppercase tracking-wider shadow-[0_4px_16px_rgba(255,197,61,0.28)] transition-colors duration-150 disabled:cursor-wait disabled:opacity-80 whitespace-nowrap sm:gap-1 sm:px-4 sm:text-xs ${
+                    isDesktopLayout ? 'h-8 sm:h-9' : 'h-11'
+                  }`}
                 >
                   <span>{isAdvancing ? 'AVANÇANDO' : 'CONTINUAR'}</span>
                   <ChevronRight
@@ -438,7 +451,9 @@ export function GameShell({
               <button
                 type="button"
                 onClick={() => onOpenSeasonEnd?.()}
-                className="focus-ring inline-flex h-8 items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11px] font-bold uppercase tracking-wider text-white shadow-[0_0_18px_rgba(16,185,129,0.42)] transition-colors duration-150 hover:bg-emerald-500 whitespace-nowrap sm:h-9 sm:px-4 sm:text-xs"
+                className={`focus-ring inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 text-[11px] font-bold uppercase tracking-wider text-white shadow-[0_0_18px_rgba(16,185,129,0.42)] transition-colors duration-150 hover:bg-emerald-500 whitespace-nowrap sm:px-4 sm:text-xs ${
+                  isDesktopLayout ? 'h-8 sm:h-9' : 'h-11'
+                }`}
               >
                 <span>FECHAR {state.seasonYear}</span>
                 <ChevronRight className="h-3.5 w-3.5 -mr-0.5 sm:h-4 sm:w-4 sm:-mr-1" aria-hidden="true" />
@@ -497,16 +512,16 @@ export function GameShell({
       {/* Área Principal 100% largura (ZERO Sidebar fixa) */}
       <div
         className={`relative mx-auto flex w-full max-w-[1600px] flex-1 ${
-          isDesktopLayout ? 'min-h-0 overflow-hidden' : ''
+          isDesktopLayout ? 'min-h-0 overflow-hidden' : 'min-h-0 overflow-hidden'
         }`}
       >
-        <div className={`flex min-w-0 flex-1 flex-col ${isDesktopLayout ? 'min-h-0 overflow-hidden' : ''}`}>
+        <div className={`flex min-w-0 flex-1 flex-col ${isDesktopLayout ? 'min-h-0 overflow-hidden' : 'min-h-0 overflow-hidden'}`}>
           <main
             id="conteudo-principal"
             className={
               isDesktopLayout
                 ? 'game-scrollbar safe-area-x min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:overflow-y-auto lg:px-6 lg:py-5 lg:pb-8'
-                : 'game-scrollbar landscape-compact-main safe-area-x min-w-0 flex-1 p-3.5 pb-20 sm:p-4 md:pb-6'
+                : 'game-shell-main game-scrollbar landscape-compact-main safe-area-x min-h-0 min-w-0 flex-1 overflow-y-auto p-3.5 sm:p-4'
             }
           >
             {children}
@@ -514,10 +529,11 @@ export function GameShell({
         </div>
       </div>
 
-      {/* Mobile Portrait Bottom Nav: 4 destinos principais + Mais (zero corte lateral) */}
+      {/* Mobile Bottom Nav: 4 destinos principais + Mais (retrato e paisagem) */}
+      {!isDesktopLayout && (
       <nav
         aria-label="Navegação rápida"
-        className="one-hand-dock landscape-compact-nav safe-area-bottom safe-area-x fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t md:hidden"
+        className="one-hand-dock landscape-compact-nav safe-area-bottom safe-area-x fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t"
         style={{
           backgroundColor: 'rgba(10, 20, 36, 0.98)',
           borderColor: 'var(--color-border-strong)',
@@ -533,14 +549,14 @@ export function GameShell({
               type="button"
               aria-current={active ? 'page' : undefined}
               onClick={() => handleSelectScreen(item.id)}
-              className="focus-ring relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] font-semibold transition-colors duration-150"
+              className="focus-ring relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-semibold transition-colors duration-150"
               style={{
                 color: active ? '#FFFFFF' : 'var(--color-text-secondary)',
                 borderTop: active ? `2px solid ${clubAccent}` : '2px solid transparent',
               }}
             >
               <Icon
-                className="h-4 w-4 shrink-0"
+                className="h-5 w-5 shrink-0"
                 style={active ? { color: clubAccent } : undefined}
                 aria-hidden={true}
               />
@@ -566,14 +582,14 @@ export function GameShell({
               aria-controls="mobile-more-sheet"
               aria-label="Mais seções do clube"
               onClick={() => setMoreMenuOpen((prev) => !prev)}
-              className="focus-ring relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] font-semibold transition-colors duration-150"
+              className="focus-ring relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-semibold transition-colors duration-150"
               style={{
                 color: isHighlighted ? '#FFFFFF' : 'var(--color-text-secondary)',
                 borderTop: isHighlighted ? `2px solid ${clubAccent}` : '2px solid transparent',
               }}
             >
               <MoreHorizontal
-                className="h-4 w-4 shrink-0"
+                className="h-5 w-5 shrink-0"
                 style={isHighlighted ? { color: clubAccent } : undefined}
                 aria-hidden={true}
               />
@@ -590,19 +606,20 @@ export function GameShell({
           );
         })()}
       </nav>
+      )}
 
       {/* Bottom Sheet do Menu "Mais" em Mobile */}
-      {moreMenuOpen && (
+      {moreMenuOpen && !isDesktopLayout && (
         <div
           id="mobile-more-sheet"
           role="dialog"
           aria-modal="true"
           aria-label="Outras seções e atalhos"
-          className="fixed inset-0 z-40 flex items-end bg-black/70 md:hidden"
+          className="fixed inset-0 z-40 flex items-end bg-black/70"
           onClick={() => setMoreMenuOpen(false)}
         >
           <div
-            className="safe-area-bottom w-full rounded-t-2xl border-t border-white/15 bg-[#0B1628]/98 p-4 shadow-[0_-12px_40px_rgba(0,0,0,0.65)]"
+            className="game-scrollbar safe-area-bottom max-h-[min(82dvh,640px)] w-full overflow-y-auto rounded-t-2xl border-t border-white/15 bg-[#0B1628]/98 p-4 pb-6 shadow-[0_-12px_40px_rgba(0,0,0,0.65)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
@@ -623,7 +640,7 @@ export function GameShell({
                       setMoreMenuOpen(false);
                       onAdvanceDay();
                     }}
-                    className="glass-pill focus-ring inline-flex min-h-[40px] items-center rounded-full px-3 text-xs font-bold tabular-nums text-[#6CC4F5] disabled:opacity-55"
+                    className="glass-pill focus-ring inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-bold tabular-nums text-[#6CC4F5] disabled:opacity-55"
                   >
                     +1 dia
                   </button>
@@ -632,7 +649,7 @@ export function GameShell({
                   type="button"
                   aria-label="Fechar menu mais"
                   onClick={() => setMoreMenuOpen(false)}
-                  className="focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.06] text-white/80 hover:bg-white/10"
+                  className="focus-ring inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.06] text-white/80 hover:bg-white/10"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -649,7 +666,7 @@ export function GameShell({
                     key={item.id}
                     type="button"
                     onClick={() => handleSelectScreen(item.id)}
-                    className={`focus-ring relative flex min-h-[48px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
+                    className={`focus-ring relative flex min-h-[52px] items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition-colors ${
                       active
                         ? 'border-white/25 bg-white/12 text-white'
                         : 'border-white/[0.08] bg-white/[0.03] text-white/85 hover:bg-white/[0.07]'
@@ -688,9 +705,9 @@ export function GameShell({
           role="dialog"
           aria-modal="true"
           aria-labelledby="pause-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center sm:p-4"
         >
-          <div className="stadium-panel w-full max-w-md p-5" style={{ boxShadow: 'var(--shadow-float)' }}>
+          <div className="stadium-panel game-scrollbar max-h-[92dvh] w-full max-w-md overflow-y-auto p-5" style={{ boxShadow: 'var(--shadow-float)' }}>
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h2 id="pause-modal-title" className="font-display text-lg font-bold uppercase">
                 {GAME_TITLE} — Pausa
@@ -699,7 +716,7 @@ export function GameShell({
                 type="button"
                 aria-label="Fechar menu de pausa"
                 onClick={() => onTogglePause(false)}
-                className="focus-ring flex h-9 w-9 items-center justify-center rounded hover:bg-white/10"
+                className="focus-ring flex h-11 w-11 items-center justify-center rounded hover:bg-white/10"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -785,7 +802,7 @@ export function GameShell({
               )}
 
               <div className="stadium-panel-alt space-y-2.5 p-3">
-                {/* Seletor rápido de Modo de Tela: Automático | Desktop (PC) | Mobile (Paisagem) */}
+                {/* Seletor rápido de Modo de Tela: Automático | Desktop (PC) | Mobile */}
                 <div className="space-y-1.5 border-b border-white/10 pb-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold">Modo de Tela</span>
@@ -794,7 +811,7 @@ export function GameShell({
                         ? `Auto · ${detectedLayout === 'desktop' ? 'PC' : 'Mobile'}`
                         : layoutMode === 'desktop'
                           ? 'Desktop (PC)'
-                          : 'Mobile (Paisagem)'}
+                          : 'Mobile'}
                     </span>
                   </div>
                   <div
@@ -804,9 +821,9 @@ export function GameShell({
                   >
                     {(
                       [
-                        { id: 'auto', label: 'Automático', icon: Sparkles },
-                        { id: 'desktop', label: 'Desktop (PC)', icon: Monitor },
-                        { id: 'mobile', label: 'Mobile (Paisagem)', icon: Smartphone },
+                        { id: 'auto', label: 'Auto', icon: Sparkles },
+                        { id: 'desktop', label: 'PC', icon: Monitor },
+                        { id: 'mobile', label: 'Celular', icon: Smartphone },
                       ] as const
                     ).map((opt) => {
                       const OptIcon = opt.icon;
@@ -838,7 +855,7 @@ export function GameShell({
                     onChange={(e) =>
                       onUpdateSettings({ ...settings, theme: e.target.value as ThemeMode })
                     }
-                    className="stadium-panel min-h-[36px] px-2.5 py-1 text-xs sm:min-h-0"
+                    className="stadium-panel min-h-[44px] px-2.5 py-1 text-xs sm:min-h-0"
                   >
                     <option value="stadium">Estádio</option>
                     <option value="light">Claro</option>
@@ -854,7 +871,7 @@ export function GameShell({
                     onChange={(e) =>
                       onUpdateSettings({ ...settings, textSize: e.target.value as TextScale })
                     }
-                    className="stadium-panel min-h-[36px] px-2.5 py-1 text-xs sm:min-h-0"
+                    className="stadium-panel min-h-[44px] px-2.5 py-1 text-xs sm:min-h-0"
                   >
                     <option value="normal">Normal</option>
                     <option value="large">Grande</option>
@@ -872,7 +889,7 @@ export function GameShell({
                         aiDifficulty: e.target.value as AiDifficulty,
                       })
                     }
-                    className="stadium-panel min-h-[36px] px-2.5 py-1 text-xs sm:min-h-0"
+                    className="stadium-panel min-h-[44px] px-2.5 py-1 text-xs sm:min-h-0"
                   >
                     <option value="equilibrada">Equilibrada</option>
                     <option value="desafiadora">Desafiadora</option>
@@ -888,7 +905,7 @@ export function GameShell({
                     onChange={(e) =>
                       onUpdateSettings({ ...settings, oneHandMode: e.target.checked })
                     }
-                    className="h-4 w-4 accent-[#157A3A]"
+                    className="h-5 w-5 accent-[#157A3A]"
                   />
                 </label>
 
@@ -900,7 +917,7 @@ export function GameShell({
                     onChange={(e) =>
                       onUpdateSettings({ ...settings, economyMode: e.target.checked })
                     }
-                    className="h-4 w-4 accent-[#157A3A]"
+                    className="h-5 w-5 accent-[#157A3A]"
                   />
                 </label>
 
@@ -912,7 +929,7 @@ export function GameShell({
                     onChange={(e) =>
                       onUpdateSettings({ ...settings, videosEnabled: e.target.checked })
                     }
-                    className="h-4 w-4 accent-[#157A3A]"
+                    className="h-5 w-5 accent-[#157A3A]"
                   />
                 </label>
 
@@ -924,7 +941,7 @@ export function GameShell({
                     onChange={(e) =>
                       onUpdateSettings({ ...settings, soundEnabled: e.target.checked })
                     }
-                    className="h-4 w-4 accent-[#157A3A]"
+                    className="h-5 w-5 accent-[#157A3A]"
                   />
                 </label>
 
@@ -936,7 +953,7 @@ export function GameShell({
                     onChange={(e) =>
                       onUpdateSettings({ ...settings, reduceMotion: e.target.checked })
                     }
-                    className="h-4 w-4 accent-[#157A3A]"
+                    className="h-5 w-5 accent-[#157A3A]"
                   />
                 </label>
               </div>

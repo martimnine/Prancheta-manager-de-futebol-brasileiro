@@ -184,7 +184,7 @@ export function NegotiationModal({
             type="button"
             aria-label="Fechar negociação"
             onClick={onClose}
-            className="focus-ring flex h-10 w-10 items-center justify-center rounded hover:bg-white/10 sm:h-auto sm:w-auto sm:p-1.5"
+            className="focus-ring flex h-11 w-11 items-center justify-center rounded hover:bg-white/10 sm:h-auto sm:w-auto sm:p-1.5"
           >
             <X className="h-4 w-4" />
           </button>

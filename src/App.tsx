@@ -24,7 +24,6 @@ const LazyTransferPresentationOverlay = lazy(() =>
     default: m.TransferPresentationOverlay,
   }))
 );
-import { LandscapeOrientationBanner } from './components/game/LandscapeOrientationBanner';
 import { LeaguesTrophiesView } from './components/game/LeaguesTrophiesView';
 import { MatchdayView } from './components/game/MatchdayView';
 import { NationalTeamView } from './components/game/NationalTeamView';
@@ -1483,10 +1482,6 @@ export default function App() {
   if (phase === 'title') {
     return (
       <>
-        <LandscapeOrientationBanner
-          dismissed={settings.landscapeHintDismissed}
-          onDismiss={() => handleUpdateSettings({ ...settings, landscapeHintDismissed: true })}
-        />
         <TitleScreen
           saves={saveSummaries}
           savesHydrated={savesHydrated}
@@ -1551,10 +1546,6 @@ export default function App() {
 
     return (
       <>
-        <LandscapeOrientationBanner
-          dismissed={settings.landscapeHintDismissed}
-          onDismiss={() => handleUpdateSettings({ ...settings, landscapeHintDismissed: true })}
-        />
         <NewGameWizard
           step={stepMap[phase]}
           careerMode={careerMode}
@@ -1660,10 +1651,6 @@ export default function App() {
 
   return (
     <>
-      <LandscapeOrientationBanner
-        dismissed={settings.landscapeHintDismissed}
-        onDismiss={() => handleUpdateSettings({ ...settings, landscapeHintDismissed: true })}
-      />
       <GameShell
         state={gameState}
         activeScreen={activeScreen}

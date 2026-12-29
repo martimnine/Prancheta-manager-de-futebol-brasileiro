@@ -357,7 +357,7 @@ export function DashboardView({
                   role="tab"
                   aria-selected={onboardingTab === 'week_1'}
                   onClick={() => setOnboardingTab('week_1')}
-                  className={`focus-ring rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`focus-ring min-h-[44px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-0 ${
                     onboardingTab === 'week_1'
                       ? 'bg-[#2E7CF6] text-white'
                       : 'text-[#9EB2C9] hover:text-white'
@@ -370,7 +370,7 @@ export function DashboardView({
                   role="tab"
                   aria-selected={onboardingTab === 'transfer_window'}
                   onClick={() => setOnboardingTab('transfer_window')}
-                  className={`focus-ring rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`focus-ring min-h-[44px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-0 ${
                     onboardingTab === 'transfer_window'
                       ? 'bg-[#2E7CF6] text-white'
                       : 'text-[#9EB2C9] hover:text-white'
@@ -527,7 +527,7 @@ export function DashboardView({
                           navigationIntent: r.navigationIntent,
                         });
                       }}
-                      className="focus-ring min-h-[32px] rounded-md bg-[#2E7CF6] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#3B88FF]"
+                      className="focus-ring min-h-[44px] rounded-md bg-[#2E7CF6] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#3B88FF] sm:min-h-[32px]"
                     >
                       {r.actionLabel}
                     </button>
