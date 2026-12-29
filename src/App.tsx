@@ -445,7 +445,9 @@ export default function App() {
       persistDataProfile('fictional');
       setActiveDataProfile('fictional');
     }
-    syncWizardDefaultsFor(effectiveProfile, regionId);
+    const effectiveRegion: RegionId = effectiveProfile === 'fictional' ? 'brasil' : regionId;
+    setRegionId(effectiveRegion);
+    syncWizardDefaultsFor(effectiveProfile, effectiveRegion);
     setPhase('new_game_career_type');
   };
 
@@ -1563,12 +1565,8 @@ export default function App() {
           coachDraft={coachDraft}
           activeDataProfile={storePublicBuild ? 'fictional' : activeDataProfile}
           activeDataPack={privPack}
-          allowDataPacks={!storePublicBuild}
           onChangeCareerMode={setCareerMode}
           onChangeRegion={handleChangeWizardRegion}
-          onOpenDataPacks={() => {
-            if (!storePublicBuild) setDataPackModalOpen(true);
-          }}
           onSelectLeague={handleSelectLeague}
           onSelectClub={setSelectedClubId}
           onSelectNationalTeam={setSelectedNationalTeamId}
@@ -1590,20 +1588,6 @@ export default function App() {
           }}
           onConfirmCareer={handleConfirmCareer}
         />
-        {!storePublicBuild && (
-          <DataPackModal
-            isOpen={dataPackModalOpen}
-            activeProfile={activeDataProfile}
-            allowFallback={allowDataPackFallback}
-            onChangeAllowFallback={setAllowDataPackFallback}
-            onClose={() => setDataPackModalOpen(false)}
-            onProfileUpdated={(nextProfile) => {
-              const effectiveProfile: DataProfileId = storePublicBuild ? 'fictional' : nextProfile;
-              setActiveDataProfile(effectiveProfile);
-              syncWizardDefaultsFor(effectiveProfile, regionId);
-            }}
-          />
-        )}
       </>
     );
   }

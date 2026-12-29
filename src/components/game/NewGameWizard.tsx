@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Briefcase,
   Check,
-  Database,
   Filter,
   Flag,
   Globe,
@@ -47,10 +46,8 @@ interface NewGameWizardProps {
   coachDraft: CoachProfile;
   activeDataProfile: DataProfileId;
   activeDataPack: DataPack | null;
-  allowDataPacks?: boolean;
   onChangeCareerMode: (mode: CareerMode) => void;
   onChangeRegion: (region: RegionId) => void;
-  onOpenDataPacks: () => void;
   onOpenAssetLibrary?: () => void;
   onSelectLeague: (leagueId: string) => void;
   onSelectClub: (clubId: string) => void;
@@ -204,6 +201,50 @@ const OUTFIT_25D_OPTIONS: ReadonlyArray<{ id: CoachAppearance['outfit']; label: 
   { id: 'polo', label: 'Polo' },
 ];
 
+interface RegionOption {
+  id: RegionId;
+  title: string;
+  desc: string;
+  badge: string;
+}
+
+/** O universo fictício só tem clubes brasileiros: as outras regiões gerariam o mesmo mundo. */
+const FICTIONAL_REGION_OPTIONS: readonly RegionOption[] = [
+  {
+    id: 'brasil',
+    title: 'Brasil',
+    desc: 'Série A (20) + Série B (12) + Série C (12) + Série D (12), Estaduais, Copa Nacional e Seleções Fictícias.',
+    badge: '56 clubes · 4 divisões',
+  },
+];
+
+const PRIVATE_REGION_OPTIONS: readonly RegionOption[] = [
+  {
+    id: 'brasil',
+    title: 'Brasil',
+    desc: 'Brasileirão Série A (20 clubes reais) + Série B (12 clubes), Estaduais, Copa do Brasil e 12 Seleções.',
+    badge: '32 clubes',
+  },
+  {
+    id: 'america_sul',
+    title: 'América do Sul (CONMEBOL)',
+    desc: 'Clubes do Brasil + potências sul-americanas (River, Boca, Peñarol, Nacional, Olimpia, Atlético Nacional) e Libertadores.',
+    badge: '38 clubes',
+  },
+  {
+    id: 'europa',
+    title: 'Europa Elite',
+    desc: 'Clubes europeus de topo (Real Madrid, Barcelona, Man City, Arsenal, Liverpool, Bayern, PSG, Inter) em liga continental.',
+    badge: '8 potências EU',
+  },
+  {
+    id: 'mundo',
+    title: 'Mundo Completo',
+    desc: 'Todas as ligas carregadas simultaneamente: Brasil Série A e B, CONMEBOL, Europa Elite e 12 Seleções no Ranking FIFA.',
+    badge: '46 clubes + 12 sel.',
+  },
+];
+
 export function NewGameWizard({
   step,
   careerMode,
@@ -214,10 +255,8 @@ export function NewGameWizard({
   coachDraft,
   activeDataProfile,
   activeDataPack,
-  allowDataPacks = true,
   onChangeCareerMode,
   onChangeRegion,
-  onOpenDataPacks,
   onSelectLeague,
   onSelectClub,
   onSelectNationalTeam,
@@ -302,6 +341,9 @@ export function NewGameWizard({
   }, [activeDataProfile, activeDataPack, regionId]);
 
   const isPrivatePack = activeDataProfile === 'private-real' && Boolean(effectivePrivatePack);
+
+  const regionOptions =
+    activeDataProfile === 'private-real' ? PRIVATE_REGION_OPTIONS : FICTIONAL_REGION_OPTIONS;
 
   const availableLeagues = useMemo(() => {
     if (isPrivatePack && effectivePrivatePack) {
@@ -541,16 +583,6 @@ export function NewGameWizard({
           </div>
 
           <div className="flex items-center gap-2">
-            {allowDataPacks && (
-              <button
-                type="button"
-                onClick={onOpenDataPacks}
-                className="focus-ring hidden min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/15 bg-[#132536] px-2.5 py-1.5 text-xs font-bold text-[#D9E2EA] hover:bg-[#1A3043] sm:inline-flex"
-              >
-                <Database className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{DATA_PROFILE_LABELS[activeDataProfile]}</span>
-              </button>
-            )}
             {step !== 'coach' && step !== 'summary' && (
               <button
                 type="button"
@@ -722,37 +754,7 @@ export function NewGameWizard({
       {step === 'country' && (
         <div className="mx-auto max-w-4xl px-4 py-7 sm:px-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {(
-              [
-                {
-                  id: 'brasil' as RegionId,
-                  title: 'Brasil',
-                  desc:
-                    activeDataProfile === 'private-real'
-                      ? 'Brasileirão Série A (20 clubes reais) + Série B (12 clubes), Estaduais, Copa do Brasil e 12 Seleções.'
-                      : 'Série A (20) + Série B (12) + Série C (12) + Série D (12), Estaduais, Copa Nacional e Seleções Fictícias.',
-                  badge: activeDataProfile === 'private-real' ? '32 clubes' : '56 clubes · 4 divisões',
-                },
-                {
-                  id: 'america_sul' as RegionId,
-                  title: 'América do Sul (CONMEBOL)',
-                  desc: 'Clubes do Brasil + potências sul-americanas (River, Boca, Peñarol, Nacional, Olimpia, Atlético Nacional) e Libertadores.',
-                  badge: activeDataProfile === 'private-real' ? '38 clubes' : 'Brasil + Seleções',
-                },
-                {
-                  id: 'europa' as RegionId,
-                  title: 'Europa Elite',
-                  desc: 'Clubes europeus de topo (Real Madrid, Barcelona, Man City, Arsenal, Liverpool, Bayern, PSG, Inter) em liga continental.',
-                  badge: activeDataProfile === 'private-real' ? '8 potências EU' : 'Requer Base Privada',
-                },
-                {
-                  id: 'mundo' as RegionId,
-                  title: 'Mundo Completo',
-                  desc: 'Todas as ligas carregadas simultaneamente: Brasil Série A e B, CONMEBOL, Europa Elite e 12 Seleções no Ranking FIFA.',
-                  badge: activeDataProfile === 'private-real' ? '46 clubes + 12 sel.' : 'Modo Brasil',
-                },
-              ] as const
-            ).map((reg) => {
+            {regionOptions.map((reg) => {
               const active = regionId === reg.id;
               return (
                 <button
