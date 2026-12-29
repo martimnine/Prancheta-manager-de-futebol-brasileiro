@@ -298,6 +298,7 @@ export function computeTeamSectorRatings(
     tacticsOverride?: Partial<SimTactics>;
     redCardedIds?: Set<string>;
     matchImportance?: MatchImportance;
+    playerMap?: Map<string, SimPlayer>;
   }
 ): SimTeamSectorRatings {
   const isHome = options?.isHome ?? false;
@@ -322,7 +323,7 @@ export function computeTeamSectorRatings(
       ? customSlots
       : buildPresetCustomSlots(formation);
   const candidateIds = options?.activePlayerIds ?? club.startingIds;
-  const playerMap = new Map(club.players.map((p) => [p.id, p]));
+  const playerMap = options?.playerMap ?? new Map(club.players.map((p) => [p.id, p]));
   const onPitch = candidateIds
     .map((id) => playerMap.get(id))
     .filter((p): p is SimPlayer => p !== undefined && !options?.redCardedIds?.has(p.id));

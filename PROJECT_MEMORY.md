@@ -315,3 +315,85 @@ Em 2026-12-27, o universo fictício padrão (`fictional`) foi expandido de 2 par
 - Autosaves no IndexedDB são serializados por slot; gravações mais antigas não sobrescrevem as mais novas; o boot recupera o autosave do IndexedDB quando ele é mais recente.
 - Migração normaliza escalações com 11 atletas disponíveis e goleiro elegível quando existir.
 - Validação: `tsc --noEmit`, 123/123 testes e build Vite/PWA passaram. Relatório: `AUDITORIA_MULTIAGENTES_FIX_GAME.md`.
+
+---
+
+## 18. Fase 1 — Contratos Centrais de Núcleo, Auditoria, Sub-Seeds e Invariantes (2026-12-29)
+
+- **Log Central Auditável (`src/game/careerEventLog.ts`):**
+  - Define `CareerEventLogEntry` (`id` determinístico via FNV-1a sem `Date.now()`/`Math.random()`, `day` lógico, `season`, `type`, `entityId`, `origin`, `consequence`, `ruleVersion`, `seed?`, `sourceCommand`), `CareerEventSeasonSummary` e `CareerEventLogState`.
+  - Política de retenção ativa via `appendCareerEventLog`: mantém até 300 eventos detalhados por padrão e compacta excedentes e temporadas antigas em `archivedSummaries[]`, impedindo crescimento ilimitado do save em carreiras longas.
+  - Exporta `createCareerEventLogEntry`, `appendCareerEventLog`, `queryCareerEventLog`, `createEmptyCareerEventLog` e `normalizeCareerEventLog`.
+- **Versionamento de Save & Sub-Seeds Nomeadas (`src/game/saveMetadata.ts` + `src/game/migration.ts`):**
+  - Define `SaveEnvelopeMetadata` (`saveFormatVersion`, `ruleVersion`, `dataPackVersion`, `careerId`, `globalSeed`, `createdDay`, `updatedDay`, `migrationHistory`).
+  - Exporta `deriveSubsystemSeed(globalSeed, subsystem, discriminator)` com hash FNV-1a 32-bit + finalizador de avalanche e domínio separado por subsistema (`clubs`, `players`, `stadiums`, `competitions`, `draws`, `matches`, `events`), garantindo zero colisão entre subsistemas.
+  - `migration.ts` preserva 100% da retrocompatibilidade com saves legados registrando transições em `saveMetadata.migrationHistory` e no `careerEventLog`, e rejeita explicitamente dados corrompidos impossíveis (`SaveMigrationError` / `tryMigrateGameState`) sem apagar silenciosamente.
+- **Contrato Único de Comandos (`src/game/careerCommandBus.ts`):**
+  - Exporta `CareerCommand` (união discriminada extensível via `ext:*` + `customHandlers`), `CareerCommandResult` e `executeCareerCommand(state, command, options?)`.
+  - Valida pré-condições antes de mutar, delega deterministicamente para as funções puras do núcleo, registra eventos no `careerEventLog` e suporta verificação opcional de invariantes (`validateInvariants: true`).
+- **Fortalecimento de Invariantes (`src/game/worldValidator.ts`):**
+  - Reforça validação para duplicidade global (incluindo `youthAcademy`), integridade de empréstimos e detentor dos direitos (`LOAN_*`), titulares pertencentes ao elenco e escalação completa (`LINEUP_*`), saldo negativo sem dívida autorizada (`CLUB_UNAUTHORIZED_NEGATIVE_BUDGET`), fixtures/competições válidas (`FIXTURE_UNKNOWN_COMPETITION`, `COMPETITION_*`), classificação sem duplicidade (`STANDINGS_DUPLICATE_CLUB`) e temporadas válidas em títulos, prêmios e histórico (`TROPHY_INVALID_SEASON`, `AWARD_INVALID_SEASON`, `HISTORY_RECORD_INVALID_SEASON`).
+- **Cobertura (`src/game/phase1CoreContracts.test.ts`):**
+  - Cobre comandos, log + compactação/retenção, sub-seeds determinísticas, `migrationHistory` + rejeição de corrupção, todos os 7 invariantes fortalecidos e guarda estática confirmando que `src/game/` não importa React, DOM, Capacitor ou Tauri.
+
+
+---
+
+## 19. Fase 2 — Auditoria e Correção dos 5 Fluxos Críticos de Regras de Domínio (2026-12-29)
+
+- **2.1 Metas e Desafios (`src/game/careerGuidance.ts`, `src/game/historyEngine.ts`, `src/game/simulationLoop.ts`, `src/game/types.ts`):**
+  - `BoardObjective` passou a suportar status terminal `'falhou'` e telemetria observável opcional (`progressPct`, `progressLabel`, `deadlineSeasonYear`, `resolvedSeasonYear`).
+  - Criado avaliador puro `evaluateBoardObjectives(state, options?)` usado no painel (`computeDashboardHighlights`), em `applySimulatedRoundResults`, `advanceDay`, `promoteYouthPlayer` e no fechamento de temporada (`startNextSeason`).
+  - `snapshotSeasonHistoryBeforeRollover` registra o desfecho final (`objectivesSummary`) em `coachHistory.seasons`, `coachHistory.decisionsLog` e `worldMemory`.
+- **2.2 Propostas de Outros Clubes (`src/game/managerMarketEngine.ts`):**
+  - Bloqueio explícito de vagas/propostas expiradas (`expiresDay < currentDay`) em `applyForManagerJob`, `completeManagerInterview` e `acceptMidSeasonManagerJob` sem mutação de estado.
+  - Exportado `declineManagerJobOffer(state, openingId)` preservando 100% do estado do clube atual.
+  - `acceptMidSeasonManagerJob` agora aplica contrato (`coachContract` com `monthlySalary`, `durationMonths`, `targetObjective`), atualiza `leagueId`/`leagueName`/`totalRounds`, reconstrói `objectives` do novo clube, encerra a passagem anterior em `coachHistory.seasons` (`midSeasonExit: true`) + `decisionsLog` + `worldMemory`, e nomeia técnico IA substituto com escalação válida no clube anterior.
+- **2.3 Seleção Nacional e Copa do Mundo (`src/game/nationalTeamsEngine.ts`):**
+  - `buildInitialNationalTeams` usa alocação determinística em 2 passes (nacionais estritos primeiro; complemento sem duplicidade) garantindo **zero jogador duplicado** entre seleções diferentes.
+  - `toggleNationalTeamCallUp` exige elegibilidade real (`includeFallbackPool: false`) e rejeita atletas já convocados por outra seleção; `autoPickNationalTeamSquad` respeita exclusividade entre seleções.
+  - `buildInternationalSchedule` usa método circular de round-robin (eliminando confrontos repetidos e o bug de Copa com apenas 2 jogos), agendando 3 rodadas de Fase de Grupos para Copa do Mundo / Copa América / Eurocopa / Torneio Intercontinental.
+  - `simulateInternationalWindow` executa progressão determinística completa de mata-mata (Grupos → Semifinais → 3º Lugar & Final com pênaltis em empate) e entrega oficial do título (`nationalTeam.titles`, `historicalRecords`, `worldMemory`, `news` e `trophies` + `coachHistory` se controlada pelo usuário).
+- **2.4 Empréstimo com Opção de Compra (`src/game/mercadoRaizEngine.ts`, `src/game/loanCycle.ts`):**
+  - Adicionado `evaluateLoanWithBuyOptionProposal` para avaliação determinística do clube detentor (proteção de titular-chave/pilar, taxa mínima, valor mínimo da opção e prazo válido) antes de aceitar empréstimo; registra prazo claro (`startDay`, `buyOptionDeadlineDay`, `buyOptionStatus`) e repara `startingIds` do clube cedente.
+  - Adicionado `declineLoanBuyOption`; `exerciseLoanBuyOption` valida prazo/status/presença do atleta, transfere direitos definitivamente e registra em `playerHistory`, `worldMemory`, `finances` e `news`.
+  - `processLoanCycle` remove emprestados expirados também de `destination.startingIds` e batedores, reparando o 11 inicial e evitando `LINEUP_FOREIGN_PLAYER`.
+- **2.5 Fim de Contrato e Pré-Contrato (`src/game/mercadoRaizEngine.ts`, `src/game/playerRollover.ts`, `src/game/simulationLoop.ts`):**
+  - `rolloverCareerPlayers` libera para `freeAgents` (`status: 'free_agent'`, `contractYears: 0`) atletas cujo contrato já atingiu `0` sem renovação nem pré-contrato Bosman, retornando `expiredContractPlayerIds` e `expiredDepartures` (mantendo o decremento `1 → 0` no primeiro rollover).
+  - Exportados `listExpiredContractPlayers` e `releaseExpiredContracts`; `settleSeasonPreContracts` resolve Bosman inclusive a partir de `freeAgents`, repara `startingIds` do clube cedente e registra histórico; `renewPlayerContract`/`renewPlayerContractCustom` bloqueiam renovação de atleta já vinculado por pré-contrato Bosman a outro clube.
+- **Validação:** `npx.cmd tsc --noEmit` (0 erros) e `npm.cmd test` (**225/225 testes passando**, incluindo os 5 cenários completos de `src/game/phase2RulesAudit.test.ts`).
+
+---
+
+## 20. Correções de Domínio ao Vivo — Mercado de Técnicos Realista, Proteção de Pedidos à Diretoria e Desbloqueio de `sackedAlert` (2026-12-29)
+
+- **Mercado de Treinadores Realista (`src/game/managerMarketEngine.ts`):**
+  - `refreshMidSeasonJobMarket` agora avalia o número real de rodadas disputadas (`played` nas classificações de liga). Antes da Rodada 4 (`maxRoundsPlayed < 4`) e sem `forceEmergency`, retorna `[]` (zero vagas artificiais no Dia 1 do save).
+  - Após a Rodada 4+, abre vagas somente para clubes realmente pressionados na tabela (Série A: reputação >= 76 fora do G8 / parte de baixo, Z4, crise ou aproveitamento < 35%; Série B/C/D: candidato ao acesso fora do G4, Z4, crise ou sequência negativa), gravando `reason` com a posição, divisão e rodadas reais do save.
+  - Quando `forceEmergency: true` (demissão/crise extrema), garante sempre 2–3 clubes viáveis para recolocação imediata sem travar a carreira.
+- **Pedidos à Diretoria & `sackedAlert` (`src/game/simulationLoop.ts`, `src/game/types.ts`):**
+  - Adicionado `lastBoardRequestDay?: number | null` em `GameState` com cooldown determinístico de 14 dias em `requestBoardFavor` (impedindo spam no mesmo dia sem descontar confiança).
+  - Recusas de pedido à diretoria nunca derrubam `boardConfidence` abaixo de `35%` (e não elevam artificialmente se o clube já estiver abaixo de `35%` por resultados em campo); pedidos aprovados respeitam piso de `45%` (`budget` desconta no máximo `-5`).
+  - `advanceDay`, `advanceToNextEventSmart` e `advanceToMatchdaySmart` agora explicam claramente o próximo passo quando `sackedAlert` está ativo (`"Acesse Mercado > Técnicos para aceitar uma proposta e continuar a carreira."`) e garantem vagas emergenciais disponíveis.
+  - Exportado helper `requestBoardUltimatum(state)` para desbloqueio explícito via ultimato de 3 jogos em saves com `sackedAlert` ativo (além do desbloqueio padrão por `acceptMidSeasonManagerJob`).
+- **Higiene textual (`src/game/youthScoutingNetwork.ts`):**
+  - Removidos os 2 últimos `'&'` em nomes de regiões de observação (`'Centro-Oeste e Interior'` e `'Norte e Amazônia'`).
+- **Cobertura (`src/game/liveDomainBugfixes.test.ts`):**
+  - Testes determinísticos cobrindo Dia 1 sem vagas artificiais, vagas reais após Rodada 5+, cooldown/piso de 35%/45% em `requestBoardFavor`, mensagem/desbloqueio de `sackedAlert` e ausência de `'&'` nas regiões de olheiros.
+
+
+---
+
+## 21. Fases 5 e 6 — Profundidade de Competições, Torcida Causal, Conselhos da Diretoria e Auditoria de Ciclos (2026-12-29)
+
+- **Fase 5 — Competições, Amistosos, Formatos e Diferenciação Série C/D (`src/game/competitionsDepth.ts`):**
+  - **5.2 Amistosos Internacionais Opcionais:** `generateInternationalFriendlyInvite(state)` escolhe data livre sem conflito com o calendário oficial (`isFixtureConflictFreeOnDay`) e adversário internacional coerente com a divisão via `deriveSubsystemSeed`; `resolveInternationalFriendlyInvite(state, invite, accept)` aplica receita, prestígio e desgaste/risco determinísticos ao aceitar e mantém recusa 100% neutra sem punição invisível, com registro em `finances`, `news`, `worldMemory` e `careerEventLog`.
+  - **5.3 Sorteio Determinístico de Formato de Copa:** `CupEditionFormat` (`'mata_mata_simples' | 'ida_e_volta' | 'grupos_e_mata_mata'`) e `drawCupEditionFormat(globalSeed, seasonYear, competitionId)` derivam formato por edição com regulamento legível em PT-BR e critérios explícitos de desempate (sem depender de acaso).
+  - **5.5 Diferenciação Profunda de Série C e Série D:** `getDivisionEconomicProfile(tier)` define cota de TV, prêmio por vitória/empate, custo de obras, custo de peneira, teto salarial semanal, acesso à Copa Nacional, faixa de reputação, ingresso típico e pilares estratégicos distintos por divisão (`1..4`).
+  - **5.6 Classificação Continental e Desempate:** `compareTieBreakCriteria` + `sortStandingsWithTieBreak` (pontos → vitórias → saldo → gols pró → confronto direto → seed determinístico) e `computeContinentalQualificationSlots(standings, tier)` (vagas diretas/preliminares continentais e Sul-Americana na Série A com efeito G7/G8 quando campeão de copa já está no topo; acesso/rebaixamento explícitos em Séries B, C e D).
+- **Fase 6 — Torcida Causal & Conselhos da Diretoria (`src/game/fanAndBoardCausality.ts`):**
+  - **6.1 Torcida Reativa Causal:** `evaluateFanReactionToTransfer(params)` calcula reação limitada por clamps testáveis (`[-14, +10]` confiança, `[-12, +8]%` público, `[-6, +5]` moral, `[-8, +6]` diretoria) com `factors: string[]` explicando importância/OVR, status de ídolo/lenda, divisão, preço vs valor de mercado, necessidade financeira, substituto no elenco, transferência para rival e sequência recente; `computeFanMoodSnapshot(state)` consolida o termômetro atual da arquibancada.
+  - **6.2 Conselhos Personalizados da Diretoria:** `buildPersonalizedBoardAdvice(state)` lê exclusivamente dados reais do save (`coachHistory.decisionsLog`, contratações/vendas recentes, uso da base Sub-20, política de crédito/dívida e metas via `evaluateBoardObjectives`) e exige `observedEvidence` factual em todo conselho.
+- **Auditoria Estática e Cobertura (`src/game/backendCycleAudit.test.ts`):**
+  - 9/9 testes passando cobrindo Fases 5 e 6 e auditoria estática automática sobre os 8 novos módulos (`careerCommandBus`, `careerEventLog`, `saveMetadata`, `clubEconomyDepth`, `squadDepthAndLegacy`, `careerArchive`, `competitionsDepth`, `fanAndBoardCausality`) comprovando **0 `Math.random()`**, **0 `Date.now()`**, **0 `catch {}` silencioso** e **0 imports/acessos a React, DOM, Capacitor ou Tauri**.
+- **Validação:** `npx.cmd tsc --noEmit` (0 erros) e `npx.cmd tsx --test src/game/backendCycleAudit.test.ts` (9/9 passando).

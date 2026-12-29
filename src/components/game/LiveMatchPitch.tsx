@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Layers, Users } from 'lucide-react';
+import { LayersStackIcon, StaffGroupIcon } from './PranchetaIcons';
 import { FORMATION_PITCH_COORDS } from '../../sim';
 import type { LiveHalftimeSnapshot } from '../../game/matchEngine';
 import type { GameSettings, MatchEvent } from '../../game/types';
@@ -244,7 +244,7 @@ export function LiveMatchPitch({
       <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/15 bg-[#0E3422]">
         <svg
           viewBox="0 0 760 440"
-          className="mx-auto block h-auto max-h-[min(46vh,420px)] w-full select-none"
+          className="mx-auto block h-auto max-h-[min(46vh,420px)] w-full select-none [@media(max-height:540px)]:max-h-[min(56dvh,225px)]"
           role="img"
           aria-label={`Campo tático ao vivo: ${snapshot.homeClub.shortName} contra ${snapshot.awayClub.shortName} aos ${minute} minutos`}
         >
@@ -902,21 +902,21 @@ export function LiveMatchPitch({
           </div>
         </div>
 
-        {/* Discreet Toggle Button: Campo 2D vs Zonas de Ação (CM16) */}
+        {/* Discreet Toggle Button: Campo 2D vs Zonas de Ação */}
         <button
           type="button"
           onClick={() => setPitchMode((prev) => (prev === 'pitch' ? 'zones' : 'pitch'))}
           className="focus-ring absolute bottom-1.5 right-2 z-20 inline-flex min-h-[34px] items-center gap-1 rounded-[var(--radius-control)] border border-white/20 bg-[#060D1A]/90 px-2 py-1 tabular-nums text-[10px] font-bold uppercase text-[#E2E8F0] shadow hover:border-[#6CC4F5] hover:text-white sm:bottom-2 sm:right-2.5 sm:min-h-0 sm:gap-1.5 sm:px-2.5"
-          title="Alternar entre Campo 2D (22 jogadores) e Zonas de Ação (CM16)"
+          title="Alternar entre Campo 2D e Zonas de Ação"
         >
           {pitchMode === 'pitch' ? (
             <>
-              <Layers className="h-3 w-3 text-[#FFC53D]" aria-hidden="true" />
+              <LayersStackIcon className="h-3.5 w-3.5 text-[#FFC53D]" aria-hidden="true" />
               <span>Zonas</span>
             </>
           ) : (
             <>
-              <Users className="h-3 w-3 text-[#4ADE80]" aria-hidden="true" />
+              <StaffGroupIcon className="h-3.5 w-3.5 text-[#4ADE80]" aria-hidden="true" />
               <span>Campo 2D</span>
             </>
           )}

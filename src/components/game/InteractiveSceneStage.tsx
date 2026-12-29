@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, MenuLinesIcon } from './PranchetaIcons';
 import {
   resolveEffectivePresentationTier,
   resolveValidShirtNumber,
@@ -685,7 +685,7 @@ export function InteractiveSceneStage({
 
       {/* Edge-to-Edge 16:9 Cinematographic Stage (Zero Dashboard Cards) */}
       <div
-        className="relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9] sm:max-h-[100dvh]"
+        className="relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9] sm:max-h-[92dvh] [@media(max-height:540px)]:h-[92dvh] [@media(max-height:540px)]:max-h-[92dvh] [@media(max-height:540px)]:min-h-0 [@media(max-height:540px)]:aspect-auto [@media(max-height:540px)]:rounded-[12px]"
       >
         {/* ================= BACKDROP LAYER ================= */}
         {use3DStage ? (
@@ -888,8 +888,8 @@ export function InteractiveSceneStage({
             )}
 
             {/* Clean Broadcast Subtitle Bar (Edge-to-Edge Gradient, Zero Box Clutter) */}
-            <div className="scene-lower-third relative z-30 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-5 pt-14 pb-12 sm:px-10 sm:pt-16 sm:pb-11">
-              <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+            <div className="scene-lower-third relative z-30 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-5 pt-14 pb-12 sm:px-10 sm:pt-16 sm:pb-11 [@media(max-height:540px)]:px-4 [@media(max-height:540px)]:pt-4 [@media(max-height:540px)]:pb-9">
+              <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6 [@media(max-height:540px)]:flex-row [@media(max-height:540px)]:items-end [@media(max-height:540px)]:gap-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2.5">
                     <span
@@ -897,7 +897,7 @@ export function InteractiveSceneStage({
                       style={{ backgroundColor: clubPrimary }}
                       aria-hidden="true"
                     />
-                    <span className="font-display text-lg font-bold tracking-[0.06em] text-white uppercase sm:text-2xl">
+                    <span className="font-display text-lg font-bold tracking-[0.06em] text-white uppercase sm:text-2xl [@media(max-height:540px)]:text-base">
                       {speakerName}
                     </span>
                     <span className="text-[10px] font-semibold tracking-[0.12em] text-white/60 uppercase sm:text-[11px]">
@@ -905,7 +905,7 @@ export function InteractiveSceneStage({
                     </span>
                   </div>
 
-                  <p className="mt-2 max-w-3xl text-sm leading-relaxed font-medium text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] sm:text-lg">
+                  <p className="mt-2 max-w-3xl text-sm leading-relaxed font-medium text-white/95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] sm:text-lg [@media(max-height:540px)]:mt-1 [@media(max-height:540px)]:line-clamp-3 [@media(max-height:540px)]:text-xs [@media(max-height:540px)]:leading-snug">
                     &ldquo;{dialogue}&rdquo;
                   </p>
                 </div>
@@ -916,10 +916,10 @@ export function InteractiveSceneStage({
                     e.stopPropagation();
                     handleCutToCoach();
                   }}
-                  className="focus-ring group inline-flex shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#08101E]"
+                  className="focus-ring group inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#08101E] [@media(max-height:540px)]:min-h-[36px] [@media(max-height:540px)]:px-4 [@media(max-height:540px)]:py-1.5 [@media(max-height:540px)]:text-xs"
                 >
                   <span>Responder</span>
-                  <ChevronRight
+                  <ChevronRightIcon
                     className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
                     aria-hidden="true"
                   />
@@ -1029,17 +1029,17 @@ export function InteractiveSceneStage({
             )}
 
             {/* Ultra-Clean 3 Response Options Overlay (PES 2021 Master League Style) */}
-            <div className="scene-lower-third relative z-30 bg-gradient-to-t from-black/92 via-black/70 to-transparent px-4 pt-10 pb-12 sm:px-10 sm:pt-12 sm:pb-11">
+            <div className="scene-lower-third relative z-30 max-h-[82%] overflow-y-auto bg-gradient-to-t from-black/92 via-black/70 to-transparent px-4 pt-10 pb-12 sm:px-10 sm:pt-12 sm:pb-11 [@media(max-height:540px)]:px-4 [@media(max-height:540px)]:pt-3 [@media(max-height:540px)]:pb-9">
               <div className="mx-auto max-w-3xl">
                 {/* Subtle Context Strip + Back to Speaker */}
-                <div className="mb-2.5 flex items-center justify-between gap-3">
+                <div className="mb-2.5 flex items-center justify-between gap-3 [@media(max-height:540px)]:mb-1.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <span
                       className="h-3.5 w-1 shrink-0"
                       style={{ backgroundColor: clubPrimary }}
                       aria-hidden="true"
                     />
-                    <span className="shrink-0 font-display text-sm font-bold tracking-[0.08em] text-white uppercase sm:text-base">
+                    <span className="shrink-0 font-display text-sm font-bold tracking-[0.08em] text-white uppercase sm:text-base [@media(max-height:540px)]:text-xs">
                       {state.coach.name}
                     </span>
                     <span className="hidden truncate text-xs text-white/55 sm:inline">
@@ -1050,28 +1050,28 @@ export function InteractiveSceneStage({
                   <button
                     type="button"
                     onClick={() => setCameraShot('speaker')}
-                    className="focus-ring inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium tracking-wide text-white/60 transition-colors hover:text-white"
+                    className="focus-ring inline-flex min-h-[32px] shrink-0 items-center gap-0.5 text-[11px] font-medium tracking-wide text-white/60 transition-colors hover:text-white"
                   >
-                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ChevronLeftIcon className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Pergunta</span>
                   </button>
                 </div>
 
                 {/* Clean Dialogue Choices (Phrase + 1 Discreet Tone Indicator, Zero Badge Spam) */}
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2 [@media(max-height:540px)]:gap-1.5">
                   {responseOptions.map((opt, idx) => (
                     <button
                       key={opt.key}
                       type="button"
                       disabled={pendingSubmit}
                       onClick={opt.onSelect}
-                      className="focus-ring group flex w-full items-center justify-between gap-4 border-l-2 border-white/25 bg-[#070D18]/80 px-4 py-2.5 text-left backdrop-blur-md transition-all duration-150 hover:translate-x-1 hover:border-white hover:bg-[#0E1A2E]/95 disabled:opacity-70 sm:py-3"
+                      className="focus-ring group flex min-h-[40px] w-full items-center justify-between gap-4 border-l-2 border-white/25 bg-[#070D18]/80 px-4 py-2.5 text-left backdrop-blur-md transition-all duration-150 hover:translate-x-1 hover:border-white hover:bg-[#0E1A2E]/95 disabled:opacity-70 sm:py-3 [@media(max-height:540px)]:min-h-[36px] [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5"
                     >
                       <div className="flex min-w-0 items-baseline gap-3">
                         <span className="text-[11px] font-semibold tabular-nums text-white/40 transition-colors group-hover:text-white/90">
                           0{idx + 1}
                         </span>
-                        <span className="text-xs leading-snug font-semibold text-white/95 sm:text-sm">
+                        <span className="text-xs leading-snug font-semibold text-white/95 sm:text-sm [@media(max-height:540px)]:text-xs">
                           {opt.label}
                         </span>
                       </div>
@@ -1088,14 +1088,14 @@ export function InteractiveSceneStage({
         )}
 
         {/* ================= DISCREET BOTTOM-LEFT PES 2021 [≡ Pular] CONTROL ================= */}
-        <div className="scene-skip-controls absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6">
+        <div className="scene-skip-controls absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6 [@media(max-height:540px)]:bottom-2">
           <button
             type="button"
             onClick={mode.kind === 'scene' ? onSkipScene : onDismiss}
             className="focus-ring group inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-white/65 uppercase transition-colors hover:text-white"
           >
             <span className="inline-flex h-4 w-5 items-center justify-center rounded-[2px] border border-white/35 bg-black/50 text-white/80 transition-colors group-hover:border-white/80 group-hover:text-white">
-              <Menu className="h-2.5 w-2.5" aria-hidden="true" />
+              <MenuLinesIcon className="h-2.5 w-2.5" aria-hidden="true" />
             </span>
             <span>Pular</span>
           </button>
@@ -1326,7 +1326,7 @@ export function TransferPresentationOverlay({
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
       >
         <div
-          className="max-h-full w-full max-w-lg overflow-x-hidden overflow-y-auto border border-white/15 bg-[#0A111F] text-white shadow-2xl"
+          className="max-h-[92dvh] w-full max-w-lg overflow-x-hidden overflow-y-auto rounded-[14px] border border-white/15 bg-[#0A111F] text-white shadow-2xl"
           style={{ borderTop: `3px solid ${clubPrimary}` }}
         >
           <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
@@ -1488,7 +1488,7 @@ export function TransferPresentationOverlay({
               className="focus-ring inline-flex items-center gap-1.5 border-b-2 border-white/80 bg-white/10 px-4 py-1.5 font-display text-xs font-bold tracking-[0.14em] text-white uppercase hover:bg-white hover:text-[#08101E]"
             >
               <span>Continuar</span>
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -1519,7 +1519,7 @@ export function TransferPresentationOverlay({
         }
       `}</style>
 
-      <div className="pes-transfer-in relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9] sm:max-h-[100dvh]">
+      <div className="pes-transfer-in relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9] sm:max-h-[92dvh] [@media(max-height:540px)]:h-[92dvh] [@media(max-height:540px)]:max-h-[92dvh] [@media(max-height:540px)]:min-h-0 [@media(max-height:540px)]:aspect-auto [@media(max-height:540px)]:rounded-[12px]">
         {/* ================= 3D STAGE BACKDROP (player_3d.glb IN CLUB COLORS) ================= */}
         {use3DStage ? (
           <>
@@ -1600,7 +1600,7 @@ export function TransferPresentationOverlay({
         </div>
 
         {/* ================= CLEAN BROADCAST LOWER-THIRD OVERLAY ================= */}
-        <div className="scene-lower-third relative z-30 bg-gradient-to-t from-black/95 via-black/82 to-transparent px-5 pt-14 pb-12 sm:px-10 sm:pt-16 sm:pb-11">
+        <div className="scene-lower-third relative z-30 max-h-[82%] overflow-y-auto bg-gradient-to-t from-black/95 via-black/82 to-transparent px-5 pt-14 pb-12 sm:px-10 sm:pt-16 sm:pb-11 [@media(max-height:540px)]:px-4 [@media(max-height:540px)]:pt-4 [@media(max-height:540px)]:pb-9">
           <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -1721,7 +1721,7 @@ export function TransferPresentationOverlay({
               className="focus-ring group inline-flex shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#08101E] disabled:opacity-75"
             >
               <span>{isSigningContract ? 'Assinando...' : 'Continuar'}</span>
-              <ChevronRight
+              <ChevronRightIcon
                 className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
@@ -1730,14 +1730,14 @@ export function TransferPresentationOverlay({
         </div>
 
         {/* ================= DISCREET BOTTOM-LEFT PES 2021 [≡ Pular] CONTROL ================= */}
-        <div className="scene-skip-controls absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6">
+        <div className="scene-skip-controls absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6 [@media(max-height:540px)]:bottom-2">
           <button
             type="button"
             onClick={onComplete}
             className="focus-ring group inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-white/65 uppercase transition-colors hover:text-white"
           >
             <span className="inline-flex h-4 w-5 items-center justify-center rounded-[2px] border border-white/35 bg-black/50 text-white/80 transition-colors group-hover:border-white/80 group-hover:text-white">
-              <Menu className="h-2.5 w-2.5" aria-hidden="true" />
+              <MenuLinesIcon className="h-2.5 w-2.5" aria-hidden="true" />
             </span>
             <span>Pular</span>
           </button>
@@ -1809,7 +1809,7 @@ export function PlayerFarewellOverlay({
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
       >
         <div
-          className="max-h-full w-full max-w-lg overflow-x-hidden overflow-y-auto border border-white/15 bg-[#0A111F] text-white shadow-2xl"
+          className="max-h-[92dvh] w-full max-w-lg overflow-x-hidden overflow-y-auto rounded-[14px] border border-white/15 bg-[#0A111F] text-white shadow-2xl"
           style={{ borderTop: `3px solid ${isIdol ? '#F59E0B' : '#10B981'}` }}
         >
           <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
@@ -1918,7 +1918,7 @@ export function PlayerFarewellOverlay({
               className="focus-ring inline-flex items-center gap-1.5 border-b-2 border-white/80 bg-white/10 px-4 py-1.5 font-display text-xs font-bold tracking-[0.14em] text-white uppercase hover:bg-white hover:text-[#08101E]"
             >
               <span>Continuar</span>
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -1949,7 +1949,7 @@ export function PlayerFarewellOverlay({
         }
       `}</style>
 
-      <div className="pes-farewell-in relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9] sm:max-h-[100dvh]">
+      <div className="pes-farewell-in relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9] sm:max-h-[92dvh] [@media(max-height:540px)]:h-[92dvh] [@media(max-height:540px)]:max-h-[92dvh] [@media(max-height:540px)]:min-h-0 [@media(max-height:540px)]:aspect-auto [@media(max-height:540px)]:rounded-[12px]">
         {/* ================= 3D STAGE BACKDROP (player_3d.glb IN CLUB COLORS) ================= */}
         {use3DStage ? (
           <>
@@ -2057,7 +2057,7 @@ export function PlayerFarewellOverlay({
         </div>
 
         {/* ================= LOWER-THIRD BROADCAST OVERLAY ================= */}
-        <div className="scene-lower-third relative z-30 bg-gradient-to-t from-black/95 via-black/82 to-transparent px-5 pt-16 pb-12 sm:px-10 sm:pt-20 sm:pb-11">
+        <div className="scene-lower-third relative z-30 max-h-[82%] overflow-y-auto bg-gradient-to-t from-black/95 via-black/82 to-transparent px-5 pt-16 pb-12 sm:px-10 sm:pt-20 sm:pb-11 [@media(max-height:540px)]:px-4 [@media(max-height:540px)]:pt-4 [@media(max-height:540px)]:pb-9">
           <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -2103,10 +2103,10 @@ export function PlayerFarewellOverlay({
             <button
               type="button"
               onClick={onComplete}
-              className="focus-ring group inline-flex shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#08101E]"
+              className="focus-ring group inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#08101E] [@media(max-height:540px)]:min-h-[36px] [@media(max-height:540px)]:px-4 [@media(max-height:540px)]:py-1.5 [@media(max-height:540px)]:text-xs"
             >
               <span>Continuar</span>
-              <ChevronRight
+              <ChevronRightIcon
                 className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
@@ -2115,14 +2115,14 @@ export function PlayerFarewellOverlay({
         </div>
 
         {/* ================= DISCREET BOTTOM-LEFT PES 2021 [≡ Pular] CONTROL ================= */}
-        <div className="scene-skip-controls absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6">
+        <div className="scene-skip-controls absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6 [@media(max-height:540px)]:bottom-2">
           <button
             type="button"
             onClick={onComplete}
             className="focus-ring group inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-white/65 uppercase transition-colors hover:text-white"
           >
             <span className="inline-flex h-4 w-5 items-center justify-center rounded-[2px] border border-white/35 bg-black/50 text-white/80 transition-colors group-hover:border-white/80 group-hover:text-white">
-              <Menu className="h-2.5 w-2.5" aria-hidden="true" />
+              <MenuLinesIcon className="h-2.5 w-2.5" aria-hidden="true" />
             </span>
             <span>Pular</span>
           </button>

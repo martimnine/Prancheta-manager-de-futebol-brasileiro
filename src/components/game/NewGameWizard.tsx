@@ -1,19 +1,19 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  Briefcase,
-  Check,
-  Filter,
-  Flag,
-  Globe,
-  RefreshCw,
-  Search,
-  Shuffle,
-  Trophy,
-  Users,
-} from 'lucide-react';
+  AlertTriangleIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  AwardsLaurelIcon,
+  CheckMarkIcon,
+  FilterFunnelIcon,
+  MatchFlagIcon,
+  RefreshCycleIcon,
+  ScoutGlassIcon,
+  ShuffleSortIcon,
+  StaffBriefcaseIcon,
+  StaffGroupIcon,
+  WorldLeagueIcon,
+} from './PranchetaIcons';
 import { buildPrivateRealBlueprintPack, NATIONAL_TEAM_SEEDS } from '../../data/packs/privateRealCatalog';
 import type { DataPack, DataProfileId } from '../../data/packs/types';
 import { CLUB_TEMPLATES, LEAGUE_TEMPLATES } from '../../data/seed/clubs';
@@ -362,7 +362,7 @@ export function NewGameWizard({
           shortName: comp.shortName ?? comp.name,
           tier: (comp.tier ?? 1) as 1 | 2 | 3 | 4,
           clubCount: Math.max(clubCount, effectivePrivatePack.clubs.length > 0 ? clubCount : 0),
-          description: `${effectivePrivatePack.name} · ${clubCount} clubes prontos com elenco nomeado e ratings derivados.`,
+          description: `${effectivePrivatePack.name} · ${clubCount} clubes prontos com elenco nomeado e notas derivadas.`,
         };
       });
       if (list.length > 0) return list;
@@ -569,7 +569,7 @@ export function NewGameWizard({
               onClick={onBack}
               className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/15 bg-[#132536] px-3 py-1.5 text-xs font-bold text-[#D9E2EA] hover:bg-[#1A3043]"
             >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Voltar</span>
             </button>
             <div className="min-w-0">
@@ -598,7 +598,7 @@ export function NewGameWizard({
                       : `Avançar com ${selectedClub.shortName}`
                     : 'Continuar'}
                 </span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -645,7 +645,7 @@ export function NewGameWizard({
                 {
                   id: 'club' as CareerMode,
                   title: 'Treinador de Clube',
-                  icon: Briefcase,
+                  icon: StaffBriefcaseIcon,
                   accent: '#6CC4F5',
                   desc: 'Comande um clube em ligas nacionais, estaduais, Copa do Brasil e torneios continentais.',
                   highlights: ['Mercado e finanças', 'Temporada completa'],
@@ -654,16 +654,16 @@ export function NewGameWizard({
                 {
                   id: 'dual' as CareerMode,
                   title: 'Carreira Dupla (Clube e Seleção)',
-                  icon: Globe,
+                  icon: WorldLeagueIcon,
                   accent: '#FFC53D',
                   desc: 'Dirija simultaneamente seu clube e uma Seleção Nacional, administrando convocações, Data FIFA e Copa do Mundo.',
-                  highlights: ['Clube + Seleção', 'Eliminatórias e Copa'],
+                  highlights: ['Clube e Seleção', 'Eliminatórias e Copa'],
                   tag: 'Recomendado',
                 },
                 {
                   id: 'national' as CareerMode,
                   title: 'Treinador de Seleção Nacional',
-                  icon: Flag,
+                  icon: MatchFlagIcon,
                   accent: '#4ADE80',
                   desc: 'Foque nas convocações de 23 atletas, amistosos internacionais, torneios continentais e Copa do Mundo.',
                   highlights: ['Lista de 23 atletas', 'Ranking FIFA'],
@@ -672,11 +672,11 @@ export function NewGameWizard({
                 {
                   id: 'free' as CareerMode,
                   title: 'Carreira Livre',
-                  icon: Trophy,
+                  icon: AwardsLaurelIcon,
                   accent: '#A78BFA',
                   desc: 'Comece no clube escolhido com liberdade para aceitar convites de seleções ou mudar de projeto ao fim da época.',
                   highlights: ['Convites dinâmicos', 'Sem restrições'],
-                  tag: 'Sandbox',
+                  tag: 'Livre',
                 },
               ] as const
             ).map((opt) => {
@@ -727,7 +727,7 @@ export function NewGameWizard({
                           className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#09111E]"
                           style={{ backgroundColor: opt.accent }}
                         >
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          <CheckMarkIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         </span>
                       )}
                     </div>
@@ -771,10 +771,10 @@ export function NewGameWizard({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 font-display text-lg font-bold uppercase">
-                      <Flag className="h-4 w-4 text-[#FFC53D]" />
+                      <MatchFlagIcon className="h-4 w-4 text-[#FFC53D]" />
                       {reg.title}
                     </span>
-                    {active && <Check className="h-5 w-5 text-[#6CC4F5]" />}
+                    {active && <CheckMarkIcon className="h-5 w-5 text-[#6CC4F5]" />}
                   </div>
                   <p className="mt-2 text-xs text-[#D9E2EA]">{reg.desc}</p>
                   <div className="mt-3 text-[11px] font-bold tabular-nums text-[#6CC4F5]">{reg.badge}</div>
@@ -790,14 +790,14 @@ export function NewGameWizard({
         <div className="mx-auto max-w-3xl space-y-3 px-4 py-7 sm:px-6">
           {availableLeagues.length === 0 ? (
             <div className="stadium-panel p-6 text-center space-y-3">
-              <AlertTriangle className="h-8 w-8 text-[#FFC53D] mx-auto" />
+              <AlertTriangleIcon className="h-8 w-8 text-[#FFC53D] mx-auto" />
               <div className="font-bold">Nenhuma liga encontrada neste pacote.</div>
               <button
                 type="button"
                 onClick={() => onChangeRegion('brasil')}
-                className="btn-action inline-flex items-center gap-1.5 rounded-[4px] px-4 py-2 text-xs font-bold"
+                className="btn-action inline-flex items-center gap-1.5 rounded-[9px] px-4 py-2 text-xs font-bold"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCycleIcon className="h-3.5 w-3.5" />
                 <span>Recarregar Ligas do Brasil</span>
               </button>
             </div>
@@ -814,7 +814,7 @@ export function NewGameWizard({
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
-                      <Trophy className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+                      <AwardsLaurelIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
                       <span>{league.name}</span>
                       <span className="rounded bg-[#0B1220] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#6CC4F5]">
                         {league.clubCount} clubes · {league.country}
@@ -822,7 +822,7 @@ export function NewGameWizard({
                     </div>
                     <p className="mt-1.5 text-xs text-[#B8C7D9]">{league.description}</p>
                   </div>
-                  {active && <Check className="h-5 w-5 shrink-0 text-[#6CC4F5]" aria-hidden="true" />}
+                  {active && <CheckMarkIcon className="h-5 w-5 shrink-0 text-[#6CC4F5]" aria-hidden="true" />}
                 </button>
               );
             })
@@ -838,7 +838,7 @@ export function NewGameWizard({
             <section className="stadium-panel p-4">
               <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
                 <h2 className="font-display text-base font-bold uppercase text-[#FFC53D] flex items-center gap-2">
-                  <Flag className="h-4 w-4" />
+                  <MatchFlagIcon className="h-4 w-4" />
                   <span>Escolha sua Seleção Nacional ({availableNationalTeams.length} disponíveis)</span>
                 </h2>
                 <span className="text-xs font-semibold text-[#6CC4F5]">
@@ -878,7 +878,7 @@ export function NewGameWizard({
             <div className="lg:col-span-8 space-y-4">
               <div className="stadium-panel p-3.5 flex flex-wrap items-center gap-2.5">
                 <label className="relative flex-1 min-w-[200px]">
-                  <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 opacity-60" />
+                  <ScoutGlassIcon className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 opacity-60" />
                   <input
                     type="search"
                     value={clubSearch}
@@ -888,7 +888,7 @@ export function NewGameWizard({
                   />
                 </label>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <Filter className="h-3.5 w-3.5 text-[#6CC4F5]" />
+                  <FilterFunnelIcon className="h-3.5 w-3.5 text-[#6CC4F5]" />
                   {(
                     [
                       ['all', 'Todos'],
@@ -962,7 +962,7 @@ export function NewGameWizard({
                               </div>
                             </div>
                           </div>
-                          {active && <Check className="h-4 w-4 shrink-0 text-[#6CC4F5]" />}
+                          {active && <CheckMarkIcon className="h-4 w-4 shrink-0 text-[#6CC4F5]" />}
                         </div>
                         <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-white/10 pt-2.5 text-[11px] tabular-nums">
                           <div>
@@ -1032,8 +1032,8 @@ export function NewGameWizard({
                 {selectedClub.keyPlayers && selectedClub.keyPlayers.length > 0 && (
                   <div className="mt-4 border-t border-white/10 pt-3">
                     <div className="text-[11px] font-bold uppercase text-[#6CC4F5] flex items-center gap-1.5">
-                      <Users className="h-3.5 w-3.5" />
-                      Destaques do Elenco (Ratings Derivados)
+                      <StaffGroupIcon className="h-3.5 w-3.5" />
+                      Destaques do Elenco
                     </div>
                     <div className="mt-2 space-y-1.5">
                       {selectedClub.keyPlayers.map((kp) => (
@@ -1135,7 +1135,7 @@ export function NewGameWizard({
                         onClick={handleRandomizeAppearance}
                         className="focus-ring inline-flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-white/15 bg-[#0B1220] px-2.5 py-2 text-[11px] font-bold text-[#D9E2EA] hover:border-[#6CC4F5] hover:text-white"
                       >
-                        <Shuffle className="h-3.5 w-3.5 text-[#6CC4F5]" aria-hidden="true" />
+                        <ShuffleSortIcon className="h-3.5 w-3.5 text-[#6CC4F5]" aria-hidden="true" />
                         <span>Aleatório</span>
                       </button>
                     </div>
@@ -1324,7 +1324,7 @@ export function NewGameWizard({
                                 }
                                 className="text-[10px] font-semibold text-[#9EB2C9] hover:text-white"
                               >
-                                Resetar
+                                Redefinir
                               </button>
                             )}
                           </div>

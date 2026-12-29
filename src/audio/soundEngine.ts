@@ -34,7 +34,7 @@ const SAMPLE_URLS: Record<AudioSampleKey, string> = {
   kick: '/assets/audio/kick.mp3',
 };
 
-type SampleStatus = 'idle' | 'loading' | 'loaded' | 'missing';
+export type SampleStatus = 'idle' | 'loading' | 'loaded' | 'missing' | 'blocked' | 'decode-error';
 
 class LayeredFootballAudioEngine {
   private ctx: AudioContext | null = null;
@@ -76,13 +76,44 @@ class LayeredFootballAudioEngine {
     return { ...this.config };
   }
 
+  getSampleStatus(key: AudioSampleKey): SampleStatus {
+    return this.sampleStatus.get(key) ?? 'idle';
+  }
+
+  getSampleStatuses(): Record<AudioSampleKey, SampleStatus> {
+    return (Object.keys(SAMPLE_URLS) as AudioSampleKey[]).reduce(
+      (statuses, key) => {
+        statuses[key] = this.getSampleStatus(key);
+        return statuses;
+      },
+      {} as Record<AudioSampleKey, SampleStatus>,
+    );
+  }
+
+  /** Deve ser chamado por um gesto do usuário em plataformas que bloqueiam autoplay. */
+  async unlockFromUserGesture(): Promise<boolean> {
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    try {
+      if (ctx.state === 'suspended') await ctx.resume();
+      return ctx.state === 'running';
+    } catch {
+      return false;
+    }
+  }
+
   hasSample(key: AudioSampleKey): boolean {
     return this.sampleBuffers.has(key);
   }
 
   async preloadSamples(): Promise<void> {
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx) {
+      (Object.keys(SAMPLE_URLS) as AudioSampleKey[]).forEach((key) => {
+        if (this.sampleStatus.get(key) === undefined) this.sampleStatus.set(key, 'blocked');
+      });
+      return;
+    }
     await Promise.all(
       (Object.keys(SAMPLE_URLS) as AudioSampleKey[]).map((key) =>
         this.loadSampleSilently(key, ctx)
@@ -156,8 +187,8 @@ class LayeredFootballAudioEngine {
       const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
       this.sampleBuffers.set(key, decoded);
       this.sampleStatus.set(key, 'loaded');
-    } catch {
-      this.sampleStatus.set(key, 'missing');
+    } catch (error) {
+      this.sampleStatus.set(key, error instanceof DOMException ? 'decode-error' : 'missing');
     }
   }
 
@@ -386,6 +417,24 @@ class LayeredFootballAudioEngine {
     this.ambienceSources = [];
     this.ambienceLfo = null;
     this.ambienceGain = null;
+  }
+
+  dispose(): void {
+    this.stopAmbience();
+    try {
+      this.masterBus?.disconnect();
+    } catch {
+      // O descarte deve continuar mesmo quando o navegador já desconectou o nó.
+    }
+    this.masterBus = null;
+    this.sampleBuffers.clear();
+    this.lastPlayedAt.clear();
+    for (const key of Object.keys(SAMPLE_URLS) as AudioSampleKey[]) {
+      this.sampleStatus.set(key, 'idle');
+    }
+    const ctx = this.ctx;
+    this.ctx = null;
+    if (ctx) void ctx.close().catch(() => undefined);
   }
 
   /**

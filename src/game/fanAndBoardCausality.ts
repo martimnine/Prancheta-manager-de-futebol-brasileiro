@@ -1,0 +1,1288 @@
+import { evaluateBoardObjectives } from './careerGuidance';
+import {
+  evaluateClubCreditPolicy,
+  type CreditPolicySeverity,
+} from './clubEconomyDepth';
+import {
+  ensureClubDebt,
+  evaluateCareerClubFinances,
+} from './clubFinanceCycle';
+import { getDivisionEconomicProfile } from './competitionsDepth';
+import { getLeagueTierFromId } from './competitionsEngine';
+import { computeStandings } from './matchEngine';
+import { fnv1a32 } from './saveMetadata';
+import type {
+  BoardObjective,
+  Club,
+  ClubExtended,
+  FormResult,
+  GameState,
+  LeagueTier,
+  Player,
+  PlayerPosition,
+} from './types';
+
+type CareerClub = Club & ClubExtended;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function formatBrl(value: number): string {
+  return `R$ ${Math.round(value).toLocaleString('pt-BR')}`;
+}
+
+function deterministicHexId(prefix: string, payload: string): string {
+  return `${prefix}-${fnv1a32(payload).toString(16).padStart(8, '0')}`;
+}
+
+function resolveUserClub(state: GameState): CareerClub | null {
+  return state.clubs.find((club) => club.id === state.userClubId) ?? state.clubs[0] ?? null;
+}
+
+// ============================================================================
+// 6.1 TORCIDA REATIVA CAUSAL
+// ============================================================================
+
+export const FAN_TRANSFER_DELTA_MIN = -14;
+export const FAN_TRANSFER_DELTA_MAX = 10;
+export const FAN_ATTENDANCE_IMPACT_MIN = -12;
+export const FAN_ATTENDANCE_IMPACT_MAX = 8;
+export const FAN_MORALE_IMPACT_MIN = -6;
+export const FAN_MORALE_IMPACT_MAX = 5;
+export const FAN_BOARD_PRESSURE_MIN = -8;
+export const FAN_BOARD_PRESSURE_MAX = 6;
+
+export type FanTransferDirection = 'sale' | 'signing';
+
+export type FanTransferSentiment =
+  | 'euforia'
+  | 'aprovacao'
+  | 'dividida'
+  | 'insatisfacao'
+  | 'revolta';
+
+export interface FanReactionFactorBreakdown {
+  code:
+    | 'player_importance'
+    | 'idol_status'
+    | 'division_context'
+    | 'fee_vs_market'
+    | 'financial_need'
+    | 'squad_replacement'
+    | 'rival_transfer'
+    | 'recent_form';
+  label: string;
+  delta: number;
+  reason: string;
+}
+
+export interface FanTransferReactionParams {
+  direction?: FanTransferDirection;
+  player: Pick<
+    Player,
+    | 'id'
+    | 'name'
+    | 'shortName'
+    | 'position'
+    | 'overall'
+    | 'potential'
+    | 'age'
+    | 'marketValue'
+    | 'importance'
+    | 'squadRole'
+    | 'appearances'
+    | 'goals'
+    | 'isYouthProspect'
+  > & { secondaryPositions?: PlayerPosition[] };
+  club: Pick<
+    Club,
+    | 'id'
+    | 'name'
+    | 'shortName'
+    | 'leagueId'
+    | 'tier'
+    | 'budget'
+    | 'debt'
+    | 'reputation'
+    | 'fanBase'
+    | 'rivalries'
+    | 'players'
+    | 'legendBusts'
+    | 'consecutiveWins'
+    | 'consecutiveLosses'
+    | 'stadiumCapacity'
+    | 'ticketPrice'
+    | 'staff'
+    | 'facilities'
+    | 'sponsor'
+    | 'socioCount'
+  >;
+  transferFeeBrl: number;
+  counterpartyClub?: Pick<Club, 'id' | 'name' | 'shortName' | 'rivalries'> | null;
+  isRivalTransfer?: boolean;
+  isIdolOrLegend?: boolean;
+  recentForm?: readonly FormResult[];
+  financialPressure?: CreditPolicySeverity;
+  hasAdequateReplacement?: boolean;
+  previousSupporterConfidence?: number;
+}
+
+export interface FanTransferReactionResult {
+  direction: FanTransferDirection;
+  playerId: string;
+  playerName: string;
+  clubId: string;
+  tier: LeagueTier;
+  supporterConfidenceDelta: number;
+  nextSupporterConfidence: number;
+  attendanceImpactPct: number;
+  squadMoraleDelta: number;
+  boardPressureDelta: number;
+  sentiment: FanTransferSentiment;
+  headline: string;
+  factors: string[];
+  breakdown: FanReactionFactorBreakdown[];
+}
+
+function inferClubTier(club: Pick<Club, 'leagueId' | 'tier'>): LeagueTier {
+  if (club.leagueId) return getLeagueTierFromId(club.leagueId);
+  if (club.tier === 'grande') return 1;
+  if (club.tier === 'pequeno') return 3;
+  return 2;
+}
+
+function inferFinancialPressure(club: FanTransferReactionParams['club']): CreditPolicySeverity {
+  if (
+    Array.isArray(club.players) &&
+    typeof club.stadiumCapacity === 'number' &&
+    typeof club.reputation === 'number'
+  ) {
+    return evaluateClubCreditPolicy(club as CareerClub).severity;
+  }
+  const budget = club.budget ?? 0;
+  const debt = club.debt ?? 0;
+  if (budget < 0 && debt > 1_000_000) return 'corte_total';
+  if (budget < 0 || debt > Math.max(2_000_000, budget * 1.5)) return 'restricao';
+  if (debt > 0 && debt > budget * 0.6) return 'alerta';
+  return 'normal';
+}
+
+function detectAdequateReplacement(
+  club: FanTransferReactionParams['club'],
+  player: FanTransferReactionParams['player']
+): { hasReplacement: boolean; bestReplacementName: string | null; bestReplacementOverall: number } {
+  const candidates = (club.players ?? []).filter(
+    (candidate) =>
+      candidate.id !== player.id &&
+      !candidate.loanedOut &&
+      candidate.injuredDays <= 7 &&
+      (candidate.position === player.position ||
+        (candidate.secondaryPositions ?? []).includes(player.position))
+  );
+  if (candidates.length === 0) {
+    return { hasReplacement: false, bestReplacementName: null, bestReplacementOverall: 0 };
+  }
+  const best = [...candidates].sort(
+    (a, b) => b.overall - a.overall || a.id.localeCompare(b.id)
+  )[0];
+  const gapThreshold = Math.max(58, player.overall - 4);
+  return {
+    hasReplacement: best.overall >= gapThreshold,
+    bestReplacementName: best.shortName || best.name,
+    bestReplacementOverall: best.overall,
+  };
+}
+
+function detectIdolOrLegend(
+  club: FanTransferReactionParams['club'],
+  player: FanTransferReactionParams['player'],
+  explicitFlag?: boolean
+): { isIdol: boolean; detail: string } {
+  if (explicitFlag === true) {
+    return {
+      isIdol: true,
+      detail: `${player.shortName} tem status de ídolo/lenda reconhecido pela torcida`,
+    };
+  }
+  if (explicitFlag === false) {
+    return { isIdol: false, detail: '' };
+  }
+
+  const hasBust = (club.legendBusts ?? []).some((bust) => bust.playerId === player.id);
+  if (hasBust) {
+    return {
+      isIdol: true,
+      detail: `${player.shortName} possui busto eternizado no estádio do clube`,
+    };
+  }
+  if (player.importance === 'Pilar' && (player.appearances >= 60 || player.overall >= 82)) {
+    return {
+      isIdol: true,
+      detail: `${player.shortName} é pilar histórico (${player.appearances} jogos, OVR ${player.overall})`,
+    };
+  }
+  if (player.isYouthProspect && player.potential >= 84 && player.age <= 21) {
+    return {
+      isIdol: true,
+      detail: `${player.shortName} é grande joia da base (POT ${player.potential}) vista como futuro ídolo`,
+    };
+  }
+  return { isIdol: false, detail: '' };
+}
+
+function detectRivalTransfer(
+  club: FanTransferReactionParams['club'],
+  counterparty: FanTransferReactionParams['counterpartyClub'],
+  explicitFlag?: boolean
+): boolean {
+  if (typeof explicitFlag === 'boolean') return explicitFlag;
+  if (!counterparty) return false;
+  const clubRivals = new Set(club.rivalries ?? []);
+  const counterRivals = new Set(counterparty.rivalries ?? []);
+  return clubRivals.has(counterparty.id) || counterRivals.has(club.id);
+}
+
+function evaluateRecentFormMomentum(
+  club: Pick<Club, 'consecutiveWins' | 'consecutiveLosses'>,
+  recentForm?: readonly FormResult[]
+): { score: number; label: string } {
+  if (recentForm && recentForm.length > 0) {
+    const formWindow = recentForm.slice(-5);
+    const wins = formWindow.filter((r) => r === 'V').length;
+    const losses = formWindow.filter((r) => r === 'D').length;
+    if (wins >= 4) {
+      return { score: 2, label: `boa fase recente (${wins}V nos últimos ${formWindow.length} jogos)` };
+    }
+    if (wins >= 3 && losses === 0) {
+      return { score: 1, label: `sequência invicta recente (${formWindow.join('-')})` };
+    }
+    if (losses >= 4) {
+      return { score: -3, label: `crise recente (${losses}D nos últimos ${formWindow.length} jogos)` };
+    }
+    if (losses >= 3) {
+      return { score: -2, label: `sequência negativa (${formWindow.join('-')})` };
+    }
+    return { score: 0, label: `sequência regular (${formWindow.join('-')})` };
+  }
+
+  const winStreak = club.consecutiveWins ?? 0;
+  const lossStreak = club.consecutiveLosses ?? 0;
+  if (winStreak >= 3) {
+    return { score: 2, label: `embala ${winStreak} vitórias seguidas` };
+  }
+  if (lossStreak >= 3) {
+    return { score: -2, label: `vem de ${lossStreak} derrotas consecutivas` };
+  }
+  return { score: 0, label: 'sequência estável nas últimas rodadas' };
+}
+
+function resolveSentimentBand(delta: number): FanTransferSentiment {
+  if (delta >= 5) return 'euforia';
+  if (delta >= 1) return 'aprovacao';
+  if (delta >= -2) return 'dividida';
+  if (delta >= -7) return 'insatisfacao';
+  return 'revolta';
+}
+
+/**
+ * Calcula a reação causal e auditável da torcida a uma transferência (venda ou contratação),
+ * substituindo penalidades fixas por fatores reais explicados e limites testáveis.
+ */
+export function evaluateFanReactionToTransfer(
+  params: FanTransferReactionParams
+): FanTransferReactionResult {
+  const direction: FanTransferDirection = params.direction ?? 'sale';
+  const { player, club, transferFeeBrl, counterpartyClub } = params;
+  const tier = inferClubTier(club);
+  const divisionProfile = getDivisionEconomicProfile(tier);
+  const safeFee = Math.max(0, Math.round(transferFeeBrl));
+  const safeMarketValue = Math.max(100_000, Math.round(player.marketValue || 100_000));
+  const feeRatio = safeFee / safeMarketValue;
+
+  const squadPlayers = club.players ?? [];
+  const squadAvgOvr =
+    squadPlayers.length > 0
+      ? squadPlayers.reduce((sum, item) => sum + item.overall, 0) / squadPlayers.length
+      : (divisionProfile.baseReputationRange[0] + divisionProfile.baseReputationRange[1]) / 2;
+
+  const financialPressure = params.financialPressure ?? inferFinancialPressure(club);
+  const idolInfo = detectIdolOrLegend(club, player, params.isIdolOrLegend);
+  const isRival = detectRivalTransfer(club, counterpartyClub, params.isRivalTransfer);
+  const replacementCheck = detectAdequateReplacement(club, player);
+  const hasReplacement =
+    typeof params.hasAdequateReplacement === 'boolean'
+      ? params.hasAdequateReplacement
+      : replacementCheck.hasReplacement;
+  const formMomentum = evaluateRecentFormMomentum(club, params.recentForm);
+
+  const breakdown: FanReactionFactorBreakdown[] = [];
+  const addFactor = (
+    code: FanReactionFactorBreakdown['code'],
+    label: string,
+    delta: number,
+    reason: string
+  ) => {
+    breakdown.push({ code, label, delta, reason });
+  };
+
+  if (direction === 'sale') {
+    // 1. Importância e OVR relativo ao elenco
+    const ovrAboveSquad = player.overall - squadAvgOvr;
+    let importanceDelta = 0;
+    if (player.importance === 'Pilar' || ovrAboveSquad >= 6) {
+      importanceDelta = -4;
+      addFactor(
+        'player_importance',
+        'Peso técnico no elenco',
+        importanceDelta,
+        `Saída de referência técnica (${player.shortName}, OVR ${player.overall}, ${player.importance ?? player.squadRole}) acima da média do elenco (${Math.round(squadAvgOvr)}).`
+      );
+    } else if (player.importance === 'Titular' || player.squadRole === 'Titular' || ovrAboveSquad >= 2) {
+      importanceDelta = -2;
+      addFactor(
+        'player_importance',
+        'Peso técnico no elenco',
+        importanceDelta,
+        `Venda de titular habitual (${player.shortName}, OVR ${player.overall}) cobra reposição imediata.`
+      );
+    } else if (player.importance === 'Fora dos planos' || player.squadRole === 'Reserva') {
+      importanceDelta = 1;
+      addFactor(
+        'player_importance',
+        'Peso técnico no elenco',
+        importanceDelta,
+        `Saída de peça fora dos planos (${player.shortName}, OVR ${player.overall}) é vista como ajuste saudável de elenco.`
+      );
+    } else {
+      addFactor(
+        'player_importance',
+        'Peso técnico no elenco',
+        0,
+        `${player.shortName} atuava em rodízio (${player.squadRole}, OVR ${player.overall}), com impacto esportivo moderado.`
+      );
+    }
+
+    // 2. Status de ídolo/lenda
+    if (idolInfo.isIdol) {
+      addFactor(
+        'idol_status',
+        'Vínculo de ídolo',
+        -4,
+        `${idolInfo.detail}, elevando a cobrança emocional nas arquibancadas.`
+      );
+    }
+
+    // 3. Contexto da divisão do clube
+    if (tier === 1 && player.overall >= 79) {
+      addFactor(
+        'division_context',
+        'Cobrança da divisão',
+        -1,
+        `Na ${divisionProfile.divisionName}, a torcida espera manter pilares para brigar por título e vaga continental.`
+      );
+    } else if (tier >= 3 && feeRatio >= 1.0) {
+      addFactor(
+        'division_context',
+        'Realidade da divisão',
+        1,
+        `Na ${divisionProfile.divisionName}, a torcida reconhece que vendas bem estruturadas ajudam a sustentar o clube no acesso.`
+      );
+    }
+
+    // 4. Preço vs valor de mercado
+    if (feeRatio >= 1.4) {
+      addFactor(
+        'fee_vs_market',
+        'Valorização na venda',
+        4,
+        `Negócio muito acima do mercado: ${formatBrl(safeFee)} (${Math.round(feeRatio * 100)}% do valor estimado de ${formatBrl(safeMarketValue)}).`
+      );
+    } else if (feeRatio >= 1.15) {
+      addFactor(
+        'fee_vs_market',
+        'Valorização na venda',
+        2,
+        `Venda com ágio: ${formatBrl(safeFee)} (${Math.round(feeRatio * 100)}% do valor de mercado de ${formatBrl(safeMarketValue)}).`
+      );
+    } else if (feeRatio < 0.75) {
+      addFactor(
+        'fee_vs_market',
+        'Desvalorização patrimonial',
+        -4,
+        `Venda muito abaixo do valor de mercado: ${formatBrl(safeFee)} contra avaliação de ${formatBrl(safeMarketValue)} (${Math.round(feeRatio * 100)}%).`
+      );
+    } else if (feeRatio < 0.92) {
+      addFactor(
+        'fee_vs_market',
+        'Desconto no negócio',
+        -2,
+        `Valor negociado (${formatBrl(safeFee)}) ficou abaixo do preço de mercado (${formatBrl(safeMarketValue)}).`
+      );
+    } else {
+      addFactor(
+        'fee_vs_market',
+        'Preço de mercado',
+        0,
+        `Valor recebido (${formatBrl(safeFee)}) ficou dentro da faixa justa de mercado (${formatBrl(safeMarketValue)}).`
+      );
+    }
+
+    // 5. Necessidade financeira do clube
+    if (financialPressure === 'corte_total' || financialPressure === 'restricao') {
+      addFactor(
+        'financial_need',
+        'Saneamento financeiro',
+        3,
+        `Necessidade financeira urgente (${financialPressure === 'corte_total' ? 'corte de crédito ativo' : 'restrição de crédito'} e caixa em ${formatBrl(club.budget)}) leva parte da torcida a compreender a venda.`
+      );
+    } else if (financialPressure === 'alerta') {
+      addFactor(
+        'financial_need',
+        'Equilíbrio de caixa',
+        1,
+        `Cenário financeiro em alerta atenua a crítica, pois o valor alivia compromissos mensais.`
+      );
+    }
+
+    // 6. Existência de substituto no elenco
+    if (hasReplacement) {
+      const replacementLabel = replacementCheck.bestReplacementName
+        ? `${replacementCheck.bestReplacementName} (OVR ${replacementCheck.bestReplacementOverall})`
+        : `reposição pronta para ${player.position}`;
+      addFactor(
+        'squad_replacement',
+        'Reposição no elenco',
+        2,
+        `Elenco já conta com alternativa imediata na posição (${replacementLabel}), reduzindo o temor de queda técnica.`
+      );
+    } else if (player.importance === 'Pilar' || player.importance === 'Titular' || player.squadRole === 'Titular') {
+      addFactor(
+        'squad_replacement',
+        'Lacuna sem reposição',
+        -2,
+        `Não há substituto do mesmo nível para ${player.position} no elenco atual, abrindo cobrança por reforço.`
+      );
+    }
+
+    // 7. Venda para rival direto
+    if (isRival) {
+      const rivalName = counterpartyClub?.shortName ?? counterpartyClub?.name ?? 'rival direto';
+      addFactor(
+        'rival_transfer',
+        'Reforço a rival',
+        -4,
+        `Negociar ${player.shortName} com o rival ${rivalName} inflamou a revolta nas arquibancadas.`
+      );
+    }
+
+    // 8. Sequência recente
+    if (formMomentum.score !== 0) {
+      addFactor(
+        'recent_form',
+        'Momento em campo',
+        formMomentum.score > 0 ? 1 : -2,
+        formMomentum.score > 0
+          ? `O crédito da ${formMomentum.label} dá margem de confiança à comissão técnica.`
+          : `A ${formMomentum.label} amplifica a impaciência da torcida com a saída.`
+      );
+    }
+  } else {
+    // Contratação (signing)
+    const ovrAboveSquad = player.overall - squadAvgOvr;
+    if (ovrAboveSquad >= 4 || player.overall >= divisionProfile.baseReputationRange[1] - 2) {
+      addFactor(
+        'player_importance',
+        'Reforço de impacto',
+        4,
+        `Chegada de ${player.shortName} (OVR ${player.overall}) eleva o patamar técnico na ${divisionProfile.divisionName}.`
+      );
+    } else if (ovrAboveSquad >= 0) {
+      addFactor(
+        'player_importance',
+        'Reforço útil',
+        2,
+        `${player.shortName} (OVR ${player.overall}) qualifica a rotação do elenco.`
+      );
+    } else {
+      addFactor(
+        'player_importance',
+        'Aposta de elenco',
+        0,
+        `${player.shortName} (OVR ${player.overall}) chega como opção complementar para ${player.position}.`
+      );
+    }
+
+    if (safeFee === 0) {
+      addFactor(
+        'fee_vs_market',
+        'Oportunidade de mercado',
+        2,
+        `Contratação sem taxa de transferência (${formatBrl(0)}) agrada pela eficiência financeira.`
+      );
+    } else if (feeRatio > 1.45) {
+      addFactor(
+        'fee_vs_market',
+        'Custo elevado',
+        -2,
+        `Investimento de ${formatBrl(safeFee)} (${Math.round(feeRatio * 100)}% do valor de mercado) eleva a cobrança por retorno imediato.`
+      );
+    }
+
+    if (isRival) {
+      const rivalName = counterpartyClub?.shortName ?? counterpartyClub?.name ?? 'rival';
+      addFactor(
+        'rival_transfer',
+        'Chapéu em rival',
+        3,
+        `Tirar ${player.shortName} do rival ${rivalName} empolgou a torcida.`
+      );
+    }
+
+    if (financialPressure === 'corte_total' && safeFee > 0) {
+      addFactor(
+        'financial_need',
+        'Risco financeiro',
+        -2,
+        `Gasto de ${formatBrl(safeFee)} sob corte de crédito gera preocupação sobre o equilíbrio das contas.`
+      );
+    }
+
+    if (formMomentum.score !== 0) {
+      addFactor(
+        'recent_form',
+        'Momento em campo',
+        formMomentum.score > 0 ? 1 : -1,
+        `Contexto esportivo atual: ${formMomentum.label}.`
+      );
+    }
+  }
+
+  const rawDelta = breakdown.reduce((sum, item) => sum + item.delta, 0);
+  const supporterConfidenceDelta = clamp(
+    Math.round(rawDelta),
+    FAN_TRANSFER_DELTA_MIN,
+    FAN_TRANSFER_DELTA_MAX
+  );
+  const baseConfidence = clamp(
+    Math.round(params.previousSupporterConfidence ?? club.fanBase ?? 60),
+    5,
+    99
+  );
+  const nextSupporterConfidence = clamp(baseConfidence + supporterConfidenceDelta, 5, 99);
+
+  const attendanceImpactPct = clamp(
+    Math.round(supporterConfidenceDelta * 0.85),
+    FAN_ATTENDANCE_IMPACT_MIN,
+    FAN_ATTENDANCE_IMPACT_MAX
+  );
+  const squadMoraleDelta = clamp(
+    Math.round(
+      supporterConfidenceDelta * 0.45 +
+        (direction === 'sale' && idolInfo.isIdol ? -1 : 0) +
+        (direction === 'sale' && hasReplacement ? 1 : 0)
+    ),
+    FAN_MORALE_IMPACT_MIN,
+    FAN_MORALE_IMPACT_MAX
+  );
+  const boardPressureDelta = clamp(
+    Math.round(
+      supporterConfidenceDelta * 0.45 +
+        (direction === 'sale' && feeRatio >= 1.2 ? 2 : 0) +
+        (direction === 'sale' && (financialPressure === 'corte_total' || financialPressure === 'restricao') ? 2 : 0) +
+        (direction === 'sale' && feeRatio < 0.75 ? -2 : 0)
+    ),
+    FAN_BOARD_PRESSURE_MIN,
+    FAN_BOARD_PRESSURE_MAX
+  );
+
+  const sentiment = resolveSentimentBand(supporterConfidenceDelta);
+  const factors = breakdown.map((item) => item.reason);
+
+  const headlineBySentiment: Record<FanTransferSentiment, string> = {
+    euforia:
+      direction === 'signing'
+        ? `Torcida do ${club.shortName} celebra chegada de ${player.shortName} (+${supporterConfidenceDelta})`
+        : `Torcida aprova com folga a negociação recorde de ${player.shortName} (+${supporterConfidenceDelta})`,
+    aprovacao:
+      direction === 'signing'
+        ? `Arquibancada vê com bons olhos o reforço ${player.shortName} (+${supporterConfidenceDelta})`
+        : `Torcida entende e aprova a venda de ${player.shortName} (+${supporterConfidenceDelta})`,
+    dividida:
+      `Negociação envolvendo ${player.shortName} divide opiniões na torcida do ${club.shortName} (${supporterConfidenceDelta >= 0 ? `+${supporterConfidenceDelta}` : supporterConfidenceDelta})`,
+    insatisfacao:
+      `Torcida do ${club.shortName} cobra explicações pela saída de ${player.shortName} (${supporterConfidenceDelta})`,
+    revolta:
+      `Forte protesto nas arquibancadas contra a venda de ${player.shortName} (${supporterConfidenceDelta})`,
+  };
+
+  return {
+    direction,
+    playerId: player.id,
+    playerName: player.name,
+    clubId: club.id,
+    tier,
+    supporterConfidenceDelta,
+    nextSupporterConfidence,
+    attendanceImpactPct,
+    squadMoraleDelta,
+    boardPressureDelta,
+    sentiment,
+    headline: headlineBySentiment[sentiment],
+    factors,
+    breakdown,
+  };
+}
+
+export type FanMoodBand =
+  | 'em_festa'
+  | 'apoiando'
+  | 'expectativa'
+  | 'impaciente'
+  | 'em_protesto';
+
+export type BoardPressureLevel = 'baixa' | 'moderada' | 'alta' | 'critica';
+
+export interface FanMoodSnapshot {
+  clubId: string;
+  tier: LeagueTier;
+  supporterConfidence: number;
+  moodBand: FanMoodBand;
+  moodLabel: string;
+  expectedAttendanceModifierPct: number;
+  moraleCarryoverDelta: number;
+  boardPressureLevel: BoardPressureLevel;
+  factors: string[];
+  summary: string;
+}
+
+/**
+ * Consolida o termômetro causal atual da torcida a partir do estado real do save
+ * (posição vs meta, sequência recente, preço do ingresso na divisão, finanças e confiança).
+ */
+export function computeFanMoodSnapshot(state: GameState): FanMoodSnapshot {
+  const userClub = resolveUserClub(state);
+  if (!userClub) {
+    return {
+      clubId: state.userClubId,
+      tier: 1,
+      supporterConfidence: clamp(Math.round(state.supporterConfidence ?? 55), 5, 99),
+      moodBand: 'expectativa',
+      moodLabel: 'Expectativa',
+      expectedAttendanceModifierPct: 0,
+      moraleCarryoverDelta: 0,
+      boardPressureLevel: 'moderada',
+      factors: ['Clube do usuário não encontrado para leitura detalhada da arquibancada.'],
+      summary: 'Humor da torcida em leitura neutra.',
+    };
+  }
+
+  const tier = getLeagueTierFromId(userClub.leagueId || state.leagueId);
+  const divisionProfile = getDivisionEconomicProfile(tier);
+  const standings = computeStandings(
+    state.clubs,
+    state.fixtures,
+    state.leagueId,
+    state.competitions
+  );
+  const rankIdx = standings.findIndex((row) => row.clubId === userClub.id);
+  const currentRank = rankIdx >= 0 ? rankIdx + 1 : 1;
+  const userRow = rankIdx >= 0 ? standings[rankIdx] : null;
+  const recentForm = userRow?.recentForm ?? [];
+
+  const factors: string[] = [];
+  let attendanceModifier = Math.round((clamp(state.supporterConfidence, 5, 99) - 55) * 0.35);
+  let moraleDelta = 0;
+
+  // 1. Posição real vs meta esportiva
+  const sportObjective = (state.objectives ?? []).find((obj) => obj.targetRankMax !== undefined);
+  if (sportObjective && sportObjective.targetRankMax !== undefined && (userRow?.played ?? 0) > 0) {
+    const gap = currentRank - sportObjective.targetRankMax;
+    if (gap <= -2) {
+      attendanceModifier += 5;
+      moraleDelta += 2;
+      factors.push(
+        `Campanha acima da meta: ${currentRank}º na ${divisionProfile.divisionName} (meta: Top ${sportObjective.targetRankMax}).`
+      );
+    } else if (gap <= 0) {
+      attendanceModifier += 2;
+      moraleDelta += 1;
+      factors.push(
+        `Clube dentro da zona-alvo (${currentRank}º lugar para meta de Top ${sportObjective.targetRankMax}).`
+      );
+    } else if (gap >= 4) {
+      attendanceModifier -= 6;
+      moraleDelta -= 2;
+      factors.push(
+        `Posição atual (${currentRank}º) muito abaixo da meta de Top ${sportObjective.targetRankMax} eleva a cobrança.`
+      );
+    } else {
+      attendanceModifier -= 2;
+      moraleDelta -= 1;
+      factors.push(
+        `Clube em ${currentRank}º lugar precisa reagir para alcançar o Top ${sportObjective.targetRankMax}.`
+      );
+    }
+  } else {
+    factors.push(
+      `Início de campanha na ${divisionProfile.divisionName} com confiança da torcida em ${Math.round(state.supporterConfidence)}%.`
+    );
+  }
+
+  // 2. Sequência recente
+  const formMomentum = evaluateRecentFormMomentum(userClub, recentForm);
+  if (formMomentum.score > 0) {
+    attendanceModifier += 4;
+    moraleDelta += 2;
+    factors.push(`Embalo em campo: ${formMomentum.label}.`);
+  } else if (formMomentum.score < 0) {
+    attendanceModifier -= 5;
+    moraleDelta -= 2;
+    factors.push(`Desgaste esportivo: ${formMomentum.label}.`);
+  }
+
+  // 3. Preço do ingresso vs faixa da divisão
+  const [minTicket, maxTicket] = divisionProfile.defaultTicketPriceRangeBrl;
+  const ticketPrice = Math.round(userClub.ticketPrice ?? Math.round((minTicket + maxTicket) / 2));
+  if (ticketPrice > maxTicket + 10) {
+    attendanceModifier -= 5;
+    factors.push(
+      `Ingresso em R$ ${ticketPrice} está acima da faixa típica da ${divisionProfile.divisionName} (R$ ${minTicket}–R$ ${maxTicket}).`
+    );
+  } else if (ticketPrice <= minTicket) {
+    attendanceModifier += 3;
+    factors.push(
+      `Ingresso popular (R$ ${ticketPrice}) estimula maior presença no ${userClub.stadium}.`
+    );
+  }
+
+  // 4. Saúde financeira e risco de crise
+  const creditPolicy = evaluateClubCreditPolicy(userClub);
+  if (creditPolicy.severity === 'corte_total') {
+    attendanceModifier -= 3;
+    moraleDelta -= 1;
+    factors.push(
+      `Corte de crédito ativo (dívida de ${formatBrl(creditPolicy.debtBrl)}) gera apreensão sobre o futuro do clube.`
+    );
+  }
+
+  const confidence = clamp(Math.round(state.supporterConfidence), 5, 99);
+  const expectedAttendanceModifierPct = clamp(attendanceModifier, -20, 18);
+  const moraleCarryoverDelta = clamp(moraleDelta, -5, 5);
+
+  let moodBand: FanMoodBand = 'expectativa';
+  let moodLabel = 'Expectativa';
+  if (confidence >= 80) {
+    moodBand = 'em_festa';
+    moodLabel = 'Em festa';
+  } else if (confidence >= 64) {
+    moodBand = 'apoiando';
+    moodLabel = 'Apoiando';
+  } else if (confidence >= 46) {
+    moodBand = 'expectativa';
+    moodLabel = 'Expectativa';
+  } else if (confidence >= 30) {
+    moodBand = 'impaciente';
+    moodLabel = 'Impaciente';
+  } else {
+    moodBand = 'em_protesto';
+    moodLabel = 'Em protesto';
+  }
+
+  let boardPressureLevel: BoardPressureLevel = 'moderada';
+  if (confidence < 32 || state.boardConfidence < 35) {
+    boardPressureLevel = 'critica';
+  } else if (confidence < 48 || state.boardConfidence < 50) {
+    boardPressureLevel = 'alta';
+  } else if (confidence >= 72 && state.boardConfidence >= 65) {
+    boardPressureLevel = 'baixa';
+  }
+
+  const summary =
+    `Arquibancada em estado "${moodLabel}" (${confidence}%): impacto projetado de ` +
+    `${expectedAttendanceModifierPct >= 0 ? `+${expectedAttendanceModifierPct}` : expectedAttendanceModifierPct}% no público ` +
+    `e pressão ${boardPressureLevel} sobre a diretoria.`;
+
+  return {
+    clubId: userClub.id,
+    tier,
+    supporterConfidence: confidence,
+    moodBand,
+    moodLabel,
+    expectedAttendanceModifierPct,
+    moraleCarryoverDelta,
+    boardPressureLevel,
+    factors,
+    summary,
+  };
+}
+
+// ============================================================================
+// 6.2 CONSELHOS DA DIRETORIA BASEADOS NO HISTÓRICO REAL
+// ============================================================================
+
+export type BoardAdviceCategory =
+  | 'decisoes_historicas'
+  | 'mercado'
+  | 'base_sub20'
+  | 'financas_divida'
+  | 'metas_desempenho';
+
+export type BoardAdviceSeverity = 'elogio' | 'orientacao' | 'alerta' | 'urgente';
+
+export interface PersonalizedBoardAdviceItem {
+  id: string;
+  category: BoardAdviceCategory;
+  severity: BoardAdviceSeverity;
+  title: string;
+  message: string;
+  observedEvidence: string;
+  recommendedAction: string;
+}
+
+export interface PersonalizedBoardAdviceReport {
+  clubId: string;
+  clubName: string;
+  seasonYear: number;
+  currentDay: number;
+  boardConfidence: number;
+  overallTone: 'respaldo' | 'equilibrio' | 'cobranca' | 'ultimato';
+  headline: string;
+  items: PersonalizedBoardAdviceItem[];
+  observedSignalsSummary: {
+    decisionsCount: number;
+    recentSigningsCount: number;
+    recentSalesCount: number;
+    promotedYouthCount: number;
+    youthAcademyCount: number;
+    debtBrl: number;
+    cashBrl: number;
+    objectivesAtRisk: number;
+    objectivesMet: number;
+  };
+}
+
+const SEVERITY_RANK: Record<BoardAdviceSeverity, number> = {
+  urgente: 0,
+  alerta: 1,
+  orientacao: 2,
+  elogio: 3,
+};
+
+function makeAdviceItem(
+  state: GameState,
+  clubId: string,
+  params: {
+    category: BoardAdviceCategory;
+    severity: BoardAdviceSeverity;
+    title: string;
+    message: string;
+    observedEvidence: string;
+    recommendedAction: string;
+    evidenceKey: string;
+  }
+): PersonalizedBoardAdviceItem {
+  return {
+    id: deterministicHexId(
+      'board-adv',
+      `${state.seasonYear}|${state.currentDay}|${clubId}|${params.category}|${params.evidenceKey}`
+    ),
+    category: params.category,
+    severity: params.severity,
+    title: params.title,
+    message: params.message,
+    observedEvidence: params.observedEvidence,
+    recommendedAction: params.recommendedAction,
+  };
+}
+
+/**
+ * Gera conselhos personalizados da diretoria analisando exclusivamente o histórico real do save:
+ * `coachHistory.decisionsLog`, contratações/vendas recentes, uso da base Sub-20, finanças/dívida e metas.
+ * Cada conselho cita explicitamente a evidência real observada no estado (zero texto aleatório sem base).
+ */
+export function buildPersonalizedBoardAdvice(state: GameState): PersonalizedBoardAdviceReport {
+  const rawClub = resolveUserClub(state);
+  if (!rawClub) {
+    return {
+      clubId: state.userClubId,
+      clubName: 'Clube',
+      seasonYear: state.seasonYear,
+      currentDay: state.currentDay,
+      boardConfidence: clamp(Math.round(state.boardConfidence ?? 50), 0, 100),
+      overallTone: 'equilibrio',
+      headline: 'Sem clube ativo para consolidação de parecer da diretoria.',
+      items: [],
+      observedSignalsSummary: {
+        decisionsCount: 0,
+        recentSigningsCount: 0,
+        recentSalesCount: 0,
+        promotedYouthCount: 0,
+        youthAcademyCount: 0,
+        debtBrl: 0,
+        cashBrl: 0,
+        objectivesAtRisk: 0,
+        objectivesMet: 0,
+      },
+    };
+  }
+
+  const club = ensureClubDebt(rawClub);
+  const tier = getLeagueTierFromId(club.leagueId || state.leagueId);
+  const divisionProfile = getDivisionEconomicProfile(tier);
+  const creditPolicy = evaluateClubCreditPolicy(club);
+  const books = evaluateCareerClubFinances(club);
+  const standings = computeStandings(
+    state.clubs,
+    state.fixtures,
+    state.leagueId,
+    state.competitions
+  );
+  const rankIdx = standings.findIndex((row) => row.clubId === club.id);
+  const currentRank = rankIdx >= 0 ? rankIdx + 1 : 1;
+  const userRow = rankIdx >= 0 ? standings[rankIdx] : null;
+  const evaluatedObjectives: BoardObjective[] = evaluateBoardObjectives(state, {
+    standingsOverride: standings,
+  });
+
+  const items: PersonalizedBoardAdviceItem[] = [];
+
+  // --------------------------------------------------------------------------
+  // 1. Análise real de coachHistory.decisionsLog
+  // --------------------------------------------------------------------------
+  const decisionsLog = state.coachHistory?.decisionsLog ?? [];
+  const currentSeasonDecisions = decisionsLog.filter((entry) => entry.season === state.seasonYear);
+  const latestDecision = decisionsLog[decisionsLog.length - 1] ?? null;
+
+  if (latestDecision) {
+    const dismissals = state.coachHistory?.dismissals ?? 0;
+    const titles = state.coachHistory?.titles ?? 0;
+    const recentSlice = decisionsLog.slice(-3);
+    const mentionsCrisisOrRisk = recentSlice.some((entry) =>
+      /falh|crise|ultimato|demiss|rebaix|romp/i.test(entry.summary)
+    );
+    const severity: BoardAdviceSeverity = mentionsCrisisOrRisk
+      ? 'alerta'
+      : titles > 0 || currentSeasonDecisions.length >= 2
+        ? 'elogio'
+        : 'orientacao';
+    const evidence =
+      `Histórico de decisões registra ${decisionsLog.length} marco(s) no save ` +
+      `(${currentSeasonDecisions.length} na temporada ${state.seasonYear}); último registro (T${latestDecision.season} · Dia ${latestDecision.day}): "${latestDecision.summary}".`;
+
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'decisoes_historicas',
+        severity,
+        title: mentionsCrisisOrRisk
+          ? 'Revisão do histórico recente de decisões'
+          : 'Coerência com sua trajetória recente',
+        message: mentionsCrisisOrRisk
+          ? `A diretoria acompanhou seus registros recentes e pede correção rápida de rota após "${latestDecision.summary}".`
+          : `O conselho valoriza a clareza de comando demonstrada em "${latestDecision.summary}"${titles > 0 ? ` e o peso de ${titles} título(s) no currículo` : ''}${dismissals > 0 ? `, embora mantenha atenção ao histórico de ${dismissals} saída(s) anterior(es)` : ''}.`,
+        observedEvidence: evidence,
+        recommendedAction: mentionsCrisisOrRisk
+          ? 'Priorize consistência tática e cumprimento das metas esportivas antes de assumir novos riscos no mercado.'
+          : 'Mantenha o alinhamento entre suas decisões de elenco e as metas formalizadas para a temporada.',
+        evidenceKey: `dec-${decisionsLog.length}-${latestDecision.day}-${latestDecision.summary.slice(0, 32)}`,
+      })
+    );
+  } else {
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'decisoes_historicas',
+        severity: 'orientacao',
+        title: 'Início de avaliação de gestão',
+        message: `Ainda não há decisões críticas registradas no seu histórico do ${club.shortName}; a cúpula vai julgar o projeto pelas próximas escolhas em campo e no mercado.`,
+        observedEvidence: `coachHistory.decisionsLog possui 0 registro(s) na temporada ${state.seasonYear} (Dia ${state.currentDay}).`,
+        recommendedAction: 'Estabeleça uma base titular estável e alinhe contratações com o teto financeiro da divisão.',
+        evidenceKey: `dec-empty-${state.currentDay}`,
+      })
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. Análise real de contratações e vendas recentes
+  // --------------------------------------------------------------------------
+  const transferFinances = (state.finances ?? []).filter(
+    (entry) =>
+      entry.category === 'transferencia' &&
+      (!entry.clubId || entry.clubId === club.id)
+  );
+  const transferOutflows = transferFinances.filter((entry) => entry.amount < 0);
+  const transferInflows = transferFinances.filter((entry) => entry.amount > 0);
+  const totalSpentBrl = transferOutflows.reduce((sum, entry) => sum + Math.abs(entry.amount), 0);
+  const totalReceivedBrl = transferInflows.reduce((sum, entry) => sum + entry.amount, 0);
+
+  const memoryTransfers = (state.worldMemory ?? []).filter(
+    (entry) =>
+      entry.season === state.seasonYear &&
+      entry.clubId === club.id &&
+      (entry.kind === 'transfer' || entry.kind === 'big_sale')
+  );
+  const logTransfers = (state.careerEventLog?.entries ?? []).filter(
+    (entry) => entry.season === state.seasonYear && entry.type === 'transfer_completed'
+  );
+
+  const recentSigningsCount = Math.max(
+    transferOutflows.length,
+    memoryTransfers.filter((m) => m.kind === 'transfer').length
+  );
+  const recentSalesCount = Math.max(
+    transferInflows.length,
+    memoryTransfers.filter((m) => m.kind === 'big_sale').length
+  );
+
+  if (transferFinances.length > 0 || memoryTransfers.length > 0 || logTransfers.length > 0) {
+    const netTransferBrl = totalReceivedBrl - totalSpentBrl;
+    const latestTransferLabel =
+      transferFinances[0]?.label ??
+      memoryTransfers[memoryTransfers.length - 1]?.summary ??
+      logTransfers[logTransfers.length - 1]?.consequence ??
+      'movimentação de mercado registrada';
+    const overspentUnderPressure =
+      totalSpentBrl > 0 &&
+      (creditPolicy.severity === 'restricao' || creditPolicy.severity === 'corte_total');
+    const severity: BoardAdviceSeverity = overspentUnderPressure
+      ? 'urgente'
+      : netTransferBrl >= 0
+        ? 'elogio'
+        : totalSpentBrl > Math.max(1_000_000, books.monthlyRevenue * 3)
+          ? 'alerta'
+          : 'orientacao';
+
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'mercado',
+        severity,
+        title: overspentUnderPressure
+          ? 'Contenção imediata em novas contratações'
+          : netTransferBrl >= 0
+            ? 'Gestão de mercado com saldo positivo'
+            : 'Retorno exigido sobre o investimento no mercado',
+        message: overspentUnderPressure
+          ? `Com ${formatBrl(totalSpentBrl)} aplicados em mercado enquanto o clube está em ${creditPolicy.severity === 'corte_total' ? 'corte de crédito' : 'restrição financeira'}, a diretoria veta novas compras onerosas.`
+          : netTransferBrl >= 0
+            ? `O balanço de transferências está positivo em ${formatBrl(netTransferBrl)} (${recentSigningsCount} compra(s), ${recentSalesCount} venda(s)), fortalecendo o caixa do ${club.shortName}.`
+            : `O clube investiu ${formatBrl(totalSpentBrl)} em reforços (${recentSigningsCount} movimentação(ões)) e a diretoria espera reflexo direto na tabela da ${divisionProfile.divisionName}.`,
+        observedEvidence:
+          `Movimentação real observada: ${formatBrl(totalSpentBrl)} em compras, ${formatBrl(totalReceivedBrl)} em vendas (saldo ${netTransferBrl >= 0 ? '+' : '-'}${formatBrl(Math.abs(netTransferBrl))}); destaque recente: "${latestTransferLabel}".`,
+        recommendedAction: overspentUnderPressure
+          ? 'Priorize atletas livres, empréstimos sem taxa ou venda de ativos excedentes antes de voltar a investir.'
+          : 'Monitore o rendimento em campo dos recém-chegados e evite inflar a folha acima do teto da divisão.',
+        evidenceKey: `mkt-${recentSigningsCount}-${recentSalesCount}-${Math.round(totalSpentBrl)}-${Math.round(totalReceivedBrl)}`,
+      })
+    );
+  } else {
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'mercado',
+        severity: 'orientacao',
+        title: 'Mercado sem movimentações financeiras registradas',
+        message: `O ${club.shortName} ainda não concluiu compras ou vendas onerosas nesta temporada; o conselho recomenda agir com precisão apenas onde o elenco apresentar carência real.`,
+        observedEvidence: `0 transferência(s) paga(s) registrada(s) em finances/worldMemory na temporada ${state.seasonYear} (caixa disponível: ${formatBrl(books.cash)}).`,
+        recommendedAction:
+          tier >= 3
+            ? `Na ${divisionProfile.divisionName}, foque em agentes livres, empréstimos e teto semanal próximo de ${formatBrl(divisionProfile.typicalWeeklyWageCapBrl)}.`
+            : 'Mapeie posições carentes na lista de observação antes do fechamento da janela.',
+        evidenceKey: `mkt-none-${state.seasonYear}-${Math.round(books.cash)}`,
+      })
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. Análise real do uso da base Sub-20
+  // --------------------------------------------------------------------------
+  const promotedYouthCount = Math.max(0, Math.trunc(state.promotedYouthCount ?? 0));
+  const youthAcademyCount = (club.youthAcademy ?? []).length;
+  const u20InSeniorSquad = (club.players ?? []).filter(
+    (p) => !p.loanedOut && (p.age <= 20 || p.isYouthProspect)
+  );
+  const u20WithAppearances = u20InSeniorSquad.filter((p) => (p.appearances ?? 0) > 0);
+  const youthObjective = evaluatedObjectives.find((obj) => obj.promoteYouthCount !== undefined);
+  const youthTarget = youthObjective?.promoteYouthCount ?? (tier >= 3 ? 2 : 1);
+
+  if (promotedYouthCount >= youthTarget) {
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'base_sub20',
+        severity: 'elogio',
+        title: 'Aproveitamento consistente da base Sub-20',
+        message: `A diretoria elogia a integração da base: ${promotedYouthCount} promoção(ões) concluída(s) na temporada e ${u20InSeniorSquad.length} atleta(s) Sub-20 no elenco principal.`,
+        observedEvidence: `promotedYouthCount=${promotedYouthCount} (meta=${youthTarget}), ${u20WithAppearances.length}/${u20InSeniorSquad.length} jovens com minutos oficiais e ${youthAcademyCount} prospecto(s) na academia.`,
+        recommendedAction: 'Siga dando minutagem controlada aos jovens em jogos favoráveis para valorizar seu passe.',
+        evidenceKey: `youth-ok-${promotedYouthCount}-${u20InSeniorSquad.length}`,
+      })
+    );
+  } else {
+    const severity: BoardAdviceSeverity =
+      youthObjective?.status === 'em_risco' || youthObjective?.status === 'falhou'
+        ? 'alerta'
+        : 'orientacao';
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'base_sub20',
+        severity,
+        title: 'Subaproveitamento da categoria de base Sub-20',
+        message: `A cúpula cobra maior uso da base: apenas ${promotedYouthCount} de ${youthTarget} jovem(ns) promovido(s) até o momento, apesar de haver ${youthAcademyCount} talento(s) no Sub-20.`,
+        observedEvidence: `promotedYouthCount=${promotedYouthCount}/${youthTarget}, ${u20InSeniorSquad.length} Sub-20 no elenco principal (${u20WithAppearances.length} já utilizado(s)) e ${youthAcademyCount} atleta(s) aguardando na base.`,
+        recommendedAction:
+          youthAcademyCount > 0
+            ? 'Promova o melhor prospecto da academia para compor rotação e reduzir o custo da folha.'
+            : `Invista em peneiras da ${divisionProfile.divisionName} (${formatBrl(divisionProfile.youthTryoutCostBrl)}) para repor o Sub-20.`,
+        evidenceKey: `youth-gap-${promotedYouthCount}-${youthTarget}-${youthAcademyCount}`,
+      })
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. Análise real de finanças e dívida
+  // --------------------------------------------------------------------------
+  const debtBrl = creditPolicy.debtBrl;
+  const cashBrl = creditPolicy.cashBrl;
+  const monthlyResult = Math.round(books.operatingResult);
+
+  if (creditPolicy.severity === 'corte_total' || creditPolicy.severity === 'restricao') {
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'financas_divida',
+        severity: 'urgente',
+        title:
+          creditPolicy.severity === 'corte_total'
+            ? 'Corte de crédito ativo: saneamento obrigatório'
+            : 'Restrição financeira por endividamento elevado',
+        message: `A diretoria financeira impôs trava preventiva: dívida em ${formatBrl(debtBrl)} (${Math.round(creditPolicy.debtToRevenueRatio * 100)}% da receita anual) com caixa em ${formatBrl(cashBrl)}.`,
+        observedEvidence: `Caixa=${formatBrl(cashBrl)}, Dívida=${formatBrl(debtBrl)}, Teto de crédito=${formatBrl(creditPolicy.creditCeilingBrl)}, Resultado mensal=${monthlyResult >= 0 ? '+' : '-'}${formatBrl(Math.abs(monthlyResult))}, Vendas sugeridas=${formatBrl(creditPolicy.requiredSalesBrl)}.`,
+        recommendedAction:
+          creditPolicy.recoverySteps[0] ??
+          'Reduza a folha mensal e realize vendas ou amortizações antes de assumir novos gastos.',
+        evidenceKey: `fin-crit-${creditPolicy.severity}-${debtBrl}-${cashBrl}`,
+      })
+    );
+  } else if (monthlyResult < 0 || creditPolicy.severity === 'alerta') {
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'financas_divida',
+        severity: 'alerta',
+        title: 'Déficit operacional exige controle de custos',
+        message: `O clube fecha o mês no vermelho em ${formatBrl(Math.abs(monthlyResult))} (folha semanal de ${formatBrl(books.weeklyWageBill)}). Sem ajuste, o caixa de ${formatBrl(cashBrl)} perderá fôlego.`,
+        observedEvidence: `Resultado operacional mensal=${monthlyResult >= 0 ? '+' : '-'}${formatBrl(Math.abs(monthlyResult))}, Caixa=${formatBrl(cashBrl)}, Dívida=${formatBrl(debtBrl)}, Folha mensal=${formatBrl(books.monthlyWageBill)}.`,
+        recommendedAction: 'Renegocie contratos pesados, ajuste o preço do ingresso à divisão ou empreste atletas sem espaço.',
+        evidenceKey: `fin-warn-${monthlyResult}-${debtBrl}`,
+      })
+    );
+  } else {
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'financas_divida',
+        severity: 'elogio',
+        title: 'Saúde financeira sob controle',
+        message: `As contas do ${club.shortName} inspiram confiança na diretoria: caixa positivo em ${formatBrl(cashBrl)} e superávit operacional mensal de ${formatBrl(monthlyResult)}.`,
+        observedEvidence: `Caixa=${formatBrl(cashBrl)}, Dívida=${formatBrl(debtBrl)} (${Math.round(creditPolicy.debtToRevenueRatio * 100)}% da receita anual), Resultado mensal=+${formatBrl(monthlyResult)}.`,
+        recommendedAction:
+          debtBrl > 0
+            ? 'Aproveite o superávit para amortizar o saldo residual da dívida e zerar juros mensais.'
+            : 'Você tem margem segura para melhorar CT/base ou renovar pilares do elenco.',
+        evidenceKey: `fin-ok-${cashBrl}-${debtBrl}`,
+      })
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. Análise real das metas da diretoria e posição na tabela
+  // --------------------------------------------------------------------------
+  const objectivesAtRisk = evaluatedObjectives.filter(
+    (obj) => obj.status === 'em_risco' || obj.status === 'falhou'
+  );
+  const objectivesMet = evaluatedObjectives.filter((obj) => obj.status === 'cumprido');
+
+  if (objectivesAtRisk.length > 0) {
+    const primaryRisk = objectivesAtRisk[0];
+    const hasFailed = objectivesAtRisk.some((obj) => obj.status === 'falhou');
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'metas_desempenho',
+        severity: hasFailed || state.boardConfidence < 40 ? 'urgente' : 'alerta',
+        title: hasFailed
+          ? 'Meta formal descumprida pressiona o cargo'
+          : 'Meta da temporada em zona de risco',
+        message: `A meta "${primaryRisk.title}" está marcada como ${primaryRisk.status === 'falhou' ? 'não cumprida' : 'em risco'} com o ${club.shortName} em ${currentRank}º na ${divisionProfile.divisionName}.`,
+        observedEvidence: `${objectivesAtRisk.length} meta(s) em risco/falha: "${primaryRisk.title}" (${primaryRisk.progressLabel ?? `${currentRank}º lugar`}); jogos disputados=${userRow?.played ?? 0}, confiança da diretoria=${Math.round(state.boardConfidence)}%.`,
+        recommendedAction:
+          primaryRisk.targetRankMax !== undefined
+            ? `Priorize força máxima na liga para recuperar posições até o Top ${primaryRisk.targetRankMax}.`
+            : 'Direcione a próxima semana de gestão diretamente para recuperar os indicadores da meta em risco.',
+        evidenceKey: `obj-risk-${primaryRisk.id}-${primaryRisk.status}-${currentRank}`,
+      })
+    );
+  } else if (objectivesMet.length > 0) {
+    const primaryMet = objectivesMet[0];
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'metas_desempenho',
+        severity: 'elogio',
+        title: 'Metas encaminhadas com respaldo da diretoria',
+        message: `O desempenho atual (${currentRank}º lugar na ${divisionProfile.divisionName}) mantém "${primaryMet.title}" no caminho certo e fortalece seu respaldo interno.`,
+        observedEvidence: `${objectivesMet.length}/${evaluatedObjectives.length} meta(s) em status cumprido; destaque: "${primaryMet.title}" (${primaryMet.progressLabel ?? `${currentRank}º lugar`}).`,
+        recommendedAction: 'Sustente a regularidade do elenco titular e administre o desgaste físico nas próximas rodadas.',
+        evidenceKey: `obj-met-${primaryMet.id}-${currentRank}`,
+      })
+    );
+  } else {
+    const firstObj = evaluatedObjectives[0];
+    items.push(
+      makeAdviceItem(state, club.id, {
+        category: 'metas_desempenho',
+        severity: 'orientacao',
+        title: 'Acompanhamento das metas da temporada',
+        message: firstObj
+          ? `A meta principal "${firstObj.title}" segue em andamento com o clube em ${currentRank}º após ${userRow?.played ?? 0} rodada(s).`
+          : `O clube ocupa o ${currentRank}º lugar na ${divisionProfile.divisionName} após ${userRow?.played ?? 0} rodada(s).`,
+        observedEvidence: `Posição atual=${currentRank}º, jogos=${userRow?.played ?? 0}, metas em andamento=${evaluatedObjectives.length}.`,
+        recommendedAction: 'Acumule pontos nas primeiras rodadas para construir gordura na tabela e tranquilidade com a diretoria.',
+        evidenceKey: `obj-prog-${currentRank}-${userRow?.played ?? 0}`,
+      })
+    );
+  }
+
+  items.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || a.id.localeCompare(b.id));
+
+  const boardConfidence = clamp(Math.round(state.boardConfidence ?? 55), 0, 100);
+  let overallTone: PersonalizedBoardAdviceReport['overallTone'] = 'equilibrio';
+  if (state.ultimatumRemaining !== null && state.ultimatumRemaining !== undefined) {
+    overallTone = 'ultimato';
+  } else if (boardConfidence < 42 || items.some((item) => item.severity === 'urgente')) {
+    overallTone = 'cobranca';
+  } else if (boardConfidence >= 70 && objectivesAtRisk.length === 0) {
+    overallTone = 'respaldo';
+  }
+
+  const headlineMap: Record<PersonalizedBoardAdviceReport['overallTone'], string> = {
+    respaldo: `Diretoria do ${club.shortName} respalda o trabalho (${boardConfidence}% de confiança) com base nos indicadores reais.`,
+    equilibrio: `Diretoria do ${club.shortName} acompanha de perto o projeto (${boardConfidence}% de confiança) e aponta ajustes pontuais.`,
+    cobranca: `Diretoria do ${club.shortName} eleva a cobrança (${boardConfidence}% de confiança) diante dos alertas observados no save.`,
+    ultimato: `Ultimato ativo no ${club.shortName}: diretoria exige reação imediata em ${state.ultimatumRemaining} jogo(s).`,
+  };
+
+  return {
+    clubId: club.id,
+    clubName: club.name,
+    seasonYear: state.seasonYear,
+    currentDay: state.currentDay,
+    boardConfidence,
+    overallTone,
+    headline: headlineMap[overallTone],
+    items,
+    observedSignalsSummary: {
+      decisionsCount: decisionsLog.length,
+      recentSigningsCount,
+      recentSalesCount,
+      promotedYouthCount,
+      youthAcademyCount,
+      debtBrl,
+      cashBrl,
+      objectivesAtRisk: objectivesAtRisk.length,
+      objectivesMet: objectivesMet.length,
+    },
+  };
+}

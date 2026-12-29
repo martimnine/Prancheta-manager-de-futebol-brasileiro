@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, Search } from 'lucide-react';
+import { ResumeCycleIcon, ScoutGlassIcon } from '../game/PranchetaIcons';
 import type { TableDensityMode } from '../../hooks/useTablePreferences';
 import { TableColumnPicker, type ColumnOption } from './TableColumnPicker';
 
@@ -44,7 +44,7 @@ export function TableToolbar({
         <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1">
           {onSearchChange !== undefined && (
             <label className="relative w-full basis-full sm:max-w-xs sm:basis-auto sm:min-w-[180px] sm:flex-1">
-              <Search
+              <ScoutGlassIcon
                 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9EB2C9]"
                 aria-hidden="true"
               />
@@ -59,7 +59,7 @@ export function TableToolbar({
             </label>
           )}
 
-          <span className="font-mono text-[11px] text-[#9EB2C9] tabular-nums whitespace-nowrap">
+          <span className="text-[11px] text-[#9EB2C9] tabular-nums whitespace-nowrap">
             {filteredCount === totalCount
               ? `${totalCount} registro(s)`
               : `${filteredCount} de ${totalCount}`}
@@ -71,7 +71,7 @@ export function TableToolbar({
               onClick={onResetFilters}
               className="focus-ring inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-2 py-1 text-[11px] font-semibold text-[#FDE68A] hover:bg-[#F59E0B]/20 whitespace-nowrap"
             >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              <ResumeCycleIcon className="h-3 w-3" aria-hidden="true" />
               <span>Limpar ({activeFilterCount})</span>
             </button>
           )}

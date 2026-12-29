@@ -48,7 +48,7 @@ export function MercadoRaizSection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="font-display text-sm sm:text-base font-bold uppercase tracking-wide text-[#FFC53D]">
-            Mercado Raiz · Pré-Contratos (Lei Bosman) & Opções de Compra
+            Mercado Raiz · Pré-Contratos (Lei Bosman) e Opções de Compra
           </h3>
           <p className="text-xs text-[#9EB2C9]">
             Garanta atletas em fim de contrato sem pagar passe ou exerça cláusulas de empréstimo
@@ -143,7 +143,7 @@ export function MercadoRaizSection({
                 <span className="text-xs font-bold text-white truncate">
                   {item.player.shortName}
                 </span>
-                <span className="font-mono text-xs font-bold text-[#36D399] tabular-nums">
+                <span className="font-display text-sm font-bold text-[#36D399] tabular-nums">
                   {item.player.overall}
                 </span>
               </div>

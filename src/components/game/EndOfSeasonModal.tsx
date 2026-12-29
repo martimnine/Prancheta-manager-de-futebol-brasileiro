@@ -1,5 +1,11 @@
 import React, { Suspense, useState } from 'react';
-import { Award, ArrowRight, RefreshCw, Sparkles, Trophy } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  AutoSparkIcon,
+  AwardsLaurelIcon,
+  MedalRibbonIcon,
+  RefreshCycleIcon,
+} from './PranchetaIcons';
 import { pickClubCaptainOrStar } from '../../game/ceremonyHelpers';
 import {
   computeSeasonAwardsSummary,
@@ -66,12 +72,12 @@ export function EndOfSeasonModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="season-end-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-4"
     >
-      <div className="stadium-panel cut-corner-card w-full max-w-2xl p-6" style={{ boxShadow: 'var(--shadow-float)' }}>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+      <div className="stadium-panel cut-corner-card max-h-[92dvh] w-full max-w-2xl overflow-y-auto p-4 sm:p-6" style={{ boxShadow: 'var(--shadow-float)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3 sm:pb-4">
           <div className="flex items-center gap-3">
-            <Trophy className="h-7 w-7" style={{ color: 'var(--color-action)' }} aria-hidden="true" />
+            <AwardsLaurelIcon className="h-7 w-7" style={{ color: 'var(--color-action)' }} aria-hidden="true" />
             <div>
               <h2 id="season-end-title" className="font-display text-2xl font-bold uppercase tracking-wide">
                 Fim da Temporada {state.seasonYear}
@@ -96,7 +102,7 @@ export function EndOfSeasonModal({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#FFC53D]/40 bg-[#FFC53D]/10 px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
               <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFC53D]/20 text-[#FFC53D]">
-                <Trophy className="h-4 w-4" aria-hidden="true" />
+                <AwardsLaurelIcon className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#FFC53D]">
@@ -110,9 +116,9 @@ export function EndOfSeasonModal({
             <button
               type="button"
               onClick={() => setCeremonyTarget(primaryTitle)}
-              className="focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/50 bg-[#FFC53D]/20 px-3.5 py-2 text-xs font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/30"
+              className="focus-ring inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/50 bg-[#FFC53D]/20 px-3.5 py-2 text-xs font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/30"
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <AutoSparkIcon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Cerimônia 3D da Taça</span>
             </button>
           </div>
@@ -131,7 +137,7 @@ export function EndOfSeasonModal({
 
           <div className="stadium-panel-alt p-3.5">
             <div className="flex items-center gap-1" style={{ color: 'var(--color-text-secondary)' }}>
-              <Award className="h-3.5 w-3.5" style={{ color: 'var(--color-action)' }} />
+              <MedalRibbonIcon className="h-3.5 w-3.5" style={{ color: 'var(--color-action)' }} />
               <span>Artilheiro da Liga</span>
             </div>
             <div className="mt-1 text-sm font-bold">{awards.topScorerName}</div>
@@ -211,12 +217,12 @@ export function EndOfSeasonModal({
             className="btn-confirm focus-ring touch-target flex w-full items-center justify-between rounded-[6px] px-5 py-3 text-sm font-bold"
           >
             <span className="inline-flex items-center gap-2">
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <RefreshCycleIcon className="h-4 w-4" aria-hidden="true" />
               <span>
                 Renovar Contrato e Iniciar Temporada {state.seasonYear + 1} no {userClub.shortName}
               </span>
             </span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <div>

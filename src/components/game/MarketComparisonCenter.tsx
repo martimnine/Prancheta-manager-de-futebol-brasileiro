@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Star } from 'lucide-react';
+import { StarCrestIcon } from './PranchetaIcons';
 import { formatCurrencyShortBRL } from '../../game/simulationLoop';
 import {
   projectMarketRows,
@@ -222,15 +222,16 @@ export function MarketComparisonCenter({
             {onToggleShortlist && (
               <button
                 type="button"
-                aria-label={r.isShortlisted ? 'Remover da shortlist' : 'Adicionar à shortlist'}
+                aria-label={r.isShortlisted ? 'Remover dos observados' : 'Adicionar aos observados'}
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggleShortlist(r.id);
                 }}
                 className="p-0.5 text-[#9EB2C9] hover:text-[#FFC53D]"
               >
-                <Star
-                  className={`h-3.5 w-3.5 ${r.isShortlisted ? 'fill-[#FFC53D] text-[#FFC53D]' : ''}`}
+                <StarCrestIcon
+                  filled={r.isShortlisted}
+                  className={`h-3.5 w-3.5 ${r.isShortlisted ? 'text-[#FFC53D]' : ''}`}
                   aria-hidden="true"
                 />
               </button>
@@ -248,7 +249,7 @@ export function MarketComparisonCenter({
         essential: true,
         align: 'center',
         defaultSortDir: 'asc',
-        render: (r) => <span className="font-mono font-bold text-[#6CC4F5]">{r.positionLabel}</span>,
+        render: (r) => <span className="font-bold tabular-nums text-[#6CC4F5]">{r.positionLabel}</span>,
       },
       {
         id: 'age',
@@ -275,14 +276,14 @@ export function MarketComparisonCenter({
         label: 'OVR',
         essential: true,
         align: 'right',
-        render: (r) => <span className="font-mono font-bold text-white">{r.overall}</span>,
+        render: (r) => <span className="font-bold tabular-nums text-white">{r.overall}</span>,
       },
       {
         id: 'potential',
         label: 'POT',
         essential: true,
         align: 'right',
-        render: (r) => <span className="font-mono text-[#36D399]">{r.potential}</span>,
+        render: (r) => <span className="tabular-nums text-[#36D399]">{r.potential}</span>,
       },
       {
         id: 'estimatedPrice',
@@ -292,7 +293,7 @@ export function MarketComparisonCenter({
         defaultSortDir: 'asc',
         render: (r) => (
           <span className={r.modality === 'livre' || r.modality === 'pre_contrato' ? 'text-[#36D399] font-semibold' : ''}>
-            {r.modality === 'pre_contrato' ? 'R$ 0 (Bosman)' : formatCurrencyShortBRL(r.estimatedPrice)}
+            {r.modality === 'pre_contrato' ? 'R$ 0 (Pré-contrato)' : formatCurrencyShortBRL(r.estimatedPrice)}
           </span>
         ),
       },
@@ -349,7 +350,7 @@ export function MarketComparisonCenter({
       },
       {
         id: 'scoutRating',
-        label: 'Scout',
+        label: 'Olheiro',
         essential: false,
         align: 'right',
         render: (r) => (
@@ -423,7 +424,7 @@ export function MarketComparisonCenter({
             title={r.projectFitFactors
               .map((f) => `${f.label} (${f.delta >= 0 ? `+${f.delta}` : f.delta}): ${f.detail}`)
               .join('\n')}
-            className={`font-mono font-bold underline decoration-dotted underline-offset-2 ${
+            className={`font-bold tabular-nums underline decoration-dotted underline-offset-2 ${
               r.projectFitPct >= 76
                 ? 'text-[#36D399]'
                 : r.projectFitPct >= 58
@@ -511,7 +512,7 @@ export function MarketComparisonCenter({
             Compare alvos com índice explicado de Compatibilidade com o Projeto antes de abrir negociação
           </p>
         </div>
-        <span className="font-mono text-[11px] text-[#9EB2C9] tabular-nums">
+        <span className="text-[11px] text-[#9EB2C9] tabular-nums">
           Caixa: <strong className="text-[#36D399]">{formatCurrencyShortBRL(userClub.budget)}</strong>
         </span>
       </div>
@@ -564,7 +565,7 @@ export function MarketComparisonCenter({
           <option value="compra">Compra</option>
           <option value="livre">Agente Livre</option>
           <option value="emprestimo">Empréstimo</option>
-          <option value="pre_contrato">Pré-Contrato (Bosman)</option>
+          <option value="pre_contrato">Pré-Contrato</option>
         </select>
 
         <select
@@ -667,7 +668,7 @@ export function MarketComparisonCenter({
           onClick={() => setFormationFitOnly((v) => !v)}
         />
         <FilterChip
-          label="Shortlist"
+          label="Observados"
           active={shortlistOnly}
           tone="info"
           onClick={() => setShortlistOnly((v) => !v)}
@@ -749,7 +750,7 @@ export function MarketComparisonCenter({
               <div className="flex items-baseline justify-between border-b border-white/10 pb-2">
                 <span className="text-[#9EB2C9]">Compatibilidade com o Projeto</span>
                 <span
-                  className={`font-mono text-base font-bold tabular-nums ${
+                  className={`text-base font-bold tabular-nums ${
                     previewRow.projectFitPct >= 76
                       ? 'text-[#36D399]'
                       : previewRow.projectFitPct >= 58
@@ -773,7 +774,7 @@ export function MarketComparisonCenter({
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-white">{f.label}</span>
                       <span
-                        className={`font-mono font-bold tabular-nums ${
+                        className={`font-bold tabular-nums ${
                           f.delta > 0
                             ? 'text-[#36D399]'
                             : f.delta < 0

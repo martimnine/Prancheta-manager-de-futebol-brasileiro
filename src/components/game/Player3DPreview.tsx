@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCw } from 'lucide-react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { resolvePlayer3DAppearance } from '../../game/playerAppearance';
 import { loadSettings } from '../../game/storage';
 import type { Player } from '../../game/types';
 import { PortraitAvatar, type PortraitAppearance } from './PortraitAvatar';
+import { RotateOrbitIcon } from './PranchetaIcons';
 import {
   applyPlayerAppearanceToGltf,
   disposeObject3D,
@@ -191,10 +191,20 @@ export function Player3DPreview({
   const targetYawRef = useRef<number>(THREE_QUARTER_YAW);
   const currentYawRef = useRef<number>(THREE_QUARTER_YAW);
   const autoRotateRef = useRef<boolean>(false);
-  const dragStateRef = useRef<{ active: boolean; pointerId: number | null; lastX: number }>({
+  const dragStateRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startX: number;
+    startY: number;
+    lastX: number;
+    axis: 'none' | 'horizontal' | 'vertical';
+  }>({
     active: false,
     pointerId: null,
+    startX: 0,
+    startY: 0,
     lastX: 0,
+    axis: 'none',
   });
 
   // Instantaneous in-place player update WITHOUT recreating WebGLRenderer or reloading GLB
@@ -267,6 +277,7 @@ export function Player3DPreview({
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    renderer.domElement.style.touchAction = 'pan-y';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -512,34 +523,70 @@ export function Player3DPreview({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     dragStateRef.current = {
       active: true,
       pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
       lastX: e.clientX,
+      axis: e.pointerType === 'mouse' ? 'horizontal' : 'none',
     };
-    if (autoRotateRef.current) {
-      autoRotateRef.current = false;
-      setAutoRotate(false);
-    }
-    setIsDragging(true);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore if capture is unavailable
+    if (e.pointerType === 'mouse') {
+      if (autoRotateRef.current) {
+        autoRotateRef.current = false;
+        setAutoRotate(false);
+      }
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if capture is unavailable
+      }
     }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStateRef.current.active) return;
-    const dx = e.clientX - dragStateRef.current.lastX;
-    dragStateRef.current.lastX = e.clientX;
+    const drag = dragStateRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+
+    if (drag.axis === 'none') {
+      const totalDx = Math.abs(e.clientX - drag.startX);
+      const totalDy = Math.abs(e.clientY - drag.startY);
+      if (totalDx < 5 && totalDy < 5) return;
+      if (totalDy > totalDx * 1.15) {
+        drag.axis = 'vertical';
+        drag.active = false;
+        drag.pointerId = null;
+        return;
+      }
+      drag.axis = 'horizontal';
+      drag.lastX = e.clientX;
+      if (autoRotateRef.current) {
+        autoRotateRef.current = false;
+        setAutoRotate(false);
+      }
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if capture is unavailable
+      }
+      return;
+    }
+
+    if (drag.axis !== 'horizontal') return;
+    const dx = e.clientX - drag.lastX;
+    drag.lastX = e.clientX;
     targetYawRef.current += dx * 0.012;
   };
 
   const handlePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStateRef.current.active) return;
-    dragStateRef.current.active = false;
-    dragStateRef.current.pointerId = null;
+    const drag = dragStateRef.current;
+    if (drag.pointerId !== e.pointerId) return;
+    drag.active = false;
+    drag.pointerId = null;
+    drag.axis = 'none';
     setIsDragging(false);
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -587,13 +634,14 @@ export function Player3DPreview({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
-        className={`h-full w-full touch-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        style={{ touchAction: 'pan-y' }}
+        className={`h-full w-full ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
       />
 
       {/* Loading overlay while player_3d.glb streams in */}
       {isLoading && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#08111F]/70">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-[#6CC4F5]">
+          <span className="tabular-nums text-[10px] font-semibold uppercase tracking-wider text-[#6CC4F5]">
             Carregando 3D...
           </span>
         </div>
@@ -605,13 +653,13 @@ export function Player3DPreview({
         onClick={handleToggleRotate}
         aria-pressed={autoRotate}
         title={autoRotate ? 'Parar rotação 360°' : 'Girar modelo 360°'}
-        className={`focus-ring absolute bottom-2 right-2 inline-flex items-center gap-1 rounded px-2 py-1 font-mono text-[10px] font-semibold transition-colors ${
+        className={`focus-ring absolute bottom-2 right-2 inline-flex min-h-[30px] items-center gap-1 rounded-[9px] px-2.5 py-1 text-[10px] font-semibold tabular-nums transition-colors ${
           autoRotate
             ? 'bg-[#6CC4F5] text-[#08111F]'
             : 'border border-white/15 bg-[#08111F]/75 text-[#D9E2EA] backdrop-blur-sm hover:border-[#6CC4F5]/60 hover:text-white'
         }`}
       >
-        <RotateCw className={`h-3 w-3 ${autoRotate ? 'animate-spin' : ''}`} aria-hidden="true" />
+        <RotateOrbitIcon className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`} aria-hidden="true" />
         <span>Girar</span>
       </button>
     </div>

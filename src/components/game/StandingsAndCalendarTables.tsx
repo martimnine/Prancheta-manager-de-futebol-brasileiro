@@ -6,13 +6,14 @@ import {
   type CalendarTableRow,
   type EnrichedStandingRow,
 } from '../../game/tableProjections';
-import type { GameState } from '../../game/types';
+import type { Club, GameState, MatchFixture } from '../../game/types';
 import { useResponsiveTable } from '../../hooks/useResponsiveTable';
 import { filterRowsWithPredicates } from '../../hooks/useTableFiltering';
 import { useTableSorting, type SortValue } from '../../hooks/useTableSorting';
 import { DataTable, type DataTableColumn } from '../data/DataTable';
 import { FilterChip } from '../data/FilterChip';
 import { TableToolbar } from '../data/TableToolbar';
+import { ClubCrest } from './ClubCrest';
 
 export function EnrichedStandingsAnalyticsPanel({
   state,
@@ -87,7 +88,7 @@ export function EnrichedStandingsAnalyticsPanel({
         align: 'center',
         defaultSortDir: 'asc',
         render: (r) => (
-          <span className="font-mono font-bold text-[#FFC53D]">{r.rank}º</span>
+          <span className="tabular-nums font-bold text-[#FFC53D]">{r.rank}º</span>
         ),
       },
       {
@@ -113,21 +114,21 @@ export function EnrichedStandingsAnalyticsPanel({
         label: 'Pts',
         essential: true,
         align: 'right',
-        render: (r) => <span className="font-mono font-bold text-white">{r.points}</span>,
+        render: (r) => <span className="tabular-nums font-bold text-white">{r.points}</span>,
       },
       {
         id: 'played',
         label: 'J',
         essential: true,
         align: 'right',
-        render: (r) => <span className="font-mono text-[#9EB2C9]">{r.played}</span>,
+        render: (r) => <span className="tabular-nums text-[#9EB2C9]">{r.played}</span>,
       },
       {
         id: 'won',
         label: 'V',
         essential: false,
         align: 'right',
-        render: (r) => <span className="font-mono">{r.won}</span>,
+        render: (r) => <span className="tabular-nums">{r.won}</span>,
       },
       {
         id: 'gd',
@@ -136,7 +137,7 @@ export function EnrichedStandingsAnalyticsPanel({
         align: 'right',
         render: (r) => (
           <span
-            className={`font-mono ${
+            className={`tabular-nums ${
               r.goalDiff > 0
                 ? 'text-[#36D399]'
                 : r.goalDiff < 0
@@ -154,7 +155,7 @@ export function EnrichedStandingsAnalyticsPanel({
         essential: true,
         align: 'right',
         render: (r) => (
-          <span className="font-mono text-[#6CC4F5]">
+          <span className="tabular-nums text-[#6CC4F5]">
             {r.xgFor !== null ? r.xgFor.toFixed(1) : 'N/D'}
           </span>
         ),
@@ -165,7 +166,7 @@ export function EnrichedStandingsAnalyticsPanel({
         essential: false,
         align: 'right',
         render: (r) => (
-          <span className="font-mono text-[#C6D4E5]">
+          <span className="tabular-nums text-[#C6D4E5]">
             {r.xgAgainst !== null ? r.xgAgainst.toFixed(1) : 'N/D'}
           </span>
         ),
@@ -176,7 +177,7 @@ export function EnrichedStandingsAnalyticsPanel({
         essential: false,
         align: 'right',
         render: (r) => (
-          <span className="font-mono text-[#C6D4E5]">
+          <span className="tabular-nums text-[#C6D4E5]">
             {formatCurrencyShortBRL(r.squadValue)}
           </span>
         ),
@@ -191,7 +192,7 @@ export function EnrichedStandingsAnalyticsPanel({
         render: (r) => {
           const delta = r.expectedRank - r.rank;
           return (
-            <span className="font-mono">
+            <span className="tabular-nums">
               {r.expectedRank}º{' '}
               {r.played > 0 && delta >= 3 && <span className="text-[#36D399]">(▲{delta})</span>}
               {r.played > 0 && delta <= -3 && <span className="text-[#F87171]">(▼{Math.abs(delta)})</span>}
@@ -242,7 +243,7 @@ export function EnrichedStandingsAnalyticsPanel({
         label: 'Restam',
         essential: false,
         align: 'right',
-        render: (r) => <span className="font-mono text-[#9EB2C9]">{r.remainingGames}j</span>,
+        render: (r) => <span className="tabular-nums text-[#9EB2C9]">{r.remainingGames}j</span>,
       },
     ],
     [userClubId]
@@ -318,6 +319,33 @@ export function CalendarCongestionTable({
 
   const rows = useMemo(() => projectCalendarRows(state, userClubId), [state, userClubId]);
 
+  const { clubByShort, clubByName, fixtureOpponentById } = useMemo(() => {
+    const byId = new Map<string, Club>();
+    const byShort = new Map<string, Club>();
+    const byName = new Map<string, Club>();
+    for (const club of state.clubs) {
+      byId.set(club.id, club);
+      byShort.set(club.shortName.toUpperCase(), club);
+      byName.set(club.name.toLowerCase(), club);
+    }
+    const oppByFixture = new Map<string, Club>();
+    const registerFix = (fixture: MatchFixture) => {
+      if (fixture.homeClubId !== userClubId && fixture.awayClubId !== userClubId) return;
+      const oppId = fixture.homeClubId === userClubId ? fixture.awayClubId : fixture.homeClubId;
+      const opp = byId.get(oppId);
+      if (opp) oppByFixture.set(fixture.id, opp);
+    };
+    for (const comp of state.competitions ?? []) {
+      for (const fixture of comp.fixtures) registerFix(fixture);
+    }
+    for (const fixture of state.fixtures) registerFix(fixture);
+    return {
+      clubByShort: byShort,
+      clubByName: byName,
+      fixtureOpponentById: oppByFixture,
+    };
+  }, [state.clubs, state.competitions, state.fixtures, userClubId]);
+
   const filtered = useMemo(
     () =>
       filterRowsWithPredicates(
@@ -357,7 +385,7 @@ export function CalendarCongestionTable({
         sticky: true,
         essential: true,
         defaultSortDir: 'asc',
-        render: (r) => <span className="font-mono text-[#C6D4E5]">{r.dateLabel}</span>,
+        render: (r) => <span className="tabular-nums text-[#C6D4E5]">{r.dateLabel}</span>,
       },
       {
         id: 'comp',
@@ -371,7 +399,29 @@ export function CalendarCongestionTable({
         label: 'Adversário',
         essential: true,
         defaultSortDir: 'asc',
-        render: (r) => <span className="font-semibold text-white">{r.opponentName}</span>,
+        render: (r) => {
+          const oppClub =
+            fixtureOpponentById.get(r.fixtureId) ??
+            clubByName.get(r.opponentName.toLowerCase()) ??
+            clubByShort.get(r.opponentShort.toUpperCase());
+          return (
+            <span className="inline-flex items-center gap-2 font-semibold text-white">
+              {oppClub && (
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center [&_svg]:h-5 [&_svg]:w-5">
+                  <ClubCrest
+                    shortName={oppClub.shortName}
+                    colors={oppClub.colors}
+                    pattern={oppClub.badgePattern}
+                    shape={oppClub.badgeShape}
+                    tier={oppClub.tier}
+                    size="xs"
+                  />
+                </span>
+              )}
+              <span>{r.opponentName}</span>
+            </span>
+          );
+        },
       },
       {
         id: 'venue',
@@ -397,7 +447,7 @@ export function CalendarCongestionTable({
         defaultSortDir: 'asc',
         render: (r) => (
           <span
-            className={`font-mono ${
+            className={`tabular-nums ${
               r.restDays !== null && r.restDays <= 3
                 ? 'font-bold text-[#F87171]'
                 : 'text-[#C6D4E5]'
@@ -468,10 +518,10 @@ export function CalendarCongestionTable({
         essential: true,
         align: 'right',
         sortable: false,
-        render: (r) => <span className="font-mono font-bold text-white">{r.statusLabel}</span>,
+        render: (r) => <span className="tabular-nums font-bold text-white">{r.statusLabel}</span>,
       },
     ],
-    []
+    [clubByName, clubByShort, fixtureOpponentById]
   );
 
   return (

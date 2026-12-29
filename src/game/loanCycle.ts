@@ -1,4 +1,5 @@
 import type { Club, GameState, LoanAgreement, Player } from './types';
+import { pickBestLineup } from './worldGenerator';
 
 /**
  * Extra data is intentionally kept outside shared types so legacy saves remain
@@ -10,7 +11,7 @@ type PersistedLoan = LoanAgreement & { playerSnapshot?: Player };
 export interface LoanCycleResult {
   clubs: GameState['clubs'];
   loans: LoanAgreement[];
-  expired: Array<{ loan: LoanAgreement; playerName: string }>;
+  expired: Array<{ loan: LoanAgreement; playerName: string; buyOptionExpired?: boolean }>;
 }
 
 function isValidWeeks(value: unknown): value is number {
@@ -19,6 +20,30 @@ function isValidWeeks(value: unknown): value is number {
 
 function findPlayer(club: Club, playerId: string): Player | undefined {
   return club.players.find((player) => player.id === playerId);
+}
+
+function removePlayerFromClubCleanly(club: Club, playerId: string): Club {
+  const remaining = club.players.filter((player) => player.id !== playerId);
+  if (remaining.length === club.players.length) return club;
+
+  const startingIds = club.startingIds.includes(playerId)
+    ? pickBestLineup(remaining, club.formation, club.customSlots)
+    : club.startingIds.filter((id) => id !== playerId);
+  const validIds = new Set(remaining.map((p) => p.id));
+  const fallback = startingIds[0] ?? remaining[0]?.id ?? null;
+
+  return {
+    ...club,
+    players: remaining,
+    startingIds,
+    captainId: club.captainId && validIds.has(club.captainId) ? club.captainId : fallback,
+    penaltyTakerId:
+      club.penaltyTakerId && validIds.has(club.penaltyTakerId) ? club.penaltyTakerId : fallback,
+    freeKickTakerId:
+      club.freeKickTakerId && validIds.has(club.freeKickTakerId) ? club.freeKickTakerId : fallback,
+    cornerTakerId:
+      club.cornerTakerId && validIds.has(club.cornerTakerId) ? club.cornerTakerId : fallback,
+  };
 }
 
 /**
@@ -50,12 +75,10 @@ export function processLoanCycle(
     const destinationPlayer = destination ? findPlayer(destination, loan.playerId) : undefined;
     const returnPlayer = destinationPlayer ?? loan.playerSnapshot;
 
-    // Remove the loanee from a represented destination before returning it.
+    // Remove the loanee from a represented destination cleanly (including startingIds & takers)
     if (destination && destination.id !== origin?.id) {
       clubs = clubs.map((club) =>
-        club.id === destination.id
-          ? { ...club, players: club.players.filter((player) => player.id !== loan.playerId) }
-          : club,
+        club.id === destination.id ? removePlayerFromClubCleanly(club, loan.playerId) : club,
       );
     }
 
@@ -68,7 +91,14 @@ export function processLoanCycle(
       );
     }
 
-    expired.push({ loan: rawLoan, playerName: returnPlayer?.name ?? loan.playerName });
+    const buyOptionExpired = Boolean(
+      loan.buyOptionFee && loan.buyOptionFee > 0 && !loan.buyOptionExercised,
+    );
+    expired.push({
+      loan: buyOptionExpired ? { ...rawLoan, buyOptionStatus: 'expired' } : rawLoan,
+      playerName: returnPlayer?.name ?? loan.playerName,
+      buyOptionExpired,
+    });
   }
 
   return { clubs, loans: nextLoans, expired };

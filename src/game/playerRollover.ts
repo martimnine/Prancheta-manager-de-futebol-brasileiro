@@ -135,35 +135,50 @@ function makeRegen(
   });
 }
 
+export interface ExpiredContractDeparture {
+  playerId: string;
+  playerName: string;
+  clubId: string;
+  clubName: string;
+}
+
 export interface CareerPlayerRolloverResult {
   clubs: Club[];
   freeAgents: Player[];
   retiredPlayerIds: string[];
+  expiredContractPlayerIds: string[];
+  expiredDepartures: ExpiredContractDeparture[];
 }
 
 /**
  * Career season rollover for players:
- * ages everyone, retires veterans, regenerates only the bodies that left,
- * replenishes each club's existing academy size (no full-world population fill),
- * and keeps free agents circulating.
+ * ages everyone, retires veterans, releases players whose contracts already reached 0
+ * without renewal or pending Bosman pre-contract into freeAgents, regenerates only
+ * the bodies that left, replenishes each club's existing academy size, and keeps
+ * free agents circulating cleanly without duplicates.
  */
 export function rolloverCareerPlayers(params: {
   clubs: Club[];
   freeAgents: Player[];
   nextYear: number;
   seed: number;
+  pendingPreContractPlayerIds?: ReadonlySet<string>;
 }): CareerPlayerRolloverResult {
   const rng = createSeededRng(params.seed);
   const usedNames = collectUsedNames(params.clubs, params.freeAgents);
   const retiredPlayerIds: string[] = [];
+  const expiredContractPlayerIds: string[] = [];
+  const expiredDepartures: ExpiredContractDeparture[] = [];
+  const protectedBosmanIds = params.pendingPreContractPlayerIds;
 
-  const freeAgents: Player[] = [];
+  const existingFreeAgents: Player[] = [];
+  const newlyReleasedFreeAgents: Player[] = [];
   for (const fa of params.freeAgents) {
     if (fa.age >= 36) {
       retiredPlayerIds.push(fa.id);
       continue;
     }
-    freeAgents.push({ ...ageSeniorPlayer(fa), status: 'free_agent' });
+    existingFreeAgents.push({ ...ageSeniorPlayer(fa), status: 'free_agent', contractYears: 0 });
   }
 
   const clubs = params.clubs.map((club) => {
@@ -187,6 +202,26 @@ export function rolloverCareerPlayers(params: {
         retiredPlayerIds.push(player.id);
         continue;
       }
+      // Contract already reached 0 and was neither renewed nor bound by a Bosman pre-contract -> free exit
+      if (player.contractYears <= 0 && !protectedBosmanIds?.has(player.id)) {
+        const aged = ageSeniorPlayer(player);
+        newlyReleasedFreeAgents.push({
+          ...aged,
+          contractYears: 0,
+          status: 'free_agent',
+          transferListed: false,
+          loanListed: false,
+          loanedOut: false,
+        });
+        expiredContractPlayerIds.push(player.id);
+        expiredDepartures.push({
+          playerId: player.id,
+          playerName: player.name,
+          clubId: club.id,
+          clubName: club.name,
+        });
+        continue;
+      }
       retained.push(ageSeniorPlayer(player));
     }
 
@@ -206,7 +241,13 @@ export function rolloverCareerPlayers(params: {
           squadRole: 'Jovem',
         });
       } else {
-        freeAgents.push({ ...youth, isYouthProspect: false, status: 'free_agent', squadRole: 'Reserva' });
+        newlyReleasedFreeAgents.push({
+          ...youth,
+          isYouthProspect: false,
+          status: 'free_agent',
+          contractYears: 0,
+          squadRole: 'Reserva',
+        });
       }
     }
 
@@ -278,13 +319,25 @@ export function rolloverCareerPlayers(params: {
     };
   });
 
+  const maxFreeAgentsCap = Math.max(params.freeAgents.length, 80);
+  const keptOldFreeAgents = [...existingFreeAgents]
+    .sort((a, b) => b.overall - a.overall || a.id.localeCompare(b.id))
+    .slice(0, Math.max(0, maxFreeAgentsCap - newlyReleasedFreeAgents.length));
+  const freeAgents: Player[] = [...newlyReleasedFreeAgents, ...keptOldFreeAgents];
+
   let faSeq = 1;
   const faTarget = params.freeAgents.length;
   while (freeAgents.length < faTarget) {
     const pos = SENIOR_POSITIONS[(freeAgents.length + faSeq) % SENIOR_POSITIONS.length];
     const regen = makeRegen(`regen-fa-${params.nextYear}-${faSeq++}`, pos, 70, () => rng.next(), usedNames, false);
-    freeAgents.push({ ...regen, status: 'free_agent' });
+    freeAgents.push({ ...regen, status: 'free_agent', contractYears: 0 });
   }
 
-  return { clubs, freeAgents, retiredPlayerIds };
+  return {
+    clubs,
+    freeAgents,
+    retiredPlayerIds,
+    expiredContractPlayerIds,
+    expiredDepartures,
+  };
 }

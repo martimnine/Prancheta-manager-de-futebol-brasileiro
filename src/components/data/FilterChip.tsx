@@ -37,7 +37,7 @@ export function FilterChip({
     >
       <span>{label}</span>
       {typeof count === 'number' && (
-        <span className="font-mono text-[10px] opacity-80 tabular-nums">{count}</span>
+        <span className="text-[10px] opacity-80 tabular-nums">{count}</span>
       )}
     </button>
   );

@@ -103,7 +103,7 @@ export function PreMatchDossierCard({
         sortable: false,
         render: (r) => (
           <span
-            className={`font-mono font-bold ${
+            className={`tabular-nums font-bold ${
               r.advantage === 'user'
                 ? 'text-[#36D399]'
                 : r.advantage === 'opponent'
@@ -123,7 +123,7 @@ export function PreMatchDossierCard({
         sortable: false,
         render: (r) => (
           <span
-            className={`font-mono font-bold ${
+            className={`tabular-nums font-bold ${
               r.advantage === 'opponent'
                 ? 'text-[#FFC53D]'
                 : r.advantage === 'user'
@@ -211,7 +211,7 @@ export function PreMatchDossierCard({
           <span className="text-white font-semibold">{comparison.evidenceRecommendation.label}</span>
           <span className="text-[#9EB2C9]"> — {comparison.evidenceRecommendation.reason}</span>
         </div>
-        <span className="text-[11px] font-mono text-[#9EB2C9] tabular-nums">
+        <span className="text-[11px] text-[#9EB2C9] tabular-nums">
           Amostra: {comparison.userMatchesSample}j ({userClub.shortName}) vs {comparison.opponentMatchesSample}j ({opponent.shortName})
         </span>
       </div>
@@ -524,7 +524,7 @@ export function PostMatchXRayPanel({
               <span className="font-display text-sm font-bold text-[#FFC53D] truncate">
                 {xray.motm.name}
               </span>
-              <span className="font-mono text-sm font-bold text-white tabular-nums">
+              <span className="font-display text-base font-bold text-white tabular-nums">
                 {xray.motm.rating.toFixed(1)} · {xray.motm.clubShort}
               </span>
             </div>
@@ -537,7 +537,7 @@ export function PostMatchXRayPanel({
                 <span className="text-white truncate">
                   {p.name} <span className="text-[#9EB2C9]">({formatPosPt(p.pos)})</span>
                 </span>
-                <span className="font-mono font-bold text-[#36D399] tabular-nums">
+                <span className="font-bold text-[#36D399] tabular-nums">
                   {p.rating.toFixed(1)}
                 </span>
               </div>
@@ -545,13 +545,13 @@ export function PostMatchXRayPanel({
           </div>
 
           <div className="rounded-lg border border-white/10 bg-[#0B1526]/80 p-3 space-y-1">
-            <div className="text-[11px] text-[#9EB2C9]">Abaixo da Média & Banco</div>
+            <div className="text-[11px] text-[#9EB2C9]">Abaixo da Média e Banco</div>
             {xray.userLowPerformers.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-2">
                 <span className="text-[#C6D4E5] truncate">
                   {p.name} <span className="text-[#9EB2C9]">({formatPosPt(p.pos)})</span>
                 </span>
-                <span className="font-mono font-semibold text-[#F87171] tabular-nums">
+                <span className="font-semibold text-[#F87171] tabular-nums">
                   {p.rating.toFixed(1)}
                 </span>
               </div>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { PortraitAvatar } from './PortraitAvatar';
+import { RotateOrbitIcon } from './PranchetaIcons';
 import {
   applyCoachAppearanceToGltf,
   disposeObject3D,
@@ -59,10 +60,20 @@ export function Coach3DPreview({
   const targetYawRef = useRef<number>(THREE_QUARTER_YAW);
   const currentYawRef = useRef<number>(THREE_QUARTER_YAW);
   const autoRotateRef = useRef<boolean>(false);
-  const dragStateRef = useRef<{ active: boolean; pointerId: number | null; lastX: number }>({
+  const dragStateRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startX: number;
+    startY: number;
+    lastX: number;
+    axis: 'none' | 'horizontal' | 'vertical';
+  }>({
     active: false,
     pointerId: null,
+    startX: 0,
+    startY: 0,
     lastX: 0,
+    axis: 'none',
   });
 
   // Reactively update 3D coach appearance & club rim light WITHOUT recreating WebGLRenderer
@@ -120,6 +131,7 @@ export function Coach3DPreview({
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    renderer.domElement.style.touchAction = 'pan-y';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -329,34 +341,70 @@ export function Coach3DPreview({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     dragStateRef.current = {
       active: true,
       pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
       lastX: e.clientX,
+      axis: e.pointerType === 'mouse' ? 'horizontal' : 'none',
     };
-    autoRotateRef.current = false;
-    if (viewPreset === 'auto') {
-      setViewPreset('threeQuarter');
-    }
-    setIsDragging(true);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore if capture is unavailable
+    if (e.pointerType === 'mouse') {
+      autoRotateRef.current = false;
+      if (viewPreset === 'auto') {
+        setViewPreset('threeQuarter');
+      }
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if capture is unavailable
+      }
     }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStateRef.current.active) return;
-    const dx = e.clientX - dragStateRef.current.lastX;
-    dragStateRef.current.lastX = e.clientX;
+    const drag = dragStateRef.current;
+    if (!drag.active || drag.pointerId !== e.pointerId) return;
+
+    if (drag.axis === 'none') {
+      const totalDx = Math.abs(e.clientX - drag.startX);
+      const totalDy = Math.abs(e.clientY - drag.startY);
+      if (totalDx < 5 && totalDy < 5) return;
+      if (totalDy > totalDx * 1.15) {
+        drag.axis = 'vertical';
+        drag.active = false;
+        drag.pointerId = null;
+        return;
+      }
+      drag.axis = 'horizontal';
+      drag.lastX = e.clientX;
+      autoRotateRef.current = false;
+      if (viewPreset === 'auto') {
+        setViewPreset('threeQuarter');
+      }
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if capture is unavailable
+      }
+      return;
+    }
+
+    if (drag.axis !== 'horizontal') return;
+    const dx = e.clientX - drag.lastX;
+    drag.lastX = e.clientX;
     targetYawRef.current += dx * 0.0115;
   };
 
   const handlePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStateRef.current.active) return;
-    dragStateRef.current.active = false;
-    dragStateRef.current.pointerId = null;
+    const drag = dragStateRef.current;
+    if (drag.pointerId !== e.pointerId) return;
+    drag.active = false;
+    drag.pointerId = null;
+    drag.axis = 'none';
     setIsDragging(false);
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -371,9 +419,9 @@ export function Coach3DPreview({
   if (webglFailed) {
     return (
       <div
-        className={`relative flex h-[300px] w-full flex-col items-center justify-center overflow-hidden rounded-[8px] border border-white/15 bg-[#08111F] p-4 ${className}`}
+        className={`relative flex h-[240px] sm:h-[300px] w-full flex-col items-center justify-center overflow-hidden rounded-[10px] border border-white/15 bg-[#08111F] p-4 ${className}`}
       >
-        <div className="rounded-[8px] p-1 ring-1 ring-[#6CC4F5]/45 shadow-[0_12px_28px_rgba(0,0,0,0.45)]">
+        <div className="rounded-[10px] p-1 ring-1 ring-[#6CC4F5]/45 shadow-[0_12px_28px_rgba(0,0,0,0.45)]">
           <PortraitAvatar
             seed={seed}
             name={name}
@@ -382,8 +430,8 @@ export function Coach3DPreview({
             appearance={stableAppearance}
           />
         </div>
-        <span className="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#9EB2C9]">
-          Modo 2D (WebGL indisponível)
+        <span className="mt-3 text-[10px] font-semibold uppercase tracking-wider text-[#9EB2C9]">
+          Modo 2D (3D indisponível)
         </span>
       </div>
     );
@@ -391,7 +439,7 @@ export function Coach3DPreview({
 
   return (
     <div
-      className={`relative h-[300px] w-full overflow-hidden rounded-[8px] border border-white/15 bg-[#08111F] shadow-[0_14px_34px_rgba(0,0,0,0.52)] select-none ${className}`}
+      className={`relative h-[240px] sm:h-[300px] w-full overflow-hidden rounded-[10px] border border-white/15 bg-[#08111F] shadow-[0_14px_34px_rgba(0,0,0,0.52)] select-none ${className}`}
     >
       {/* Interactive 3D Viewport */}
       <div
@@ -402,13 +450,14 @@ export function Coach3DPreview({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
-        className={`h-full w-full touch-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        style={{ touchAction: 'pan-y' }}
+        className={`h-full w-full ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
       />
 
       {/* Subtle top-left studio hint */}
-      <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded bg-[#08111F]/75 px-2 py-0.5 backdrop-blur-sm border border-white/10">
+      <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-[9px] border border-white/10 bg-[#08111F]/75 px-2 py-0.5 backdrop-blur-sm">
         <span className="h-1.5 w-1.5 rounded-full bg-[#6CC4F5]" />
-        <span className="font-mono text-[10px] tracking-wide text-[#D9E2EA]">
+        <span className="text-[10px] font-semibold tracking-wide text-[#D9E2EA]">
           Arraste para girar
         </span>
       </div>
@@ -416,7 +465,7 @@ export function Coach3DPreview({
       {/* Loading overlay while coach_3d.glb streams in */}
       {isLoading && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#08111F]/70">
-          <span className="font-mono text-[11px] uppercase tracking-wider text-[#6CC4F5]">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#6CC4F5]">
             Carregando modelo 3D...
           </span>
         </div>
@@ -428,7 +477,7 @@ export function Coach3DPreview({
           [
             { id: 'front' as ViewPreset, label: 'Frente' },
             { id: 'threeQuarter' as ViewPreset, label: '3/4' },
-            { id: 'auto' as ViewPreset, label: 'Auto-girar' },
+            { id: 'auto' as ViewPreset, label: 'Girar' },
           ] as const
         ).map((btn) => {
           const active = viewPreset === btn.id;
@@ -437,12 +486,15 @@ export function Coach3DPreview({
               key={btn.id}
               type="button"
               onClick={() => handleSelectPreset(btn.id)}
-              className={`focus-ring rounded px-2.5 py-1 font-mono text-[10px] font-bold transition-colors ${
+              className={`focus-ring inline-flex min-h-[30px] items-center gap-1 rounded-[9px] px-2.5 py-1 text-[10px] font-bold tabular-nums transition-colors ${
                 active
                   ? 'bg-[#6CC4F5] text-[#08111F]'
                   : 'border border-white/15 bg-[#08111F]/80 text-[#D9E2EA] hover:border-[#6CC4F5]/60 hover:text-white'
               }`}
             >
+              {btn.id === 'auto' && (
+                <RotateOrbitIcon className={`h-3 w-3 ${active ? 'animate-spin' : ''}`} aria-hidden="true" />
+              )}
               {btn.label}
             </button>
           );

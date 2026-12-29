@@ -1,17 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
-  ArrowLeftRight,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Move,
-  RotateCcw,
-  SlidersHorizontal,
-  Wand2,
-  Grid3x3,
-} from 'lucide-react';
-import {
   DEFAULT_CM16_INSTRUCTIONS,
   PLAYER_ROLES_BY_POSITION,
   computeCm16TacticalOverview,
@@ -62,6 +50,18 @@ import {
   inferRoleFromPitchCoords,
   type PitchZoneId,
 } from '../../sim';
+import {
+  AlertCircleIcon,
+  AutoPickIcon,
+  CheckCircleIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  FreeMoveIcon,
+  PitchZonesIcon,
+  ResumeCycleIcon,
+  SlidersControlIcon,
+  SwapNodesIcon,
+} from './PranchetaIcons';
 import { TacticalPitchSideTable } from './TacticalPitchSideTable';
 import { TacticalZoneOverlay, TacticalZoneReadout } from './TacticalZoneBoard';
 
@@ -157,6 +157,11 @@ function clampSvgY(y: number): number {
   return Math.max(42, Math.min(416, Math.round(y)));
 }
 
+function detectMobileLandscape(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.innerWidth > window.innerHeight && window.innerHeight <= 540;
+}
+
 export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsViewProps) {
   const userClub = getUserClub(state);
   const nextFix = getNextUserFixture(state);
@@ -167,6 +172,12 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
       )
     : null;
 
+  const [isLandscapeCompact, setIsLandscapeCompact] = useState<boolean>(() =>
+    detectMobileLandscape()
+  );
+  const [landscapeSideTab, setLandscapeSideTab] = useState<'titulares' | 'banco' | 'instrucoes'>(
+    'titulares'
+  );
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [inspectedSlotIdx, setInspectedSlotIdx] = useState<number>(10);
   const [confirmNotice, setConfirmNotice] = useState<string | null>(null);
@@ -181,6 +192,16 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
   const [extraInstructions, setExtraInstructions] = useState<ExtraGameInstructions>(() =>
     loadExtraGameInstructions(userClub.id)
   );
+
+  useEffect(() => {
+    const updateViewport = () => setIsLandscapeCompact(detectMobileLandscape());
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('orientationchange', updateViewport);
+    return () => {
+      window.removeEventListener('resize', updateViewport);
+      window.removeEventListener('orientationchange', updateViewport);
+    };
+  }, []);
 
   useEffect(() => {
     setExtraInstructions(loadExtraGameInstructions(userClub.id));
@@ -202,6 +223,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
   };
   const [draftCustomSlots, setDraftCustomSlots] = useState<CustomTacticSlot[] | null>(null);
   const [pitchDragState, setPitchDragState] = useState<{
+    pointerId: number;
     mode: 'swap' | 'free';
     slotIndex: number;
     playerId: string;
@@ -368,9 +390,9 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
   const handleConfirmLineup = () => {
     if (blockedStarters.length > 0) {
       setConfirmNotice(
-        `Impedimento: ${blockedStarters[0].name} está ${
+        `Titular impedido: ${blockedStarters[0].name} está ${
           blockedStarters[0].injuredDays > 0 ? 'lesionado' : 'suspenso'
-        }. Troque para confirmar.`
+        }. Troque o atleta antes de confirmar.`
       );
       return;
     }
@@ -405,16 +427,22 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
     playerId: string
   ) => {
     e.stopPropagation();
+    e.preventDefault();
     const pt = clientToSvgCoords(e.clientX, e.clientY);
     try {
-      svgRef.current?.setPointerCapture(e.pointerId);
+      e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
-      // ignore synthetic test events
+      try {
+        svgRef.current?.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore synthetic test events
+      }
     }
     if (boardMode === 'free') {
       setDraftCustomSlots(activeSlots.map((s) => ({ ...s })));
     }
     setPitchDragState({
+      pointerId: e.pointerId,
       mode: boardMode,
       slotIndex,
       playerId,
@@ -426,11 +454,12 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
     });
   };
 
-  const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!pitchDragState) return;
+  const handleSvgPointerMove = (e: React.PointerEvent<SVGElement>) => {
+    if (!pitchDragState || pitchDragState.pointerId !== e.pointerId) return;
+    e.preventDefault();
     const pt = clientToSvgCoords(e.clientX, e.clientY);
     const dist = Math.hypot(pt.x - pitchDragState.startX, pt.y - pitchDragState.startY);
-    const moved = pitchDragState.moved || dist >= 8;
+    const moved = pitchDragState.moved || dist >= 10;
 
     if (pitchDragState.mode === 'free' && moved) {
       const nextRole = inferRoleFromPitchCoords(pt.x, pt.y, pitchDragState.slotIndex);
@@ -442,7 +471,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
       });
     } else if (pitchDragState.mode === 'swap' && moved) {
       let nearestId: string | null = null;
-      let nearestDist = 42;
+      let nearestDist = 56;
       activeSlots.forEach((slot, idx) => {
         const p = starters[idx];
         if (!p || p.id === pitchDragState.playerId) return;
@@ -458,8 +487,25 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
     setPitchDragState((prev) => (prev ? { ...prev, currX: pt.x, currY: pt.y, moved } : null));
   };
 
-  const handleSvgPointerUp = () => {
+  const handleSvgPointerUp = (e?: React.PointerEvent<SVGElement>) => {
     if (!pitchDragState) return;
+    if (e && pitchDragState.pointerId !== e.pointerId) return;
+    if (e) {
+      try {
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore synthetic test events
+      }
+      try {
+        if (svgRef.current?.hasPointerCapture?.(e.pointerId)) {
+          svgRef.current.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore synthetic test events
+      }
+    }
     if (!pitchDragState.moved) {
       setInspectedSlotIdx(pitchDragState.slotIndex);
       handleSelectOrSwap(pitchDragState.playerId);
@@ -477,6 +523,983 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
     setHoverTargetId(null);
     setPitchDragState(null);
   };
+
+  const selectedPlayerObj = selectedPlayerId
+    ? userClub.players.find((p) => p.id === selectedPlayerId) ?? null
+    : null;
+
+  const renderPitchSvg = (compactLandscape: boolean) => (
+    <svg
+      ref={svgRef}
+      viewBox="0 0 760 460"
+      preserveAspectRatio="xMidYMid meet"
+      className={`touch-none select-none rounded-[10px] border border-white/[0.12] ${
+        compactLandscape ? 'h-full max-h-full w-full' : 'w-full'
+      }`}
+      style={{ touchAction: 'none' }}
+      role="img"
+      aria-label={`Campo tático horizontal ${userClub.formation}`}
+      onPointerMove={handleSvgPointerMove}
+      onPointerUp={handleSvgPointerUp}
+      onPointerCancel={handleSvgPointerUp}
+    >
+      {/* Turf horizontal stripes */}
+      <rect x="0" y="0" width="760" height="460" fill="#133D29" />
+      <rect x="0" y="0" width="95" height="460" fill="#164630" />
+      <rect x="190" y="0" width="95" height="460" fill="#164630" />
+      <rect x="380" y="0" width="95" height="460" fill="#164630" />
+      <rect x="570" y="0" width="95" height="460" fill="#164630" />
+
+      {showZones && (
+        <TacticalZoneOverlay
+          occupancy={zoneOccupancy}
+          selectedZoneId={selectedZoneId}
+          onSelectZone={handleSelectZone}
+          onDropPlayerOnZone={handleDropPlayerOnZone}
+        />
+      )}
+
+      {/* Subtle Sector Guides in Free Board mode */}
+      {boardMode === 'free' && (
+        <g stroke="rgba(108,196,245,0.18)" strokeDasharray="6 6" strokeWidth="1.5">
+          <line x1="285" y1="20" x2="285" y2="440" />
+          <line x1="510" y1="20" x2="510" y2="440" />
+        </g>
+      )}
+
+      {/* Chalk Pitch Lines */}
+      <g stroke="rgba(237,243,238,0.42)" strokeWidth="2" fill="none">
+        <rect x="20" y="20" width="720" height="420" rx="4" />
+        <line x1="380" y1="20" x2="380" y2="440" />
+        <circle cx="380" cy="230" r="62" />
+        <circle cx="380" cy="230" r="3" fill="rgba(237,243,238,0.65)" />
+        {/* Left GK Box */}
+        <rect x="20" y="120" width="108" height="220" />
+        <rect x="20" y="175" width="42" height="110" />
+        {/* Right Attack Box */}
+        <rect x="632" y="120" width="108" height="220" />
+        <rect x="698" y="175" width="42" height="110" />
+      </g>
+
+      {/* Entrosamento de Duplas (Pitch Partnerships) */}
+      {computeClubPitchPartnerships(userClub).links.map((link) => {
+        const sA = activeSlots[link.slotA] ?? FORMATION_PITCH_COORDS[userClub.formation]?.[link.slotA];
+        const sB = activeSlots[link.slotB] ?? FORMATION_PITCH_COORDS[userClub.formation]?.[link.slotB];
+        if (!sA || !sB) return null;
+        const isStrong = link.level === 'forte';
+        return (
+          <g key={link.id} opacity={isStrong ? 0.85 : 0.65}>
+            <line
+              x1={sA.x}
+              y1={sA.y}
+              x2={sB.x}
+              y2={sB.y}
+              stroke={isStrong ? '#36D399' : '#FFC53D'}
+              strokeWidth={isStrong ? 3.2 : 2.2}
+              strokeDasharray={isStrong ? undefined : '7 5'}
+              strokeLinecap="round"
+            >
+              <title>{`${link.label}: ${link.playerAName} + ${link.playerBName} (${link.matchesTogether} jogos juntos · ${isStrong ? 'Entrosamento Forte' : 'Formando Dupla'})`}</title>
+            </line>
+          </g>
+        );
+      })}
+
+      {/* Swap drag connector line + fingertip ghost ring */}
+      {pitchDragState && pitchDragState.mode === 'swap' && pitchDragState.moved && (
+        <g pointerEvents="none">
+          <line
+            x1={pitchDragState.startX}
+            y1={pitchDragState.startY}
+            x2={pitchDragState.currX}
+            y2={pitchDragState.currY}
+            stroke="#FFC53D"
+            strokeWidth="3.5"
+            strokeDasharray="6 4"
+          />
+          <circle
+            cx={pitchDragState.currX}
+            cy={pitchDragState.currY}
+            r={24}
+            fill="rgba(255, 197, 61, 0.22)"
+            stroke="#FFC53D"
+            strokeWidth="2.5"
+          />
+        </g>
+      )}
+
+      {/* Drawn under every token so an enlarged target never covers a neighbour's circle or label */}
+      {starters.map((player, idx) => {
+        const slot = activeSlots[idx];
+        const radius = touchRadii[idx];
+        if (!slot || !radius) return null;
+        return (
+          <circle
+            key={`touch-${player.id}`}
+            className="tactics-touch-target"
+            data-touch-slot={idx}
+            cx={slot.x}
+            cy={slot.y}
+            r={radius}
+            fill="transparent"
+            style={{ touchAction: 'none' }}
+            onPointerDown={(e) => handleSvgPointerDown(e, idx, player.id)}
+            onPointerMove={handleSvgPointerMove}
+            onPointerUp={handleSvgPointerUp}
+            onPointerCancel={handleSvgPointerUp}
+          />
+        );
+      })}
+
+      {/* 11 Starting Nodes with Duty Run Arrows, Amber Tap-to-Swap Ring and Pointer Drag */}
+      {starters.map((player, idx) => {
+        const fallbackCoord =
+          FORMATION_PITCH_COORDS[userClub.formation]?.[idx] ?? { x: 380, y: 230 };
+        const fallbackRole =
+          SIM_FORMATION_SLOTS[userClub.formation]?.[idx] ?? player.position;
+        const slot = activeSlots[idx] ?? { ...fallbackCoord, role: fallbackRole };
+        const pos = { x: slot.x, y: slot.y };
+        const slotPos: PlayerPosition = slot.role;
+        const fit = getPositionFitScore(player, slotPos);
+        const isImprovised = fit < 0.92;
+        const isBlocked = player.injuredDays > 0 || player.suspensionMatches > 0;
+        const isSelected = selectedPlayerId === player.id;
+        const isInspected = safeInspectedIdx === idx;
+        const isHovered = hoverTargetId === player.id;
+        const isDraggingThis = pitchDragState?.playerId === player.id && pitchDragState.moved;
+        const isCap = userClub.captainId === player.id;
+
+        const assignedRole =
+          userClub.slotRoles?.[idx] ?? getDefaultRoleForPosition(slotPos);
+        const roleDef = getRoleDefById(assignedRole.roleId, slotPos);
+        const duty = assignedRole.duty;
+        const arrowEndX = Math.min(726, pos.x + (duty === 'atacar' ? 54 : 38));
+
+        return (
+          <g
+            key={player.id}
+            style={{ touchAction: 'none' }}
+            onPointerDown={(e) => handleSvgPointerDown(e, idx, player.id)}
+            onPointerMove={handleSvgPointerMove}
+            onPointerUp={handleSvgPointerUp}
+            onPointerCancel={handleSvgPointerUp}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setHoverTargetId(player.id);
+            }}
+            onDragLeave={() => setHoverTargetId((prev) => (prev === player.id ? null : prev))}
+            onDrop={(e) => {
+              e.preventDefault();
+              const sourceId = draggedPlayerId || e.dataTransfer.getData('text/plain');
+              setHoverTargetId(null);
+              setDraggedPlayerId(null);
+              if (sourceId) {
+                trySwapWithGuard(sourceId, player.id);
+                setSelectedPlayerId(null);
+              }
+            }}
+            className={boardMode === 'free' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
+          >
+            {/* CM16 Duty Run Arrow */}
+            {slotPos !== 'GK' && duty === 'atacar' && (
+              <g opacity="0.9">
+                <line
+                  x1={pos.x + 24}
+                  y1={pos.y}
+                  x2={arrowEndX}
+                  y2={pos.y}
+                  stroke="#4ADE80"
+                  strokeWidth="2.5"
+                />
+                <polygon
+                  points={`${arrowEndX + 7},${pos.y} ${arrowEndX - 1},${pos.y - 5} ${arrowEndX - 1},${pos.y + 5}`}
+                  fill="#4ADE80"
+                />
+              </g>
+            )}
+            {slotPos !== 'GK' && duty === 'apoiar' && (
+              <g opacity="0.82">
+                <line
+                  x1={pos.x + 24}
+                  y1={pos.y}
+                  x2={arrowEndX}
+                  y2={pos.y}
+                  stroke="#6CC4F5"
+                  strokeWidth="2"
+                  strokeDasharray="4 2"
+                />
+                <polygon
+                  points={`${arrowEndX + 5},${pos.y} ${arrowEndX - 1},${pos.y - 4} ${arrowEndX - 1},${pos.y + 4}`}
+                  fill="#6CC4F5"
+                />
+              </g>
+            )}
+            {slotPos !== 'GK' && duty === 'defender' && (
+              <path
+                d={`M ${pos.x - 27} ${pos.y - 12} A 29 29 0 0 0 ${pos.x - 27} ${pos.y + 12}`}
+                fill="none"
+                stroke="#D9E2EA"
+                strokeWidth="2"
+                opacity="0.7"
+              />
+            )}
+
+            {/* Anel âmbar #FFC53D de destaque Tap-to-Swap */}
+            {isSelected && (
+              <circle
+                cx={pos.x}
+                cy={pos.y}
+                r={33}
+                fill="rgba(255, 197, 61, 0.16)"
+                stroke="#FFC53D"
+                strokeWidth={3.5}
+              />
+            )}
+
+            {!isSelected && (isHovered || isDraggingThis || isInspected) && (
+              <circle
+                cx={pos.x}
+                cy={pos.y}
+                r={31}
+                fill="none"
+                stroke={isHovered ? '#10B981' : isDraggingThis ? '#FFC53D' : '#6CC4F5'}
+                strokeWidth={isHovered || isDraggingThis ? 3 : 1.75}
+                strokeDasharray="4 3"
+              />
+            )}
+            <circle
+              cx={pos.x}
+              cy={pos.y}
+              r={23}
+              fill={
+                isSelected
+                  ? '#FFC53D'
+                  : isHovered
+                    ? '#10B981'
+                    : isBlocked
+                      ? '#9B1C1C'
+                      : '#0B1220'
+              }
+              stroke={
+                isSelected
+                  ? '#FFFFFF'
+                  : isHovered
+                    ? '#FFFFFF'
+                    : isBlocked
+                      ? '#FF8A80'
+                      : isImprovised
+                        ? '#FFC53D'
+                        : duty === 'atacar'
+                          ? '#4ADE80'
+                          : '#6CC4F5'
+              }
+              strokeWidth={isSelected || isHovered ? 3 : 2}
+              strokeDasharray={isImprovised && !isSelected ? '4 3' : undefined}
+            />
+            <text
+              x={pos.x}
+              y={pos.y + 4}
+              textAnchor="middle"
+              fill={isSelected || isHovered ? '#0B1220' : '#FFFFFF'}
+              fontSize="14"
+              fontWeight="700"
+              fontFamily="Barlow Condensed, Arial Narrow, sans-serif"
+            >
+              {player.overall}
+            </text>
+            {/* Stamina bar below node */}
+            <rect
+              x={pos.x - 20}
+              y={pos.y + 25}
+              width="40"
+              height="3.5"
+              rx="1.5"
+              fill="rgba(0,0,0,0.65)"
+            />
+            <rect
+              x={pos.x - 20}
+              y={pos.y + 25}
+              width={Math.round((player.stamina / 100) * 40)}
+              height="3.5"
+              rx="1.5"
+              fill={player.stamina < 70 ? '#FFC53D' : '#10B981'}
+            />
+            {/* Label tag (Name + Role/Duty) */}
+            <rect
+              x={pos.x - 48}
+              y={pos.y + 30}
+              width="96"
+              height="26"
+              rx="4"
+              fill="#0B1220"
+              fillOpacity="0.93"
+            />
+            <text
+              x={pos.x}
+              y={pos.y + 41}
+              textAnchor="middle"
+              fill="#F5F7FA"
+              fontSize="9.5"
+              fontWeight="700"
+              fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+            >
+              {POSITION_LABEL_PT[slotPos]}·{player.shortName}
+              {isCap ? ' ©' : ''}
+              {isImprovised ? ' !' : ''}
+            </text>
+            <text
+              x={pos.x}
+              y={pos.y + 52}
+              textAnchor="middle"
+              fill={duty === 'atacar' ? '#10B981' : duty === 'apoiar' ? '#6CC4F5' : '#D9E2EA'}
+              fontSize="8.5"
+              fontWeight="700"
+              fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
+            >
+              {roleDef.shortLabel} · {DUTY_SHORT_PT[duty]}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+
+  const renderTapToSwapBanner = (compact: boolean) =>
+    selectedPlayerObj ? (
+      <div
+        role="status"
+        aria-live="polite"
+        className={`flex items-center justify-between gap-2 rounded-[10px] border border-[#FFC53D]/65 bg-[#FFC53D]/15 text-[#FFC53D] ${
+          compact ? 'mt-1.5 px-2.5 py-1 text-[11px]' : 'mt-2.5 px-3 py-2 text-xs'
+        }`}
+      >
+        <span className="min-w-0 truncate font-semibold">
+          <strong className="text-white">{selectedPlayerObj.shortName}</strong> — Toque em outro atleta para trocar
+        </span>
+        <button
+          type="button"
+          onClick={() => setSelectedPlayerId(null)}
+          className="focus-ring shrink-0 rounded-[7px] border border-[#FFC53D]/50 bg-black/35 px-2.5 py-1 text-[11px] font-bold text-[#FFC53D] hover:bg-black/55 active:scale-[0.97]"
+        >
+          Cancelar
+        </button>
+      </div>
+    ) : null;
+
+  const renderStartersRows = (compact: boolean) => (
+    <div className={compact ? 'divide-y divide-white/[0.06] text-xs' : 'mt-2 max-h-52 divide-y divide-white/[0.06] overflow-y-auto text-xs'}>
+      {starters.map((player, idx) => {
+        const slotPos = activeSlots[idx]?.role ?? player.position;
+        const assignedRole =
+          userClub.slotRoles?.[idx] ?? getDefaultRoleForPosition(slotPos);
+        const roleDef = getRoleDefById(assignedRole.roleId, slotPos);
+        const fitPct = computeRoleSuitability(player, roleDef.id, slotPos);
+        const selected = selectedPlayerId === player.id;
+        const inspected = safeInspectedIdx === idx;
+        const hovered = hoverTargetId === player.id;
+        const blocked = player.injuredDays > 0 || player.suspensionMatches > 0;
+        return (
+          <button
+            key={player.id}
+            type="button"
+            draggable
+            onDragStart={(e) => {
+              setDraggedPlayerId(player.id);
+              e.dataTransfer.setData('text/plain', player.id);
+            }}
+            onDragEnd={() => {
+              setDraggedPlayerId(null);
+              setHoverTargetId(null);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setHoverTargetId(player.id);
+            }}
+            onDragLeave={() => setHoverTargetId((prev) => (prev === player.id ? null : prev))}
+            onDrop={(e) => {
+              e.preventDefault();
+              const sourceId = draggedPlayerId || e.dataTransfer.getData('text/plain');
+              setDraggedPlayerId(null);
+              setHoverTargetId(null);
+              if (sourceId) {
+                trySwapWithGuard(sourceId, player.id);
+                setSelectedPlayerId(null);
+              }
+            }}
+            onClick={() => {
+              setInspectedSlotIdx(idx);
+              handleSelectOrSwap(player.id);
+            }}
+            className={`focus-ring flex min-h-[44px] w-full items-center justify-between rounded-[8px] px-2 py-2 text-left transition-colors active:scale-[0.98] ${
+              compact ? '' : 'sm:min-h-0'
+            } ${selected ? 'ring-2 ring-[#FFC53D] bg-[#FFC53D]/18' : ''}`}
+            style={
+              selected
+                ? undefined
+                : hovered
+                  ? { backgroundColor: 'rgba(16, 185, 129, 0.2)' }
+                  : inspected
+                    ? { backgroundColor: 'rgba(108, 196, 245, 0.14)' }
+                    : undefined
+            }
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <span className="w-8 shrink-0 font-semibold text-[#6CC4F5]">
+                {POSITION_LABEL_PT[slotPos]}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-semibold text-white">
+                  {player.name}
+                  {blocked ? ' (Indisp.)' : ''}
+                </span>
+                <span className="block truncate text-[10px] text-white/55">
+                  {roleDef.shortLabel} · {DUTY_SHORT_PT[assignedRole.duty]}
+                </span>
+              </span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-2 tabular-nums">
+              {selected ? (
+                <span className="rounded-full bg-[#FFC53D] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#0B1220]">
+                  Trocar
+                </span>
+              ) : (
+                <span style={{ color: fitPct < 75 ? '#FFC53D' : 'rgba(255, 255, 255, 0.55)' }}>
+                  {fitPct}%
+                </span>
+              )}
+              <strong className="font-display text-sm text-white">{player.overall}</strong>
+              <SwapNodesIcon
+                className={`h-3 w-3 ${selectedPlayerId ? 'text-[#FFC53D]' : 'text-white/40'}`}
+                aria-hidden
+              />
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const renderBenchRows = (compact: boolean) => (
+    <div className={compact ? 'divide-y divide-white/[0.06] text-xs' : 'mt-2 max-h-60 divide-y divide-white/[0.06] overflow-y-auto text-xs'}>
+      {bench.map((player) => {
+        const selected = selectedPlayerId === player.id;
+        const hovered = hoverTargetId === player.id;
+        const blocked = player.injuredDays > 0 || player.suspensionMatches > 0;
+        return (
+          <button
+            key={player.id}
+            type="button"
+            draggable={!blocked}
+            onDragStart={(e) => {
+              if (blocked) {
+                e.preventDefault();
+                setConfirmNotice(
+                  `${player.shortName} está indisponível e não pode ser escalado.`
+                );
+                return;
+              }
+              setDraggedPlayerId(player.id);
+              e.dataTransfer.setData('text/plain', player.id);
+            }}
+            onDragEnd={() => {
+              setDraggedPlayerId(null);
+              setHoverTargetId(null);
+            }}
+            onDragOver={(e) => {
+              if (!blocked) {
+                e.preventDefault();
+                setHoverTargetId(player.id);
+              }
+            }}
+            onDragLeave={() => setHoverTargetId((prev) => (prev === player.id ? null : prev))}
+            onDrop={(e) => {
+              e.preventDefault();
+              const sourceId = draggedPlayerId || e.dataTransfer.getData('text/plain');
+              setDraggedPlayerId(null);
+              setHoverTargetId(null);
+              if (sourceId) {
+                trySwapWithGuard(sourceId, player.id);
+                setSelectedPlayerId(null);
+              }
+            }}
+            onClick={() => handleSelectOrSwap(player.id)}
+            className={`focus-ring flex min-h-[44px] w-full items-center justify-between rounded-[8px] px-2 py-2 text-left transition-colors active:scale-[0.98] ${
+              compact ? '' : 'sm:min-h-0'
+            } ${selected ? 'ring-2 ring-[#FFC53D] bg-[#FFC53D]/18' : ''}`}
+            style={
+              selected
+                ? undefined
+                : hovered
+                  ? { backgroundColor: 'rgba(16, 185, 129, 0.2)' }
+                  : blocked
+                    ? { opacity: 0.55 }
+                    : undefined
+            }
+          >
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <span className="w-8 shrink-0 font-semibold text-white/55">
+                {POSITION_LABEL_PT[player.position]}
+              </span>
+              <span className="truncate text-white/85">
+                {player.name}
+                {player.injuredDays > 0
+                  ? ' · Lesionado'
+                  : player.suspensionMatches > 0
+                    ? ' · Suspenso'
+                    : ''}
+              </span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-2 tabular-nums">
+              {selected ? (
+                <span className="rounded-full bg-[#FFC53D] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#0B1220]">
+                  Trocar
+                </span>
+              ) : (
+                <span className="text-white/55">{player.stamina}%</span>
+              )}
+              <strong className="font-display text-sm text-white">{player.overall}</strong>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  /* MOBILE PAISAGEM: Split 2 colunas lado a lado (campo à esquerda, abas Titulares / Banco / Instruções à direita com scroll independente) */
+  if (isLandscapeCompact) {
+    const sp = resolveClubSetPieceTactics(userClub);
+    const updateSetPiece = (patch: Partial<SetPieceTactics>) => {
+      onUpdateTactics({ setPieceTactics: { ...sp, ...patch } });
+    };
+
+    return (
+      <div className="grid h-[calc(100dvh-60px)] grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] gap-2 overflow-hidden">
+        {/* Coluna Esquerda: Prancheta Touch + Controles Enxutos */}
+        <section
+          aria-label="Campo Tático"
+          className="tactical-grid-overlay flex min-h-0 flex-col rounded-[12px] border border-white/[0.08] bg-[#0D182A]/95 p-2"
+        >
+          <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto pb-1.5">
+            <select
+              aria-label="Formação tática"
+              value={userClub.formation}
+              onChange={(e) => {
+                setDraftCustomSlots(null);
+                setBoardMode('swap');
+                setConfirmNotice(null);
+                setSelectedZoneId(null);
+                onUpdateTactics({
+                  formation: e.target.value as FormationId,
+                  customSlots: null,
+                });
+              }}
+              className="focus-ring h-8 shrink-0 rounded-[8px] border border-white/[0.12] bg-[#0B1526] px-1.5 text-[11px] font-bold tabular-nums text-white"
+            >
+              {ALL_FORMATIONS.map((fmt) => (
+                <option key={fmt} value={fmt}>
+                  {fmt}
+                </option>
+              ))}
+            </select>
+
+            <div className="inline-flex shrink-0 rounded-[8px] border border-white/[0.08] bg-[#0B1526] p-0.5 text-[10px]">
+              <button
+                type="button"
+                onClick={() => handleToggleBoardMode('swap')}
+                aria-pressed={boardMode === 'swap'}
+                className="focus-ring inline-flex h-7 items-center gap-1 rounded-[6px] px-1.5 font-semibold active:scale-[0.97]"
+                style={
+                  boardMode === 'swap'
+                    ? { backgroundColor: 'var(--color-accent)', color: '#0B1220' }
+                    : { color: 'rgba(255, 255, 255, 0.72)' }
+                }
+              >
+                <SwapNodesIcon className="h-3 w-3" aria-hidden />
+                <span>Trocar</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleBoardMode('free')}
+                aria-pressed={boardMode === 'free'}
+                className="focus-ring inline-flex h-7 items-center gap-1 rounded-[6px] px-1.5 font-semibold active:scale-[0.97]"
+                style={
+                  boardMode === 'free'
+                    ? { backgroundColor: 'var(--color-accent)', color: '#0B1220' }
+                    : { color: 'rgba(255, 255, 255, 0.72)' }
+                }
+              >
+                <FreeMoveIcon className="h-3 w-3" aria-hidden />
+                <span>Livre</span>
+              </button>
+            </div>
+
+            {isCustomActive && (
+              <button
+                type="button"
+                onClick={handleResetCustomShape}
+                className="focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-[8px] border border-white/[0.1] bg-white/[0.05] px-1.5 text-[10px] font-semibold text-white/85 active:scale-[0.97]"
+              >
+                <ResumeCycleIcon className="h-3 w-3" aria-hidden />
+                <span>Reset</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowZones((prev) => !prev)}
+              aria-pressed={showZones}
+              className="focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-[8px] border border-white/[0.1] bg-white/[0.04] px-1.5 text-[10px] font-semibold text-white/85 active:scale-[0.97]"
+              style={
+                showZones
+                  ? { backgroundColor: 'rgba(108, 196, 245, 0.16)', color: '#6CC4F5' }
+                  : undefined
+              }
+            >
+              <PitchZonesIcon className="h-3 w-3" aria-hidden />
+              <span>Zonas</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onUpdateTactics({ autoPick: true })}
+              className="focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-[8px] border border-white/[0.1] bg-white/[0.04] px-1.5 text-[10px] font-semibold text-white/85 active:scale-[0.97]"
+            >
+              <AutoPickIcon className="h-3.5 w-3.5" aria-hidden />
+              <span>Auto</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleConfirmLineup}
+              className="btn-confirm focus-ring ml-auto inline-flex h-9 shrink-0 items-center gap-1 rounded-[8px] px-2.5 text-[11px] font-bold active:scale-[0.97]"
+            >
+              <CheckCircleIcon className="h-3.5 w-3.5" aria-hidden />
+              <span>OK</span>
+            </button>
+          </div>
+
+          {renderTapToSwapBanner(true)}
+
+          {!selectedPlayerObj && confirmNotice && (
+            <div
+              role="status"
+              className="mb-1.5 flex shrink-0 items-center gap-1.5 rounded-[8px] border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold"
+              style={{ color: blockedStarters.length > 0 ? '#EF4444' : '#FFC53D' }}
+            >
+              <AlertCircleIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{confirmNotice}</span>
+            </div>
+          )}
+
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+            {renderPitchSvg(true)}
+          </div>
+
+          <div className="mt-1 flex shrink-0 items-center justify-between gap-2 text-[10px] font-semibold tabular-nums text-white/70">
+            <span className="truncate">
+              {oppClub ? `vs ${oppClub.shortName} · ` : ''}
+              Entr. <strong className="text-[#10B981]">{strength.cohesion}%</strong> · Fam.{' '}
+              <strong style={{ color: cm16Overview.familiarity >= 78 ? '#10B981' : '#FFC53D' }}>
+                {cm16Overview.familiarity}%
+              </strong>
+            </span>
+            <span className="shrink-0">
+              ATQ {Math.round(strength.attack)} · MEI {Math.round(strength.midfield)} · DEF{' '}
+              {Math.round(strength.defense)}
+            </span>
+          </div>
+        </section>
+
+        {/* Coluna Direita: Abas Compactas (Titulares / Banco / Instruções) com scroll independente */}
+        <aside className="flex min-h-0 flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#0D182A]/95">
+          <div
+            role="tablist"
+            aria-label="Seções da prancheta"
+            className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-white/[0.08] bg-black/25 p-1.5"
+          >
+            {(
+              [
+                { id: 'titulares', label: `Titulares (${starters.length})` },
+                { id: 'banco', label: `Banco (${bench.length})` },
+                { id: 'instrucoes', label: 'Instruções' },
+              ] as const
+            ).map((tab) => {
+              const active = landscapeSideTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setLandscapeSideTab(tab.id)}
+                  className={`focus-ring min-h-[36px] flex-1 shrink-0 whitespace-nowrap rounded-[8px] px-2.5 py-1 text-[11px] font-bold transition-colors active:scale-[0.97] ${
+                    active
+                      ? 'bg-[#6CC4F5]/20 text-white ring-1 ring-[#6CC4F5]/60'
+                      : 'text-white/60 hover:bg-white/[0.06] hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="game-scrollbar min-h-0 flex-1 overflow-y-auto p-2">
+            {landscapeSideTab === 'titulares' && renderStartersRows(true)}
+
+            {landscapeSideTab === 'banco' && renderBenchRows(true)}
+
+            {landscapeSideTab === 'instrucoes' && (
+              <div className="space-y-2.5 text-xs">
+                {/* Função Individual do Atleta */}
+                {inspectedStarter && (
+                  <div className="rounded-[10px] border border-white/[0.08] bg-white/[0.03] p-2.5">
+                    <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-1.5">
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6CC4F5]">
+                          Função · {POSITION_LABEL_PT[inspectedSlotPos]}
+                        </div>
+                        <div className="truncate font-display text-sm font-bold uppercase text-white">
+                          {inspectedStarter.name}
+                        </div>
+                      </div>
+                      <span
+                        className="shrink-0 font-bold tabular-nums"
+                        style={{ color: inspectedSuitability >= 80 ? '#10B981' : '#FFC53D' }}
+                      >
+                        {inspectedSuitability}%
+                      </span>
+                    </div>
+
+                    <select
+                      aria-label="Papel tático do jogador selecionado"
+                      value={inspectedRoleDef.id}
+                      onChange={(e) => {
+                        const nextDef = getRoleDefById(e.target.value, inspectedSlotPos);
+                        const nextDuty = nextDef.allowedDuties.includes(inspectedAssignment.duty)
+                          ? inspectedAssignment.duty
+                          : nextDef.defaultDuty;
+                        updateSlotRole(safeInspectedIdx, nextDef.id, nextDuty);
+                      }}
+                      className="focus-ring mt-2 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      {inspectedRoleOptions.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.label.replace(/\s*&\s*/g, ' e ')} ({computeRoleSuitability(inspectedStarter, r.id, inspectedSlotPos)}%)
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="mt-2 grid grid-cols-3 gap-1">
+                      {(['defender', 'apoiar', 'atacar'] as PlayerDuty[]).map((dutyOption) => {
+                        const allowed = inspectedRoleDef.allowedDuties.includes(dutyOption);
+                        const active = inspectedAssignment.duty === dutyOption;
+                        return (
+                          <button
+                            key={dutyOption}
+                            type="button"
+                            disabled={!allowed}
+                            onClick={() => updateSlotRole(safeInspectedIdx, inspectedRoleDef.id, dutyOption)}
+                            className="focus-ring min-h-[38px] rounded-[8px] px-1.5 py-1 text-[10px] font-bold uppercase active:scale-[0.97] disabled:opacity-35"
+                            style={
+                              active
+                                ? {
+                                    backgroundColor:
+                                      dutyOption === 'atacar'
+                                        ? '#10B981'
+                                        : dutyOption === 'apoiar'
+                                          ? '#6CC4F5'
+                                          : '#D9E2EA',
+                                    color: '#060D1A',
+                                  }
+                                : { backgroundColor: 'rgba(255, 255, 255, 0.05)', color: 'rgba(255, 255, 255, 0.75)' }
+                            }
+                          >
+                            {DUTY_LABEL_PT[dutyOption]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Parâmetros Base */}
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase text-white/55">Estilo</span>
+                    <select
+                      value={userClub.tacticalStyle}
+                      onChange={(e) => onUpdateTactics({ tacticalStyle: e.target.value as TacticalStyle })}
+                      className="focus-ring mt-1 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      <option value="equilibrado">Equilíbrio</option>
+                      <option value="posse">Posse de Bola</option>
+                      <option value="contra-ataque">Contra-ataque</option>
+                      <option value="pressao_alta">Pressão Alta</option>
+                      <option value="bloco_baixo">Bloco Baixo</option>
+                      <option value="pelas_laterais">Pelas Laterais</option>
+                      <option value="jogo_direto">Jogo Direto</option>
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase text-white/55">Mentalidade</span>
+                    <select
+                      value={userClub.mentality}
+                      onChange={(e) => onUpdateTactics({ mentality: e.target.value as Mentality })}
+                      className="focus-ring mt-1 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      <option value="defensiva">Defensiva</option>
+                      <option value="equilibrada">Equilibrada</option>
+                      <option value="ofensiva">Ofensiva</option>
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase text-white/55">Linha</span>
+                    <select
+                      value={userClub.defensiveLine}
+                      onChange={(e) => onUpdateTactics({ defensiveLine: e.target.value as DefensiveLine })}
+                      className="focus-ring mt-1 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      <option value="baixa">Baixa</option>
+                      <option value="media">Média</option>
+                      <option value="alta">Alta</option>
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase text-white/55">Ritmo</span>
+                    <select
+                      value={userClub.tempo}
+                      onChange={(e) => onUpdateTactics({ tempo: e.target.value as MatchTempo })}
+                      className="focus-ring mt-1 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      <option value="lento">Cadenciado</option>
+                      <option value="medio">Médio</option>
+                      <option value="rapido">Acelerado</option>
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase text-white/55">Largura</span>
+                    <select
+                      value={userClub.width ?? 'normal'}
+                      onChange={(e) => onUpdateTactics({ width: e.target.value as FieldWidth })}
+                      className="focus-ring mt-1 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      <option value="fechada">Fechada</option>
+                      <option value="normal">Normal</option>
+                      <option value="aberta">Aberta</option>
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase text-white/55">Passe</span>
+                    <select
+                      value={instructions.passingStyle}
+                      onChange={(e) =>
+                        updateTeamInstruction({
+                          passingStyle: e.target.value as Cm16TeamInstructions['passingStyle'],
+                        })
+                      }
+                      className="focus-ring mt-1 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      <option value="curto">Curto</option>
+                      <option value="misto">Misto</option>
+                      <option value="direto">Direto</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-3 rounded-[8px] border border-white/[0.08] bg-white/[0.03] px-2.5 py-2">
+                  <label className="inline-flex items-center gap-1.5 font-semibold text-white/85">
+                    <input
+                      type="checkbox"
+                      checked={instructions.offsideTrap}
+                      onChange={(e) => updateTeamInstruction({ offsideTrap: e.target.checked })}
+                      className="h-4 w-4 accent-[#6CC4F5]"
+                    />
+                    <span>Impedimento</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 font-semibold text-white/85">
+                    <input
+                      type="checkbox"
+                      checked={instructions.counterPress}
+                      onChange={(e) => updateTeamInstruction({ counterPress: e.target.checked })}
+                      className="h-4 w-4 accent-[#10B981]"
+                    />
+                    <span>Contra-Pressão</span>
+                  </label>
+                </div>
+
+                {/* Cobradores e Bolas Paradas */}
+                <div className="grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-2">
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase text-white/55">Capitão</span>
+                    <select
+                      value={userClub.captainId ?? ''}
+                      onChange={(e) => onUpdateTactics({ captainId: e.target.value })}
+                      className="focus-ring mt-1 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      {starters.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.shortName} (L{p.attributes.ldr})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase text-white/55">Pênaltis</span>
+                    <select
+                      value={userClub.penaltyTakerId ?? ''}
+                      onChange={(e) => onUpdateTactics({ penaltyTakerId: e.target.value })}
+                      className="focus-ring mt-1 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      {starters.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.shortName} (F{p.attributes.sho})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase text-white/55">Escanteio</span>
+                    <select
+                      value={sp.cornerAttack}
+                      onChange={(e) =>
+                        updateSetPiece({ cornerAttack: e.target.value as CornerAttackRoutine })
+                      }
+                      className="focus-ring mt-1 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      {CORNER_ATTACK_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="text-[10px] font-semibold uppercase text-white/55">Marcação BP</span>
+                    <select
+                      value={sp.defensiveMarking}
+                      onChange={(e) =>
+                        updateSetPiece({
+                          defensiveMarking: e.target.value as SetPieceDefenseMarking,
+                        })
+                      }
+                      className="focus-ring mt-1 min-h-[40px] w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-semibold text-white"
+                    >
+                      {SET_PIECE_DEFENSE_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3 sm:space-y-3.5">
@@ -510,7 +1533,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                     : { color: 'rgba(255, 255, 255, 0.7)' }
                 }
               >
-                <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <SwapNodesIcon className="h-3.5 w-3.5" aria-hidden />
                 <span className="sm:hidden">Trocar</span>
                 <span className="hidden sm:inline">Trocar vagas</span>
               </button>
@@ -525,7 +1548,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                     : { color: 'rgba(255, 255, 255, 0.7)' }
                 }
               >
-                <Move className="h-3.5 w-3.5" aria-hidden="true" />
+                <FreeMoveIcon className="h-3.5 w-3.5" aria-hidden />
                 <span className="sm:hidden">Livre</span>
                 <span className="hidden sm:inline">Prancheta Livre</span>
               </button>
@@ -537,8 +1560,9 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                 onClick={handleResetCustomShape}
                 className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-3"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Restaurar</span>
+                <ResumeCycleIcon className="h-3.5 w-3.5" aria-hidden />
+                <span className="sm:hidden">Restaurar</span>
+                <span className="hidden sm:inline">Restaurar esquema</span>
               </button>
             )}
 
@@ -553,7 +1577,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                   : undefined
               }
             >
-              <Grid3x3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <PitchZonesIcon className="h-3.5 w-3.5" aria-hidden />
               <span>Zonas</span>
             </button>
             <button
@@ -561,15 +1585,16 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               onClick={() => onUpdateTactics({ autoPick: true })}
               className="focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:gap-1.5 sm:px-3"
             >
-              <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Auto</span>
+              <AutoPickIcon className="h-3.5 w-3.5" aria-hidden />
+              <span className="sm:hidden">Auto</span>
+              <span className="hidden sm:inline">Escalar melhor XI</span>
             </button>
             <button
               type="button"
               onClick={handleConfirmLineup}
               className="btn-confirm focus-ring inline-flex min-h-[44px] items-center gap-1 rounded-[9px] px-3 py-2 text-xs font-bold sm:min-h-0 sm:gap-1.5 sm:px-4"
             >
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <CheckCircleIcon className="h-3.5 w-3.5" aria-hidden />
               <span className="sm:hidden">Confirmar</span>
               <span className="hidden sm:inline">Confirmar escalação</span>
             </button>
@@ -677,17 +1702,19 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               onClick={() => setShowInstructionsDrawer((prev) => !prev)}
               className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-[#0B1526] px-3 py-1.5 text-xs font-semibold text-[#6CC4F5] transition-colors hover:bg-white/[0.08] sm:min-h-0"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <SlidersControlIcon className="h-3.5 w-3.5" aria-hidden />
               <span className="sm:hidden">Ajustes e Bolas Paradas</span>
               <span className="hidden sm:inline">Instruções e Bolas Paradas</span>
               {showInstructionsDrawer ? (
-                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronUpIcon className="h-3.5 w-3.5" aria-hidden />
               ) : (
-                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronDownIcon className="h-3.5 w-3.5" aria-hidden />
               )}
             </button>
           </div>
         </div>
+
+        {renderTapToSwapBanner(false)}
 
         {confirmNotice && (
           <div
@@ -697,7 +1724,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               color: blockedStarters.length > 0 ? '#EF4444' : '#FFC53D',
             }}
           >
-            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <AlertCircleIcon className="h-4 w-4 shrink-0" aria-hidden />
             <span>{confirmNotice}</span>
           </div>
         )}
@@ -1176,301 +2203,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             )}
           </div>
 
-          <svg
-            ref={svgRef}
-            viewBox="0 0 760 460"
-            className="w-full touch-none select-none rounded-[10px] border border-white/[0.12]"
-            role="img"
-            aria-label={`Campo tático horizontal ${userClub.formation}`}
-            onPointerMove={handleSvgPointerMove}
-            onPointerUp={handleSvgPointerUp}
-            onPointerCancel={handleSvgPointerUp}
-          >
-            {/* Turf horizontal stripes */}
-            <rect x="0" y="0" width="760" height="460" fill="#133D29" />
-            <rect x="0" y="0" width="95" height="460" fill="#164630" />
-            <rect x="190" y="0" width="95" height="460" fill="#164630" />
-            <rect x="380" y="0" width="95" height="460" fill="#164630" />
-            <rect x="570" y="0" width="95" height="460" fill="#164630" />
-
-            {showZones && (
-              <TacticalZoneOverlay
-                occupancy={zoneOccupancy}
-                selectedZoneId={selectedZoneId}
-                onSelectZone={handleSelectZone}
-                onDropPlayerOnZone={handleDropPlayerOnZone}
-              />
-            )}
-
-            {/* Subtle Sector Guides in Free Board mode */}
-            {boardMode === 'free' && (
-              <g stroke="rgba(108,196,245,0.18)" strokeDasharray="6 6" strokeWidth="1.5">
-                <line x1="285" y1="20" x2="285" y2="440" />
-                <line x1="510" y1="20" x2="510" y2="440" />
-              </g>
-            )}
-
-            {/* Chalk Pitch Lines */}
-            <g stroke="rgba(237,243,238,0.42)" strokeWidth="2" fill="none">
-              <rect x="20" y="20" width="720" height="420" rx="4" />
-              <line x1="380" y1="20" x2="380" y2="440" />
-              <circle cx="380" cy="230" r="62" />
-              <circle cx="380" cy="230" r="3" fill="rgba(237,243,238,0.65)" />
-              {/* Left GK Box */}
-              <rect x="20" y="120" width="108" height="220" />
-              <rect x="20" y="175" width="42" height="110" />
-              {/* Right Attack Box */}
-              <rect x="632" y="120" width="108" height="220" />
-              <rect x="698" y="175" width="42" height="110" />
-            </g>
-
-            {/* Entrosamento de Duplas (Pitch Partnerships) */}
-            {computeClubPitchPartnerships(userClub).links.map((link) => {
-              const sA = activeSlots[link.slotA] ?? FORMATION_PITCH_COORDS[userClub.formation]?.[link.slotA];
-              const sB = activeSlots[link.slotB] ?? FORMATION_PITCH_COORDS[userClub.formation]?.[link.slotB];
-              if (!sA || !sB) return null;
-              const isStrong = link.level === 'forte';
-              return (
-                <g key={link.id} opacity={isStrong ? 0.85 : 0.65}>
-                  <line
-                    x1={sA.x}
-                    y1={sA.y}
-                    x2={sB.x}
-                    y2={sB.y}
-                    stroke={isStrong ? '#36D399' : '#FFC53D'}
-                    strokeWidth={isStrong ? 3.2 : 2.2}
-                    strokeDasharray={isStrong ? undefined : '7 5'}
-                    strokeLinecap="round"
-                  >
-                    <title>{`${link.label}: ${link.playerAName} + ${link.playerBName} (${link.matchesTogether} jogos juntos · ${isStrong ? 'Entrosamento Forte' : 'Formando Dupla'})`}</title>
-                  </line>
-                </g>
-              );
-            })}
-
-            {/* Swap drag connector line */}
-            {pitchDragState && pitchDragState.mode === 'swap' && pitchDragState.moved && (
-              <line
-                x1={pitchDragState.startX}
-                y1={pitchDragState.startY}
-                x2={pitchDragState.currX}
-                y2={pitchDragState.currY}
-                stroke="#6CC4F5"
-                strokeWidth="3"
-                strokeDasharray="6 4"
-              />
-            )}
-
-            {/* Drawn under every token so an enlarged target never covers a neighbour's circle or label */}
-            {starters.map((player, idx) => {
-              const slot = activeSlots[idx];
-              const radius = touchRadii[idx];
-              if (!slot || !radius) return null;
-              return (
-                <circle
-                  key={`touch-${player.id}`}
-                  className="tactics-touch-target"
-                  data-touch-slot={idx}
-                  cx={slot.x}
-                  cy={slot.y}
-                  r={radius}
-                  fill="transparent"
-                  onPointerDown={(e) => handleSvgPointerDown(e, idx, player.id)}
-                />
-              );
-            })}
-
-            {/* 11 Starting Nodes with Duty Run Arrows and Role Labels */}
-            {starters.map((player, idx) => {
-              const fallbackCoord =
-                FORMATION_PITCH_COORDS[userClub.formation]?.[idx] ?? { x: 380, y: 230 };
-              const fallbackRole =
-                SIM_FORMATION_SLOTS[userClub.formation]?.[idx] ?? player.position;
-              const slot = activeSlots[idx] ?? { ...fallbackCoord, role: fallbackRole };
-              const pos = { x: slot.x, y: slot.y };
-              const slotPos: PlayerPosition = slot.role;
-              const fit = getPositionFitScore(player, slotPos);
-              const isImprovised = fit < 0.92;
-              const isBlocked = player.injuredDays > 0 || player.suspensionMatches > 0;
-              const isSelected = selectedPlayerId === player.id;
-              const isInspected = safeInspectedIdx === idx;
-              const isHovered = hoverTargetId === player.id;
-              const isDraggingThis = pitchDragState?.playerId === player.id && pitchDragState.moved;
-              const isCap = userClub.captainId === player.id;
-
-              const assignedRole =
-                userClub.slotRoles?.[idx] ?? getDefaultRoleForPosition(slotPos);
-              const roleDef = getRoleDefById(assignedRole.roleId, slotPos);
-              const duty = assignedRole.duty;
-              const arrowEndX = Math.min(726, pos.x + (duty === 'atacar' ? 54 : 38));
-
-              return (
-                <g
-                  key={player.id}
-                  onPointerDown={(e) => handleSvgPointerDown(e, idx, player.id)}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setHoverTargetId(player.id);
-                  }}
-                  onDragLeave={() => setHoverTargetId((prev) => (prev === player.id ? null : prev))}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const sourceId = draggedPlayerId || e.dataTransfer.getData('text/plain');
-                    setHoverTargetId(null);
-                    setDraggedPlayerId(null);
-                    if (sourceId) {
-                      trySwapWithGuard(sourceId, player.id);
-                      setSelectedPlayerId(null);
-                    }
-                  }}
-                  className={boardMode === 'free' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
-                >
-                  {/* CM16 Duty Run Arrow */}
-                  {slotPos !== 'GK' && duty === 'atacar' && (
-                    <g opacity="0.9">
-                      <line
-                        x1={pos.x + 24}
-                        y1={pos.y}
-                        x2={arrowEndX}
-                        y2={pos.y}
-                        stroke="#4ADE80"
-                        strokeWidth="2.5"
-                      />
-                      <polygon
-                        points={`${arrowEndX + 7},${pos.y} ${arrowEndX - 1},${pos.y - 5} ${arrowEndX - 1},${pos.y + 5}`}
-                        fill="#4ADE80"
-                      />
-                    </g>
-                  )}
-                  {slotPos !== 'GK' && duty === 'apoiar' && (
-                    <g opacity="0.82">
-                      <line
-                        x1={pos.x + 24}
-                        y1={pos.y}
-                        x2={arrowEndX}
-                        y2={pos.y}
-                        stroke="#6CC4F5"
-                        strokeWidth="2"
-                        strokeDasharray="4 2"
-                      />
-                      <polygon
-                        points={`${arrowEndX + 5},${pos.y} ${arrowEndX - 1},${pos.y - 4} ${arrowEndX - 1},${pos.y + 4}`}
-                        fill="#6CC4F5"
-                      />
-                    </g>
-                  )}
-                  {slotPos !== 'GK' && duty === 'defender' && (
-                    <path
-                      d={`M ${pos.x - 27} ${pos.y - 12} A 29 29 0 0 0 ${pos.x - 27} ${pos.y + 12}`}
-                      fill="none"
-                      stroke="#D9E2EA"
-                      strokeWidth="2"
-                      opacity="0.7"
-                    />
-                  )}
-
-                  {(isSelected || isHovered || isDraggingThis || isInspected) && (
-                    <circle
-                      cx={pos.x}
-                      cy={pos.y}
-                      r={31}
-                      fill="none"
-                      stroke={isHovered ? '#157A3A' : isInspected && !isSelected ? '#FFC53D' : '#6CC4F5'}
-                      strokeWidth={isSelected || isHovered ? 2.5 : 1.75}
-                      strokeDasharray="4 3"
-                    />
-                  )}
-                  <circle
-                    cx={pos.x}
-                    cy={pos.y}
-                    r={23}
-                    fill={
-                      isSelected || isHovered
-                        ? '#6CC4F5'
-                        : isBlocked
-                          ? '#9B1C1C'
-                          : '#0B1220'
-                    }
-                    stroke={
-                      isSelected || isHovered
-                        ? '#FFFFFF'
-                        : isBlocked
-                          ? '#FF8A80'
-                          : isImprovised
-                            ? '#FFC53D'
-                            : duty === 'atacar'
-                              ? '#4ADE80'
-                              : '#6CC4F5'
-                    }
-                    strokeWidth={isSelected || isHovered ? 3 : 2}
-                    strokeDasharray={isImprovised && !isSelected ? '4 3' : undefined}
-                  />
-                  <text
-                    x={pos.x}
-                    y={pos.y + 4}
-                    textAnchor="middle"
-                    fill={isSelected || isHovered ? '#0B1220' : '#FFFFFF'}
-                    fontSize="14"
-                    fontWeight="700"
-                    fontFamily="Barlow Condensed, Arial Narrow, sans-serif"
-                  >
-                    {player.overall}
-                  </text>
-                  {/* Stamina bar below node */}
-                  <rect
-                    x={pos.x - 20}
-                    y={pos.y + 25}
-                    width="40"
-                    height="3.5"
-                    rx="1.5"
-                    fill="rgba(0,0,0,0.65)"
-                  />
-                  <rect
-                    x={pos.x - 20}
-                    y={pos.y + 25}
-                    width={Math.round((player.stamina / 100) * 40)}
-                    height="3.5"
-                    rx="1.5"
-                    fill={player.stamina < 70 ? '#FFC53D' : '#10B981'}
-                  />
-                  {/* Label tag (Name + Role/Duty) */}
-                  <rect
-                    x={pos.x - 48}
-                    y={pos.y + 30}
-                    width="96"
-                    height="26"
-                    rx="4"
-                    fill="#0B1220"
-                    fillOpacity="0.93"
-                  />
-                  <text
-                    x={pos.x}
-                    y={pos.y + 41}
-                    textAnchor="middle"
-                    fill="#F5F7FA"
-                    fontSize="9.5"
-                    fontWeight="700"
-                    fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
-                  >
-                    {POSITION_LABEL_PT[slotPos]}·{player.shortName}
-                    {isCap ? ' ©' : ''}
-                    {isImprovised ? ' !' : ''}
-                  </text>
-                  <text
-                    x={pos.x}
-                    y={pos.y + 52}
-                    textAnchor="middle"
-                    fill={duty === 'atacar' ? '#10B981' : duty === 'apoiar' ? '#6CC4F5' : '#D9E2EA'}
-                    fontSize="8.5"
-                    fontWeight="700"
-                    fontFamily="Plus Jakarta Sans, system-ui, sans-serif"
-                  >
-                    {roleDef.shortLabel} · {DUTY_SHORT_PT[duty]}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
+          {renderPitchSvg(false)}
 
           {showZones && (
             <TacticalZoneReadout
@@ -1509,7 +2242,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                   )}
                 </div>
                 {pMod.links.length > 0 && (
-                  <span className="font-mono font-bold text-[#36D399] tabular-nums shrink-0">
+                  <span className="font-bold text-[#36D399] tabular-nums shrink-0">
                     +{pMod.attackBonus} ATQ · +{pMod.midfieldBonus} MEI · +{pMod.defenseBonus} DEF
                   </span>
                 )}
@@ -1623,164 +2356,16 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
 
           <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4">
             <h2 className="border-b border-white/[0.08] pb-2 font-display text-base font-bold uppercase text-white">
-              11 Titulares (Toque p/ Função ou Troca)
+              11 Titulares · toque para função ou troca
             </h2>
-            <div className="mt-2 max-h-52 divide-y divide-white/[0.06] overflow-y-auto text-xs">
-              {starters.map((player, idx) => {
-                const slotPos = activeSlots[idx]?.role ?? player.position;
-                const assignedRole =
-                  userClub.slotRoles?.[idx] ?? getDefaultRoleForPosition(slotPos);
-                const roleDef = getRoleDefById(assignedRole.roleId, slotPos);
-                const fitPct = computeRoleSuitability(player, roleDef.id, slotPos);
-                const selected = selectedPlayerId === player.id;
-                const inspected = safeInspectedIdx === idx;
-                const hovered = hoverTargetId === player.id;
-                const blocked = player.injuredDays > 0 || player.suspensionMatches > 0;
-                return (
-                  <button
-                    key={player.id}
-                    type="button"
-                    draggable
-                    onDragStart={(e) => {
-                      setDraggedPlayerId(player.id);
-                      e.dataTransfer.setData('text/plain', player.id);
-                    }}
-                    onDragEnd={() => {
-                      setDraggedPlayerId(null);
-                      setHoverTargetId(null);
-                    }}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setHoverTargetId(player.id);
-                    }}
-                    onDragLeave={() => setHoverTargetId((prev) => (prev === player.id ? null : prev))}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const sourceId = draggedPlayerId || e.dataTransfer.getData('text/plain');
-                      setDraggedPlayerId(null);
-                      setHoverTargetId(null);
-                      if (sourceId) {
-                        trySwapWithGuard(sourceId, player.id);
-                        setSelectedPlayerId(null);
-                      }
-                    }}
-                    onClick={() => {
-                      setInspectedSlotIdx(idx);
-                      handleSelectOrSwap(player.id);
-                    }}
-                    className="focus-ring flex min-h-[44px] w-full items-center justify-between rounded-[6px] px-2 py-2 text-left transition-colors sm:min-h-0"
-                    style={
-                      selected || hovered
-                        ? { backgroundColor: 'rgba(108, 196, 245, 0.2)' }
-                        : inspected
-                          ? { backgroundColor: 'rgba(255, 197, 61, 0.12)' }
-                          : undefined
-                    }
-                  >
-                    <span className="inline-flex min-w-0 items-center gap-2">
-                      <span className="w-8 font-semibold text-[#6CC4F5]">
-                        {POSITION_LABEL_PT[slotPos]}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate font-semibold text-white">
-                          {player.name}
-                          {blocked ? ' (Indisp.)' : ''}
-                        </span>
-                        <span className="block truncate text-[10px] text-white/50">
-                          {roleDef.shortLabel} · {DUTY_SHORT_PT[assignedRole.duty]}
-                        </span>
-                      </span>
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-2 tabular-nums">
-                      <span style={{ color: fitPct < 75 ? '#FFC53D' : 'rgba(255, 255, 255, 0.55)' }}>
-                        {fitPct}%
-                      </span>
-                      <strong className="font-display text-sm text-white">{player.overall}</strong>
-                      <ArrowLeftRight className="h-3 w-3 text-white/40" aria-hidden="true" />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            {renderStartersRows(false)}
           </section>
 
           <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4">
             <h2 className="border-b border-white/[0.08] pb-2 font-display text-base font-bold uppercase text-white">
               Banco de Reservas ({bench.length})
             </h2>
-            <div className="mt-2 max-h-60 divide-y divide-white/[0.06] overflow-y-auto text-xs">
-              {bench.map((player) => {
-                const selected = selectedPlayerId === player.id;
-                const hovered = hoverTargetId === player.id;
-                const blocked = player.injuredDays > 0 || player.suspensionMatches > 0;
-                return (
-                  <button
-                    key={player.id}
-                    type="button"
-                    draggable={!blocked}
-                    onDragStart={(e) => {
-                      if (blocked) {
-                        e.preventDefault();
-                        setConfirmNotice(
-                          `${player.shortName} está indisponível e não pode ser escalado.`
-                        );
-                        return;
-                      }
-                      setDraggedPlayerId(player.id);
-                      e.dataTransfer.setData('text/plain', player.id);
-                    }}
-                    onDragEnd={() => {
-                      setDraggedPlayerId(null);
-                      setHoverTargetId(null);
-                    }}
-                    onDragOver={(e) => {
-                      if (!blocked) {
-                        e.preventDefault();
-                        setHoverTargetId(player.id);
-                      }
-                    }}
-                    onDragLeave={() => setHoverTargetId((prev) => (prev === player.id ? null : prev))}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const sourceId = draggedPlayerId || e.dataTransfer.getData('text/plain');
-                      setDraggedPlayerId(null);
-                      setHoverTargetId(null);
-                      if (sourceId) {
-                        trySwapWithGuard(sourceId, player.id);
-                        setSelectedPlayerId(null);
-                      }
-                    }}
-                    onClick={() => handleSelectOrSwap(player.id)}
-                    className="focus-ring flex min-h-[44px] w-full items-center justify-between rounded-[6px] px-2 py-2 text-left transition-colors sm:min-h-0"
-                    style={
-                      selected || hovered
-                        ? { backgroundColor: 'rgba(108, 196, 245, 0.2)' }
-                        : blocked
-                          ? { opacity: 0.55 }
-                          : undefined
-                    }
-                  >
-                    <span className="inline-flex min-w-0 items-center gap-2">
-                      <span className="w-8 font-semibold text-white/55">
-                        {POSITION_LABEL_PT[player.position]}
-                      </span>
-                      <span className="truncate text-white/85">
-                        {player.name}
-                        {player.injuredDays > 0
-                          ? ' · Lesionado'
-                          : player.suspensionMatches > 0
-                            ? ' · Suspenso'
-                            : ''}
-                      </span>
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-2 tabular-nums">
-                      <span className="text-white/55">{player.stamina}%</span>
-                      <strong className="font-display text-sm text-white">{player.overall}</strong>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            {renderBenchRows(false)}
           </section>
         </div>
       </div>

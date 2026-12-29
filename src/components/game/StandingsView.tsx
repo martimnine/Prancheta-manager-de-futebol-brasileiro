@@ -1,11 +1,15 @@
 import { Fragment, useMemo, useState } from 'react';
-import { Award, Trophy } from 'lucide-react';
 import { formatCompetitionPhaseCaption } from '../../game/competitionsEngine';
 import { computeStandings } from '../../game/matchEngine';
 import { getUserClub } from '../../game/simulationLoop';
 import type { Club, CompetitionState, GameState } from '../../game/types';
 import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
+import {
+  AwardsLaurelIcon,
+  MedalRibbonIcon,
+  StarCrestIcon,
+} from './PranchetaIcons';
 import {
   CalendarCongestionTable,
   EnrichedStandingsAnalyticsPanel,
@@ -27,13 +31,7 @@ function UserStarBadge() {
       title="Seu clube"
       aria-label="Seu clube"
     >
-      <svg
-        viewBox="0 0 16 16"
-        className="h-2.5 w-2.5 fill-current"
-        aria-hidden="true"
-      >
-        <path d="M8 1.35l1.95 4.02 4.43.62-3.22 3.1.78 4.41L8 11.4l-3.94 2.1.78-4.41-3.22-3.1 4.43-.62L8 1.35z" />
-      </svg>
+      <StarCrestIcon filled className="h-2.5 w-2.5" aria-hidden />
     </span>
   );
 }
@@ -275,7 +273,7 @@ export function StandingsView({ state }: StandingsViewProps) {
       {viewMode === 'analytics' && (
         isCup ? (
           <section className="stadium-panel p-4 text-xs text-[#9EB2C9]">
-            A análise de pontos, xG e valor de elenco se aplica às competições de pontos corridos ou fase de grupos. Selecione uma liga acima para analisar.
+            A análise de pontos, xG e valor de elenco vale para campeonatos de pontos corridos. Escolha uma liga acima.
           </section>
         ) : (
           <EnrichedStandingsAnalyticsPanel
@@ -297,7 +295,7 @@ export function StandingsView({ state }: StandingsViewProps) {
           <header className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-3.5 py-3 sm:gap-4 sm:px-6 sm:py-4">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.1] bg-white/[0.04]">
-                <Award className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+                <MedalRibbonIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden />
               </div>
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-bold tracking-tight text-white">
@@ -423,7 +421,7 @@ export function StandingsView({ state }: StandingsViewProps) {
           <header className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-3.5 py-3 sm:gap-4 sm:px-6 sm:py-4">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.1] bg-white/[0.04] sm:h-9 sm:w-9">
-                <Trophy className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+                <AwardsLaurelIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden />
               </div>
               <div className="min-w-0">
                 <h1 className="truncate text-base font-bold tracking-tight text-white sm:text-lg">
@@ -674,7 +672,7 @@ export function StandingsView({ state }: StandingsViewProps) {
 
         {topScorers.length === 0 ? (
           <p className="px-4 py-5 text-xs text-white/45 sm:px-6 sm:py-6">
-            Nenhum gol marcado ainda nesta temporada pelos clubes desta competição.
+            A bola ainda não balançou as redes nesta competição.
           </p>
         ) : (
           <div className="overflow-x-auto">

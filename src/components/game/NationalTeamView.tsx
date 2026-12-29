@@ -1,21 +1,21 @@
 import { useMemo, useState } from 'react';
 import {
-  Award,
-  Calendar,
-  Check,
-  Clock,
-  Globe,
-  Mail,
-  Play,
-  Search,
-  Shield,
-  Sparkles,
-  Trophy,
-  UserCheck,
-  UserMinus,
-  Users,
-  X,
-} from 'lucide-react';
+  AutoSparkIcon,
+  AwardsLaurelIcon,
+  CalendarMatchIcon,
+  CheckMarkIcon,
+  ClockMatchIcon,
+  CloseCrossIcon,
+  InboxEnvelopeIcon,
+  MedalRibbonIcon,
+  NationalCrestIcon,
+  PlayArrowIcon,
+  PlayerCallupIcon,
+  PlayerRemoveIcon,
+  ScoutGlassIcon,
+  StaffGroupIcon,
+  WorldLeagueIcon,
+} from './PranchetaIcons';
 import { getEligiblePlayersForNationalTeam } from '../../game/nationalTeamsEngine';
 import type { GameState, NationalTeamInvite, PlayerPosition } from '../../game/types';
 import { formatCareerDate, POSITION_LABEL_PT } from '../../game/worldGenerator';
@@ -153,7 +153,7 @@ export function NationalTeamView({
         essential: true,
         sortable: false,
         render: (e) => (
-          <span className="font-mono font-semibold text-[#6CC4F5]">
+          <span className="font-semibold tabular-nums text-[#6CC4F5]">
             {POSITION_LABEL_PT[e.player.position]}
           </span>
         ),
@@ -180,7 +180,7 @@ export function NationalTeamView({
         essential: false,
         align: 'right',
         defaultSortDir: 'asc',
-        render: (e) => <span className="font-mono">{e.player.age}</span>,
+        render: (e) => <span className="tabular-nums">{e.player.age}</span>,
       },
       {
         id: 'overall',
@@ -188,7 +188,7 @@ export function NationalTeamView({
         essential: true,
         align: 'right',
         render: (e) => (
-          <span className="font-mono font-bold text-[#FFC53D]">{e.player.overall}</span>
+          <span className="font-bold tabular-nums text-[#FFC53D]">{e.player.overall}</span>
         ),
       },
       {
@@ -196,7 +196,7 @@ export function NationalTeamView({
         label: 'POT',
         essential: false,
         align: 'right',
-        render: (e) => <span className="font-mono text-[#36D399]">{e.player.potential}</span>,
+        render: (e) => <span className="tabular-nums text-[#36D399]">{e.player.potential}</span>,
       },
       {
         id: 'stamina',
@@ -223,7 +223,7 @@ export function NationalTeamView({
         essential: true,
         align: 'right',
         render: (e) => (
-          <span className="font-mono text-white/80">{e.player.averageRating.toFixed(1)}</span>
+          <span className="tabular-nums text-white/80">{e.player.averageRating.toFixed(1)}</span>
         ),
       },
       {
@@ -232,7 +232,7 @@ export function NationalTeamView({
         essential: false,
         align: 'right',
         render: (e) => (
-          <span className="font-mono text-[#9EB2C9]">
+          <span className="tabular-nums text-[#9EB2C9]">
             {e.player.internationalCaps ?? 0} / {e.player.internationalGoals ?? 0}
           </span>
         ),
@@ -260,7 +260,7 @@ export function NationalTeamView({
             >
               {isCalled ? (
                 <span className="inline-flex items-center gap-1">
-                  <Check className="h-3 w-3" aria-hidden="true" />
+                  <CheckMarkIcon className="h-3 w-3" aria-hidden="true" />
                   <span>Convocado</span>
                 </span>
               ) : (
@@ -358,7 +358,7 @@ export function NationalTeamView({
           <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-3 sm:gap-3.5">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-[#FFC53D]/40 bg-white/[0.04] text-[#FFC53D] sm:h-12 sm:w-12">
-                <Globe className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+                <WorldLeagueIcon className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
               </div>
               <div>
                 <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-2xl">
@@ -389,7 +389,7 @@ export function NationalTeamView({
           <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+                <InboxEnvelopeIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
                 <h3 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                   Propostas Oficiais Pendentes ({pendingInvites.length})
                 </h3>
@@ -453,7 +453,7 @@ export function NationalTeamView({
                       </p>
 
                       <div className="flex items-center gap-1.5 text-[11px] tabular-nums text-white/50">
-                        <Clock className="h-3.5 w-3.5 text-[#FFC53D]" aria-hidden="true" />
+                        <ClockMatchIcon className="h-3.5 w-3.5 text-[#FFC53D]" aria-hidden="true" />
                         <span>
                           Válido até {formatCareerDate(invite.expiresDay, state.seasonYear)} (
                           {daysLeft === 0 ? 'último dia' : `${daysLeft} dia(s)`})
@@ -473,7 +473,7 @@ export function NationalTeamView({
                         }}
                         className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[9px] px-3 py-2 text-xs font-bold sm:min-h-0"
                       >
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <CheckMarkIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Aceitar Convite</span>
                       </button>
                       {onDeclineNationalTeamInvite && (
@@ -482,7 +482,7 @@ export function NationalTeamView({
                           onClick={() => onDeclineNationalTeamInvite(invite.id)}
                           className="focus-ring inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/[0.08] sm:min-h-0"
                         >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          <CloseCrossIcon className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Recusar</span>
                         </button>
                       )}
@@ -496,7 +496,7 @@ export function NationalTeamView({
           <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-5 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2">
-                <Award className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+                <MedalRibbonIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
                 <h3 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                   Progresso de Reputação Internacional
                 </h3>
@@ -526,7 +526,7 @@ export function NationalTeamView({
               <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-3 sm:p-3.5">
                 <div className="text-white/55">Títulos Conquistados</div>
                 <div className="mt-1 flex items-center gap-1.5 font-display text-xl font-bold text-[#FFC53D] sm:text-2xl">
-                  <Trophy className="h-4 w-4" aria-hidden="true" />
+                  <AwardsLaurelIcon className="h-4 w-4" aria-hidden="true" />
                   <span>{coachMerit.titlesCount}</span>
                 </div>
               </div>
@@ -710,7 +710,7 @@ export function NationalTeamView({
                 onClick={onSimulateNextWindow}
                 className="btn-confirm focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[9px] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:w-auto"
               >
-                <Play className="h-3.5 w-3.5" />
+                <PlayArrowIcon className="h-3.5 w-3.5" filled />
                 <span>Simular Data FIFA (Dia {nextUnplayedWindowDay})</span>
               </button>
             )}
@@ -726,7 +726,7 @@ export function NationalTeamView({
             </div>
           </div>
           <div className="rounded-[10px] border border-white/[0.06] bg-white/[0.025] p-2.5 sm:p-3">
-            <div className="text-white/55">Pool Elegível</div>
+            <div className="text-white/55">Elenco Elegível</div>
             <div className="mt-0.5 font-display text-xl font-bold text-[#6CC4F5] sm:text-2xl">
               {eligiblePool.length} atletas
             </div>
@@ -766,9 +766,9 @@ export function NationalTeamView({
       >
         {(
           [
-            ['callup', 'Convocação', 'Convocação e Elegíveis', Users],
-            ['calendar', 'Data FIFA', 'Calendário Data FIFA e Torneios', Calendar],
-            ['ranking', 'Ranking FIFA', 'Ranking FIFA das Seleções', Globe],
+            ['callup', 'Convocação', 'Convocação e Elegíveis', StaffGroupIcon],
+            ['calendar', 'Data FIFA', 'Calendário Data FIFA e Torneios', CalendarMatchIcon],
+            ['ranking', 'Ranking FIFA', 'Ranking FIFA das Seleções', WorldLeagueIcon],
           ] as const
         ).map(([id, shortLabel, fullLabel, Icon]) => {
           const active = tab === id;
@@ -803,7 +803,7 @@ export function NationalTeamView({
           <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-4 lg:col-span-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <h3 className="flex items-center gap-1.5 font-display text-base font-bold uppercase tracking-wide text-white">
-                <UserCheck className="h-4 w-4 text-[#10B981]" />
+                <PlayerCallupIcon className="h-4 w-4 text-[#10B981]" />
                 <span>Lista Oficial ({calledList.length}/23)</span>
               </h3>
               <button
@@ -811,7 +811,7 @@ export function NationalTeamView({
                 onClick={() => onAutoPickSquad(activeTeam.id)}
                 className="focus-ring inline-flex min-h-[38px] items-center gap-1 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-[#FFC53D] hover:bg-white/[0.08] sm:min-h-0"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <AutoSparkIcon className="h-3.5 w-3.5" />
                 <span>Auto-Convocar 23</span>
               </button>
             </div>
@@ -845,7 +845,7 @@ export function NationalTeamView({
                     className="focus-ring inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[9px] border border-[#EF4444]/40 bg-[#EF4444]/10 px-2 py-1.5 text-[11px] font-semibold text-[#FCA5A5] hover:bg-[#EF4444]/20 sm:min-h-0 sm:min-w-0"
                     title="Cortar da convocação"
                   >
-                    <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <PlayerRemoveIcon className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               ))}
@@ -856,7 +856,7 @@ export function NationalTeamView({
           <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-4 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <h3 className="flex items-center gap-1.5 font-display text-base font-bold uppercase tracking-wide text-white">
-                <Shield className="h-4 w-4 text-[#6CC4F5]" />
+                <NationalCrestIcon className="h-4 w-4 text-[#6CC4F5]" />
                 <span>Atletas Elegíveis ({filteredPool.length})</span>
               </h3>
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -878,7 +878,7 @@ export function NationalTeamView({
 
             <div className="mt-3 flex flex-wrap gap-2">
               <label className="relative min-w-[160px] flex-1">
-                <Search className="pointer-events-none absolute top-3 left-3 h-3.5 w-3.5 text-white/45 sm:top-2.5" />
+                <ScoutGlassIcon className="pointer-events-none absolute top-3 left-3 h-3.5 w-3.5 text-white/45 sm:top-2.5" />
                 <input
                   type="search"
                   value={search}

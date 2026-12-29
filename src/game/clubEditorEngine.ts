@@ -1,3 +1,4 @@
+import { resolvePlayer3DAppearance, type Player3DAppearance } from './playerAppearance';
 import type { Club, GameState, Player, PlayerAttributes, PlayerPosition } from './types';
 
 function clampInt(val: number, min: number, max: number): number {
@@ -151,20 +152,27 @@ export function applyClubEdit(
   const club = state.clubs.find((c) => c.id === clubId);
   if (!club) return { state, error: 'Clube não encontrado.' };
 
-  const cleanName = (patch.name ?? club.name).trim();
-  const cleanShort = (patch.shortName ?? club.shortName)
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, 3);
-  const cleanStadium = (patch.stadium ?? club.stadium).trim();
+  const cleanName = patch.name !== undefined ? patch.name.trim() : club.name;
+  const cleanShort =
+    patch.shortName !== undefined
+      ? patch.shortName
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 3)
+      : club.shortName;
+  const cleanStadium = patch.stadium !== undefined ? patch.stadium.trim() : club.stadium;
 
   if (cleanName.length < 3) {
     return { state, error: 'O nome do clube precisa ter ao menos 3 caracteres.' };
   }
-  if (cleanShort.length < 2) {
+  if (patch.shortName !== undefined && cleanShort.length < 2) {
     return { state, error: 'A sigla do clube precisa ter 2 ou 3 letras.' };
   }
+
+  const colorsChanged =
+    (patch.primaryColor !== undefined && patch.primaryColor !== club.colors.primary) ||
+    (patch.secondaryColor !== undefined && patch.secondaryColor !== club.colors.secondary);
 
   const nextClubs = state.clubs.map((c) => {
     if (c.id !== clubId) return c;
@@ -173,11 +181,90 @@ export function applyClubEdit(
       name: cleanName,
       shortName: cleanShort,
       stadium: cleanStadium.length >= 3 ? cleanStadium : c.stadium,
-      colors: {
-        ...c.colors,
-        primary: patch.primaryColor || c.colors.primary,
-        secondary: patch.secondaryColor || c.colors.secondary,
-      },
+      colors: colorsChanged
+        ? {
+            ...c.colors,
+            primary: patch.primaryColor || c.colors.primary,
+            secondary: patch.secondaryColor || c.colors.secondary,
+          }
+        : c.colors,
+    };
+  });
+
+  return { state: { ...state, clubs: nextClubs } };
+}
+
+function freezePlayerAppearanceBeforeRename(player: Player): Partial<Player3DAppearance> {
+  const resolved = resolvePlayer3DAppearance(player);
+  const frozen: Partial<Player3DAppearance> = {
+    skinTone: resolved.skinTone,
+    faceShape: resolved.faceShape,
+    hairStyle: resolved.hairStyle,
+    hairColor: resolved.hairColor,
+    beardStyle: resolved.beardStyle,
+    eyeColor: resolved.eyeColor,
+    faceWidth: resolved.faceWidth,
+    headHeight: resolved.headHeight,
+    shoulderWidth: resolved.shoulderWidth,
+    tattooStyle: resolved.tattooStyle,
+    heightScale: resolved.heightScale,
+    tattooSeed: resolved.tattooSeed,
+  };
+  if (player.appearance?.isGoalkeeper !== undefined) {
+    frozen.isGoalkeeper = player.appearance.isGoalkeeper;
+  }
+  if (player.appearance?.isCaptain !== undefined) {
+    frozen.isCaptain = player.appearance.isCaptain;
+  }
+  return frozen;
+}
+
+/**
+ * Renomeia um atleta preservando 100% do núcleo esportivo e visual:
+ * nenhum atributo, overall, potencial, idade, valor de mercado, ID, posição,
+ * histórico ou aparência 3D resolvida é recalculado ou perdido.
+ */
+export function renamePlayerPreservingCore(
+  state: GameState,
+  clubId: string,
+  playerId: string,
+  newName: string
+): { state: GameState; error?: string } {
+  const club = state.clubs.find((c) => c.id === clubId);
+  if (!club) return { state, error: 'Clube não encontrado.' };
+
+  const inSenior = club.players.find((p) => p.id === playerId);
+  const inYouth = inSenior ? undefined : (club.youthAcademy ?? []).find((p) => p.id === playerId);
+  const player = inSenior ?? inYouth;
+  if (!player) return { state, error: 'Atleta não encontrado.' };
+
+  const cleanName = newName.trim();
+  if (cleanName.length < 2) {
+    return { state, error: 'Nome do atleta inválido.' };
+  }
+
+  if (cleanName === player.name) {
+    return { state };
+  }
+
+  const nextPlayer: Player = {
+    ...player,
+    name: cleanName,
+    shortName: buildShortName(cleanName),
+    appearance: freezePlayerAppearanceBeforeRename(player),
+  };
+
+  const nextClubs = state.clubs.map((c) => {
+    if (c.id !== clubId) return c;
+    if (inSenior) {
+      return {
+        ...c,
+        players: c.players.map((p) => (p.id === playerId ? nextPlayer : p)),
+      };
+    }
+    return {
+      ...c,
+      youthAcademy: (c.youthAcademy ?? []).map((p) => (p.id === playerId ? nextPlayer : p)),
     };
   });
 
@@ -201,25 +288,52 @@ export function applyPlayerEdit(
   const player = club.players.find((p) => p.id === playerId);
   if (!player) return { state, error: 'Atleta não encontrado.' };
 
-  const cleanName = (patch.name ?? player.name).trim();
+  const cleanName = patch.name !== undefined ? patch.name.trim() : player.name;
   if (cleanName.length < 2) {
     return { state, error: 'Nome do atleta inválido.' };
   }
-  const nextPos = patch.position ?? player.position;
-  const nextAge = clampInt(patch.age ?? player.age, 16, 42);
-  const nextOvr = clampInt(patch.overall ?? player.overall, 45, 96);
-  const nextPot = clampInt(Math.max(nextOvr, patch.potential ?? player.potential), nextOvr, 99);
+
+  const positionChanged = patch.position !== undefined && patch.position !== player.position;
+  const candidateAge = patch.age !== undefined ? clampInt(patch.age, 16, 42) : player.age;
+  const ageChanged = patch.age !== undefined && candidateAge !== player.age;
+  const candidateOvr = patch.overall !== undefined ? clampInt(patch.overall, 45, 96) : player.overall;
+  const overallChanged = patch.overall !== undefined && candidateOvr !== player.overall;
+  const candidatePot =
+    patch.potential !== undefined
+      ? clampInt(Math.max(candidateOvr, patch.potential), candidateOvr, 99)
+      : Math.max(candidateOvr, player.potential);
+  const potentialChanged = candidatePot !== player.potential;
+  const nameChanged = cleanName !== player.name;
+
+  // Se nenhum atributo esportivo/etário mudou, aplica exclusivamente a renomeação segura sem recálculo.
+  if (!positionChanged && !ageChanged && !overallChanged && !potentialChanged) {
+    return nameChanged
+      ? renamePlayerPreservingCore(state, clubId, playerId, cleanName)
+      : { state };
+  }
+
+  const nextPos = positionChanged ? patch.position! : player.position;
+  const nextAge = ageChanged ? candidateAge : player.age;
+  const nextOvr = overallChanged ? candidateOvr : player.overall;
+  const nextPot = potentialChanged ? candidatePot : player.potential;
 
   const nextPlayer: Player = {
     ...player,
     name: cleanName,
-    shortName: buildShortName(cleanName),
+    shortName: nameChanged ? buildShortName(cleanName) : player.shortName,
     position: nextPos,
     age: nextAge,
     overall: nextOvr,
     potential: nextPot,
-    attributes: buildBalancedAttributesForPosition(nextPos, nextOvr),
-    marketValue: estimateEditedMarketValue(nextOvr, nextAge, nextPot),
+    attributes:
+      positionChanged || overallChanged
+        ? buildBalancedAttributesForPosition(nextPos, nextOvr)
+        : player.attributes,
+    marketValue:
+      overallChanged || ageChanged || potentialChanged
+        ? estimateEditedMarketValue(nextOvr, nextAge, nextPot)
+        : player.marketValue,
+    ...(nameChanged ? { appearance: freezePlayerAppearanceBeforeRename(player) } : {}),
   };
 
   const nextClubs = state.clubs.map((c) =>

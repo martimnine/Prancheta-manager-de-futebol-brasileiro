@@ -1,5 +1,11 @@
 import React, { Suspense, useEffect, useState } from 'react';
-import { Briefcase, Handshake, Minus, Plus, X } from 'lucide-react';
+import {
+  CloseCrossIcon,
+  HandshakeDealIcon,
+  MinusSignIcon,
+  PlusSignIcon,
+  StaffBriefcaseIcon,
+} from './PranchetaIcons';
 import { isWebGLAvailableSafe } from '../../game/ceremonyHelpers';
 import { formatCurrencyBRL, formatCurrencyShortBRL } from '../../game/simulationLoop';
 import { DEFAULT_TRANSFER_CLAUSE_CONFIG } from '../../game/transferClauses';
@@ -173,9 +179,9 @@ export function NegotiationModal({
         className="stadium-panel cut-corner-card flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden"
         style={{ boxShadow: 'var(--shadow-float)' }}
       >
-        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-3.5 py-3 sm:px-5">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-3.5 py-2.5 sm:px-5 sm:py-3">
           <div className="flex items-center gap-2">
-            <Handshake className="h-4 w-4" style={{ color: 'var(--color-info)' }} aria-hidden="true" />
+            <HandshakeDealIcon className="h-4 w-4" style={{ color: 'var(--color-info)' }} aria-hidden="true" />
             <h2 id="neg-modal-title" className="font-display text-lg font-bold uppercase tracking-wide">
               Mesa de Negociação · Transferência
             </h2>
@@ -184,19 +190,19 @@ export function NegotiationModal({
             type="button"
             aria-label="Fechar negociação"
             onClick={onClose}
-            className="focus-ring flex h-11 w-11 items-center justify-center rounded hover:bg-white/10 sm:h-auto sm:w-auto sm:p-1.5"
+            className="focus-ring flex h-10 w-10 items-center justify-center rounded-[9px] hover:bg-white/10 sm:h-auto sm:w-auto sm:p-1.5"
           >
-            <X className="h-4 w-4" />
+            <CloseCrossIcon className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3.5 py-3 sm:px-5">
+        <div className="flex-1 overflow-y-auto px-3.5 py-2.5 sm:px-5 sm:py-3">
         {/* FIFA-style 3D Executive Negotiation Room */}
         {show3DRoom && (
-          <div className="relative mt-3 overflow-hidden rounded border border-white/10 bg-[#0B101A]">
+          <div className="relative mt-2 overflow-hidden rounded-[10px] border border-white/10 bg-[#0B101A] [@media(max-height:540px)]:max-h-[120px]">
             <Suspense
               fallback={
-                <div className="flex h-[180px] items-center justify-center text-xs text-[#9EB2C9]">
+                <div className="flex h-[150px] items-center justify-center text-xs text-[#9EB2C9] [@media(max-height:540px)]:h-[110px]">
                   Preparando sala de reunião 3D...
                 </div>
               }
@@ -211,7 +217,7 @@ export function NegotiationModal({
               />
             </Suspense>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 py-2 text-[11px]">
-              <span className="font-mono font-semibold uppercase tracking-wider text-white/90">
+              <span className="font-semibold uppercase tracking-wider text-white/90">
                 {moodCaption}
               </span>
               <span
@@ -232,7 +238,7 @@ export function NegotiationModal({
         )}
 
         {/* 3-Step Indicator */}
-        <div className="mt-3 grid grid-cols-3 gap-1.5 text-center font-mono text-[10px] font-bold uppercase sm:gap-2 sm:text-[11px]">
+        <div className="mt-3 grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold uppercase tabular-nums sm:gap-2 sm:text-[11px]">
           {[
             { step: 1, shortLabel: '1. Proposta', label: '1. Proposta' },
             { step: 2, shortLabel: '2. Contraprop.', label: '2. Contraproposta' },
@@ -281,7 +287,7 @@ export function NegotiationModal({
                   : 'text-[#9EB2C9] hover:text-white'
               }`}
             >
-              Empréstimo c/ Opção de Compra
+              Empréstimo com Opção de Compra
             </button>
           </div>
         )}
@@ -335,7 +341,7 @@ export function NegotiationModal({
             <div className="grid grid-cols-2 gap-2 tabular-nums">
               <div>
                 <div className="text-[11px] text-[#9EB2C9]">Taxa de empréstimo hoje</div>
-                <div className="font-mono text-sm font-bold text-white">
+                <div className="text-sm font-bold tabular-nums text-white">
                   {formatCurrencyBRL(
                     Math.max(100_000, Math.round((player.marketValue * 0.14) / 25_000) * 25_000)
                   )}
@@ -343,7 +349,7 @@ export function NegotiationModal({
               </div>
               <div>
                 <div className="text-[11px] text-[#9EB2C9]">Opção de compra travada</div>
-                <div className="font-mono text-sm font-bold text-[#FFC53D]">
+                <div className="text-sm font-bold tabular-nums text-[#FFC53D]">
                   {formatCurrencyBRL(
                     Math.max(250_000, Math.round((player.marketValue * 1.15) / 50_000) * 50_000)
                   )}
@@ -368,7 +374,7 @@ export function NegotiationModal({
             />
             <div>
               <div className="text-sm font-bold">
-                <span className="font-mono mr-1.5" style={{ color: 'var(--color-info)' }}>
+                <span className="mr-1.5 font-semibold tabular-nums" style={{ color: 'var(--color-info)' }}>
                   {POSITION_LABEL_PT[player.position]}
                 </span>
                 {player.name}
@@ -378,7 +384,7 @@ export function NegotiationModal({
               </div>
             </div>
           </div>
-          <div className="text-right font-mono tabular-nums">
+          <div className="text-right tabular-nums">
             <div className="text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>Pedida estimada</div>
             <div className="text-sm font-bold" style={{ color: 'var(--color-action)' }}>
               {formatCurrencyBRL(baseAsking)}
@@ -388,7 +394,7 @@ export function NegotiationModal({
 
         {/* Director Patience Bar */}
         <div className="mt-3 text-xs">
-          <div className="flex items-center justify-between font-mono tabular-nums">
+          <div className="flex items-center justify-between tabular-nums">
             <span style={{ color: 'var(--color-text-secondary)' }}>
               Paciência do Diretor ({sellerClub.shortName})
             </span>
@@ -448,7 +454,7 @@ export function NegotiationModal({
               <span className="font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
                 Valor da Proposta
               </span>
-              <span className="font-mono text-base font-bold tabular-nums" style={{ color: 'var(--color-info)' }}>
+              <span className="text-base font-bold tabular-nums" style={{ color: 'var(--color-info)' }}>
                 {formatCurrencyBRL(offerAmount)}
               </span>
             </div>
@@ -457,9 +463,9 @@ export function NegotiationModal({
                 type="button"
                 aria-label="Diminuir oferta"
                 onClick={() => setOfferAmount((v) => Math.max(200_000, v - stepDelta))}
-                className="stadium-panel focus-ring flex min-h-[42px] min-w-[42px] items-center justify-center rounded p-2 hover:brightness-110 sm:min-h-0 sm:min-w-0"
+                className="stadium-panel focus-ring flex min-h-[42px] min-w-[42px] items-center justify-center rounded-[9px] p-2 hover:brightness-110 sm:min-h-0 sm:min-w-0"
               >
-                <Minus className="h-4 w-4" />
+                <MinusSignIcon className="h-4 w-4" />
               </button>
               <input
                 type="range"
@@ -474,9 +480,9 @@ export function NegotiationModal({
                 type="button"
                 aria-label="Aumentar oferta"
                 onClick={() => setOfferAmount((v) => v + stepDelta)}
-                className="stadium-panel focus-ring flex min-h-[42px] min-w-[42px] items-center justify-center rounded p-2 hover:brightness-110 sm:min-h-0 sm:min-w-0"
+                className="stadium-panel focus-ring flex min-h-[42px] min-w-[42px] items-center justify-center rounded-[9px] p-2 hover:brightness-110 sm:min-h-0 sm:min-w-0"
               >
-                <Plus className="h-4 w-4" />
+                <PlusSignIcon className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -594,7 +600,7 @@ export function NegotiationModal({
         </div>
         </div>
 
-        <div className="shrink-0 space-y-2.5 border-t border-white/10 bg-[#081222]/95 px-3.5 py-3 sm:px-5">
+        <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#081222]/95 px-3.5 py-2.5 sm:px-5 sm:py-3">
           {dealMode === 'loan_option' && onSignLoanWithOption ? (
             (() => {
               const loanFee = Math.max(
@@ -607,7 +613,7 @@ export function NegotiationModal({
               );
               const afterLoanBudget = userClub.budget - loanFee;
               return (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
                   <span style={{ color: 'var(--color-text-secondary)' }}>
                     Taxa hoje: <strong>-{formatCurrencyShortBRL(loanFee)}</strong> · Opção fixada:{' '}
                     <strong style={{ color: 'var(--color-warning)' }}>
@@ -621,7 +627,7 @@ export function NegotiationModal({
               );
             })()
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
               <span style={{ color: 'var(--color-text-secondary)' }}>
                 Entrada hoje: <strong>-{formatCurrencyShortBRL(cashOutlay)}</strong> · Pacote na mesa:{' '}
                 <strong style={{ color: 'var(--color-info)' }}>
@@ -638,7 +644,7 @@ export function NegotiationModal({
             <button
               type="button"
               onClick={onClose}
-              className="stadium-panel-alt focus-ring min-h-[44px] flex-1 rounded-[4px] px-4 py-2 text-xs font-semibold hover:brightness-110 sm:min-h-0 sm:flex-initial"
+              className="stadium-panel-alt focus-ring min-h-[42px] flex-1 rounded-[9px] px-4 py-2 text-xs font-semibold hover:brightness-110 sm:min-h-0 sm:flex-initial"
             >
               Cancelar
             </button>
@@ -661,10 +667,10 @@ export function NegotiationModal({
                   onSignLoanWithOption(sellerClub.id, player.id, { loanFee, buyOptionFee });
                   onClose();
                 }}
-                className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[4px] px-5 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:flex-initial"
+                className="btn-confirm focus-ring inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-[9px] px-5 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:flex-initial"
               >
-                <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Fechar Empréstimo c/ Opção</span>
+                <StaffBriefcaseIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Fechar Empréstimo com Opção</span>
               </button>
             ) : (
               <button
@@ -704,9 +710,9 @@ export function NegotiationModal({
                     swapPlayerId: swapPlayerId || null,
                   });
                 }}
-                className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[4px] px-5 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:flex-initial"
+                className="btn-confirm focus-ring inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-[9px] px-5 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:flex-initial"
               >
-                <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
+                <StaffBriefcaseIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Enviar Proposta Oficial</span>
               </button>
             )}

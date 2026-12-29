@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { WifiOff } from 'lucide-react';
+import { OfflineSignalIcon } from './PranchetaIcons';
 
 export function OfflineIndicator() {
   const [online, setOnline] = useState(() =>
@@ -23,10 +23,10 @@ export function OfflineIndicator() {
     <span
       role="status"
       aria-live="polite"
-      className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-950"
+      className="inline-flex items-center gap-1 rounded-[9px] border border-amber-500/40 bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-200"
     >
-      <WifiOff className="h-3 w-3" />
-      Modo Offline
+      <OfflineSignalIcon className="h-3 w-3" />
+      Sem conexão
     </span>
   );
 }

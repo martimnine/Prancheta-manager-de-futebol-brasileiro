@@ -1,5 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { GitCompareArrows, ShieldAlert, Star } from 'lucide-react';
+import {
+  ShieldAlertIcon,
+  StarCrestIcon,
+  TransferArrowsIcon,
+} from './PranchetaIcons';
 import { INDIVIDUAL_TRAINING_LABELS } from '../../game/cm16Systems';
 import { formatCurrencyShortBRL } from '../../game/simulationLoop';
 import {
@@ -212,7 +216,7 @@ export function SquadDataCenter({
         render: (r) => (
           <div className="flex items-center gap-2">
             <span
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#12243F] font-mono text-[10px] font-bold text-[#6CC4F5]"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#12243F] text-[10px] font-bold tabular-nums text-[#6CC4F5]"
               aria-hidden="true"
             >
               {r.player.shirtNumber ?? r.positionLabel.slice(0, 2)}
@@ -233,7 +237,7 @@ export function SquadDataCenter({
         align: 'center',
         defaultSortDir: 'asc',
         render: (r) => (
-          <span className="font-mono text-[11px] font-bold text-[#6CC4F5]">{r.positionLabel}</span>
+          <span className="text-[11px] font-bold tabular-nums text-[#6CC4F5]">{r.positionLabel}</span>
         ),
       },
       {
@@ -250,7 +254,7 @@ export function SquadDataCenter({
         label: 'OVR',
         essential: true,
         align: 'right',
-        render: (r) => <span className="font-mono font-bold text-white">{r.overall}</span>,
+        render: (r) => <span className="font-bold tabular-nums text-white">{r.overall}</span>,
       },
       {
         id: 'potential',
@@ -258,7 +262,7 @@ export function SquadDataCenter({
         essential: true,
         align: 'right',
         render: (r) => (
-          <span className="font-mono text-[#36D399]">
+          <span className="tabular-nums text-[#36D399]">
             {r.potential}
           </span>
         ),
@@ -526,7 +530,7 @@ export function SquadDataCenter({
         id: 'deadline',
         label: 'Prazo',
         essential: true,
-        render: (r) => <span className="font-mono text-[#FFC53D]">{r.deadline}</span>,
+        render: (r) => <span className="tabular-nums text-[#FFC53D]">{r.deadline}</span>,
       },
       {
         id: 'sportingImpact',
@@ -605,7 +609,7 @@ export function SquadDataCenter({
                 : 'text-[#FFC53D] hover:bg-white/5'
             }`}
           >
-            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+            <ShieldAlertIcon className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Contratos e Pendências ({pendencies.length})</span>
           </button>
         </div>
@@ -634,7 +638,7 @@ export function SquadDataCenter({
                   onClick={() => setCompareIds(new Set())}
                   className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#36D399]/50 bg-[#0D2B22] px-2.5 py-1 text-[11px] font-bold text-[#A7F3D0]"
                 >
-                  <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />
+                  <TransferArrowsIcon className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Limpar comparação ({compareIds.size})</span>
                 </button>
               ) : undefined
@@ -775,7 +779,7 @@ export function SquadDataCenter({
                       <tr key={label as string}>
                         <td className="py-1 pr-3 text-[#9EB2C9]">{label as string}</td>
                         {comparedPlayers.map((p) => (
-                          <td key={p.id} className="px-2 py-1 text-right font-mono text-white">
+                          <td key={p.id} className="px-2 py-1 text-right tabular-nums text-white">
                             {(getter as (r: SquadTableRow) => string)(p)}
                           </td>
                         ))}
@@ -815,7 +819,7 @@ export function SquadDataCenter({
             return (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0A172B] px-3 py-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Star className="h-3.5 w-3.5 shrink-0 text-[#FFC53D]" aria-hidden="true" />
+                  <StarCrestIcon className="h-3.5 w-3.5 shrink-0 text-[#FFC53D]" filled aria-hidden="true" />
                   <span className="truncate font-bold text-white">
                     {sel.name} ({sel.positionLabel} · OVR {sel.overall} · Encaixe {sel.tacticCompatibilityPct}%)
                   </span>

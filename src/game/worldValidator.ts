@@ -17,7 +17,9 @@ export interface WorldValidationError {
     | 'profile'
     | 'national_team'
     | 'competition'
-    | 'award';
+    | 'award'
+    | 'loan'
+    | 'trophy';
   entityId: string;
   message: string;
 }
@@ -73,6 +75,18 @@ export function validateGameWorld(state: GameState): WorldValidationSummary {
     }
     if (!isFiniteNumber(club.budget)) {
       push('CLUB_BUDGET_NAN', 'critical', 'club', club.id, `Orçamento inválido (NaN/Infinity) em ${club.name}.`);
+    }
+    if (club.debt !== undefined && (!isFiniteNumber(club.debt) || club.debt < 0)) {
+      push('CLUB_INVALID_DEBT', 'high', 'finance', club.id, `Dívida inválida (${String(club.debt)}) em ${club.name}.`);
+    }
+    if (isFiniteNumber(club.budget) && club.budget < 0 && !(isFiniteNumber(club.debt) && club.debt > 0)) {
+      push(
+        'CLUB_UNAUTHORIZED_NEGATIVE_BUDGET',
+        'high',
+        'finance',
+        club.id,
+        `Clube ${club.name} com saldo negativo (${club.budget}) sem dívida autorizada registrada.`
+      );
     }
     if (!isFiniteNumber(club.reputation) || club.reputation < 1 || club.reputation > 100) {
       push('CLUB_REPUTATION_RANGE', 'medium', 'club', club.id, `Reputação fora de 1-100 em ${club.name}.`);
@@ -176,18 +190,24 @@ export function validateGameWorld(state: GameState): WorldValidationSummary {
     }
   };
 
+  const clubSeniorPlayerIds = new Map<string, Set<string>>();
   for (const club of state.clubs) {
     const clubPlayerIds = new Set<string>();
     for (const p of club.players) {
       validatePlayer(p, club.id);
       clubPlayerIds.add(p.id);
     }
+    clubSeniorPlayerIds.set(club.id, clubPlayerIds);
+
+    for (const youth of club.youthAcademy ?? []) {
+      validatePlayer(youth, `${club.id}:youthAcademy`);
+    }
 
     if (club.players.length < 11) {
       push('CLUB_UNDERMANNED', 'high', 'club', club.id, `${club.name} tem menos de 11 jogadores (${club.players.length}).`);
     }
 
-    // Starting XI integrity
+    // Starting XI integrity (every player on pitch must belong to this club's senior squad)
     const starterSet = new Set<string>();
     for (const sid of club.startingIds) {
       if (starterSet.has(sid)) {
@@ -201,13 +221,116 @@ export function validateGameWorld(state: GameState): WorldValidationSummary {
     if (club.startingIds.length > 11) {
       push('LINEUP_TOO_MANY_STARTERS', 'critical', 'club', club.id, `${club.name} possui ${club.startingIds.length} titulares (máximo 11).`);
     }
+    if (club.players.length >= 11 && club.startingIds.length < 11) {
+      push('LINEUP_INCOMPLETE', 'high', 'club', club.id, `${club.name} possui apenas ${club.startingIds.length} titulares escalados.`);
+    }
   }
 
+  const freeAgentIds = new Set<string>();
   for (const fa of state.freeAgents ?? []) {
     validatePlayer(fa, 'freeAgents');
+    if (fa.id) freeAgentIds.add(fa.id);
+  }
+
+  // 2b. Loan agreements & rights-holder integrity
+  const loanIds = new Set<string>();
+  const activeLoanedPlayerIds = new Set<string>();
+  for (const loan of state.loans ?? []) {
+    if (!loan.id) {
+      push('LOAN_MISSING_ID', 'high', 'loan', loan.playerId || 'unknown', 'Empréstimo sem identificador.');
+    } else if (loanIds.has(loan.id)) {
+      push('LOAN_DUPLICATE_ID', 'medium', 'loan', loan.id, `ID de empréstimo duplicado: ${loan.id}.`);
+    } else {
+      loanIds.add(loan.id);
+    }
+
+    if (!clubIds.has(loan.fromClubId)) {
+      push(
+        'LOAN_UNKNOWN_OWNER_CLUB',
+        'high',
+        'loan',
+        loan.id || loan.playerId,
+        `Empréstimo de ${loan.playerName} aponta para clube detentor inexistente (${loan.fromClubId}).`
+      );
+    }
+    if (loan.fromClubId === loan.toClubId) {
+      push(
+        'LOAN_SELF_CLUB',
+        'high',
+        'loan',
+        loan.id || loan.playerId,
+        `Empréstimo de ${loan.playerName} tem origem e destino iguais (${loan.fromClubId}).`
+      );
+    }
+    if (!isFiniteNumber(loan.weeksRemaining) || loan.weeksRemaining < 0) {
+      push(
+        'LOAN_INVALID_DURATION',
+        'high',
+        'loan',
+        loan.id || loan.playerId,
+        `Duração inválida de empréstimo (${String(loan.weeksRemaining)}) para ${loan.playerName}.`
+      );
+    }
+    if (activeLoanedPlayerIds.has(loan.playerId)) {
+      push(
+        'LOAN_DUPLICATE_PLAYER',
+        'critical',
+        'loan',
+        loan.playerId,
+        `Atleta ${loan.playerName} (${loan.playerId}) possui múltiplos empréstimos ativos simultaneamente.`
+      );
+    }
+    activeLoanedPlayerIds.add(loan.playerId);
+
+    if (isFiniteNumber(loan.weeksRemaining) && loan.weeksRemaining > 0) {
+      const ownerSquad = clubSeniorPlayerIds.get(loan.fromClubId);
+      if (ownerSquad?.has(loan.playerId)) {
+        push(
+          'LOAN_DUPLICATE_WITH_OWNER',
+          'critical',
+          'loan',
+          loan.playerId,
+          `Atleta emprestado ${loan.playerName} ainda consta no elenco do clube detentor (${loan.fromClubId}).`
+        );
+      }
+      if (freeAgentIds.has(loan.playerId)) {
+        push(
+          'LOAN_PLAYER_IN_FREE_AGENTS',
+          'high',
+          'loan',
+          loan.playerId,
+          `Atleta emprestado ${loan.playerName} aparece incorretamente na lista de agentes livres.`
+        );
+      }
+
+      const currentOwner = globalPlayerOwner.get(loan.playerId);
+      if (clubIds.has(loan.toClubId)) {
+        if (currentOwner !== loan.toClubId) {
+          push(
+            'LOAN_WRONG_HOLDER_CLUB',
+            'high',
+            'loan',
+            loan.playerId,
+            `Atleta emprestado ${loan.playerName} deveria estar no elenco de ${loan.toClubId}, mas consta em ${currentOwner ?? 'nenhum clube'}.`
+          );
+        }
+      } else if (currentOwner && currentOwner !== loan.fromClubId) {
+        push(
+          'LOAN_WRONG_HOLDER_CLUB',
+          'high',
+          'loan',
+          loan.playerId,
+          `Atleta emprestado ao exterior (${loan.toClubId}) não pode pertencer ao clube local ${currentOwner}.`
+        );
+      }
+    }
   }
 
   // 3. Fixtures integrity
+  const competitionIds = new Set<string>();
+  for (const comp of state.competitions ?? []) {
+    if (comp?.id) competitionIds.add(comp.id);
+  }
   const fixtureIds = new Set<string>();
   const fixtureSignatureSet = new Set<string>();
   for (const fix of state.fixtures ?? []) {
@@ -222,6 +345,15 @@ export function validateGameWorld(state: GameState): WorldValidationSummary {
     if (!clubIds.has(fix.homeClubId) || !clubIds.has(fix.awayClubId)) {
       push('FIXTURE_UNKNOWN_CLUB', 'critical', 'fixture', fix.id, `Fixture ${fix.id} referencia clube inexistente.`);
     }
+    if (competitionIds.size > 0 && (!fix.competitionId || !competitionIds.has(fix.competitionId))) {
+      push(
+        'FIXTURE_UNKNOWN_COMPETITION',
+        'high',
+        'fixture',
+        fix.id,
+        `Fixture ${fix.id} aponta para competição inválida (${String(fix.competitionId ?? 'ausente')}).`
+      );
+    }
     if (fix.played && (!isFiniteNumber(fix.homeGoals) || !isFiniteNumber(fix.awayGoals) || fix.homeGoals < 0 || fix.awayGoals < 0)) {
       push('FIXTURE_INVALID_SCORE', 'critical', 'fixture', fix.id, `Placar inválido em ${fix.id}.`);
     }
@@ -232,21 +364,71 @@ export function validateGameWorld(state: GameState): WorldValidationSummary {
     fixtureSignatureSet.add(sig);
   }
 
-  // 4. Standings mathematical consistency
+  // 4. Standings mathematical consistency & zero duplicate clubs
+  const validateStandingRows = (
+    rows: ReturnType<typeof computeStandings>,
+    contextId: string,
+    sourceClubIds?: readonly string[]
+  ) => {
+    const seenSourceClubIds = new Set<string>();
+    for (const cid of sourceClubIds ?? []) {
+      if (seenSourceClubIds.has(cid)) {
+        push(
+          'STANDINGS_DUPLICATE_CLUB',
+          'critical',
+          'standings',
+          cid,
+          `Clube duplicado (${cid}) na composição da classificação de ${contextId}.`
+        );
+      }
+      seenSourceClubIds.add(cid);
+    }
+
+    const seenStandingClubIds = new Set<string>();
+    for (const row of rows) {
+      if (seenStandingClubIds.has(row.clubId)) {
+        push(
+          'STANDINGS_DUPLICATE_CLUB',
+          'critical',
+          'standings',
+          row.clubId,
+          `Clube duplicado (${row.clubId}) na classificação de ${contextId}.`
+        );
+      }
+      seenStandingClubIds.add(row.clubId);
+      if (!clubIds.has(row.clubId)) {
+        push(
+          'STANDINGS_UNKNOWN_CLUB',
+          'critical',
+          'standings',
+          row.clubId,
+          `Clube inexistente (${row.clubId}) na classificação de ${contextId}.`
+        );
+      }
+      const expectedPts = row.won * 3 + row.drawn;
+      const expectedGd = row.goalsFor - row.goalsAgainst;
+      if (row.points !== expectedPts) {
+        push('STANDINGS_POINTS_MISMATCH', 'critical', 'standings', row.clubId, `Pontuação inconsistente para ${row.clubId}.`);
+      }
+      if (row.goalDiff !== expectedGd) {
+        push('STANDINGS_GD_MISMATCH', 'critical', 'standings', row.clubId, `Saldo de gols inconsistente para ${row.clubId}.`);
+      }
+      if (row.played !== row.won + row.drawn + row.lost) {
+        push('STANDINGS_PLAYED_MISMATCH', 'critical', 'standings', row.clubId, `Jogos disputados != V+E+D para ${row.clubId}.`);
+      }
+    }
+  };
+
+  const mainLeagueComp = (state.competitions ?? []).find((c) => c.id === state.leagueId);
+  const mainLeagueClubIds = state.clubs
+    .filter((c) => c.leagueId === state.leagueId)
+    .map((c) => c.id);
   const standings = computeStandings(state.clubs, state.fixtures, state.leagueId, state.competitions);
-  for (const row of standings) {
-    const expectedPts = row.won * 3 + row.drawn;
-    const expectedGd = row.goalsFor - row.goalsAgainst;
-    if (row.points !== expectedPts) {
-      push('STANDINGS_POINTS_MISMATCH', 'critical', 'standings', row.clubId, `Pontuação inconsistente para ${row.clubId}.`);
-    }
-    if (row.goalDiff !== expectedGd) {
-      push('STANDINGS_GD_MISMATCH', 'critical', 'standings', row.clubId, `Saldo de gols inconsistente para ${row.clubId}.`);
-    }
-    if (row.played !== row.won + row.drawn + row.lost) {
-      push('STANDINGS_PLAYED_MISMATCH', 'critical', 'standings', row.clubId, `Jogos disputados != V+E+D para ${row.clubId}.`);
-    }
-  }
+  validateStandingRows(
+    standings,
+    state.leagueId,
+    mainLeagueClubIds.length > 0 ? mainLeagueClubIds : mainLeagueComp?.clubIds
+  );
 
   // 5. Financial ledger validity
   const financeIds = new Set<string>();
@@ -262,6 +444,50 @@ export function validateGameWorld(state: GameState): WorldValidationSummary {
 
   // 6. Competitions & schedules sanity
   for (const comp of state.competitions ?? []) {
+    const compClubSet = new Set<string>();
+    for (const cid of comp.clubIds ?? []) {
+      if (compClubSet.has(cid)) {
+        push(
+          'COMPETITION_DUPLICATE_CLUB',
+          'high',
+          'competition',
+          comp.id,
+          `Competição ${comp.name} contém clube duplicado (${cid}) em clubIds.`
+        );
+      }
+      compClubSet.add(cid);
+      if (!clubIds.has(cid)) {
+        push(
+          'COMPETITION_UNKNOWN_CLUB',
+          'high',
+          'competition',
+          comp.id,
+          `Competição ${comp.name} referencia clube inexistente (${cid}).`
+        );
+      }
+    }
+
+    for (const fix of comp.fixtures ?? []) {
+      if (fix.homeClubId === fix.awayClubId) {
+        push(
+          'COMPETITION_FIXTURE_SELF_MATCH',
+          'critical',
+          'fixture',
+          fix.id,
+          `Partida ${fix.id} da competição ${comp.name} tem clube contra si mesmo.`
+        );
+      }
+      if (!clubIds.has(fix.homeClubId) || !clubIds.has(fix.awayClubId)) {
+        push(
+          'COMPETITION_FIXTURE_UNKNOWN_CLUB',
+          'critical',
+          'fixture',
+          fix.id,
+          `Partida ${fix.id} da competição ${comp.name} referencia clube inexistente.`
+        );
+      }
+    }
+
     if (comp.type === 'league' && (!Array.isArray(comp.clubIds) || comp.clubIds.length < 2)) {
       push(
         'LEAGUE_WITHOUT_CLUBS',
@@ -279,6 +505,10 @@ export function validateGameWorld(state: GameState): WorldValidationSummary {
         comp.id,
         `Liga ${comp.name} não possui partidas geradas no calendário.`
       );
+    }
+    if (comp.type === 'league' && comp.id !== state.leagueId && Array.isArray(comp.clubIds) && comp.clubIds.length >= 2) {
+      const leagueStandings = computeStandings(state.clubs, comp.fixtures ?? [], comp.id, state.competitions);
+      validateStandingRows(leagueStandings, comp.id, comp.clubIds);
     }
   }
 
@@ -321,8 +551,75 @@ export function validateGameWorld(state: GameState): WorldValidationSummary {
     );
   }
 
-  // 8. Awards history integrity
+  // 8. Trophies, awards & historical records season integrity
+  const maxValidSeasonYear = isFiniteNumber(state.seasonYear) ? Math.trunc(state.seasonYear) : 2100;
+  for (const trophy of state.trophies ?? []) {
+    if (
+      !isFiniteNumber(trophy.year) ||
+      !Number.isInteger(trophy.year) ||
+      trophy.year < 1900 ||
+      trophy.year > maxValidSeasonYear
+    ) {
+      push(
+        'TROPHY_INVALID_SEASON',
+        'high',
+        'trophy',
+        trophy.id || 'unknown',
+        `Título ${trophy.title || trophy.id} aponta para temporada inválida (${String(trophy.year)}).`
+      );
+    }
+    if (!trophy.title?.trim() || !trophy.competition?.trim() || !trophy.clubName?.trim()) {
+      push(
+        'TROPHY_MISSING_FIELDS',
+        'medium',
+        'trophy',
+        trophy.id || 'unknown',
+        `Título ${trophy.id || 'sem-id'} possui campos obrigatórios vazios.`
+      );
+    }
+  }
+
+  for (const rec of state.historicalRecords ?? []) {
+    if (
+      !isFiniteNumber(rec.season) ||
+      !Number.isInteger(rec.season) ||
+      rec.season < 1900 ||
+      rec.season > maxValidSeasonYear
+    ) {
+      push(
+        'HISTORY_RECORD_INVALID_SEASON',
+        'high',
+        'trophy',
+        rec.id || 'unknown',
+        `Registro histórico ${rec.competitionName || rec.id} aponta para temporada inválida (${String(rec.season)}).`
+      );
+    }
+  }
+
   for (const report of state.awardsHistory ?? []) {
+    if (
+      !isFiniteNumber(report.seasonYear) ||
+      !Number.isInteger(report.seasonYear) ||
+      report.seasonYear < 1900 ||
+      report.seasonYear > maxValidSeasonYear
+    ) {
+      push(
+        'AWARD_INVALID_SEASON',
+        'high',
+        'award',
+        `season-${String(report.seasonYear)}`,
+        `Relatório de prêmios aponta para temporada inválida (${String(report.seasonYear)}).`
+      );
+    }
+    if (!isFiniteNumber(report.generatedDay) || report.generatedDay < 1) {
+      push(
+        'AWARD_INVALID_DAY',
+        'medium',
+        'award',
+        `season-${String(report.seasonYear)}`,
+        `Relatório de prêmios da temporada ${report.seasonYear} tem generatedDay inválido.`
+      );
+    }
     const cats = [
       report.bestInWorld,
       report.bestInLeague,

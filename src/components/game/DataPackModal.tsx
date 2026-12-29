@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Database,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  Globe,
-  Trash2,
-  Upload,
-  X,
-} from 'lucide-react';
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  CloseCrossIcon,
+  DatabaseStackIcon,
+  DocumentFileIcon,
+  ExportFileIcon,
+  ImportFileIcon,
+  SpreadsheetFileIcon,
+  TrashBinIcon,
+  WorldLeagueIcon,
+} from './PranchetaIcons';
 import { computeDerivedRating, parseLocalPrivateRatingsCsv } from '../../data/packs/derivedRatings';
 import { parseOpenFootballTxt } from '../../data/packs/openFootballParser';
 import { buildPrivateRealBlueprintPack } from '../../data/packs/privateRealCatalog';
@@ -331,23 +331,23 @@ export function DataPackModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
     >
       <div
-        className="stadium-panel max-h-[90vh] w-full max-w-3xl overflow-y-auto p-5"
+        className="stadium-panel max-h-[92dvh] w-full max-w-3xl overflow-y-auto p-4 sm:p-5"
         style={{ boxShadow: 'var(--shadow-float)' }}
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
-            <Database className="h-5 w-5 text-[#6CC4F5]" aria-hidden="true" />
+            <DatabaseStackIcon className="h-5 w-5 text-[#6CC4F5]" aria-hidden="true" />
             <h2 id="datapack-modal-title" className="font-display text-lg font-bold uppercase">
-              Perfis de Dados, OpenFootball CC0 &amp; Ratings Derivados
+              Perfis de Dados, OpenFootball e Notas Derivadas
             </h2>
           </div>
           <button
             type="button"
             aria-label="Fechar gerenciador de dados"
             onClick={onClose}
-            className="focus-ring rounded p-1.5 hover:bg-white/10"
+            className="focus-ring inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[9px] p-1.5 hover:bg-white/10 sm:min-h-0 sm:min-w-0"
           >
-            <X className="h-4 w-4" />
+            <CloseCrossIcon className="h-4 w-4" />
           </button>
         </div>
 
@@ -355,17 +355,17 @@ export function DataPackModal({
         <div className="mt-3 flex flex-wrap gap-1.5 border-b border-white/10 pb-3">
           {(
             [
-              ['profiles', 'Perfis & Regiões', Globe],
-              ['json', 'Importar JSON', Upload],
-              ['openfootball', 'OpenFootball (.txt CC0)', FileText],
-              ['ratings_csv', 'Ratings Ponderados (.csv)', FileSpreadsheet],
+              ['profiles', 'Perfis e Regiões', WorldLeagueIcon],
+              ['json', 'Importar arquivo', ImportFileIcon],
+              ['openfootball', 'OpenFootball (.txt)', DocumentFileIcon],
+              ['ratings_csv', 'Notas Ponderadas (.csv)', SpreadsheetFileIcon],
             ] as const
           ).map(([id, label, Icon]) => (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-bold ${
+              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-xs font-bold sm:min-h-0 ${
                 tab === id
                   ? 'bg-[#6CC4F5] text-[#0B1220]'
                   : 'bg-[#172235] text-[#D9E2EA] border border-[#2C4261]'
@@ -392,10 +392,10 @@ export function DataPackModal({
               >
                 <div className="flex items-center justify-between font-bold">
                   <span>{DATA_PROFILE_LABELS.fictional}</span>
-                  {activeProfile === 'fictional' && <CheckCircle2 className="h-4 w-4 text-[#6CC4F5]" />}
+                  {activeProfile === 'fictional' && <CheckCircleIcon className="h-4 w-4 text-[#6CC4F5]" />}
                 </div>
                 <div className="mt-1 text-[#B8C7D9]">
-                  100% fictício e isolado: 56 clubes brasileiros originais + 8 seleções fictícias. Zero vazamento de dados privados.
+                  100% fictício e isolado: 56 clubes brasileiros originais e 8 seleções fictícias, sem mistura com dados privados.
                 </div>
               </button>
 
@@ -411,35 +411,35 @@ export function DataPackModal({
               >
                 <div className="flex items-center justify-between font-bold">
                   <span>{DATA_PROFILE_LABELS['private-real']}</span>
-                  {activeProfile === 'private-real' && <CheckCircle2 className="h-4 w-4 text-[#FFC53D]" />}
+                  {activeProfile === 'private-real' && <CheckCircleIcon className="h-4 w-4 text-[#FFC53D]" />}
                 </div>
                 <div className="mt-1 text-[#B8C7D9]">
-                  {existingPrivate.name} · {existingPrivate.clubs.length} clubes · {existingPrivate.players.length} atletas nomeados ({hasCustom ? 'customizado' : 'catálogo regional'}).
+                  {existingPrivate.name} · {existingPrivate.clubs.length} clubes · {existingPrivate.players.length} atletas nomeados ({hasCustom ? 'personalizado' : 'catálogo regional'}).
                 </div>
               </button>
             </div>
 
             <div className="stadium-panel-alt p-3.5 text-xs">
               <div className="font-bold text-[#FFC53D] uppercase">
-                Ativar Pacote Regional Privado (Uso Pessoal · Ratings Derivados)
+                Ativar Pacote Regional Privado (Uso Pessoal · Notas Derivadas)
               </div>
               <p className="mt-1 text-[#B8C7D9]">
-                Selecione o recorte geográfico para a base privada com clubes, atletas atuais, 12 seleções e ratings auditáveis (OpenFootball CC0 + Modelo Prancheta v1.0, sem scraping de EA FC/PES/SoFIFA):
+                Selecione o recorte geográfico para a base privada com clubes, atletas atuais, 12 seleções e notas auditáveis:
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {(
                   [
                     ['brasil', 'Brasil (A + B)', '32 clubes BR'],
-                    ['america_sul', 'América do Sul', 'BR + CONMEBOL'],
+                    ['america_sul', 'América do Sul', 'BR e CONMEBOL'],
                     ['europa', 'Europa Elite', '8 potências EU'],
-                    ['mundo', 'Mundo Completo', '46 clubes + 12 sel.'],
+                    ['mundo', 'Mundo Completo', '46 clubes e 12 sel.'],
                   ] as const
                 ).map(([rid, label, sub]) => (
                   <button
                     key={rid}
                     type="button"
                     onClick={() => handleActivateRegionalBlueprint(rid)}
-                    className={`rounded border p-2.5 text-left transition ${
+                    className={`min-h-[44px] rounded-[9px] border p-2.5 text-left transition ${
                       regionPreset === rid && activeProfile === 'private-real'
                         ? 'border-[#FFC53D] bg-[#FFC53D]/15'
                         : 'border-[#2C4261] bg-[#0B1220] hover:border-[#6CC4F5]'
@@ -456,10 +456,10 @@ export function DataPackModal({
               <button
                 type="button"
                 onClick={handleClearPrivate}
-                className="stadium-panel-alt inline-flex items-center gap-1.5 rounded-[4px] px-3 py-2 text-xs font-semibold text-[#D66666]"
+                className="stadium-panel-alt inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] px-3 py-2 text-xs font-semibold text-[#D66666]"
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Restaurar base privada padrão (limpar upload)</span>
+                <TrashBinIcon className="h-3.5 w-3.5" />
+                <span>Restaurar base privada padrão (limpar envio)</span>
               </button>
             )}
           </div>
@@ -468,18 +468,18 @@ export function DataPackModal({
         {tab === 'json' && (
           <div className="mt-4 space-y-3 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <label className="btn-action focus-ring inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] px-3 py-2 font-bold">
-                <Upload className="h-3.5 w-3.5" />
-                <span>Carregar arquivo JSON</span>
+              <label className="btn-action focus-ring inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[9px] px-3 py-2 font-bold">
+                <ImportFileIcon className="h-3.5 w-3.5" />
+                <span>Carregar arquivo de dados</span>
                 <input type="file" accept=".json,application/json" onChange={handleFileUpload} className="sr-only" />
               </label>
               <button
                 type="button"
                 onClick={handleDownloadTemplate}
-                className="stadium-panel-alt inline-flex items-center gap-1.5 rounded-[4px] px-3 py-2 font-semibold"
+                className="stadium-panel-alt inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] px-3 py-2 font-semibold"
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>Baixar modelo JSON</span>
+                <ExportFileIcon className="h-3.5 w-3.5" />
+                <span>Baixar modelo</span>
               </button>
             </div>
             <label className="flex items-center gap-2">
@@ -492,18 +492,18 @@ export function DataPackModal({
                 }}
                 className="h-4 w-4 accent-[#157A3A]"
               />
-              <span>Completar elencos incompletos automaticamente (fallback até 23 atletas)</span>
+              <span>Completar elencos incompletos automaticamente (até 23 atletas)</span>
             </label>
             <textarea
               rows={6}
               value={rawJson}
               onChange={(e) => inspectJsonText(e.target.value)}
               placeholder='{ "id": "minha-base-2026", "name": "Minha Base", "profile": "private-real", "season": 2026, "clubs": [...], "players": [...], "staff": [...], "competitions": [...] }'
-              className="stadium-panel-alt w-full p-2.5 font-mono text-xs"
+              className="stadium-panel-alt w-full p-2.5 text-xs tabular-nums"
             />
             {validation && (
               <div className="stadium-panel-alt space-y-1.5 p-3">
-                <div className="flex justify-between font-mono">
+                <div className="flex justify-between tabular-nums">
                   <span>
                     Clubes: <strong>{validation.summary.clubCount}</strong> · Jogadores:{' '}
                     <strong>{validation.summary.namedPlayerCount}</strong>
@@ -514,7 +514,7 @@ export function DataPackModal({
                 </div>
                 {validation.errors.slice(0, 5).map((err, i) => (
                   <div key={i} className="flex items-start gap-1 text-[#D66666]">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                     <span>{err.message}</span>
                   </div>
                 ))}
@@ -524,9 +524,9 @@ export function DataPackModal({
               type="button"
               disabled={!parsedPack || !validation?.valid}
               onClick={handleImportPack}
-              className="btn-confirm rounded-[4px] px-4 py-2 font-bold disabled:opacity-45"
+              className="btn-confirm min-h-[40px] rounded-[9px] px-4 py-2 font-bold disabled:opacity-45"
             >
-              Importar e Ativar JSON
+              Importar e Ativar Base
             </button>
           </div>
         )}
@@ -534,19 +534,19 @@ export function DataPackModal({
         {tab === 'openfootball' && (
           <div className="mt-4 space-y-3 text-xs">
             <p className="text-[#B8C7D9]">
-              Cole o conteúdo de clubes/elencos no formato <strong>OpenFootball Football.TXT (Domínio Público CC0-1.0)</strong>. Os clubes e atletas serão convertidos em um DataPack privado com ratings derivados.
+              Cole o conteúdo de clubes e elencos no formato <strong>OpenFootball Football.TXT</strong>. Os clubes e atletas serão convertidos em um pacote privado com notas derivadas.
             </p>
             <textarea
               rows={7}
               value={openFootballTxt}
               onChange={(e) => setOpenFootballTxt(e.target.value)}
               placeholder={'= Flamengo\n  1  Agustín Rossi, GK\n  9  Pedro, ST\n= Palmeiras\n  21 Weverton, GK\n  23 Raphael Veiga, AM'}
-              className="stadium-panel-alt w-full p-2.5 font-mono text-xs"
+              className="stadium-panel-alt w-full p-2.5 text-xs tabular-nums"
             />
             <button
               type="button"
               onClick={handleImportOpenFootball}
-              className="btn-confirm rounded-[4px] px-4 py-2 font-bold"
+              className="btn-confirm min-h-[40px] rounded-[9px] px-4 py-2 font-bold"
             >
               Converter e Ativar OpenFootball
             </button>
@@ -556,21 +556,21 @@ export function DataPackModal({
         {tab === 'ratings_csv' && (
           <div className="mt-4 space-y-3 text-xs">
             <p className="text-[#B8C7D9]">
-              Importe seu CSV privado local de notas ponderadas (<code>playerName,clubShortName,sourceName,rating,weight</code>). O motor recalcula <code>rating_final</code> por média ponderada auditável + ajustes de idade, posição e contexto.
+              Importe sua planilha local de notas ponderadas (<code>playerName,clubShortName,sourceName,rating,weight</code>). O sistema recalcula a nota final com ajustes de idade, posição e contexto.
             </p>
             <textarea
               rows={6}
               value={ratingsCsv}
               onChange={(e) => setRatingsCsv(e.target.value)}
               placeholder={'playerName,clubShortName,sourceName,rating,weight\nPedro,FLA,Planilha Privada 2026,84,0.65\nEstêvão,PAL,Scout Pessoal,82,0.70'}
-              className="stadium-panel-alt w-full p-2.5 font-mono text-xs"
+              className="stadium-panel-alt w-full p-2.5 text-xs tabular-nums"
             />
             <button
               type="button"
               onClick={handleApplyPrivateRatingsCsv}
-              className="btn-confirm rounded-[4px] px-4 py-2 font-bold"
+              className="btn-confirm min-h-[40px] rounded-[9px] px-4 py-2 font-bold"
             >
-              Recalcular Ratings Derivados (CSV)
+              Recalcular Notas Derivadas
             </button>
           </div>
         )}

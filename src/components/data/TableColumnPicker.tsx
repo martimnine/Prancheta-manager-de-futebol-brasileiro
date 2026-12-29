@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Columns3, RotateCcw, X } from 'lucide-react';
+import { CloseCrossIcon, ColumnsGridIcon, ResumeCycleIcon } from '../game/PranchetaIcons';
 
 export interface ColumnOption {
   id: string;
@@ -31,7 +31,7 @@ export function TableColumnPicker({
         aria-expanded={open}
         className="focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-white/15 bg-[#0B182C] px-2.5 py-1.5 text-[11px] font-semibold text-[#C6D4E5] hover:border-white/30 hover:text-white whitespace-nowrap"
       >
-        <Columns3 className="h-3.5 w-3.5 text-[#6CC4F5]" aria-hidden="true" />
+        <ColumnsGridIcon className="h-3.5 w-3.5 text-[#6CC4F5]" aria-hidden="true" />
         <span>Colunas ({visibleColumnIds.length})</span>
       </button>
 
@@ -53,7 +53,7 @@ export function TableColumnPicker({
                   title="Restaurar padrão"
                   className="rounded p-1 text-[#9EB2C9] hover:bg-white/10 hover:text-white"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ResumeCycleIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
               <button
@@ -62,7 +62,7 @@ export function TableColumnPicker({
                 aria-label="Fechar seletor de colunas"
                 className="rounded p-1 text-[#9EB2C9] hover:bg-white/10 hover:text-white"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <CloseCrossIcon className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>

@@ -40,7 +40,7 @@ export const YOUTH_SCOUTING_REGIONS: ScoutingRegion[] = [
   },
   {
     id: 'centro_oeste_fronteira',
-    name: 'Centro-Oeste & Interior',
+    name: 'Centro-Oeste e Interior',
     country: 'Brasil',
     focusPositions: ['ST', 'CB', 'RB', 'DM'],
     durationDays: 3,
@@ -49,7 +49,7 @@ export const YOUTH_SCOUTING_REGIONS: ScoutingRegion[] = [
   },
   {
     id: 'norte_amazonia',
-    name: 'Norte & Amazônia',
+    name: 'Norte e Amazônia',
     country: 'Brasil',
     focusPositions: ['ST', 'LW', 'CM', 'LB'],
     durationDays: 3,

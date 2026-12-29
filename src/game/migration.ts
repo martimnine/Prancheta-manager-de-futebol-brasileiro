@@ -1,5 +1,14 @@
 import { CURRENT_SAVE_VERSION } from './constants';
 import {
+  appendCareerEventLog,
+  createCareerEventLogEntry,
+  normalizeCareerEventLog,
+} from './careerEventLog';
+import {
+  CURRENT_RULE_VERSION,
+  resolveSaveEnvelopeMetadata,
+} from './saveMetadata';
+import {
   formatShortPersonName,
   isPlaceholderPersonName,
   repairPlaceholderName,
@@ -277,11 +286,132 @@ function buildInitialCoachHistory(rawSave: GameState): CoachHistoryRecord {
   };
 }
 
+export class SaveMigrationError extends Error {
+  readonly issues: string[];
+
+  constructor(issues: string[]) {
+    super(`Save corrompido rejeitado na migração: ${issues.join(' | ')}`);
+    this.name = 'SaveMigrationError';
+    this.issues = issues;
+  }
+}
+
+/**
+ * Validates raw persisted save payloads against structurally impossible corruptions
+ * before migration so corrupted saves are explicitly rejected instead of silently wiped.
+ */
+export function validateRawSaveForMigration(rawSave: unknown): {
+  ok: boolean;
+  errors: string[];
+} {
+  const errors: string[] = [];
+  if (!rawSave || typeof rawSave !== 'object' || Array.isArray(rawSave)) {
+    return { ok: false, errors: ['Save inválido: estrutura raiz não é um objeto.'] };
+  }
+
+  const candidate = rawSave as Record<string, unknown>;
+
+  if (!Array.isArray(candidate.clubs) || candidate.clubs.length === 0) {
+    errors.push('Save corrompido: lista de clubes ausente ou vazia.');
+  } else {
+    const validClubIds = new Set<string>();
+    for (let i = 0; i < candidate.clubs.length; i++) {
+      const club = candidate.clubs[i] as Record<string, unknown> | null | undefined;
+      if (!club || typeof club !== 'object' || typeof club.id !== 'string' || !club.id.trim()) {
+        errors.push(`Save corrompido: clube no índice ${i} sem identificador válido.`);
+        continue;
+      }
+      validClubIds.add(club.id);
+      if (club.budget !== undefined && (typeof club.budget !== 'number' || !Number.isFinite(club.budget))) {
+        errors.push(`Save corrompido: orçamento não finito no clube ${club.id}.`);
+      }
+      if (club.players !== undefined && !Array.isArray(club.players)) {
+        errors.push(`Save corrompido: elenco do clube ${club.id} não é uma lista.`);
+      }
+    }
+
+    if (typeof candidate.userClubId !== 'string' || !candidate.userClubId.trim()) {
+      errors.push('Save corrompido: userClubId ausente ou inválido.');
+    } else if (!validClubIds.has(candidate.userClubId)) {
+      errors.push(`Save corrompido: clube do usuário (${candidate.userClubId}) inexistente no save.`);
+    }
+  }
+
+  if (
+    typeof candidate.seasonYear !== 'number' ||
+    !Number.isFinite(candidate.seasonYear) ||
+    !Number.isInteger(candidate.seasonYear) ||
+    candidate.seasonYear < 1900 ||
+    candidate.seasonYear > 3000
+  ) {
+    errors.push(`Save corrompido: seasonYear inválido (${String(candidate.seasonYear)}).`);
+  }
+
+  if (
+    typeof candidate.currentDay !== 'number' ||
+    !Number.isFinite(candidate.currentDay) ||
+    candidate.currentDay < 0
+  ) {
+    errors.push(`Save corrompido: currentDay inválido (${String(candidate.currentDay)}).`);
+  }
+
+  if (candidate.fixtures !== undefined && !Array.isArray(candidate.fixtures)) {
+    errors.push('Save corrompido: fixtures não é uma lista válida.');
+  }
+
+  if (
+    candidate.saveMetadata !== undefined &&
+    candidate.saveMetadata !== null &&
+    (typeof candidate.saveMetadata !== 'object' || Array.isArray(candidate.saveMetadata))
+  ) {
+    errors.push('Save corrompido: saveMetadata inválido.');
+  } else if (candidate.saveMetadata && typeof candidate.saveMetadata === 'object') {
+    const meta = candidate.saveMetadata as Record<string, unknown>;
+    if (
+      meta.globalSeed !== undefined &&
+      (typeof meta.globalSeed !== 'number' || !Number.isFinite(meta.globalSeed) || meta.globalSeed <= 0)
+    ) {
+      errors.push('Save corrompido: saveMetadata.globalSeed inválido.');
+    }
+  }
+
+  return { ok: errors.length === 0, errors };
+}
+
+/**
+ * Non-throwing wrapper around migrateGameState that preserves explicit corruption errors.
+ */
+export function tryMigrateGameState(
+  rawSave: unknown
+): { ok: true; state: GameState } | { ok: false; errors: string[] } {
+  const precheck = validateRawSaveForMigration(rawSave);
+  if (!precheck.ok) {
+    return { ok: false, errors: precheck.errors };
+  }
+  try {
+    return { ok: true, state: migrateGameState(rawSave as GameState) };
+  } catch (err) {
+    if (err instanceof SaveMigrationError) {
+      return { ok: false, errors: err.issues };
+    }
+    return {
+      ok: false,
+      errors: [err instanceof Error ? err.message : 'Falha inesperada ao migrar save.'],
+    };
+  }
+}
+
 /**
  * Safely migrates any legacy save (v1.0..v1.4 or unversioned) to CURRENT_SAVE_VERSION ('2.0')
  * without resetting career progress, losing fixtures/trophies, or duplicating clubs/players.
+ * Rejects structurally corrupted saves explicitly via SaveMigrationError instead of silently wiping them.
  */
 export function migrateGameState(rawSave: GameState): GameState {
+  const precheck = validateRawSaveForMigration(rawSave);
+  if (!precheck.ok) {
+    throw new SaveMigrationError(precheck.errors);
+  }
+
   const fallbackLeagueId = rawSave.leagueId || 'br-serie-a-2026';
   const dataProfile: DataProfileId = rawSave.dataProfile ?? 'fictional';
 
@@ -387,15 +517,52 @@ export function migrateGameState(rawSave: GameState): GameState {
   const competitions = buildDefaultCompetitionsFromLegacy(rawSave, normalizedClubs, cleanFixtures);
 
   const normalizedPresentation = normalizePresentationQueue(rawSave);
+  const previousMigrationCount = Array.isArray(rawSave.saveMetadata?.migrationHistory)
+    ? rawSave.saveMetadata.migrationHistory.length
+    : 0;
+  const resolvedDataPackId =
+    rawSave.dataPackId ??
+    (dataProfile === 'private-real' ? 'private-real-pack' : 'prancheta-fictional-2026');
+  const saveMetadata = resolveSaveEnvelopeMetadata(
+    {
+      ...rawSave,
+      dataPackId: resolvedDataPackId,
+      leagueId: fallbackLeagueId,
+    },
+    {
+      targetFormatVersion: CURRENT_SAVE_VERSION,
+      ruleVersion: CURRENT_RULE_VERSION,
+    }
+  );
+
+  let careerEventLog = normalizeCareerEventLog(rawSave.careerEventLog);
+  if (saveMetadata.migrationHistory.length > previousMigrationCount) {
+    const latestMigration =
+      saveMetadata.migrationHistory[saveMetadata.migrationHistory.length - 1];
+    careerEventLog = appendCareerEventLog(
+      careerEventLog,
+      createCareerEventLogEntry({
+        day: saveMetadata.updatedDay,
+        season: rawSave.seasonYear,
+        type: 'migration_applied',
+        entityId: saveMetadata.careerId,
+        origin: 'migration',
+        consequence: `Save migrado de ${latestMigration.fromVersion} para ${latestMigration.toVersion}.`,
+        ruleVersion: saveMetadata.ruleVersion,
+        seed: saveMetadata.globalSeed,
+        sourceCommand: 'migrate_save',
+      })
+    );
+  }
 
   const migrated: GameState = {
     ...rawSave,
     version: CURRENT_SAVE_VERSION,
     slotKey: rawSave.slotKey ?? 'auto',
+    saveMetadata,
+    careerEventLog,
     dataProfile,
-    dataPackId:
-      rawSave.dataPackId ??
-      (dataProfile === 'private-real' ? 'private-real-pack' : 'prancheta-fictional-2026'),
+    dataPackId: resolvedDataPackId,
     dataPackName:
       rawSave.dataPackName ??
       (dataProfile === 'private-real'

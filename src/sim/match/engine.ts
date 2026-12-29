@@ -56,6 +56,8 @@ export interface MatchSimulationMutableState {
   matchImportance: MatchImportance;
   homeSide: LiveMatchSideState;
   awaySide: LiveMatchSideState;
+  homePlayerMap?: Map<string, SimPlayer>;
+  awayPlayerMap?: Map<string, SimPlayer>;
   homeStr: SimTeamSectorRatings;
   awayStr: SimTeamSectorRatings;
   homeGoals: number;
@@ -229,7 +231,10 @@ export function applySectorBonusAdjustment(
   };
 }
 
-function drainMinuteStamina(side: LiveMatchSideState): void {
+function drainMinuteStamina(
+  side: LiveMatchSideState,
+  playerMap: Map<string, SimPlayer>
+): void {
   const pressingMult =
     side.tactics.pressing === 'alto' ? 1.32 : side.tactics.pressing === 'baixo' ? 0.78 : 1.0;
   const tempoMult =
@@ -237,7 +242,7 @@ function drainMinuteStamina(side: LiveMatchSideState): void {
 
   side.onPitchIds.forEach((id) => {
     if (side.redCardedIds.has(id)) return;
-    const player = side.club.players.find((pl) => pl.id === id);
+    const player = playerMap.get(id);
     const isGk = player?.position === 'GK';
     const baseDrain = isGk ? 0.08 : 0.31;
     const staminaAttr = player?.attributes.staminaAttr ?? player?.attributes.phy ?? 72;
@@ -274,6 +279,7 @@ export function refreshSideRatings(
       tacticsOverride: state.homeSide.tactics,
       redCardedIds: state.homeSide.redCardedIds,
       matchImportance: state.matchImportance,
+      playerMap: state.homePlayerMap,
     }),
     sectorAdjustments?.home
   );
@@ -285,6 +291,7 @@ export function refreshSideRatings(
       tacticsOverride: state.awaySide.tactics,
       redCardedIds: state.awaySide.redCardedIds,
       matchImportance: state.matchImportance,
+      playerMap: state.awayPlayerMap,
     }),
     sectorAdjustments?.away
   );
@@ -310,8 +317,10 @@ export function executeMatchMinuteStep(
   const awayClub = state.awaySide.club;
   const homeAi = homeClub.id !== options?.userClubId;
   const awayAi = awayClub.id !== options?.userClubId;
-  const homePlayerMap = new Map(homeClub.players.map((p) => [p.id, p]));
-  const awayPlayerMap = new Map(awayClub.players.map((p) => [p.id, p]));
+  const homePlayerMap =
+    state.homePlayerMap ?? new Map(homeClub.players.map((p) => [p.id, p]));
+  const awayPlayerMap =
+    state.awayPlayerMap ?? new Map(awayClub.players.map((p) => [p.id, p]));
 
   if (minute === 46 && options?.applyNaturalHalftimeRecovery !== false) {
     [state.homeSide, state.awaySide].forEach((side) => {
@@ -409,8 +418,8 @@ export function executeMatchMinuteStep(
     });
   };
 
-  drainMinuteStamina(state.homeSide);
-  drainMinuteStamina(state.awaySide);
+  drainMinuteStamina(state.homeSide, homePlayerMap);
+  drainMinuteStamina(state.awaySide, awayPlayerMap);
 
   if (minute % 5 === 0) {
     if (minute >= 25) {
@@ -643,6 +652,8 @@ export function runMatchSimulation(
     matchImportance,
     homeSide,
     awaySide,
+    homePlayerMap,
+    awayPlayerMap,
     homeStr: applySectorBonusAdjustment(
       computeTeamSectorRatings(homeClub, {
         isHome: true,
@@ -651,6 +662,7 @@ export function runMatchSimulation(
         tacticsOverride: homeSide.tactics,
         redCardedIds: homeSide.redCardedIds,
         matchImportance,
+        playerMap: homePlayerMap,
       }),
       sectorAdjustments.home
     ),
@@ -662,6 +674,7 @@ export function runMatchSimulation(
         tacticsOverride: awaySide.tactics,
         redCardedIds: awaySide.redCardedIds,
         matchImportance,
+        playerMap: awayPlayerMap,
       }),
       sectorAdjustments.away
     ),

@@ -1,4 +1,5 @@
 import type {
+  BoardObjective,
   Club,
   DefensiveLine,
   FieldWidth,
@@ -238,6 +239,148 @@ export function markOnboardingProgress(
 }
 
 /**
+ * Avalia todas as metas e desafios da diretoria de forma pura e determinística,
+ * produzindo progresso observável (progressPct + progressLabel) e resolvendo
+ * sucesso ('cumprido') ou falha/expiração ('falhou') no encerramento da temporada.
+ */
+export function evaluateBoardObjectives(
+  state: GameState,
+  options?: {
+    standingsOverride?: StandingRow[];
+    isSeasonEnd?: boolean;
+  }
+): BoardObjective[] {
+  const userClub = findUserClub(state);
+  const standings =
+    options?.standingsOverride ??
+    computeStandings(state.clubs, state.fixtures, state.leagueId, state.competitions);
+  const rankIdx = standings.findIndex((s) => s.clubId === userClub.id);
+  const userRank = rankIdx >= 0 ? rankIdx + 1 : 1;
+  const userRow = rankIdx >= 0 ? standings[rankIdx] : standings[0];
+  const leaguePlayed = userRow?.played ?? 0;
+  const totalRounds = Math.max(1, state.totalRounds || (standings.length > 1 ? (standings.length - 1) * 2 : 1));
+  const seasonProgressRatio = Math.min(1, leaguePlayed / totalRounds);
+  const isSeasonEnd = Boolean(options?.isSeasonEnd ?? state.seasonFinished);
+
+  return (state.objectives ?? []).map((obj) => {
+    const deadlineSeasonYear = obj.deadlineSeasonYear ?? state.seasonYear;
+
+    if (obj.targetRankMax !== undefined) {
+      const target = Math.max(1, obj.targetRankMax);
+      const maxRank = Math.max(target + 1, standings.length);
+      const progressPct =
+        leaguePlayed === 0
+          ? 0
+          : userRank <= target
+            ? 100
+            : Math.max(0, Math.min(95, Math.round(100 - ((userRank - target) / (maxRank - target)) * 100)));
+      const progressLabel =
+        leaguePlayed === 0
+          ? `Pré-estreia (meta: Top ${target})`
+          : `${userRank}º lugar · ${userRow?.points ?? 0} pts (meta: Top ${target})`;
+
+      let status: BoardObjective['status'];
+      if (isSeasonEnd) {
+        status = userRank <= target ? 'cumprido' : 'falhou';
+      } else if (leaguePlayed === 0) {
+        status = 'em_andamento';
+      } else if (userRank <= target) {
+        status = 'cumprido';
+      } else if (userRank <= target + 3) {
+        status = 'em_andamento';
+      } else {
+        status = 'em_risco';
+      }
+
+      return {
+        ...obj,
+        category: obj.category ?? 'esportiva',
+        status,
+        progressPct,
+        progressLabel,
+        deadlineSeasonYear,
+        resolvedSeasonYear: isSeasonEnd ? state.seasonYear : obj.resolvedSeasonYear,
+      };
+    }
+
+    if (obj.keepPositiveBalance) {
+      const positive = userClub.budget >= 0;
+      const budgetM = (Math.abs(userClub.budget) / 1_000_000).toFixed(2);
+      const refFloor = Math.max(1_000_000, userClub.weeklyWageBudget * 12);
+      const progressPct = positive
+        ? 100
+        : Math.max(0, Math.min(90, Math.round(50 + (userClub.budget / refFloor) * 50)));
+      const progressLabel = positive
+        ? `Caixa positivo (R$ ${budgetM}M)`
+        : `Caixa negativo (-R$ ${budgetM}M)`;
+      const status: BoardObjective['status'] = isSeasonEnd
+        ? positive
+          ? 'cumprido'
+          : 'falhou'
+        : positive
+          ? 'cumprido'
+          : 'em_risco';
+
+      return {
+        ...obj,
+        category: obj.category ?? 'financeira',
+        status,
+        progressPct,
+        progressLabel,
+        deadlineSeasonYear,
+        resolvedSeasonYear: isSeasonEnd ? state.seasonYear : obj.resolvedSeasonYear,
+      };
+    }
+
+    if (obj.promoteYouthCount !== undefined) {
+      const target = Math.max(1, obj.promoteYouthCount);
+      const current = Math.max(0, state.promotedYouthCount ?? 0);
+      const progressPct = Math.min(100, Math.round((current / target) * 100));
+      const progressLabel = `${current}/${target} jovem(ns) promovido(s)`;
+
+      let status: BoardObjective['status'];
+      if (current >= target) {
+        status = 'cumprido';
+      } else if (isSeasonEnd) {
+        status = 'falhou';
+      } else if (seasonProgressRatio >= 0.65) {
+        status = 'em_risco';
+      } else {
+        status = 'em_andamento';
+      }
+
+      return {
+        ...obj,
+        category: obj.category ?? 'base',
+        status,
+        progressPct,
+        progressLabel,
+        deadlineSeasonYear,
+        resolvedSeasonYear:
+          isSeasonEnd || current >= target ? state.seasonYear : obj.resolvedSeasonYear,
+      };
+    }
+
+    const fallbackStatus: BoardObjective['status'] =
+      isSeasonEnd && obj.status !== 'cumprido' ? 'falhou' : obj.status;
+    return {
+      ...obj,
+      status: fallbackStatus,
+      progressPct: fallbackStatus === 'cumprido' ? 100 : obj.progressPct ?? 0,
+      progressLabel:
+        obj.progressLabel ??
+        (fallbackStatus === 'cumprido'
+          ? 'Meta concluída'
+          : fallbackStatus === 'falhou'
+            ? 'Meta não cumprida no prazo'
+            : 'Em acompanhamento'),
+      deadlineSeasonYear,
+      resolvedSeasonYear: isSeasonEnd ? state.seasonYear : obj.resolvedSeasonYear,
+    };
+  });
+}
+
+/**
  * Consolida os 13 indicadores de primeira leitura do Painel do Técnico + risco e recomendação.
  */
 export function computeDashboardHighlights(
@@ -310,14 +453,20 @@ export function computeDashboardHighlights(
   const pendingPressCount = state.pendingPress ? 1 : 0;
   const pendingSceneCount = state.pendingScene ? 1 : 0;
 
-  const mainObj = state.objectives[0];
+  const evaluatedObjectives = evaluateBoardObjectives(state, {
+    standingsOverride: standings,
+    isSeasonEnd: state.seasonFinished,
+  });
+  const mainObj = evaluatedObjectives[0];
   const mainObjectiveTitle = mainObj?.title ?? 'Consolidar campanha na liga';
   const mainObjectiveStatus =
     mainObj?.status === 'cumprido'
       ? 'Cumprida'
-      : mainObj?.status === 'em_risco'
-        ? 'Em risco'
-        : 'Em disputa';
+      : mainObj?.status === 'falhou'
+        ? 'Falhou'
+        : mainObj?.status === 'em_risco'
+          ? 'Em risco'
+          : 'Em disputa';
 
   const decisions = computePendingDecisions(state);
   const topDecision = decisions[0];
@@ -496,10 +645,23 @@ export function computePendingDecisions(state: GameState): PendingDecisionItem[]
     });
   }
 
+  const expiredZero = userClub.players.filter((p) => p.contractYears <= 0);
   const expiringImportant = userClub.players.filter(
-    (p) => p.contractYears <= 1 && (userClub.startingIds.includes(p.id) || p.overall >= 72)
+    (p) => p.contractYears === 1 && (userClub.startingIds.includes(p.id) || p.overall >= 72)
   );
-  if (expiringImportant.length > 0) {
+  if (expiredZero.length > 0) {
+    items.push({
+      id: `dec-contracts-expired-${expiredZero.length}`,
+      priority: 'important',
+      category: 'contratos',
+      title: `${expiredZero.length} contrato(s) vencido(s)`,
+      detail: `${expiredZero[0].shortName} (${expiredZero[0].overall} OVR) está com contrato encerrado e sairá livre sem renovação.`,
+      ctaLabel: 'Definir Vínculo',
+      targetScreen: 'squad',
+      actionKind: 'navigate',
+      navigationIntent: { squadFilter: 'EXPIRING', squadTab: 'situacao', squadSortBy: 'overall' },
+    });
+  } else if (expiringImportant.length > 0) {
     items.push({
       id: `dec-contracts-${expiringImportant.length}`,
       priority: 'info',

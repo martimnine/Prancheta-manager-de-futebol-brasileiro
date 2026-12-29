@@ -117,6 +117,11 @@ import {
   upgradeClubFacility,
 } from './game/simulationLoop';
 import {
+  resolveBudgetBargain,
+  signStadiumNamingRights,
+} from './game/clubEconomyDepth';
+import { inaugurateLegendBust } from './game/squadDepthAndLegacy';
+import {
   buildPlayerFarewellEvent,
   buildTransferPresentationEvent,
   computeClubIdentificationTier,
@@ -1366,6 +1371,55 @@ export default function App() {
     }
   };
 
+  const handleSignNamingRights = (
+    sponsorName: string,
+    commercialName: string,
+    monthlyValueBrl: number,
+    durationMonths: number
+  ) => {
+    if (!gameState) return;
+    const safeMonths = Math.max(1, Math.round(durationMonths));
+    const res = signStadiumNamingRights(gameState, {
+      sponsorName,
+      commercialName,
+      monthlyValueBrl,
+      durationDays: safeMonths * 30,
+    });
+    if (res.error || !res.contract) {
+      setClubOpsFeedback(res.error ?? 'Não foi possível assinar o contrato de naming rights.');
+      return;
+    }
+    const msg = `Naming rights fechado: ${res.contract.commercialName} (${res.contract.sponsorName}) por ${safeMonths} meses.`;
+    setClubOpsFeedback(msg);
+    commitGameState(res.state, msg);
+  };
+
+  const handleResolveBudgetBargain = (accept: boolean) => {
+    if (!gameState) return;
+    const res = resolveBudgetBargain(gameState, accept);
+    if (res.error || !res.resolved) {
+      setClubOpsFeedback(res.error ?? 'Nenhuma revisão de orçamento pendente.');
+      return;
+    }
+    const msg = accept
+      ? `Acordo de orçamento aceito: nova meta Top ${res.resolved.proposedTargetRankMax}.`
+      : `Revisão de orçamento recusada: mantida a meta Top ${res.resolved.currentTargetRankMax}.`;
+    setClubOpsFeedback(msg);
+    commitGameState(res.state, msg);
+  };
+
+  const handleInaugurateLegendBust = (playerId: string) => {
+    if (!gameState) return;
+    const res = inaugurateLegendBust(gameState, playerId);
+    if (res.error || !res.bust) {
+      setClubOpsFeedback(res.error ?? 'Não foi possível inaugurar o busto no estádio.');
+      return;
+    }
+    const msg = `Busto inaugurado: ${res.bust.playerName} no ${res.bust.stadiumName} (+${res.bust.youthMoraleBonusApplied} de moral na base).`;
+    setClubOpsFeedback(msg);
+    commitGameState(res.state, msg);
+  };
+
   const handlePromoteYouth = (youthId: string) => {
     if (!gameState) return;
     const res = promoteYouthPlayer(gameState, youthId);
@@ -1777,6 +1831,9 @@ export default function App() {
             onSetTicketPrice={handleSetTicketPrice}
             onRepayDebt={handleRepayDebt}
             onTakeCredit={handleTakeCredit}
+            onSignNamingRights={handleSignNamingRights}
+            onResolveBudgetBargain={handleResolveBudgetBargain}
+            onInaugurateLegendBust={handleInaugurateLegendBust}
             onSignFreeAgent={handleSignFreeAgent}
             onBuyPlayer={handleBuyPlayer}
             onNegotiateTransfer={handleNegotiateTransfer}

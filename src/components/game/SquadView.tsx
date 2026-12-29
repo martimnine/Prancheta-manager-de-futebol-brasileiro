@@ -1,14 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  Star,
-  X,
-} from 'lucide-react';
-import {
   INDIVIDUAL_TRAINING_LABELS,
   computePlayerStars,
 } from '../../game/cm16Systems';
@@ -46,12 +37,19 @@ const Player3DPreview = lazy(() =>
   import('./Player3DPreview').then((m) => ({ default: m.Player3DPreview }))
 );
 import {
+  AlertTriangleIcon,
+  CheckMarkIcon,
+  CloseCrossIcon,
   ContractPenIcon,
   MedicalCrossIcon,
   ScoutGlassIcon,
   SocialFeedIcon,
   SquadJerseyIcon,
+  StarCrestIcon,
   TransferArrowsIcon,
+  TrendDownIcon,
+  TrendFlatIcon,
+  TrendUpIcon,
 } from './PranchetaIcons';
 
 interface SquadViewProps {
@@ -199,6 +197,11 @@ function getFifaBarColor(value: number): string {
   return '#EF4444';
 }
 
+function detectSquadMobileLandscape(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.innerWidth > window.innerHeight && window.innerHeight <= 540;
+}
+
 export function SquadView({
   state,
   initialIntent,
@@ -236,9 +239,27 @@ export function SquadView({
   const [playerTab, setPlayerTab] = useState<PlayerTab>('atributos');
   const [selectedId, setSelectedId] = useState<string>(userClub.players[0]?.id ?? '');
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [isLandscapeCompact, setIsLandscapeCompact] = useState<boolean>(() =>
+    detectSquadMobileLandscape()
+  );
+  const [showLandscapePanels, setShowLandscapePanels] = useState(false);
   const [confirmSellId, setConfirmSellId] = useState<string | null>(null);
   const [renewYears, setRenewYears] = useState<number>(2);
   const [renewWagePct, setRenewWagePct] = useState<number>(12);
+
+  useEffect(() => {
+    const updateViewport = () => {
+      const next = detectSquadMobileLandscape();
+      setIsLandscapeCompact(next);
+      if (next) setMobileSheetOpen(false);
+    };
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('orientationchange', updateViewport);
+    return () => {
+      window.removeEventListener('resize', updateViewport);
+      window.removeEventListener('orientationchange', updateViewport);
+    };
+  }, []);
 
   const expiringPlayers = useMemo(
     () =>
@@ -341,82 +362,90 @@ export function SquadView({
   );
 
   return (
-    <div className="space-y-3 sm:space-y-4">
-      {/* Dressing-Room Hierarchy Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.07] bg-[#0D182A]/95 px-3 py-2 text-[11px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-xs">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-          <span className="font-semibold uppercase tracking-[0.08em] text-[#6CC4F5]">
-            Vestiário · Harmonia {hierarchy.harmonyScore}%
-          </span>
-          <span className="text-white/55">
-            Capitão: <strong className="text-white">{hierarchy.captain?.shortName ?? 'A definir'}</strong>
-          </span>
-          <span className="hidden text-white/55 sm:inline">
-            Líderes: <strong className="text-white">{hierarchy.leaders.length}</strong> · Estrelas:{' '}
-            <strong className="text-white">{hierarchy.stars.length}</strong> · Sub-21:{' '}
-            <strong className="text-white">{hierarchy.youth.length}</strong>
-          </span>
-        </div>
-        {hierarchy.warnings.length > 0 && (
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#FFC53D]">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{sanitizeAmpersand(hierarchy.warnings[0])}</span>
-          </span>
-        )}
-      </div>
+    <div
+      className={
+        isLandscapeCompact && !showLandscapePanels
+          ? 'flex h-[calc(100dvh-60px)] flex-col gap-2 overflow-hidden'
+          : 'space-y-3 sm:space-y-4'
+      }
+    >
+      {/* Dressing-Room Hierarchy Strip + ClubLife + DataCenter (visível por padrão no Desktop; sob demanda em mobile paisagem para priorizar o split Lista + Ficha 3D) */}
+      {(!isLandscapeCompact || showLandscapePanels) && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.07] bg-[#0D182A]/95 px-3 py-2 text-[11px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+              <span className="font-semibold uppercase tracking-[0.08em] text-[#6CC4F5]">
+                Vestiário · Harmonia {hierarchy.harmonyScore}%
+              </span>
+              <span className="text-white/55">
+                Capitão: <strong className="text-white">{hierarchy.captain?.shortName ?? 'A definir'}</strong>
+              </span>
+              <span className="hidden text-white/55 sm:inline">
+                Líderes: <strong className="text-white">{hierarchy.leaders.length}</strong> · Estrelas:{' '}
+                <strong className="text-white">{hierarchy.stars.length}</strong> · Sub-21:{' '}
+                <strong className="text-white">{hierarchy.youth.length}</strong>
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {hierarchy.warnings.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#FFC53D]">
+                  <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <span>{sanitizeAmpersand(hierarchy.warnings[0])}</span>
+                </span>
+              )}
+              {isLandscapeCompact && (
+                <button
+                  type="button"
+                  onClick={() => setShowLandscapePanels(false)}
+                  className="focus-ring inline-flex min-h-[36px] shrink-0 items-center rounded-[8px] border border-[#6CC4F5]/45 bg-[#6CC4F5]/15 px-2.5 py-1 text-[11px] font-bold text-[#6CC4F5] active:scale-[0.97]"
+                >
+                  Voltar ao split 3D
+                </button>
+              )}
+            </div>
+          </div>
 
-      {/* CT · DM · Vestiário Vivo (Pack 2) */}
-      {onSetPositionRetraining &&
-        onCreateMentoringPair &&
-        onRemoveMentoringPair &&
-        onMedicalRiskDecision &&
-        onRegisterPromise &&
-        onHoldTeamMeeting && (
-          <ClubLifePanel
+          {/* CT · DM · Vestiário Vivo (Pack 2) */}
+          {onSetPositionRetraining &&
+            onCreateMentoringPair &&
+            onRemoveMentoringPair &&
+            onMedicalRiskDecision &&
+            onRegisterPromise &&
+            onHoldTeamMeeting && (
+              <ClubLifePanel
+                state={state}
+                club={userClub}
+                onSetPositionRetraining={onSetPositionRetraining}
+                onCreateMentoringPair={onCreateMentoringPair}
+                onRemoveMentoringPair={onRemoveMentoringPair}
+                onMedicalRiskDecision={onMedicalRiskDecision}
+                onRegisterPromise={onRegisterPromise}
+                onHoldTeamMeeting={onHoldTeamMeeting}
+              />
+            )}
+
+          {/* Central de Dados Configurável e Contratos (Prioridades 1 e 3) */}
+          <SquadDataCenter
             state={state}
             club={userClub}
-            onSetPositionRetraining={onSetPositionRetraining}
-            onCreateMentoringPair={onCreateMentoringPair}
-            onRemoveMentoringPair={onRemoveMentoringPair}
-            onMedicalRiskDecision={onMedicalRiskDecision}
-            onRegisterPromise={onRegisterPromise}
-            onHoldTeamMeeting={onHoldTeamMeeting}
+            selectedPlayerId={selectedId}
+            onSelectPlayer={(p) => setSelectedId(p.id)}
+            onRenewContract={(pid) => onRenewContract(pid)}
+            onSellPlayer={onSellPlayer}
+            onToggleLoanList={onToggleLoanList}
+            onStartPlayerConversation={onStartPlayerConversation}
+            onSetIndividualTraining={onSetIndividualTraining}
+            initialExpiringOnly={initialIntent?.squadFilter === 'EXPIRING'}
           />
-        )}
+        </>
+      )}
 
-      {/* Central de Dados Configurável e Contratos (Prioridades 1 e 3) */}
-      <SquadDataCenter
-        state={state}
-        club={userClub}
-        selectedPlayerId={selectedId}
-        onSelectPlayer={(p) => setSelectedId(p.id)}
-        onRenewContract={(pid) => onRenewContract(pid)}
-        onSellPlayer={onSellPlayer}
-        onToggleLoanList={onToggleLoanList}
-        onStartPlayerConversation={onStartPlayerConversation}
-        onSetIndividualTraining={onSetIndividualTraining}
-        initialExpiringOnly={initialIntent?.squadFilter === 'EXPIRING'}
-      />
-
-      {/* Header e Filtros */}
-      <div className="flex flex-col gap-2.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-wide text-white sm:text-xl">
-            <SquadJerseyIcon className="h-4 w-4 shrink-0 text-[#6CC4F5] sm:h-5 sm:w-5" aria-hidden />
-            <span className="truncate">Elenco · {userClub.shortName} ({userClub.players.length})</span>
-          </h1>
-          <p className="text-[11px] text-white/55 sm:text-xs">
-            <span className="lg:hidden">Toque em um atleta para abrir a ficha completa.</span>
-            <span className="hidden lg:inline">
-              Selecione um atleta para abrir a ficha completa de 16 atributos, situação e contrato.
-            </span>
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <div className="relative">
+      {/* Header e Filtros — compacto em 1 faixa no mobile paisagem; completo no Desktop */}
+      {isLandscapeCompact ? (
+        <div className="flex shrink-0 items-center gap-1.5 rounded-[12px] border border-white/[0.08] bg-[#0D182A]/95 px-2.5 py-1.5">
+          <div className="relative w-32 shrink-0">
             <ScoutGlassIcon
-              className="pointer-events-none absolute top-3 left-3 h-3.5 w-3.5 text-white/45 sm:top-2.5"
+              className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-white/45"
               aria-hidden
             />
             <input
@@ -425,7 +454,7 @@ export function SquadView({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar..."
               aria-label="Buscar jogador no elenco"
-              className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:min-h-0 sm:w-48"
+              className="focus-ring h-9 w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] py-1 pr-2 pl-7 text-xs text-white placeholder:text-white/40"
             />
           </div>
 
@@ -433,62 +462,153 @@ export function SquadView({
             aria-label="Ordenar elenco"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortKey)}
-            className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-medium text-white sm:min-h-0 sm:w-auto sm:px-3"
+            className="focus-ring h-9 shrink-0 rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-medium text-white"
           >
-            <option value="position">Ordenar: Posição</option>
-            <option value="overall">Ordenar: Overall</option>
-            <option value="stamina">Ordenar: Condição</option>
-            <option value="age">Ordenar: Idade</option>
-            <option value="goals">Ordenar: Gols</option>
+            <option value="position">Posição</option>
+            <option value="overall">OVR</option>
+            <option value="stamina">Cond.</option>
+            <option value="age">Idade</option>
+            <option value="goals">Gols</option>
           </select>
+
+          <nav
+            aria-label="Filtros de posição e situação do elenco"
+            className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap"
+          >
+            {([
+              { id: 'ALL', label: 'Todos' },
+              { id: 'GK', label: 'Goleiros' },
+              { id: 'DEF', label: 'Defesa' },
+              { id: 'MID', label: 'Meio' },
+              { id: 'FWD', label: 'Ataque' },
+              { id: 'AVAILABLE', label: 'Disponíveis' },
+              { id: 'INJURED', label: 'DM / Susp.' },
+              {
+                id: 'EXPIRING',
+                label: expiringPlayers.length > 0 ? `≤ 1a (${expiringPlayers.length})` : '≤ 1a',
+              },
+              { id: 'YOUTH', label: 'Sub-21' },
+            ] as const).map((item) => {
+              const active = filter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setFilter(item.id)}
+                  className={`focus-ring inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[11px] transition-colors active:scale-[0.97] ${
+                    active
+                      ? 'bg-[#6CC4F5]/20 font-bold text-white ring-1 ring-[#6CC4F5]/65'
+                      : 'bg-white/[0.04] font-medium text-white/60 hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <button
+            type="button"
+            onClick={() => setShowLandscapePanels((prev) => !prev)}
+            className="focus-ring inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-[8px] border border-white/[0.12] bg-white/[0.05] px-2.5 text-[11px] font-semibold text-[#6CC4F5] active:scale-[0.97]"
+          >
+            {showLandscapePanels ? 'Ocultar CT' : 'Vestiário'}
+          </button>
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="flex flex-col gap-2.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
+            <div className="min-w-0">
+              <h1 className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-wide text-white sm:text-xl">
+                <SquadJerseyIcon className="h-4 w-4 shrink-0 text-[#6CC4F5] sm:h-5 sm:w-5" aria-hidden />
+                <span className="truncate">Elenco · {userClub.shortName} ({userClub.players.length})</span>
+              </h1>
+              <p className="text-[11px] text-white/55 sm:text-xs">
+                <span className="lg:hidden">Toque em um atleta para abrir a ficha completa.</span>
+                <span className="hidden lg:inline">
+                  Selecione um atleta para abrir a ficha completa de 16 atributos, situação e contrato.
+                </span>
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <div className="relative">
+                <ScoutGlassIcon
+                  className="pointer-events-none absolute top-3 left-3 h-3.5 w-3.5 text-white/45 sm:top-2.5"
+                  aria-hidden
+                />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Buscar..."
+                  aria-label="Buscar jogador no elenco"
+                  className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:min-h-0 sm:w-48"
+                />
+              </div>
+
+              <select
+                aria-label="Ordenar elenco"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+                className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-medium text-white sm:min-h-0 sm:w-auto sm:px-3"
+              >
+                <option value="position">Ordenar: Posição</option>
+                <option value="overall">Ordenar: Nota geral (OVR)</option>
+                <option value="stamina">Ordenar: Condição</option>
+                <option value="age">Ordenar: Idade</option>
+                <option value="goals">Ordenar: Gols</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Filter Tabs — deslizáveis por toque horizontal */}
+          <nav
+            aria-label="Filtros de posição e situação do elenco"
+            className="no-scrollbar flex flex-nowrap items-center gap-4 overflow-x-auto whitespace-nowrap border-b border-white/[0.08] px-1 sm:gap-5"
+          >
+            {([
+              { id: 'ALL', label: 'Todos' },
+              { id: 'GK', label: 'Goleiros' },
+              { id: 'DEF', label: 'Defesa' },
+              { id: 'MID', label: 'Meio' },
+              { id: 'FWD', label: 'Ataque' },
+              { id: 'AVAILABLE', label: 'Disponíveis' },
+              { id: 'INJURED', label: 'DM / Susp.' },
+              {
+                id: 'EXPIRING',
+                label: expiringPlayers.length > 0 ? `Contrato ≤ 1a (${expiringPlayers.length})` : 'Contrato ≤ 1a',
+              },
+              { id: 'YOUTH', label: 'Sub-21' },
+            ] as const).map((item) => {
+              const active = filter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setFilter(item.id)}
+                  className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-[34px] sm:pb-2 ${
+                    active
+                      ? 'border-white font-bold text-white'
+                      : 'border-transparent font-medium text-white/45 hover:text-white/80'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+        </>
+      )}
 
       {actionFeedback && (
         <div
           role="status"
-          className="rounded-[10px] border border-[#10B981]/35 bg-[#10B981]/12 px-3.5 py-2 text-xs font-semibold text-[#86EFAC] sm:px-4 sm:py-2.5"
+          className="shrink-0 rounded-[10px] border border-[#10B981]/35 bg-[#10B981]/12 px-3.5 py-2 text-xs font-semibold text-[#86EFAC] sm:px-4 sm:py-2.5"
         >
           {sanitizeAmpersand(actionFeedback)}
         </div>
       )}
-
-      {/* Filter Tabs — EA FC / Console Clean (border-b-2 prevents wrapped underline overlap on mobile) */}
-      <nav
-        aria-label="Filtros de posição e situação do elenco"
-        className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-b border-white/[0.08] px-1 pb-1 sm:flex-nowrap sm:gap-5 sm:overflow-x-auto sm:pb-0"
-      >
-        {([
-          { id: 'ALL', label: 'Todos' },
-          { id: 'GK', label: 'Goleiros' },
-          { id: 'DEF', label: 'Defesa' },
-          { id: 'MID', label: 'Meio' },
-          { id: 'FWD', label: 'Ataque' },
-          { id: 'AVAILABLE', label: 'Disponíveis' },
-          { id: 'INJURED', label: 'DM / Susp.' },
-          {
-            id: 'EXPIRING',
-            label: expiringPlayers.length > 0 ? `Contrato ≤ 1a (${expiringPlayers.length})` : 'Contrato ≤ 1a',
-          },
-          { id: 'YOUTH', label: 'Sub-21' },
-        ] as const).map((item) => {
-          const active = filter === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setFilter(item.id)}
-              className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-[34px] sm:pb-2 ${
-                active
-                  ? 'border-white font-bold text-white'
-                  : 'border-transparent font-medium text-white/45 hover:text-white/80'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </nav>
 
       {filter === 'EXPIRING' && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#FFC53D]/30 bg-[#FFC53D]/10 px-3.5 py-2 text-xs text-white">
@@ -509,46 +629,62 @@ export function SquadView({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-        {/* Squad Table — EA FC / Console Clean */}
-        <div className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 lg:col-span-7">
+      <div
+        className={
+          isLandscapeCompact
+            ? 'grid min-h-0 flex-1 grid-cols-[minmax(0,1.02fr)_minmax(0,1fr)] gap-2 overflow-hidden'
+            : 'grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5'
+        }
+      >
+        {/* Squad Table — EA FC / Console Clean (scroll independente em mobile paisagem) */}
+        <div
+          className={
+            isLandscapeCompact
+              ? 'game-scrollbar min-h-0 overflow-y-auto rounded-[12px] border border-white/[0.08] bg-[#0D182A]/95'
+              : 'overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 lg:col-span-7'
+          }
+        >
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-[13px]">
-              <thead>
+              <thead className={isLandscapeCompact ? 'sticky top-0 z-10 bg-[#0D182A]' : ''}>
                 <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
-                  <th scope="col" className="py-3 pr-1.5 pl-3 sm:py-3.5 sm:pr-2 sm:pl-5">
+                  <th scope="col" className="py-2.5 pr-1.5 pl-3 sm:py-3.5 sm:pr-2 sm:pl-5">
                     <button type="button" onClick={() => handleSortClick('position')} className="hover:text-white">
                       Pos
                     </button>
                   </th>
-                  <th scope="col" className="px-2 py-3 sm:px-3 sm:py-3.5">Atleta</th>
-                  <th scope="col" className="px-1.5 py-3 text-right sm:px-2 sm:py-3.5">
+                  <th scope="col" className="px-2 py-2.5 sm:px-3 sm:py-3.5">Atleta</th>
+                  <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3.5">
                     <button type="button" onClick={() => handleSortClick('age')} className="hover:text-white">
                       Ida
                     </button>
                   </th>
-                  <th scope="col" className="px-1.5 py-3 text-right text-white/75 sm:px-2 sm:py-3.5">
+                  <th scope="col" className="px-1.5 py-2.5 text-right text-white/75 sm:px-2 sm:py-3.5">
                     <button type="button" onClick={() => handleSortClick('overall')} className="hover:text-white">
                       OVR
                     </button>
                   </th>
-                  <th scope="col" className="py-3 pr-3 pl-1.5 text-right sm:px-2 sm:py-3.5">
+                  <th scope="col" className="py-2.5 pr-3 pl-1.5 text-right sm:px-2 sm:py-3.5">
                     <button type="button" onClick={() => handleSortClick('stamina')} className="hover:text-white">
                       Cond
                     </button>
                   </th>
-                  <th scope="col" className="hidden px-2 py-3.5 text-right sm:table-cell">
-                    <button type="button" onClick={() => handleSortClick('goals')} className="hover:text-white">
-                      Gols
-                    </button>
-                  </th>
-                  <th scope="col" className="hidden py-3.5 pr-5 pl-3 text-right sm:table-cell">Salário</th>
+                  {!isLandscapeCompact && (
+                    <>
+                      <th scope="col" className="hidden px-2 py-3.5 text-right sm:table-cell">
+                        <button type="button" onClick={() => handleSortClick('goals')} className="hover:text-white">
+                          Gols
+                        </button>
+                      </th>
+                      <th scope="col" className="hidden py-3.5 pr-5 pl-3 text-right sm:table-cell">Salário</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {filteredPlayers.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-10 text-center text-xs text-white/50">
+                    <td colSpan={isLandscapeCompact ? 5 : 7} className="px-5 py-10 text-center text-xs text-white/50">
                       Nenhum jogador encontrado com esse filtro.{' '}
                       <button
                         type="button"
@@ -572,11 +708,13 @@ export function SquadView({
                         onClick={() => {
                           setSelectedId(p.id);
                           setConfirmSellId(null);
-                          setMobileSheetOpen(true);
+                          if (!isLandscapeCompact) {
+                            setMobileSheetOpen(true);
+                          }
                         }}
-                        className={`h-12 cursor-pointer border-b border-white/[0.06] transition-colors last:border-b-0 ${
+                        className={`min-h-[48px] h-12 cursor-pointer border-b border-white/[0.06] transition-colors last:border-b-0 ${
                           isSelected
-                            ? 'bg-white/[0.07] text-white'
+                            ? 'bg-[#6CC4F5]/14 text-white'
                             : 'text-white/80 hover:bg-white/[0.025]'
                         }`}
                       >
@@ -625,12 +763,16 @@ export function SquadView({
                         >
                           {p.stamina}%
                         </td>
-                        <td className="hidden px-2 py-3 text-right tabular-nums text-white/65 sm:table-cell">
-                          {p.goals}
-                        </td>
-                        <td className="hidden py-3 pr-5 pl-3 text-right tabular-nums text-white/60 sm:table-cell">
-                          {formatCurrencyShortBRL(p.weeklyWage)}
-                        </td>
+                        {!isLandscapeCompact && (
+                          <>
+                            <td className="hidden px-2 py-3 text-right tabular-nums text-white/65 sm:table-cell">
+                              {p.goals}
+                            </td>
+                            <td className="hidden py-3 pr-5 pl-3 text-right tabular-nums text-white/60 sm:table-cell">
+                              {formatCurrencyShortBRL(p.weeklyWage)}
+                            </td>
+                          </>
+                        )}
                       </tr>
                     );
                   })
@@ -640,29 +782,33 @@ export function SquadView({
           </div>
         </div>
 
-        {/* Estádio 16-Attribute Player Sheet (Modal/Sheet on < lg, Side column on lg+) */}
+        {/* Estádio 16-Attribute Player Sheet (Split lateral com scroll independente em mobile paisagem; Sheet em retrato; Side column em Desktop lg+) */}
         <aside
           className={
-            mobileSheetOpen
-              ? 'fixed inset-0 z-40 overflow-y-auto bg-[#060D1A] p-3.5 pb-24 lg:static lg:inset-auto lg:z-auto lg:col-span-5 lg:block lg:rounded-[14px] lg:border lg:border-white/[0.08] lg:bg-[#0D182A]/95 lg:p-5'
-              : 'hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-5 lg:col-span-5 lg:block'
+            isLandscapeCompact
+              ? 'game-scrollbar min-h-0 overflow-y-auto rounded-[12px] border border-white/[0.08] bg-[#0D182A]/95 p-3'
+              : mobileSheetOpen
+                ? 'game-scrollbar fixed inset-0 z-40 overflow-y-auto bg-[#060D1A] p-3.5 pb-12 lg:static lg:inset-auto lg:z-auto lg:col-span-5 lg:block lg:rounded-[14px] lg:border lg:border-white/[0.08] lg:bg-[#0D182A]/95 lg:p-5'
+                : 'hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-5 lg:col-span-5 lg:block'
           }
         >
           {selectedPlayer ? (
             <div>
-              <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-2.5 lg:hidden">
-                <button
-                  type="button"
-                  onClick={() => setMobileSheetOpen(false)}
-                  className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-white/15 bg-white/[0.06] px-3 text-xs font-bold text-white"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                  <span>Voltar ao elenco</span>
-                </button>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
-                  Ficha do Atleta
-                </span>
-              </div>
+              {!isLandscapeCompact && (
+                <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-2.5 lg:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setMobileSheetOpen(false)}
+                    className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[9px] border border-white/15 bg-white/[0.06] px-3 text-xs font-bold text-white active:scale-[0.97]"
+                  >
+                    <CloseCrossIcon className="h-4 w-4" aria-hidden />
+                    <span>Voltar ao elenco</span>
+                  </button>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
+                    Ficha do Atleta
+                  </span>
+                </div>
+              )}
 
               {actionFeedback && (
                 <div
@@ -747,7 +893,7 @@ export function SquadView({
                 <Suspense
                   fallback={
                     <div className="flex h-44 items-center justify-center rounded-lg border border-white/10 bg-[#081222] text-xs text-[#9EB2C9]">
-                      Carregando modelo 3D opcional...
+                      Preparando visual 3D do atleta...
                     </div>
                   }
                 >
@@ -786,17 +932,17 @@ export function SquadView({
                     <span className="inline-flex items-center gap-2">
                       {userClub.penaltyTakerId === selectedPlayer.id && (
                         <span className="inline-flex items-center gap-0.5 font-semibold text-[#FFC53D]">
-                          Pênalti <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                          Pênalti <StarCrestIcon filled className="h-3 w-3" aria-hidden />
                         </span>
                       )}
                       {userClub.freeKickTakerId === selectedPlayer.id && (
                         <span className="inline-flex items-center gap-0.5 font-semibold text-[#6CC4F5]">
-                          Falta <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                          Falta <StarCrestIcon filled className="h-3 w-3" aria-hidden />
                         </span>
                       )}
                       {userClub.cornerTakerId === selectedPlayer.id && (
                         <span className="inline-flex items-center gap-0.5 font-semibold text-[#10B981]">
-                          Escanteio <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                          Escanteio <StarCrestIcon filled className="h-3 w-3" aria-hidden />
                         </span>
                       )}
                     </span>
@@ -804,11 +950,11 @@ export function SquadView({
                 );
               })()}
 
-              {/* Player Tabs — EA FC / Console Clean */}
+              {/* Player Tabs — EA FC / Console Clean (deslizáveis por toque) */}
               <div
                 role="tablist"
                 aria-label="Abas da ficha do atleta"
-                className="mt-4 flex items-center gap-4 overflow-x-auto border-b border-white/[0.08]"
+                className="no-scrollbar mt-4 flex flex-nowrap items-center gap-4 overflow-x-auto whitespace-nowrap border-b border-white/[0.08]"
               >
                 {([
                   { id: 'atributos', label: 'Atributos' },
@@ -1043,11 +1189,11 @@ export function SquadView({
                       <dd className="inline-flex items-center gap-1 font-semibold tabular-nums text-white">
                         <span>{selectedPlayer.morale}%</span>
                         {selectedPlayer.morale >= 75 ? (
-                          <ArrowUpRight className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />
+                          <TrendUpIcon className="h-3.5 w-3.5 text-[#10B981]" aria-hidden />
                         ) : selectedPlayer.morale <= 55 ? (
-                          <ArrowDownRight className="h-3.5 w-3.5 text-[#EF4444]" aria-hidden="true" />
+                          <TrendDownIcon className="h-3.5 w-3.5 text-[#EF4444]" aria-hidden />
                         ) : (
-                          <ArrowRight className="h-3.5 w-3.5 text-white/45" aria-hidden="true" />
+                          <TrendFlatIcon className="h-3.5 w-3.5 text-white/45" aria-hidden />
                         )}
                       </dd>
                     </div>
@@ -1178,7 +1324,7 @@ export function SquadView({
                             }}
                             className="btn-danger focus-ring min-h-[44px] flex-1 rounded-[9px] px-3 py-2 font-bold disabled:opacity-45 sm:min-h-0"
                           >
-                            Confirmar venda
+                            Vender agora
                           </button>
                           <button
                             type="button"
@@ -1366,7 +1512,7 @@ export function SquadView({
                                           onClick={() => onAcceptLoanOffer?.(offer.id)}
                                           className="btn-confirm focus-ring inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-[9px] px-2.5 py-1.5 text-[11px] font-bold sm:min-h-0"
                                         >
-                                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                          <CheckMarkIcon className="h-3.5 w-3.5" aria-hidden />
                                           <span>Aceitar</span>
                                         </button>
                                         <button
@@ -1375,7 +1521,7 @@ export function SquadView({
                                           onClick={() => onRejectLoanOffer?.(offer.id)}
                                           className="focus-ring inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/[0.08] sm:min-h-0"
                                         >
-                                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                          <CloseCrossIcon className="h-3.5 w-3.5" aria-hidden />
                                           <span>Recusar</span>
                                         </button>
                                       </div>
@@ -1415,7 +1561,7 @@ export function SquadView({
                                           onClick={() => onAcceptLoanOffer?.(offer.id)}
                                           className="btn-confirm focus-ring inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-[9px] px-2 py-1 text-[10px] font-bold sm:min-h-0"
                                         >
-                                          <Check className="h-3 w-3" aria-hidden="true" />
+                                          <CheckMarkIcon className="h-3 w-3" aria-hidden />
                                           <span>Aceitar</span>
                                         </button>
                                         <button
@@ -1424,7 +1570,7 @@ export function SquadView({
                                           onClick={() => onRejectLoanOffer?.(offer.id)}
                                           className="focus-ring inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-2 py-1 text-[10px] font-semibold text-white/80 hover:bg-white/[0.08] sm:min-h-0"
                                         >
-                                          <X className="h-3 w-3" aria-hidden="true" />
+                                          <CloseCrossIcon className="h-3 w-3" aria-hidden />
                                           <span>Recusar</span>
                                         </button>
                                       </div>

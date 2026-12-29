@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from '../game/PranchetaIcons';
 import type { SortDirection, SortValue, TableSortState } from '../../hooks/useTableSorting';
 import type { TableDensityMode } from '../../hooks/useTablePreferences';
 import { EmptyDataState } from './EmptyDataState';
@@ -140,12 +140,12 @@ export function DataTable<T>({
                         <span>{compact && col.shortLabel ? col.shortLabel : col.label}</span>
                         {isSorted ? (
                           sort?.direction === 'asc' ? (
-                            <ArrowUp className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <ArrowUpIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                           ) : (
-                            <ArrowDown className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <ArrowDownIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                           )
                         ) : (
-                          <ArrowUpDown className="h-3 w-3 shrink-0 opacity-40" aria-hidden="true" />
+                          <ArrowUpDownIcon className="h-3 w-3 shrink-0 opacity-40" aria-hidden="true" />
                         )}
                       </button>
                     ) : (

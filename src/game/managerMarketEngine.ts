@@ -1,5 +1,8 @@
 import type {
+  BoardObjective,
   Club,
+  CoachHistoryRecord,
+  FormResult,
   GameState,
   LeagueTier,
   ManagerInterviewQuestion,
@@ -9,6 +12,76 @@ import type {
 import { getLeagueShortNameForTier, getLeagueTierFromId } from './competitionsEngine';
 import { appendWorldMemory } from './historyEngine';
 import { computeStandings } from './matchEngine';
+import { evaluateBoardObjectives } from './careerGuidance';
+import { pickBestLineup } from './worldGenerator';
+
+const REPLACEMENT_AI_MANAGERS = [
+  'Eduardo Baptista',
+  'Cláudio Tencati',
+  'Marcelo Cabo',
+  'Jair Ventura',
+  'Thiago Carpini',
+  'Mozart Santos',
+  'Hélio dos Anjos',
+  'Fábio Carille',
+  'Umberto Louzer',
+  'Léo Condé',
+  'Guto Ferreira',
+  'Vagner Mancini',
+];
+
+function pickReplacementAiManager(
+  club: Club,
+  departingCoachName: string,
+  seasonYear: number,
+  day: number
+): string {
+  const pool = REPLACEMENT_AI_MANAGERS.filter(
+    (name) => name.trim().toLowerCase() !== departingCoachName.trim().toLowerCase()
+  );
+  let hash = seasonYear * 31 + day * 17;
+  for (let i = 0; i < club.id.length; i += 1) {
+    hash = (hash * 33 + club.id.charCodeAt(i)) | 0;
+  }
+  return pool[Math.abs(hash) % pool.length] ?? 'Técnico Interino';
+}
+
+function buildTargetClubObjectives(params: {
+  targetClub: Club;
+  opening: ManagerJobOpening;
+  leagueShort: string;
+  seasonYear: number;
+  targetObjective: string;
+}): BoardObjective[] {
+  const { targetClub, opening, leagueShort, seasonYear, targetObjective } = params;
+  const targetRankMax =
+    opening.tier === 1
+      ? targetClub.reputation >= 80
+        ? 4
+        : opening.currentPosition >= 14
+          ? 16
+          : 10
+      : 4;
+
+  return [
+    {
+      id: `obj-rank-${seasonYear}-${targetClub.id}`,
+      title: `${targetObjective} (${leagueShort} ${seasonYear})`,
+      category: 'esportiva',
+      targetRankMax,
+      status: 'em_andamento',
+      deadlineSeasonYear: seasonYear,
+    },
+    {
+      id: `obj-fin-${seasonYear}-${targetClub.id}`,
+      title: 'Manter saldo financeiro positivo no caixa do clube',
+      category: 'financeira',
+      keepPositiveBalance: true,
+      status: targetClub.budget >= 0 ? 'cumprido' : 'em_risco',
+      deadlineSeasonYear: seasonYear,
+    },
+  ];
+}
 
 function buildOpeningId(seasonYear: number, day: number, clubId: string, kind: ManagerJobOpening['kind']): string {
   return `job-${seasonYear}-d${day}-${kind}-${clubId}`;
@@ -127,6 +200,85 @@ function buildInterviewQuestions(opening: ManagerJobOpening, club?: Club): Manag
   ];
 }
 
+interface ClubTableSnapshot {
+  pos: number;
+  leagueSize: number;
+  played: number;
+  points: number;
+  ppgPct: number;
+  recentLosses: number;
+  trailingLossStreak: number;
+  topRepThreshold: number;
+}
+
+interface ManagerMarketCandidate {
+  club: Club;
+  tier: LeagueTier;
+  pos: number;
+  leagueSize: number;
+  played: number;
+  points: number;
+  ppgPct: number;
+  inRelegationZone: boolean;
+  highRepStruggling: boolean;
+  promotionCandidateOutsideG4: boolean;
+  lowPointsRate: boolean;
+  negativeRun: boolean;
+  underperforming: boolean;
+  severityScore: number;
+  directInterest: boolean;
+  styleAffinity: boolean;
+  hash: number;
+}
+
+function countTrailingLosses(recentForm: FormResult[]): number {
+  let streak = 0;
+  for (let i = recentForm.length - 1; i >= 0; i -= 1) {
+    if (recentForm[i] === 'D') streak += 1;
+    else break;
+  }
+  return streak;
+}
+
+function buildRealisticOpeningReason(
+  item: ManagerMarketCandidate,
+  kind: ManagerJobOpening['kind']
+): string {
+  const leagueShort = getLeagueShortNameForTier(item.tier);
+  const roundsLabel = `${item.played} ${item.played === 1 ? 'rodada' : 'rodadas'}`;
+
+  if (kind === 'resgate') {
+    if (item.played >= 4) {
+      if (item.inRelegationZone) {
+        return `${item.pos}º na ${leagueShort} após ${roundsLabel} (Z4) — diretoria busca mudança imediata no comando.`;
+      }
+      return `${item.pos}º na ${leagueShort} após ${roundsLabel} (${item.ppgPct}% de aproveitamento) — diretoria busca reação imediata no comando.`;
+    }
+    return `Diretoria do ${item.club.shortName} abriu contato emergencial para você assumir o projeto imediatamente.`;
+  }
+
+  if (kind === 'convite_direto') {
+    return `${item.pos}º na ${leagueShort} após ${roundsLabel} — diretoria do ${item.club.shortName} pressionada enviou convite direto pelo seu trabalho.`;
+  }
+
+  if (item.inRelegationZone) {
+    return `${item.pos}º na ${leagueShort} após ${roundsLabel} — zona de rebaixamento, diretoria pressionada.`;
+  }
+  if (item.club.inCrisis) {
+    return `${item.pos}º na ${leagueShort} após ${roundsLabel} — crise interna abriu vaga imediata no comando.`;
+  }
+  if (item.tier === 1 && item.highRepStruggling) {
+    return `${item.pos}º na ${leagueShort} após ${roundsLabel} — fora do G8 e abaixo da expectativa, diretoria pressionada.`;
+  }
+  if (item.tier >= 2 && item.promotionCandidateOutsideG4) {
+    return `${item.pos}º na ${leagueShort} após ${roundsLabel} — candidato ao acesso fora do G4, diretoria abriu processo seletivo.`;
+  }
+  if (item.lowPointsRate || item.negativeRun) {
+    return `${item.pos}º na ${leagueShort} após ${roundsLabel} (${item.ppgPct}% de aproveitamento) — sequência negativa abriu vaga no comando.`;
+  }
+  return `${item.pos}º na ${leagueShort} após ${roundsLabel} — diretoria avalia mudança no comando técnico.`;
+}
+
 /**
  * Deterministically refreshes mid-season managerial job openings and direct club approaches.
  * Also supports emergency rescue openings if the user is under sacking threat or dismissed.
@@ -135,12 +287,56 @@ export function refreshMidSeasonJobMarket(
   state: GameState,
   options?: { forceEmergency?: boolean }
 ): ManagerJobOpening[] {
-  const existing = (state.managerJobOpenings ?? []).filter(
-    (o) =>
-      o.clubId !== state.userClubId &&
-      o.expiresDay >= state.currentDay &&
-      state.clubs.some((c) => c.id === o.clubId)
-  );
+  const forceEmergency = Boolean(options?.forceEmergency);
+
+  // Compute standings snapshot per league for realistic table-based pressure
+  const snapshotByClub = new Map<string, ClubTableSnapshot>();
+  const leagueIds = Array.from(new Set(state.clubs.map((c) => c.leagueId)));
+  let maxRoundsPlayed = 0;
+
+  for (const lid of leagueIds) {
+    const table = computeStandings(state.clubs, state.fixtures, lid, state.competitions);
+    const leagueReps = state.clubs
+      .filter((c) => c.leagueId === lid)
+      .map((c) => c.reputation)
+      .sort((a, b) => b - a);
+    const topRepThreshold =
+      leagueReps[Math.min(3, Math.max(0, leagueReps.length - 1))] ?? 62;
+
+    table.forEach((row, idx) => {
+      if (row.played > maxRoundsPlayed) maxRoundsPlayed = row.played;
+      const ppgPct = row.played > 0 ? Math.round((row.points / (row.played * 3)) * 100) : 0;
+      const recentLosses = row.recentForm.filter((r) => r === 'D').length;
+      const trailingLossStreak = countTrailingLosses(row.recentForm);
+      snapshotByClub.set(row.clubId, {
+        pos: idx + 1,
+        leagueSize: table.length,
+        played: row.played,
+        points: row.points,
+        ppgPct,
+        recentLosses,
+        trailingLossStreak,
+        topRepThreshold,
+      });
+    });
+  }
+
+  // Before Round 4 (and not in emergency dismissal), clubs just started the season with their managers
+  if (!forceEmergency && maxRoundsPlayed < 4) {
+    return [];
+  }
+
+  const existing = (state.managerJobOpenings ?? [])
+    .filter(
+      (o) =>
+        o.clubId !== state.userClubId &&
+        o.expiresDay >= state.currentDay &&
+        state.clubs.some((c) => c.id === o.clubId)
+    )
+    .map((o) => {
+      const snap = snapshotByClub.get(o.clubId);
+      return snap ? { ...o, currentPosition: snap.pos } : o;
+    });
 
   const userClub = state.clubs.find((c) => c.id === state.userClubId);
   const coachRep = state.coachHistory?.reputation ?? 62;
@@ -154,48 +350,108 @@ export function refreshMidSeasonJobMarket(
     40,
     Math.min(99, coachRep + recentTitlesMemory * 3 - recentCrisisMemory * 2)
   );
-  const forceEmergency = Boolean(options?.forceEmergency);
 
   if (!forceEmergency && existing.length >= 3 && state.currentDay % 12 !== 0) {
     return existing;
   }
 
-  // Compute rank per league for realistic pressure
-  const rankByClub = new Map<string, number>();
-  const leagueIds = Array.from(new Set(state.clubs.map((c) => c.leagueId)));
-  for (const lid of leagueIds) {
-    const table = computeStandings(state.clubs, state.fixtures, lid, state.competitions);
-    table.forEach((row, idx) => rankByClub.set(row.clubId, idx + 1));
-  }
+  const userPos = userClub ? (snapshotByClub.get(userClub.id)?.pos ?? 10) : 10;
 
-  const candidates = state.clubs
+  const candidates: ManagerMarketCandidate[] = state.clubs
     .filter((c) => c.id !== state.userClubId)
     .map((c) => {
       const tier: LeagueTier = getLeagueTierFromId(c.leagueId);
-      const pos = rankByClub.get(c.id) ?? 10;
+      const snap = snapshotByClub.get(c.id);
+      const pos = snap?.pos ?? 10;
+      const leagueSize = snap?.leagueSize ?? 20;
+      const played = snap?.played ?? 0;
+      const points = snap?.points ?? 0;
+      const ppgPct = snap?.ppgPct ?? 0;
+      const recentLosses = snap?.recentLosses ?? 0;
+      const trailingLossStreak = snap?.trailingLossStreak ?? 0;
+      const topRepThreshold = snap?.topRepThreshold ?? 62;
+      const z4Start =
+        leagueSize >= 17 ? 17 : Math.max(leagueSize - 3, Math.ceil(leagueSize * 0.75));
+
       const hash = Math.abs(
         (state.seasonYear * 73 + Math.floor(state.currentDay / 10) * 37 + c.id.charCodeAt(c.id.length - 1) * 19) | 0
       );
+
+      const inRelegationZone = played >= 4 && pos >= z4Start;
+      const lowPointsRate = played >= 4 && ppgPct < 35;
+      const negativeRun = played >= 4 && (trailingLossStreak >= 3 || recentLosses >= 4);
+      const highRepStruggling =
+        tier === 1 && played >= 4 && c.reputation >= 76 && (pos > 8 || pos >= 15);
+      const promotionCandidateOutsideG4 =
+        tier >= 2 &&
+        played >= 4 &&
+        (c.reputation >= 62 || c.reputation >= topRepThreshold) &&
+        pos > 4;
+
       const underperforming =
-        (tier === 1 && c.reputation >= 76 && pos >= 11) ||
-        (tier === 1 && pos >= 15) ||
-        (tier >= 2 && pos >= 7);
-      const styleAffinity = c.coachProfile === state.coach.philosophy || (c.country === state.coach.nationality);
+        tier === 1
+          ? highRepStruggling || inRelegationZone || Boolean(c.inCrisis) || lowPointsRate
+          : promotionCandidateOutsideG4 ||
+            inRelegationZone ||
+            Boolean(c.inCrisis) ||
+            negativeRun ||
+            lowPointsRate;
+
+      let severityScore = 0;
+      if (inRelegationZone) severityScore += 60;
+      if (c.inCrisis) severityScore += 50;
+      if (highRepStruggling) severityScore += pos >= 15 ? 48 : 34;
+      if (promotionCandidateOutsideG4) severityScore += 36;
+      if (lowPointsRate) severityScore += 28;
+      if (negativeRun) severityScore += 20;
+      if (tier === 1 && played >= 4 && pos >= 15) severityScore += 14;
+
+      const styleAffinity =
+        c.coachProfile === state.coach.philosophy || c.country === state.coach.nationality;
       const directInterest =
         !forceEmergency &&
+        underperforming &&
         effectiveRep >= c.reputation - (styleAffinity ? 12 : 8) &&
-        (state.boardConfidence >= 65 || recentTitlesMemory > 0 || (userClub && (rankByClub.get(userClub.id) ?? 10) <= 6));
-      return { club: c, tier, pos, underperforming, directInterest, styleAffinity, hash };
+        (state.boardConfidence >= 65 || recentTitlesMemory > 0 || userPos <= 6);
+
+      return {
+        club: c,
+        tier,
+        pos,
+        leagueSize,
+        played,
+        points,
+        ppgPct,
+        inRelegationZone,
+        highRepStruggling,
+        promotionCandidateOutsideG4,
+        lowPointsRate,
+        negativeRun,
+        underperforming,
+        severityScore,
+        directInterest,
+        styleAffinity,
+        hash,
+      };
     });
 
   const openings: ManagerJobOpening[] = [...existing];
   const usedClubIds = new Set(openings.map((o) => o.clubId));
 
   if (forceEmergency) {
+    const targetRep = Math.min(74, effectiveRep + 4);
     const rescues = candidates
       .filter((c) => !usedClubIds.has(c.club.id))
-      .sort((a, b) => Math.abs(a.club.reputation - Math.min(72, effectiveRep + 4)) - Math.abs(b.club.reputation - Math.min(72, effectiveRep + 4)));
-    for (const item of rescues.slice(0, 3)) {
+      .sort((a, b) => {
+        const pressureDiff = (b.underperforming ? 1 : 0) - (a.underperforming ? 1 : 0);
+        if (pressureDiff !== 0) return pressureDiff;
+        const repDistDiff =
+          Math.abs(a.club.reputation - targetRep) - Math.abs(b.club.reputation - targetRep);
+        if (repDistDiff !== 0) return repDistDiff;
+        return b.severityScore - a.severityScore || a.club.id.localeCompare(b.club.id);
+      });
+    const desiredEmergencyCount = Math.max(0, 3 - openings.filter((o) => o.kind === 'resgate').length);
+    for (const item of rescues.slice(0, Math.max(2, desiredEmergencyCount))) {
       usedClubIds.add(item.club.id);
       const meta = buildClubContractMetadata(item.club, item.tier, item.pos);
       openings.unshift({
@@ -208,7 +464,7 @@ export function refreshMidSeasonJobMarket(
         reputation: item.club.reputation,
         budget: item.club.budget,
         currentPosition: item.pos,
-        reason: 'Diretoria busca mudança imediata no comando para reagir na temporada.',
+        reason: buildRealisticOpeningReason(item, 'resgate'),
         kind: 'resgate',
         minReputation: 0,
         createdDay: state.currentDay,
@@ -220,12 +476,12 @@ export function refreshMidSeasonJobMarket(
     return openings.slice(0, 5);
   }
 
-  // Regular mid-season vacancies + direct invitations
+  // Regular mid-season vacancies: only clubs genuinely under table/crisis pressure after 4+ rounds
   const sortedVacancies = candidates
-    .filter((c) => !usedClubIds.has(c.club.id))
+    .filter((c) => !usedClubIds.has(c.club.id) && c.underperforming)
     .sort((a, b) => {
-      const scoreA = (a.underperforming ? 40 : 0) + (a.directInterest ? 20 : 0) + (a.styleAffinity ? 6 : 0) + (a.hash % 25);
-      const scoreB = (b.underperforming ? 40 : 0) + (b.directInterest ? 20 : 0) + (b.styleAffinity ? 6 : 0) + (b.hash % 25);
+      const scoreA = a.severityScore + (a.directInterest ? 16 : 0) + (a.styleAffinity ? 5 : 0) + (a.hash % 11);
+      const scoreB = b.severityScore + (b.directInterest ? 16 : 0) + (b.styleAffinity ? 5 : 0) + (b.hash % 11);
       return scoreB - scoreA || a.club.id.localeCompare(b.club.id);
     });
 
@@ -246,11 +502,7 @@ export function refreshMidSeasonJobMarket(
       reputation: item.club.reputation,
       budget: item.club.budget,
       currentPosition: item.pos,
-      reason: isDirect
-        ? `Seu trabalho e histórico recente chamaram atenção da diretoria do ${item.club.shortName}, que enviou convite direto.`
-        : item.underperforming
-          ? `Campanha abaixo do esperado (${item.pos}º lugar) abriu processo seletivo no comando técnico.`
-          : `Clube avalia candidatos para novo ciclo esportivo nesta temporada.`,
+      reason: buildRealisticOpeningReason(item, kind),
       kind,
       minReputation: minRep,
       createdDay: state.currentDay,
@@ -274,6 +526,9 @@ export function applyForManagerJob(
   const opening = openings.find((o) => o.id === openingId);
   if (!opening) {
     return { state, error: 'Vaga não encontrada no mercado de técnicos.' };
+  }
+  if (opening.expiresDay < state.currentDay) {
+    return { state, error: 'Esta vaga expirou e não aceita mais candidaturas.' };
   }
   const club = state.clubs.find((c) => c.id === opening.clubId);
   const coachRep = state.coachHistory?.reputation ?? 62;
@@ -315,6 +570,15 @@ export function completeManagerInterview(
   const opening = openings.find((o) => o.id === openingId);
   if (!opening) {
     return { state, accepted: false, score: 0, feedback: '', error: 'Vaga não encontrada.' };
+  }
+  if (opening.expiresDay < state.currentDay) {
+    return {
+      state,
+      accepted: false,
+      score: 0,
+      feedback: 'Prazo da vaga encerrado.',
+      error: 'Esta vaga expirou antes da conclusão da entrevista.',
+    };
   }
   const club = state.clubs.find((c) => c.id === opening.clubId);
   const questions = opening.interviewQuestions?.length
@@ -385,8 +649,48 @@ export function completeManagerInterview(
 }
 
 /**
+ * Declines a club's managerial offer or removes an opening without mutating the active club,
+ * league, objectives, finances, or squad state.
+ */
+export function declineManagerJobOffer(
+  state: GameState,
+  openingId: string
+): { state: GameState; error?: string } {
+  const openings = state.managerJobOpenings ?? [];
+  const opening = openings.find((o) => o.id === openingId);
+  if (!opening) {
+    return { state, error: 'Proposta não encontrada no mercado de técnicos.' };
+  }
+
+  const nextOpenings = openings.filter(
+    (o) => o.id !== openingId && o.expiresDay >= state.currentDay
+  );
+  const currentClub = state.clubs.find((c) => c.id === state.userClubId);
+  const newsItem: NewsItem = {
+    id: `news-job-decline-${state.seasonYear}-d${state.currentDay}-${opening.clubId}`,
+    day: state.currentDay,
+    category: 'diretoria',
+    title: `${state.coach.name} recusa investida do ${opening.shortName}`,
+    body: currentClub
+      ? `Treinador optou por seguir no comando do ${currentClub.name} e encerrou conversas com o ${opening.clubName}.`
+      : `Treinador recusou a proposta do ${opening.clubName}.`,
+    read: false,
+  };
+
+  return {
+    state: {
+      ...state,
+      managerJobOpenings: nextOpenings,
+      news: [newsItem, ...state.news].slice(0, 45),
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
+/**
  * Pure mid-season club switch: moves the user manager to an open club vacancy without breaking
- * the active season calendar, standings, or history, while resetting transient club-scoped state.
+ * the active season calendar, standings, or history, while applying contract terms & objectives,
+ * closing the previous stint in history, and updating the previous club cleanly.
  */
 export function acceptMidSeasonManagerJob(
   state: GameState,
@@ -397,9 +701,15 @@ export function acceptMidSeasonManagerJob(
   if (!opening) {
     return { state, error: 'Esta vaga não está mais disponível no mercado de técnicos.' };
   }
+  if (opening.expiresDay < state.currentDay) {
+    return { state, error: 'Esta proposta expirou e não pode mais ser aceita.' };
+  }
   const targetClub = state.clubs.find((c) => c.id === opening.clubId);
   if (!targetClub) {
     return { state, error: 'Clube da vaga não encontrado no save.' };
+  }
+  if (targetClub.id === state.userClubId) {
+    return { state, error: 'Você já está no comando deste clube.' };
   }
   const coachRep = state.coachHistory?.reputation ?? 62;
   if (opening.applicationStatus === 'rejected') {
@@ -420,9 +730,58 @@ export function acceptMidSeasonManagerJob(
   }
 
   const oldClub = state.clubs.find((c) => c.id === state.userClubId);
-  const nextClubs = state.clubs.map((c) =>
-    c.id === targetClub.id ? { ...c, managerName: state.coach.name } : c
+  const fallbackMeta = buildClubContractMetadata(
+    targetClub,
+    opening.tier,
+    opening.currentPosition
   );
+  const monthlySalary = opening.monthlySalary ?? fallbackMeta.monthlySalary;
+  const durationMonths = opening.durationMonths ?? fallbackMeta.durationMonths;
+  const targetObjective = opening.targetObjective ?? fallbackMeta.targetObjective;
+
+  const replacementManagerName = oldClub
+    ? pickReplacementAiManager(oldClub, state.coach.name, state.seasonYear, state.currentDay)
+    : undefined;
+
+  const nextClubs = state.clubs.map((c) => {
+    if (c.id === targetClub.id) {
+      const validIds = new Set(c.players.map((p) => p.id));
+      const hasValidLineup =
+        c.startingIds.length === 11 && c.startingIds.every((id) => validIds.has(id));
+      return {
+        ...c,
+        managerName: state.coach.name,
+        startingIds: hasValidLineup
+          ? c.startingIds
+          : pickBestLineup(c.players, c.formation, c.customSlots),
+      };
+    }
+    if (oldClub && c.id === oldClub.id) {
+      const validIds = new Set(c.players.map((p) => p.id));
+      const hasValidLineup =
+        c.startingIds.length === 11 && c.startingIds.every((id) => validIds.has(id));
+      return {
+        ...c,
+        managerName: replacementManagerName,
+        startingIds: hasValidLineup
+          ? c.startingIds
+          : pickBestLineup(c.players, c.formation, c.customSlots),
+      };
+    }
+    return c;
+  });
+
+  const targetLeagueComp = (state.competitions ?? []).find(
+    (comp) => comp.id === targetClub.leagueId
+  );
+  const nextLeagueName = targetLeagueComp?.name ?? opening.leagueName;
+  const nextLeagueShort =
+    targetLeagueComp?.shortName ?? getLeagueShortNameForTier(opening.tier);
+  const nextTotalRounds =
+    targetLeagueComp?.rules.rounds ??
+    (targetLeagueComp && targetLeagueComp.clubIds.length >= 2
+      ? (targetLeagueComp.clubIds.length - 1) * 2
+      : state.totalRounds);
 
   const newsItem: NewsItem = {
     id: `news-job-switch-${state.seasonYear}-d${state.currentDay}-${targetClub.id}`,
@@ -430,8 +789,8 @@ export function acceptMidSeasonManagerJob(
     category: 'clube',
     title: `Bomba no mercado! ${state.coach.name} assume o ${targetClub.name}`,
     body: oldClub
-      ? `Após deixar o ${oldClub.name}, ${state.coach.name} aceitou o desafio no ${targetClub.name} (${opening.leagueName}) ainda durante a temporada ${state.seasonYear}.`
-      : `${state.coach.name} assume oficialmente o comando do ${targetClub.name}.`,
+      ? `Após deixar o ${oldClub.name} (que anunciou ${replacementManagerName}), ${state.coach.name} assinou por ${durationMonths} meses com o ${targetClub.name} (${nextLeagueShort}) com meta: ${targetObjective}.`
+      : `${state.coach.name} assume oficialmente o comando do ${targetClub.name} por ${durationMonths} meses.`,
     read: false,
   };
 
@@ -440,23 +799,109 @@ export function acceptMidSeasonManagerJob(
       ? (state.coachHistory?.dismissals ?? 0) + 1
       : (state.coachHistory?.dismissals ?? 0);
 
-  const nextCoachHistory = state.coachHistory
+  const baseCoachHistory: CoachHistoryRecord = state.coachHistory
     ? {
         ...state.coachHistory,
-        dismissals: prevDismissals,
-        clubsManaged: Array.from(new Set([...state.coachHistory.clubsManaged, targetClub.name])),
-        decisionsLog: [
-          {
-            day: state.currentDay,
-            season: state.seasonYear,
-            summary: `Assumiu o ${targetClub.name} no meio da temporada ${state.seasonYear}.`,
-          },
-          ...state.coachHistory.decisionsLog,
-        ].slice(0, 60),
+        clubsManaged: [...state.coachHistory.clubsManaged],
+        formationsUsed: { ...state.coachHistory.formationsUsed },
+        decisionsLog: [...state.coachHistory.decisionsLog],
+        seasons: [...state.coachHistory.seasons],
       }
-    : state.coachHistory;
+    : {
+        coachName: state.coach.name,
+        reputation: 68,
+        clubsManaged: oldClub ? [oldClub.name] : [],
+        titles: state.trophies?.length ?? 0,
+        promotions: 0,
+        dismissals: 0,
+        formationsUsed: {},
+        decisionsLog: [],
+        seasons: [],
+      };
 
-  const nextMemory = appendWorldMemory(state.worldMemory, {
+  // Close previous club stint in coachHistory so the transition is fully auditable
+  if (oldClub) {
+    if (!baseCoachHistory.clubsManaged.includes(oldClub.name)) {
+      baseCoachHistory.clubsManaged.push(oldClub.name);
+    }
+    const oldTable = computeStandings(
+      state.clubs,
+      state.fixtures,
+      oldClub.leagueId,
+      state.competitions
+    );
+    const oldRankIdx = oldTable.findIndex((r) => r.clubId === oldClub.id);
+    const oldRow = oldRankIdx >= 0 ? oldTable[oldRankIdx] : null;
+    const oldComp = (state.competitions ?? []).find((c) => c.id === oldClub.leagueId);
+    const oldClosedObjectives = evaluateBoardObjectives(state, {
+      standingsOverride: oldTable,
+      isSeasonEnd: false,
+    }).map((obj) => ({
+      id: obj.id,
+      title: obj.title,
+      status: obj.status,
+      progressLabel: obj.progressLabel,
+    }));
+
+    if (
+      !baseCoachHistory.seasons.some(
+        (s) => s.season === state.seasonYear && s.clubId === oldClub.id
+      )
+    ) {
+      baseCoachHistory.seasons.unshift({
+        season: state.seasonYear,
+        clubId: oldClub.id,
+        clubName: oldClub.name,
+        competitionName: oldComp?.name ?? state.leagueName,
+        position: oldRankIdx >= 0 ? oldRankIdx + 1 : 1,
+        points: oldRow?.points ?? 0,
+        won: oldRow?.won ?? 0,
+        drawn: oldRow?.drawn ?? 0,
+        lost: oldRow?.lost ?? 0,
+        promoted: false,
+        relegated: false,
+        titles: (state.trophies ?? [])
+          .filter((t) => t.year === state.seasonYear && t.clubName === oldClub.name)
+          .map((t) => t.title),
+        formationUsed: oldClub.formation,
+        midSeasonExit: true,
+        objectivesSummary: oldClosedObjectives,
+      });
+    }
+
+    baseCoachHistory.decisionsLog.unshift({
+      day: state.currentDay,
+      season: state.seasonYear,
+      summary: `Encerrou passagem no ${oldClub.name} (${oldRow ? `${oldRankIdx + 1}º lugar, ${oldRow.points} pts` : 'início de temporada'}).`,
+    });
+  }
+
+  const nextCoachHistory: CoachHistoryRecord = {
+    ...baseCoachHistory,
+    dismissals: prevDismissals,
+    clubsManaged: Array.from(new Set([...baseCoachHistory.clubsManaged, targetClub.name])),
+    decisionsLog: [
+      {
+        day: state.currentDay,
+        season: state.seasonYear,
+        summary: `Assumiu o ${targetClub.name} (${durationMonths}m · R$ ${(monthlySalary / 1000).toFixed(0)}k/mês · Meta: ${targetObjective}).`,
+      },
+      ...baseCoachHistory.decisionsLog,
+    ].slice(0, 60),
+  };
+
+  let nextMemory = state.worldMemory;
+  if (oldClub) {
+    nextMemory = appendWorldMemory(nextMemory, {
+      id: `mem-mgr-leave-${state.seasonYear}-d${state.currentDay}-${oldClub.id}`,
+      day: state.currentDay,
+      season: state.seasonYear,
+      kind: 'manager_change',
+      clubId: oldClub.id,
+      summary: `${state.coach.name} deixou o ${oldClub.name}; ${replacementManagerName} assumiu o comando.`,
+    });
+  }
+  nextMemory = appendWorldMemory(nextMemory, {
     id: `mem-mgr-switch-${state.seasonYear}-d${state.currentDay}-${targetClub.id}`,
     day: state.currentDay,
     season: state.seasonYear,
@@ -465,17 +910,38 @@ export function acceptMidSeasonManagerJob(
     summary: `${state.coach.name} assumiu o comando do ${targetClub.name}.`,
   });
 
-  const nextState: GameState = {
+  const rawObjectives = buildTargetClubObjectives({
+    targetClub,
+    opening,
+    leagueShort: nextLeagueShort,
+    seasonYear: state.seasonYear,
+    targetObjective,
+  });
+
+  const draftState: GameState = {
     ...state,
     userClubId: targetClub.id,
     leagueId: targetClub.leagueId,
+    leagueName: nextLeagueName,
+    totalRounds: nextTotalRounds,
     clubs: nextClubs,
+    coachContract: {
+      clubId: targetClub.id,
+      clubName: targetClub.name,
+      monthlySalary,
+      durationMonths,
+      signedDay: state.currentDay,
+      signedSeasonYear: state.seasonYear,
+      targetObjective,
+    },
+    objectives: rawObjectives,
     boardConfidence: opening.kind === 'resgate' ? 68 : 74,
     supporterConfidence: opening.kind === 'resgate' ? 64 : 72,
     boardAlertActive: false,
     ultimatumRemaining: null,
     coachFired: false,
     sackedAlert: null,
+    lastBoardRequestDay: null,
     transferNegotiation: null,
     transferSession: null,
     opponentInstruction: null,
@@ -485,9 +951,16 @@ export function acceptMidSeasonManagerJob(
     pendingScene: null,
     coachHistory: nextCoachHistory,
     worldMemory: nextMemory,
-    managerJobOpenings: openings.filter((o) => o.id !== openingId && o.clubId !== targetClub.id),
+    managerJobOpenings: openings.filter(
+      (o) => o.id !== openingId && o.clubId !== targetClub.id && o.expiresDay >= state.currentDay
+    ),
     news: [newsItem, ...state.news].slice(0, 45),
     updatedAt: new Date().toISOString(),
+  };
+
+  const nextState: GameState = {
+    ...draftState,
+    objectives: evaluateBoardObjectives(draftState),
   };
 
   return { state: nextState };

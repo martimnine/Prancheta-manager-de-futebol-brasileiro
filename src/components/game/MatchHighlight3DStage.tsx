@@ -1,17 +1,91 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { resolvePlayer3DAppearance } from '../../game/playerAppearance';
 import {
   applyPlayerAppearanceToGltf,
-  disposeObject3D,
   isWebGLAvailable,
   normalizeGltfModel,
   resolveCharacterStyle,
   type Player3DAppearanceOptions,
   type ResolvedCharacterStyle,
 } from './PressConference3DStage';
+
+const PLAYER_MODEL_URL = '/assets/models/player_3d.glb';
+let cachedPlayerModelPromise: Promise<GLTF> | null = null;
+const cachedTemplateGeometries = new WeakSet<THREE.BufferGeometry>();
+const cachedTemplateTextures = new WeakSet<THREE.Texture>();
+
+function registerCachedGltfAssets(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    if (obj.geometry) {
+      cachedTemplateGeometries.add(obj.geometry);
+    }
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      const std = mat as THREE.MeshStandardMaterial;
+      if (std.map) cachedTemplateTextures.add(std.map);
+      if (std.roughnessMap) cachedTemplateTextures.add(std.roughnessMap);
+      if (std.bumpMap) cachedTemplateTextures.add(std.bumpMap);
+      if (std.normalMap) cachedTemplateTextures.add(std.normalMap);
+      if (std.emissiveMap) cachedTemplateTextures.add(std.emissiveMap);
+    }
+  });
+}
+
+function disposeHighlightScene(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    if (obj.geometry && !cachedTemplateGeometries.has(obj.geometry)) {
+      obj.geometry.dispose();
+    }
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      const std = mat as THREE.MeshStandardMaterial;
+      if (std.map && !cachedTemplateTextures.has(std.map) && !std.map.userData?.__cachedTattooTexture) {
+        std.map.dispose();
+      }
+      if (std.roughnessMap && !cachedTemplateTextures.has(std.roughnessMap)) {
+        std.roughnessMap.dispose();
+      }
+      if (std.bumpMap && !cachedTemplateTextures.has(std.bumpMap)) {
+        std.bumpMap.dispose();
+      }
+      if (std.normalMap && !cachedTemplateTextures.has(std.normalMap)) {
+        std.normalMap.dispose();
+      }
+      if (std.emissiveMap && !cachedTemplateTextures.has(std.emissiveMap)) {
+        std.emissiveMap.dispose();
+      }
+      mat.dispose();
+    }
+  });
+}
+
+export function preloadMatchHighlightPlayerModel(): Promise<GLTF> {
+  if (!cachedPlayerModelPromise) {
+    const loader = new GLTFLoader();
+    cachedPlayerModelPromise = new Promise<GLTF>((resolve, reject) => {
+      loader.load(
+        PLAYER_MODEL_URL,
+        (gltf) => {
+          registerCachedGltfAssets(gltf.scene);
+          resolve(gltf);
+        },
+        undefined,
+        (err) => {
+          cachedPlayerModelPromise = null;
+          reject(err);
+        },
+      );
+    });
+  }
+  return cachedPlayerModelPromise;
+}
 
 export type MatchHighlight3DKind = 'goal' | 'penalty' | 'chance' | 'sub';
 
@@ -751,36 +825,25 @@ export function MatchHighlight3DStage({
       scene.add(ballGroup, ballShadow);
     }
 
-    // Primary Player pivot (instant fallback replaced by player_3d.glb once loaded)
+    // Primary Player pivot (mantido invisível até o clone do player_3d.glb montar; zero boneco palito)
     const playerPivot = new THREE.Group();
-    const fallbackPlayer = buildFallbackLowPolyPlayer(
-      highlight.clubPrimary || '#1D4ED8',
-      highlight.clubSecondary || '#FFFFFF',
-    );
-    playerPivot.add(fallbackPlayer);
+    playerPivot.visible = false;
     scene.add(playerPivot);
 
-    // Optional Goalkeeper pivot for penalty & chance
+    // Optional Goalkeeper pivot for penalty and chance
     let gkPivot: THREE.Group | null = null;
-    let fallbackGk: THREE.Group | null = null;
     if (highlight.kind === 'penalty' || highlight.kind === 'chance') {
       gkPivot = new THREE.Group();
-      fallbackGk = buildFallbackLowPolyPlayer('#FACC15', '#111827');
-      gkPivot.add(fallbackGk);
+      gkPivot.visible = false;
       gkPivot.position.set(0, 0, -4.15);
       scene.add(gkPivot);
     }
 
     // Optional Outgoing Player pivot for 'sub' (walks in opposite direction beside the 4th official board)
     let outgoingPivot: THREE.Group | null = null;
-    let fallbackOutgoing: THREE.Group | null = null;
     if (highlight.kind === 'sub') {
       outgoingPivot = new THREE.Group();
-      fallbackOutgoing = buildFallbackLowPolyPlayer(
-        highlight.clubPrimary || '#1D4ED8',
-        highlight.clubSecondary || '#FFFFFF',
-      );
-      outgoingPivot.add(fallbackOutgoing);
+      outgoingPivot.visible = false;
       outgoingPivot.position.set(0.25, 0, -1.1);
       scene.add(outgoingPivot);
     }
@@ -819,13 +882,12 @@ export function MatchHighlight3DStage({
       scene.add(subBoardGroup);
     }
 
-    // Load /assets/models/player_3d.glb once and clone per actor via SkeletonUtils.clone
+    // Reuse cached /assets/models/player_3d.glb in RAM and clone per actor via SkeletonUtils.clone
     const mixers: THREE.AnimationMixer[] = [];
     let primaryActor: AnimatedActor | null = null;
     let gkActor: AnimatedActor | null = null;
     let outgoingActor: AnimatedActor | null = null;
     let gkHasDiveClip = false;
-    const loader = new GLTFLoader();
 
     const primaryAppearance = buildHighlightPlayerAppearance(
       `${highlight.id}-primary-${highlight.primaryPlayerName}`,
@@ -834,13 +896,9 @@ export function MatchHighlight3DStage({
       false,
     );
 
-    loader.load(
-      '/assets/models/player_3d.glb',
-      (gltf) => {
-        if (disposed) {
-          disposeObject3D(gltf.scene);
-          return;
-        }
+    void preloadMatchHighlightPlayerModel()
+      .then((gltf) => {
+        if (disposed) return;
         const clips = gltf.animations ?? [];
 
         // 1. Primary actor (scorer / kicker / attacker / incoming sub)
@@ -852,9 +910,8 @@ export function MatchHighlight3DStage({
           highlight.clubPrimary || '#1D4ED8',
           primaryAppearance.options,
         );
-        playerPivot.remove(fallbackPlayer);
-        disposeObject3D(fallbackPlayer);
         playerPivot.add(primaryModel);
+        playerPivot.visible = true;
 
         if (clips.length > 0) {
           primaryActor = createAnimatedActor(primaryModel, clips);
@@ -870,7 +927,7 @@ export function MatchHighlight3DStage({
           }
         }
 
-        // 2. Goalkeeper actor (for penalty & chance)
+        // 2. Goalkeeper actor (for penalty and chance)
         if (gkPivot) {
           const gkModel = cloneActorWithUniqueMaterials(gltf.scene);
           normalizeGltfModel(gkModel, 1.78);
@@ -886,12 +943,8 @@ export function MatchHighlight3DStage({
             highlight.clubPrimary || '#1D4ED8',
             gkAppearance.options,
           );
-          if (fallbackGk) {
-            gkPivot.remove(fallbackGk);
-            disposeObject3D(fallbackGk);
-            fallbackGk = null;
-          }
           gkPivot.add(gkModel);
+          gkPivot.visible = true;
 
           if (clips.length > 0) {
             gkActor = createAnimatedActor(gkModel, clips);
@@ -918,12 +971,8 @@ export function MatchHighlight3DStage({
             highlight.clubPrimary || '#1D4ED8',
             outAppearance.options,
           );
-          if (fallbackOutgoing) {
-            outgoingPivot.remove(fallbackOutgoing);
-            disposeObject3D(fallbackOutgoing);
-            fallbackOutgoing = null;
-          }
           outgoingPivot.add(outgoingModel);
+          outgoingPivot.visible = true;
 
           if (clips.length > 0) {
             outgoingActor = createAnimatedActor(outgoingModel, clips);
@@ -931,15 +980,32 @@ export function MatchHighlight3DStage({
             playActorClip(outgoingActor, 'Walk_Sub', { fadeSec: 0.15, timeScale: 0.92 });
           }
         }
+      })
+      .catch(() => {
+        if (disposed) return;
+        playerPivot.add(
+          buildFallbackLowPolyPlayer(
+            highlight.clubPrimary || '#1D4ED8',
+            highlight.clubSecondary || '#FFFFFF',
+          ),
+        );
+        playerPivot.visible = true;
 
-        // Dispose original template scene (geometries/materials were cloned per actor)
-        disposeObject3D(gltf.scene);
-      },
-      undefined,
-      () => {
-        // Keep Low Poly fallbacks silently
-      },
-    );
+        if (gkPivot) {
+          gkPivot.add(buildFallbackLowPolyPlayer('#FACC15', '#111827'));
+          gkPivot.visible = true;
+        }
+
+        if (outgoingPivot) {
+          outgoingPivot.add(
+            buildFallbackLowPolyPlayer(
+              highlight.clubPrimary || '#1D4ED8',
+              highlight.clubSecondary || '#FFFFFF',
+            ),
+          );
+          outgoingPivot.visible = true;
+        }
+      });
 
     // ResizeObserver
     const resizeObserver = new ResizeObserver((entries) => {
@@ -1217,7 +1283,7 @@ export function MatchHighlight3DStage({
       for (const m of mixers) {
         m.stopAllAction();
       }
-      disposeObject3D(scene);
+      disposeHighlightScene(scene);
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -1246,7 +1312,7 @@ export function MatchHighlight3DStage({
           }}
         >
           <div className="text-center">
-            <div className="font-mono text-xs font-bold uppercase tracking-widest text-[#9EB2C9]">
+            <div className="tabular-nums text-xs font-bold uppercase tracking-widest text-[#9EB2C9]">
               {highlight.clubShortName} · {highlight.minute}&apos;
             </div>
             <div className="mt-1 font-display text-3xl font-extrabold uppercase text-white">
@@ -1273,7 +1339,7 @@ export function MatchHighlight3DStage({
 
       {/* Top Broadcast Bar: Live 3D Tag + Skip Button */}
       <div className="relative z-10 flex items-center justify-between gap-2 px-3 py-2.5">
-        <div className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/15 bg-[#060D1A]/85 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
+        <div className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/15 bg-[#060D1A]/85 px-2.5 py-1 tabular-nums text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
           <span
             className="inline-block h-2 w-2 rounded-full"
             style={{ backgroundColor: headline.accent }}
@@ -1284,7 +1350,7 @@ export function MatchHighlight3DStage({
         <button
           type="button"
           onClick={triggerFinish}
-          className="focus-ring inline-flex items-center gap-1 rounded-[4px] border border-white/25 bg-[#060D1A]/85 px-2.5 py-1 font-mono text-[11px] font-bold text-white backdrop-blur-sm transition-colors hover:border-[#FFC53D] hover:text-[#FFC53D]"
+          className="focus-ring inline-flex items-center gap-1 rounded-[4px] border border-white/25 bg-[#060D1A]/85 px-2.5 py-1 tabular-nums text-[11px] font-bold text-white backdrop-blur-sm transition-colors hover:border-[#FFC53D] hover:text-[#FFC53D]"
         >
           <span>Pular ›</span>
         </button>
@@ -1307,7 +1373,7 @@ export function MatchHighlight3DStage({
                   {headline.title}
                 </div>
                 {highlight.kind === 'sub' ? (
-                  <div className="mt-0.5 flex flex-wrap items-center gap-3 font-mono text-[11px] font-bold">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-3 tabular-nums text-[11px] font-bold">
                     <span className="text-[#4ADE80]">↑ {highlight.primaryPlayerName}</span>
                     {highlight.secondaryPlayerName && (
                       <span className="text-[#F87171]">↓ {highlight.secondaryPlayerName}</span>
@@ -1319,7 +1385,7 @@ export function MatchHighlight3DStage({
               </div>
 
               <span
-                className="shrink-0 rounded-[3px] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase"
+                className="shrink-0 rounded-[3px] px-2 py-0.5 tabular-nums text-[10px] font-extrabold uppercase"
                 style={{
                   backgroundColor: `${highlight.clubPrimary || '#1D4ED8'}33`,
                   border: `1px solid ${highlight.clubPrimary || '#6CC4F5'}88`,

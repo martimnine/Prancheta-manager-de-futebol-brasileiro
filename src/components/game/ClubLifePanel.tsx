@@ -241,7 +241,7 @@ export function ClubLifePanel({
                           {p.shortName} ({POSITION_LABEL_PT[p.position]} →{' '}
                           {p.positionRetraining ? POSITION_LABEL_PT[p.positionRetraining.targetPosition] : ''})
                         </span>
-                        <span className="font-mono text-[#36D399] tabular-nums">
+                        <span className="text-[#36D399] tabular-nums">
                           {Math.round(p.positionRetraining?.progress ?? 0)}%
                         </span>
                       </div>
@@ -276,7 +276,7 @@ export function ClubLifePanel({
                   Experiente (26+) apadrinha jovem (até 23) acelerando decisão, liderança e OVR.
                 </p>
               </div>
-              <span className="font-mono text-xs text-[#9EB2C9] tabular-nums">
+              <span className="text-xs text-[#9EB2C9] tabular-nums">
                 {(club.mentoringPairs ?? []).length}/{MAX_MENTORING_PAIRS}
               </span>
             </div>
@@ -340,7 +340,7 @@ export function ClubLifePanel({
                           <span className="text-white truncate">
                             {m?.shortName ?? 'Mentor'} → <strong>{y?.shortName ?? 'Jovem'}</strong>
                           </span>
-                          <span className="font-mono text-[#FFC53D] tabular-nums">
+                          <span className="text-[#FFC53D] tabular-nums">
                             {Math.round(mp.progress)}%
                           </span>
                         </div>
@@ -461,7 +461,7 @@ export function ClubLifePanel({
                       ({POSITION_LABEL_PT[ldr.position]} · {ldr.tier === 'capitão' ? 'Capitão' : ldr.tier === 'lider' ? 'Líder' : 'Influente'})
                     </span>
                   </span>
-                  <span className="font-mono text-[11px] text-[#9EB2C9] tabular-nums shrink-0">
+                  <span className="text-[11px] text-[#9EB2C9] tabular-nums shrink-0">
                     LDR {ldr.leadership} · Moral {ldr.morale}
                   </span>
                 </div>
@@ -564,7 +564,7 @@ export function ClubLifePanel({
                       <span className="text-[#9EB2C9]"> · {pr.label}</span>
                     </div>
                     <span
-                      className={`font-mono text-[11px] font-bold tabular-nums shrink-0 ${
+                      className={`text-[11px] font-bold tabular-nums shrink-0 ${
                         pr.status === 'cumprida'
                           ? 'text-[#36D399]'
                           : pr.status === 'quebrada'

@@ -1,5 +1,5 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { CloseCrossIcon } from '../game/PranchetaIcons';
 
 export interface TablePreviewDockProps {
   title: string;
@@ -39,7 +39,7 @@ export function TablePreviewDock({
             aria-label="Fechar prévia"
             className="focus-ring rounded p-1 text-[#9EB2C9] hover:bg-white/10 hover:text-white"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <CloseCrossIcon className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>

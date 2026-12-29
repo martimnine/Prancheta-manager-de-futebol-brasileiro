@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Briefcase,
-  CheckCheck,
-  Clock,
-  GraduationCap,
-  Pencil,
-  RefreshCw,
-  Star,
-  UserPlus,
-  Users,
-} from 'lucide-react';
 import { computeMatchdayGateRevenue, evaluateSquadNeeds, type SimClub } from '../../sim';
 import { evaluateCareerClubFinances } from '../../game/clubFinanceCycle';
+import {
+  evaluateClubCreditPolicy,
+  evaluateMidSeasonBudgetBargain,
+  getDisplayStadiumName,
+} from '../../game/clubEconomyDepth';
+import { evaluateClubLegends } from '../../game/squadDepthAndLegacy';
 import {
   SCOUTING_ASSIGNMENTS,
   runScoutingAssignment,
@@ -65,14 +60,27 @@ import { MarketComparisonCenter } from './MarketComparisonCenter';
 import { MercadoRaizSection } from './MercadoRaizSection';
 import { NegotiationModal } from './NegotiationModal';
 import {
+  AcademyCapIcon,
+  AddPlayerIcon,
+  AlertTriangleIcon,
+  AwardsLaurelIcon,
   BoardTableIcon,
+  CheckCircleIcon,
+  ClockMatchIcon,
   ClubOfficeIcon,
   ContractPenIcon,
+  DoubleCheckIcon,
+  EditPencilIcon,
   FinanceVaultIcon,
+  HandshakeDealIcon,
   InboxEnvelopeIcon,
   PressMicIcon,
   ScoutGlassIcon,
+  ShieldAlertIcon,
   SocialFeedIcon,
+  StaffBriefcaseIcon,
+  StaffGroupIcon,
+  StarCrestIcon,
   TrainingConeIcon,
   TransferArrowsIcon,
 } from './PranchetaIcons';
@@ -85,6 +93,14 @@ interface ClubOpsViewProps {
   onSetTicketPrice?: (price: number) => void;
   onRepayDebt?: (amount: number) => void;
   onTakeCredit?: (amount: number) => void;
+  onSignNamingRights?: (
+    sponsorName: string,
+    commercialName: string,
+    monthlyValueBrl: number,
+    durationMonths: number
+  ) => void;
+  onResolveBudgetBargain?: (accept: boolean) => void;
+  onInaugurateLegendBust?: (playerId: string) => void;
   onSignFreeAgent: (playerId: string) => void;
   onBuyPlayer: (fromClubId: string, playerId: string, offerOverride?: number) => void;
   onNegotiateTransfer?: (params: {
@@ -135,6 +151,126 @@ function sanitizeUiText(value?: string | null): string {
   return value.replace(/\s*&\s*/g, ' e ');
 }
 
+interface NamingRightsOfferPreview {
+  id: string;
+  sponsorName: string;
+  commercialName: string;
+  sectorLabel: string;
+  monthlyValueBrl: number;
+  durationMonths: number;
+  totalValueBrl: number;
+}
+
+function buildNamingRightsProposals(
+  club: GameState['clubs'][number],
+  leagueId: string
+): NamingRightsOfferPreview[] {
+  const lowerLeague = (leagueId || '').toLowerCase();
+  const divisionFactor = lowerLeague.includes('serie-d')
+    ? 0.16
+    : lowerLeague.includes('serie-c')
+      ? 0.28
+      : lowerLeague.includes('serie-b')
+        ? 0.52
+        : lowerLeague.includes('serie-a')
+          ? 1.0
+          : club.tier === 'grande'
+            ? 1.0
+            : club.tier === 'pequeno'
+              ? 0.24
+              : 0.52;
+
+  const repFactor = Math.max(0.42, (club.reputation - 38) / 46);
+  const capFactor = Math.max(0.48, Math.min(1.42, club.stadiumCapacity / 34_000));
+  const baseMonthly = Math.max(
+    35_000,
+    Math.round((640_000 * divisionFactor * repFactor * capFactor) / 5_000) * 5_000
+  );
+
+  const originalName =
+    club.stadiumNamingRights?.originalName ??
+    club.lastExpiredNamingRights?.originalName ??
+    club.stadium;
+  const isLowerTier = divisionFactor <= 0.3;
+
+  const formatCommercialName = (brandShort: string) => {
+    if (originalName.toLowerCase().startsWith('arena')) {
+      return `${originalName} ${brandShort}`;
+    }
+    return `${brandShort} ${originalName}`;
+  };
+
+  const templates = isLowerTier
+    ? [
+        {
+          id: 'nr-short',
+          sponsorName: 'Cooperativa Ouro Verde',
+          brandShort: 'Ouro Verde',
+          sectorLabel: 'Agronegócio Regional',
+          factor: 0.92,
+          durationMonths: 12,
+        },
+        {
+          id: 'nr-mid',
+          sponsorName: 'Rede MaxFibra',
+          brandShort: 'MaxFibra',
+          sectorLabel: 'Telecomunicações',
+          factor: 1.06,
+          durationMonths: 24,
+        },
+        {
+          id: 'nr-long',
+          sponsorName: 'Grupo Atlântico Varejo',
+          brandShort: 'Atlântico',
+          sectorLabel: 'Varejo Nacional',
+          factor: 1.18,
+          durationMonths: 36,
+        },
+      ]
+    : [
+        {
+          id: 'nr-short',
+          sponsorName: 'Banco Horizonte',
+          brandShort: 'Horizonte',
+          sectorLabel: 'Serviços Financeiros',
+          factor: 0.92,
+          durationMonths: 12,
+        },
+        {
+          id: 'nr-mid',
+          sponsorName: 'Veloce Telecom',
+          brandShort: 'Veloce',
+          sectorLabel: 'Telecomunicações',
+          factor: 1.06,
+          durationMonths: 24,
+        },
+        {
+          id: 'nr-long',
+          sponsorName: 'Meridional Seguros',
+          brandShort: 'Meridional',
+          sectorLabel: 'Seguradora Nacional',
+          factor: 1.18,
+          durationMonths: 36,
+        },
+      ];
+
+  return templates.map((tpl) => {
+    const monthlyValueBrl = Math.max(
+      30_000,
+      Math.round((baseMonthly * tpl.factor) / 5_000) * 5_000
+    );
+    return {
+      id: tpl.id,
+      sponsorName: tpl.sponsorName,
+      commercialName: formatCommercialName(tpl.brandShort),
+      sectorLabel: tpl.sectorLabel,
+      monthlyValueBrl,
+      durationMonths: tpl.durationMonths,
+      totalValueBrl: monthlyValueBrl * tpl.durationMonths,
+    };
+  });
+}
+
 export function ClubOpsView({
   state,
   initialIntent,
@@ -143,6 +279,9 @@ export function ClubOpsView({
   onSetTicketPrice,
   onRepayDebt,
   onTakeCredit,
+  onSignNamingRights,
+  onResolveBudgetBargain,
+  onInaugurateLegendBust,
   onSignFreeAgent,
   onBuyPlayer,
   onNegotiateTransfer,
@@ -299,6 +438,31 @@ export function ClubOpsView({
 
   const weeklyWages = userClub.players.reduce((s, p) => s + p.weeklyWage, 0);
   const financeBooks = useMemo(() => evaluateCareerClubFinances(userClub), [userClub]);
+  const displayStadiumName = useMemo(
+    () => getDisplayStadiumName(userClub, state.currentDay),
+    [userClub, state.currentDay]
+  );
+  const originalStadiumName =
+    userClub.stadiumNamingRights?.originalName ??
+    userClub.lastExpiredNamingRights?.originalName ??
+    userClub.stadium;
+  const activeNamingRights =
+    userClub.stadiumNamingRights && state.currentDay <= userClub.stadiumNamingRights.endDay
+      ? userClub.stadiumNamingRights
+      : null;
+  const namingRightsOffers = useMemo(
+    () => buildNamingRightsProposals(userClub, state.leagueId),
+    [userClub, state.leagueId]
+  );
+  const creditPolicy = useMemo(() => evaluateClubCreditPolicy(userClub), [userClub]);
+  const activeBudgetBargain = useMemo(
+    () => state.pendingBudgetBargain ?? evaluateMidSeasonBudgetBargain(state).proposal,
+    [state]
+  );
+  const clubLegendsReport = useMemo(
+    () => evaluateClubLegends(state, userClub),
+    [state, userClub]
+  );
   const squadNeeds = useMemo(
     () => evaluateSquadNeeds(userClub as unknown as SimClub),
     [userClub]
@@ -355,7 +519,7 @@ export function ClubOpsView({
               onClick={() => setEditorOpen(true)}
               className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/35 bg-[#FFC53D]/10 px-2.5 py-1 text-xs font-bold text-[#FFC53D] hover:bg-[#FFC53D]/20 sm:min-h-[32px]"
             >
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              <EditPencilIcon className="h-3.5 w-3.5" aria-hidden />
               <span>Editor Prancheta</span>
             </button>
           )}
@@ -367,6 +531,30 @@ export function ClubOpsView({
           </div>
         </div>
       </div>
+
+      {state.sackedAlert && sectionTab !== 'board_press' && (
+        <div
+          role="alert"
+          className="flex flex-col gap-2.5 rounded-[12px] border border-[#EF4444]/55 bg-[#2A0E16]/85 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex min-w-0 items-start gap-2.5">
+            <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F87171]" aria-hidden />
+            <div className="min-w-0">
+              <div className="font-bold text-white">
+                Diretoria rompeu confiança · {sanitizeUiText(state.sackedAlert.clubName)}
+              </div>
+              <p className="mt-0.5 text-[#FECACA]">{sanitizeUiText(state.sackedAlert.reason)}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSectionTab('board_press')}
+            className="focus-ring inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-[9px] bg-[#EF4444] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#DC2626] active:scale-[0.97]"
+          >
+            Abrir Mercado de Técnicos
+          </button>
+        </div>
+      )}
 
       {actionFeedback && (
         <div
@@ -411,8 +599,8 @@ export function ClubOpsView({
                 onClick={onMarkNewsRead}
                 className="focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0"
               >
-                <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Marcar lidas</span>
+                <DoubleCheckIcon className="h-3.5 w-3.5" aria-hidden />
+                <span>Marcar tudo lido</span>
               </button>
             </div>
           </div>
@@ -517,7 +705,7 @@ export function ClubOpsView({
           >
             {([
               { id: 'global', label: 'Busca Global' },
-              { id: 'shortlist', label: `Lista (${shortlistCount})` },
+              { id: 'shortlist', label: `Observados (${shortlistCount})` },
               { id: 'scouting', label: 'Rede de Olheiros' },
               { id: 'free', label: `Livres (${state.freeAgents.length})` },
               { id: 'clubs', label: 'Por Clube' },
@@ -566,7 +754,7 @@ export function ClubOpsView({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold text-white">
-                <Clock
+                <ClockMatchIcon
                   className="h-3.5 w-3.5 shrink-0"
                   style={{
                     color: transferWindow.isDeadlineDay
@@ -575,7 +763,7 @@ export function ClubOpsView({
                         ? '#10B981'
                         : 'rgba(255,255,255,0.55)',
                   }}
-                  aria-hidden="true"
+                  aria-hidden
                 />
                 <span>
                   {formatTransferWindowHeadline(transferWindow)}
@@ -873,12 +1061,12 @@ export function ClubOpsView({
                   <thead>
                     <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
                       <th scope="col" className="hidden px-2 py-3 sm:table-cell" aria-label="Lista de observação">
-                        <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                        <StarCrestIcon className="h-3.5 w-3.5" aria-hidden />
                       </th>
                       <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Pos</th>
                       <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Relatório</th>
                       <th scope="col" className="hidden px-2 py-3 sm:table-cell">Veredito</th>
-                      <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">CA/PA</th>
+                      <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">OVR/POT</th>
                       <th scope="col" className="hidden px-2 py-3 text-right sm:table-cell">Pedida</th>
                       <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">Ação</th>
                     </tr>
@@ -903,7 +1091,7 @@ export function ClubOpsView({
                               className="focus-ring rounded p-1 hover:bg-white/10"
                               style={{ color: hit.isShortlisted ? '#FFC53D' : '#64748B' }}
                             >
-                              <Star className={`h-3.5 w-3.5 ${hit.isShortlisted ? 'fill-current' : ''}`} />
+                              <StarCrestIcon filled={hit.isShortlisted} className="h-3.5 w-3.5" aria-hidden />
                             </button>
                           </td>
                           <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2 sm:py-3">
@@ -922,7 +1110,7 @@ export function ClubOpsView({
                                 className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
                                 style={{ color: hit.isShortlisted ? '#FFC53D' : '#64748B' }}
                               >
-                                <Star className={`h-3.5 w-3.5 ${hit.isShortlisted ? 'fill-current' : ''}`} />
+                                <StarCrestIcon filled={hit.isShortlisted} className="h-3.5 w-3.5" aria-hidden />
                               </button>
                               <span className="truncate">
                                 {hit.player.name}{' '}
@@ -1015,7 +1203,7 @@ export function ClubOpsView({
                 <thead>
                   <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
                     <th scope="col" className="hidden px-2 py-3 sm:table-cell" aria-label="Lista de observação">
-                      <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                      <StarCrestIcon className="h-3.5 w-3.5" aria-hidden />
                     </th>
                     <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Pos</th>
                     <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Atleta</th>
@@ -1068,7 +1256,7 @@ export function ClubOpsView({
                                 className="focus-ring rounded p-1 hover:bg-white/10"
                                 style={{ color: row.isShortlisted ? '#FFC53D' : '#64748B' }}
                               >
-                                <Star className={`h-3.5 w-3.5 ${row.isShortlisted ? 'fill-current' : ''}`} />
+                                <StarCrestIcon filled={row.isShortlisted} className="h-3.5 w-3.5" aria-hidden />
                               </button>
                             </td>
                             <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2">
@@ -1087,7 +1275,7 @@ export function ClubOpsView({
                                   className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
                                   style={{ color: row.isShortlisted ? '#FFC53D' : '#64748B' }}
                                 >
-                                  <Star className={`h-3.5 w-3.5 ${row.isShortlisted ? 'fill-current' : ''}`} />
+                                  <StarCrestIcon filled={row.isShortlisted} className="h-3.5 w-3.5" aria-hidden />
                                 </button>
                                 <span className="truncate">{p.name}</span>
                               </div>
@@ -1180,7 +1368,7 @@ export function ClubOpsView({
                               className="focus-ring rounded p-1 hover:bg-white/10"
                               style={{ color: isShort ? '#FFC53D' : '#64748B' }}
                             >
-                              <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
+                              <StarCrestIcon filled={isShort} className="h-3.5 w-3.5" aria-hidden />
                             </button>
                           </td>
                           <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2">
@@ -1195,7 +1383,7 @@ export function ClubOpsView({
                                 className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
                                 style={{ color: isShort ? '#FFC53D' : '#64748B' }}
                               >
-                                <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
+                                <StarCrestIcon filled={isShort} className="h-3.5 w-3.5" aria-hidden />
                               </button>
                               <span className="truncate">{p.name}</span>
                             </div>
@@ -1253,7 +1441,7 @@ export function ClubOpsView({
                               className="focus-ring rounded p-1 hover:bg-white/10"
                               style={{ color: isShort ? '#FFC53D' : '#64748B' }}
                             >
-                              <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
+                              <StarCrestIcon filled={isShort} className="h-3.5 w-3.5" aria-hidden />
                             </button>
                           </td>
                           <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2">
@@ -1268,7 +1456,7 @@ export function ClubOpsView({
                                 className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
                                 style={{ color: isShort ? '#FFC53D' : '#64748B' }}
                               >
-                                <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
+                                <StarCrestIcon filled={isShort} className="h-3.5 w-3.5" aria-hidden />
                               </button>
                               <span className="truncate">{p.name}</span>
                             </div>
@@ -1342,10 +1530,10 @@ export function ClubOpsView({
             <div className="mt-4 rounded-[10px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
                 <span className="font-display text-sm font-bold uppercase tracking-wide text-[#6CC4F5]">
-                  Pulso do Mercado IA
+                  Movimentações dos clubes
                 </span>
                 <span className="text-[11px] text-white/50">
-                  Últimas movimentações e recusas entre clubes
+                  Últimas compras, empréstimos e recusas no mercado
                 </span>
               </div>
               <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1477,7 +1665,7 @@ export function ClubOpsView({
           <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
-                <GraduationCap className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
+                <AcademyCapIcon className="h-4 w-4 text-[#10B981]" aria-hidden />
                 <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                   Categorias de Base (Sub-20)
                 </h2>
@@ -1492,7 +1680,7 @@ export function ClubOpsView({
                     onClick={onScoutYouth}
                     className="btn-action focus-ring inline-flex min-h-[40px] items-center gap-1 rounded-[9px] px-3 py-1.5 text-xs font-bold sm:min-h-0"
                   >
-                    <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <AddPlayerIcon className="h-3.5 w-3.5" aria-hidden />
                     <span>Peneira Sub-20 (-R$ 280 mil)</span>
                   </button>
                 )}
@@ -1719,7 +1907,7 @@ export function ClubOpsView({
                               className="focus-ring min-h-[44px] rounded p-1.5 hover:bg-white/10 sm:min-h-0"
                               style={{ color: isShort ? '#FFC53D' : '#64748B' }}
                             >
-                              <Star className={`h-3.5 w-3.5 ${isShort ? 'fill-current' : ''}`} />
+                              <StarCrestIcon filled={isShort} className="h-3.5 w-3.5" aria-hidden />
                             </button>
                           )}
                           {inUserSquad ? (
@@ -1766,7 +1954,7 @@ export function ClubOpsView({
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
           <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3.5">
-              <Users className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
+              <StaffGroupIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                 Comissão Atual ({(userClub.staff ?? []).length}/5)
               </h2>
@@ -1808,7 +1996,7 @@ export function ClubOpsView({
 
           <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
-              <Briefcase className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+              <StaffBriefcaseIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                 Profissionais Disponíveis no Mercado
               </h2>
@@ -1911,7 +2099,7 @@ export function ClubOpsView({
                   {formatCurrencyShortBRL(financeBooks.socioMonthly)}
                 </div>
                 <div>
-                  Bilheteria esperada em 2 jogos em casa ({userClub.stadium}, {financeBooks.stadiumCapacity.toLocaleString('pt-BR')} lugares,{' '}
+                  Bilheteria esperada em 2 jogos em casa ({displayStadiumName}, {financeBooks.stadiumCapacity.toLocaleString('pt-BR')} lugares,{' '}
                   {financeBooks.expectedHomeAttendance.toLocaleString('pt-BR')} pagantes por jogo):{' '}
                   {formatCurrencyShortBRL(financeBooks.expectedGateMonthly)}
                 </div>
@@ -2067,7 +2255,7 @@ export function ClubOpsView({
           {onSetTicketPrice && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5 text-xs">
               <div>
-                <div className="font-bold text-white">Política de Ingresso ({userClub.stadium})</div>
+                <div className="font-bold text-white">Política de Ingresso ({displayStadiumName})</div>
                 <div className="text-white/55">
                   Atual: R$ {userClub.ticketPrice ?? 55}. O público e a bilheteria saem da capacidade real do estádio e da torcida.
                 </div>
@@ -2117,40 +2305,495 @@ export function ClubOpsView({
             </div>
           )}
 
-          {(onRepayDebt || onTakeCredit) && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5 text-xs">
-              <div>
-                <div className="font-bold text-white">Dívida e crédito</div>
-                <div className="text-white/55">
-                  Limite disponível: {formatCurrencyShortBRL(financeBooks.creditLimit)}. Amortizar reduz juros; tomar crédito aumenta o caixa e a dívida.
+          {/* Barganha de Orçamento de Meio de Temporada */}
+          {activeBudgetBargain && onResolveBudgetBargain && (
+            <div className="space-y-3 rounded-[12px] border border-[#FFC53D]/40 bg-[#FFC53D]/10 p-3.5 text-xs sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-bold uppercase tracking-[0.08em] text-[#FFC53D]">
+                  <HandshakeDealIcon className="h-4 w-4 shrink-0" aria-hidden />
+                  <span>Revisão Orçamentária de Meio de Turno</span>
                 </div>
+                <span className="rounded-[6px] border border-[#FFC53D]/35 bg-[#081322] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#FFC53D]">
+                  {activeBudgetBargain.currentRank}º lugar · Meta Top {activeBudgetBargain.currentTargetRankMax} para Top {activeBudgetBargain.proposedTargetRankMax}
+                </span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {onRepayDebt && (
+              <div>
+                <div className="text-sm font-bold text-white">
+                  {sanitizeUiText(activeBudgetBargain.headline)}
+                </div>
+                <p className="mt-1 leading-relaxed text-white/75">
+                  {sanitizeUiText(activeBudgetBargain.rationale)}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="tabular-nums text-white/75">
+                  Impacto no caixa:{' '}
+                  <strong
+                    className="font-display text-sm font-bold"
+                    style={{ color: activeBudgetBargain.budgetDeltaBrl >= 0 ? '#10B981' : '#EF4444' }}
+                  >
+                    {activeBudgetBargain.budgetDeltaBrl >= 0 ? '+' : ''}
+                    {formatCurrencyShortBRL(activeBudgetBargain.budgetDeltaBrl)}
+                  </strong>
+                </div>
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={financeBooks.debt <= 0 || financeBooks.cash <= 0}
-                    onClick={() =>
-                      onRepayDebt(Math.min(financeBooks.debt, Math.max(0, Math.round(financeBooks.cash * 0.25))))
-                    }
-                    className="btn-action focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45 sm:min-h-0"
+                    onClick={() => onResolveBudgetBargain(true)}
+                    className="btn-confirm focus-ring min-h-[38px] rounded-[9px] px-3.5 py-1.5 font-bold sm:min-h-0"
                   >
-                    Amortizar 25% do caixa
+                    Aceitar acordo
                   </button>
-                )}
-                {onTakeCredit && (
                   <button
                     type="button"
-                    disabled={financeBooks.creditLimit < 100_000}
-                    onClick={() => onTakeCredit(Math.min(financeBooks.creditLimit, Math.max(100_000, Math.round(financeBooks.monthlyRevenue))))}
-                    className="focus-ring min-h-[40px] rounded-[9px] bg-white/[0.06] px-3 py-1.5 font-semibold text-white disabled:opacity-45 sm:min-h-0"
+                    onClick={() => onResolveBudgetBargain(false)}
+                    className="focus-ring min-h-[38px] rounded-[9px] border border-white/[0.12] bg-white/[0.05] px-3.5 py-1.5 font-semibold text-white/85 hover:bg-white/[0.1] sm:min-h-0"
                   >
-                    Tomar crédito
+                    Recusar revisão
                   </button>
-                )}
+                </div>
               </div>
             </div>
           )}
+
+          {/* Bloco 1: Naming Rights do Estádio */}
+          <div className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
+              <div className="flex items-center gap-2">
+                <ContractPenIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
+                <div>
+                  <div className="font-display text-base font-bold uppercase tracking-wide text-white">
+                    Naming Rights do Estádio
+                  </div>
+                  <div className="text-[11px] text-white/55">
+                    Nome atual: <strong className="text-white">{sanitizeUiText(displayStadiumName)}</strong> · Nome original: {sanitizeUiText(originalStadiumName)}
+                  </div>
+                </div>
+              </div>
+              <span
+                className="rounded-[6px] border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider"
+                style={
+                  activeNamingRights
+                    ? {
+                        borderColor: 'rgba(16, 185, 129, 0.4)',
+                        backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                        color: '#10B981',
+                      }
+                    : {
+                        borderColor: 'rgba(108, 196, 245, 0.35)',
+                        backgroundColor: 'rgba(108, 196, 245, 0.12)',
+                        color: '#6CC4F5',
+                      }
+                }
+              >
+                {activeNamingRights ? 'Contrato ativo' : 'Livre para venda'}
+              </span>
+            </div>
+
+            {activeNamingRights && (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-3">
+                    <div className="text-[11px] text-white/50">Nome comercial</div>
+                    <div className="mt-1 font-display text-base font-bold text-white">
+                      {sanitizeUiText(activeNamingRights.commercialName)}
+                    </div>
+                  </div>
+                  <div className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-3">
+                    <div className="text-[11px] text-white/50">Patrocinador</div>
+                    <div className="mt-1 text-sm font-bold text-[#6CC4F5]">
+                      {sanitizeUiText(activeNamingRights.sponsorName)}
+                    </div>
+                  </div>
+                  <div className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-3">
+                    <div className="text-[11px] text-white/50">Receita mensal</div>
+                    <div className="mt-1 font-display text-base font-bold tabular-nums text-[#10B981]">
+                      +{formatCurrencyShortBRL(activeNamingRights.monthlyValueBrl)}/mês
+                    </div>
+                  </div>
+                  <div className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-3">
+                    <div className="text-[11px] text-white/50">Vigência restante</div>
+                    <div className="mt-1 font-display text-base font-bold tabular-nums text-white">
+                      {Math.max(0, activeNamingRights.endDay - state.currentDay)} dia(s)
+                    </div>
+                    <div className="text-[10px] tabular-nums text-white/50">
+                      Vence no Dia {activeNamingRights.endDay}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-[11px] text-white/60">
+                  A parcela mensal cai automaticamente no caixa na virada do mês. Ao fim do contrato, o estádio volta ao nome original ({sanitizeUiText(activeNamingRights.originalName)}).
+                </p>
+              </div>
+            )}
+
+            {(!activeNamingRights || activeNamingRights.renewalEligible) && (
+              <div className="space-y-2.5">
+                <div className="text-[11px] text-white/65">
+                  {activeNamingRights
+                    ? 'Contrato na janela de renovação: você pode assinar um novo acordo comercial abaixo.'
+                    : `Propostas comerciais calibradas para o porte do ${userClub.shortName} (${userClub.stadiumCapacity.toLocaleString('pt-BR')} lugares · reputação ${userClub.reputation}).`}
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+                  {namingRightsOffers.map((offer) => (
+                    <div
+                      key={offer.id}
+                      className="flex flex-col justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#0D182A] p-3"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-white">{offer.sponsorName}</span>
+                          <span className="rounded-[5px] border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#6CC4F5]">
+                            {offer.durationMonths} meses
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-white/50">{offer.sectorLabel}</div>
+                        <div className="rounded-[7px] border border-white/[0.06] bg-white/[0.025] px-2.5 py-1.5 text-[11px] text-white/80">
+                          Estádio:{' '}
+                          <strong className="text-white">{offer.commercialName}</strong>
+                        </div>
+                        <div className="flex items-baseline justify-between pt-1">
+                          <span className="font-display text-lg font-bold tabular-nums text-[#10B981]">
+                            +{formatCurrencyShortBRL(offer.monthlyValueBrl)}/mês
+                          </span>
+                          <span className="text-[11px] tabular-nums text-white/50">
+                            Total {formatCurrencyShortBRL(offer.totalValueBrl)}
+                          </span>
+                        </div>
+                      </div>
+                      {onSignNamingRights && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSignNamingRights(
+                              offer.sponsorName,
+                              offer.commercialName,
+                              offer.monthlyValueBrl,
+                              offer.durationMonths
+                            )
+                          }
+                          className="btn-action focus-ring min-h-[38px] w-full rounded-[9px] px-3 py-1.5 font-bold sm:min-h-0"
+                        >
+                          Assinar naming rights
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Bloco 2: Política de Crédito e Dívida */}
+          {(() => {
+            const severityMeta =
+              creditPolicy.severity === 'corte_total'
+                ? {
+                    label: 'Corte de Crédito',
+                    color: '#EF4444',
+                    bg: 'rgba(239, 68, 68, 0.14)',
+                    border: 'rgba(239, 68, 68, 0.42)',
+                  }
+                : creditPolicy.severity === 'restricao'
+                  ? {
+                      label: 'Atenção · Restrição',
+                      color: '#F59E0B',
+                      bg: 'rgba(245, 158, 11, 0.14)',
+                      border: 'rgba(245, 158, 11, 0.4)',
+                    }
+                  : creditPolicy.severity === 'alerta'
+                    ? {
+                        label: 'Atenção',
+                        color: '#FFC53D',
+                        bg: 'rgba(255, 197, 61, 0.13)',
+                        border: 'rgba(255, 197, 61, 0.35)',
+                      }
+                    : {
+                        label: 'Saudável',
+                        color: '#10B981',
+                        bg: 'rgba(16, 185, 129, 0.14)',
+                        border: 'rgba(16, 185, 129, 0.38)',
+                      };
+
+            const barPct = Math.min(100, Math.max(0, creditPolicy.creditUsedPct));
+            return (
+              <div className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
+                  <div className="flex items-center gap-2">
+                    {creditPolicy.severity === 'normal' ? (
+                      <CheckCircleIcon className="h-4 w-4 text-[#10B981]" aria-hidden />
+                    ) : (
+                      <ShieldAlertIcon
+                        className="h-4 w-4"
+                        style={{ color: severityMeta.color }}
+                        aria-hidden
+                      />
+                    )}
+                    <div className="font-display text-base font-bold uppercase tracking-wide text-white">
+                      Política de Crédito e Dívida
+                    </div>
+                  </div>
+                  <span
+                    className="rounded-[6px] border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider"
+                    style={{
+                      color: severityMeta.color,
+                      backgroundColor: severityMeta.bg,
+                      borderColor: severityMeta.border,
+                    }}
+                  >
+                    {severityMeta.label}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                  <div className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-3">
+                    <div className="text-[11px] text-white/50">Teto de crédito</div>
+                    <div className="mt-1 font-display text-lg font-bold tabular-nums text-white">
+                      {formatCurrencyShortBRL(creditPolicy.creditCeilingBrl)}
+                    </div>
+                  </div>
+                  <div className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-3">
+                    <div className="text-[11px] text-white/50">Teto disponível</div>
+                    <div
+                      className="mt-1 font-display text-lg font-bold tabular-nums"
+                      style={{ color: creditPolicy.remainingCreditBrl > 0 ? '#10B981' : '#EF4444' }}
+                    >
+                      {formatCurrencyShortBRL(creditPolicy.remainingCreditBrl)}
+                    </div>
+                  </div>
+                  <div className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-3">
+                    <div className="text-[11px] text-white/50">Limite de compra</div>
+                    <div className="mt-1 font-display text-lg font-bold tabular-nums text-[#6CC4F5]">
+                      {creditPolicy.isTransferBlocked
+                        ? 'Bloqueado'
+                        : formatCurrencyShortBRL(creditPolicy.maxSigningBudgetBrl)}
+                    </div>
+                  </div>
+                  <div className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-3">
+                    <div className="text-[11px] text-white/50">Dívida / receita anual</div>
+                    <div
+                      className="mt-1 font-display text-lg font-bold tabular-nums"
+                      style={{ color: severityMeta.color }}
+                    >
+                      {Math.round(creditPolicy.debtToRevenueRatio * 100)}%
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] tabular-nums text-white/60">
+                    <span>Comprometimento do teto bancário</span>
+                    <strong style={{ color: severityMeta.color }}>
+                      {creditPolicy.creditUsedPct}%
+                    </strong>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${barPct}%`, backgroundColor: severityMeta.color }}
+                    />
+                  </div>
+                </div>
+
+                <div
+                  className="rounded-[9px] border p-3 leading-relaxed"
+                  style={{
+                    borderColor: severityMeta.border,
+                    backgroundColor: severityMeta.bg,
+                  }}
+                >
+                  <div className="font-semibold text-white">
+                    {sanitizeUiText(creditPolicy.explanation)}
+                  </div>
+                  {creditPolicy.severity !== 'normal' && creditPolicy.recoverySteps.length > 0 && (
+                    <ul className="mt-2 space-y-1 text-[11px] text-white/80">
+                      {creditPolicy.recoverySteps.map((step, idx) => (
+                        <li key={idx}>• {sanitizeUiText(step)}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {(onRepayDebt || onTakeCredit) && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-3">
+                    <div className="text-white/60">
+                      Operação bancária direta · limite operacional: {formatCurrencyShortBRL(financeBooks.creditLimit)}.
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {onRepayDebt && (
+                        <button
+                          type="button"
+                          disabled={financeBooks.debt <= 0 || financeBooks.cash <= 0}
+                          onClick={() =>
+                            onRepayDebt(
+                              Math.min(financeBooks.debt, Math.max(0, Math.round(financeBooks.cash * 0.25)))
+                            )
+                          }
+                          className="btn-action focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45 sm:min-h-0"
+                        >
+                          Amortizar 25% do caixa
+                        </button>
+                      )}
+                      {onTakeCredit && (
+                        <button
+                          type="button"
+                          disabled={financeBooks.creditLimit < 100_000 || creditPolicy.isTransferBlocked}
+                          onClick={() =>
+                            onTakeCredit(
+                              Math.min(financeBooks.creditLimit, Math.max(100_000, Math.round(financeBooks.monthlyRevenue)))
+                            )
+                          }
+                          className="focus-ring min-h-[40px] rounded-[9px] bg-white/[0.06] px-3 py-1.5 font-semibold text-white disabled:opacity-45 sm:min-h-0"
+                        >
+                          Tomar crédito
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Bloco 3: Lendas do Estádio e Bustos */}
+          <div className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
+              <div className="flex items-center gap-2">
+                <AwardsLaurelIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden />
+                <div>
+                  <div className="font-display text-base font-bold uppercase tracking-wide text-white">
+                    Lendas do Estádio e Bustos
+                  </div>
+                  <div className="text-[11px] text-white/55">
+                    Homenagens eternizadas no {sanitizeUiText(displayStadiumName)} inspiram a base Sub-20 (+5 de moral).
+                  </div>
+                </div>
+              </div>
+              <span className="rounded-[6px] border border-[#FFC53D]/35 bg-[#FFC53D]/12 px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#FFC53D]">
+                {(userClub.legendBusts ?? []).length} busto(s) · {clubLegendsReport.legends.length} elegível(is)
+              </span>
+            </div>
+
+            {(userClub.legendBusts ?? []).length > 0 && (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {(userClub.legendBusts ?? []).map((bust) => (
+                  <div
+                    key={bust.id}
+                    className="rounded-[9px] border border-[#FFC53D]/35 bg-[#FFC53D]/10 p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-white">{bust.playerName}</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#FFC53D]">
+                        Busto oficial
+                      </span>
+                    </div>
+                    <div className="mt-1 text-[11px] tabular-nums text-white/75">
+                      {bust.seasonsAtClub} temp. · {bust.appearancesAtClub} jogos · {bust.titlesAtClub} título(s)
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-white/55">
+                      Inaugurado no {sanitizeUiText(bust.stadiumName)} ({bust.inauguratedSeasonYear})
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {clubLegendsReport.legends.length > 0 ? (
+              <div className="space-y-2">
+                {clubLegendsReport.legends.map((legend) => (
+                  <div
+                    key={legend.playerId}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#0D182A] p-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-white">{legend.playerName}</span>
+                        <span className="rounded-[5px] border border-[#6CC4F5]/30 bg-[#6CC4F5]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#6CC4F5]">
+                          {POSITION_LABEL_PT[legend.position]}
+                        </span>
+                        <span className="text-[11px] tabular-nums text-white/55">
+                          {legend.age} anos
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[11px] tabular-nums text-white/70">
+                        {legend.seasonsAtClub} temp. · {legend.appearancesAtClub} jogos · {legend.goalsAtClub}G / {legend.assistsAtClub}A · Nota {legend.averageRatingAtClub.toFixed(2)} · {legend.titlesAtClub} título(s) · Identificação {legend.identificationScore}
+                      </div>
+                    </div>
+                    {legend.bustInaugurated ? (
+                      <span className="rounded-[8px] border border-[#10B981]/35 bg-[#10B981]/12 px-3 py-1.5 text-[11px] font-bold text-[#10B981]">
+                        Busto inaugurado
+                      </span>
+                    ) : (
+                      onInaugurateLegendBust && (
+                        <button
+                          type="button"
+                          onClick={() => onInaugurateLegendBust(legend.playerId)}
+                          className="btn-confirm focus-ring min-h-[38px] rounded-[9px] px-3.5 py-1.5 font-bold sm:min-h-0"
+                        >
+                          Inaugurar busto
+                        </button>
+                      )
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-3">
+                  <div className="font-semibold text-white">
+                    Nenhum atleta do elenco atingiu ainda todos os critérios de Lenda Viva.
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] tabular-nums text-white/65">
+                    <span className="rounded-[5px] bg-white/[0.05] px-2 py-0.5">
+                      {clubLegendsReport.criteria.minSeasonsAtClub}+ temporadas no clube
+                    </span>
+                    <span className="rounded-[5px] bg-white/[0.05] px-2 py-0.5">
+                      {clubLegendsReport.criteria.minAppearancesAtClub}+ jogos
+                    </span>
+                    <span className="rounded-[5px] bg-white/[0.05] px-2 py-0.5">
+                      {clubLegendsReport.criteria.minTitlesAtClub}+ títulos
+                    </span>
+                    <span className="rounded-[5px] bg-white/[0.05] px-2 py-0.5">
+                      {clubLegendsReport.criteria.minOutfieldGoalContributions}+ gols/assist. ou {clubLegendsReport.criteria.minDefensiveAppearances}+ jogos defensivos (nota {clubLegendsReport.criteria.minDefensiveAverageRating.toFixed(1)}+)
+                    </span>
+                    <span className="rounded-[5px] bg-white/[0.05] px-2 py-0.5">
+                      Identificação {clubLegendsReport.criteria.minIdentificationScore}+
+                    </span>
+                  </div>
+                </div>
+
+                {(clubLegendsReport.nearLegends.length > 0
+                  ? clubLegendsReport.nearLegends
+                  : clubLegendsReport.allEvaluated.slice(0, 3)
+                ).length > 0 && (
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                    {(clubLegendsReport.nearLegends.length > 0
+                      ? clubLegendsReport.nearLegends.slice(0, 3)
+                      : clubLegendsReport.allEvaluated.slice(0, 3)
+                    ).map((cand) => (
+                      <div
+                        key={cand.playerId}
+                        className="rounded-[9px] border border-white/[0.07] bg-[#0D182A] p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-bold text-white">{cand.playerName}</span>
+                          <span className="shrink-0 text-[10px] font-semibold uppercase text-[#6CC4F5]">
+                            {cand.legendTier === 'idolo' ? 'Ídolo' : POSITION_LABEL_PT[cand.position]}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-[11px] tabular-nums text-white/65">
+                          {cand.seasonsAtClub} temp. · {cand.appearancesAtClub} jogos · {cand.titlesAtClub} título(s) · ID {cand.identificationScore}
+                        </div>
+                        <div className="mt-1.5 text-[10px] text-white/50">
+                          Falta: {cand.unmetCriteria.slice(0, 2).join(' · ')}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           <div className="max-h-72 divide-y divide-white/[0.06] overflow-y-auto text-xs">
             {state.finances.map((fin) => {
@@ -2392,14 +3035,34 @@ export function ClubOpsView({
             )}
           </section>
 
-          {/* Mercado de Técnicos · Vagas em Aberto & Convites Diretos */}
-          <div className="lg:col-span-12 space-y-3">
+          {/* Mercado de Técnicos · Vagas em Aberto e Convites Diretos */}
+          <div id="mercado-tecnicos-section" className="lg:col-span-12 space-y-3">
             {state.sackedAlert && (
-              <div className="rounded-[10px] border border-[#EF4444]/45 bg-[#EF4444]/12 p-3 text-xs text-[#FCA5A5]">
-                <div className="font-bold text-white">
-                  Pressão extrema no {state.sackedAlert.clubName}
+              <div
+                role="alert"
+                className="flex flex-col gap-2.5 rounded-[12px] border border-[#EF4444]/55 bg-[#2A0E16]/85 p-3.5 text-xs text-[#FECACA] sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <AlertTriangleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#F87171]" aria-hidden />
+                  <div className="min-w-0">
+                    <div className="font-bold text-white">
+                      Diretoria rompeu confiança no {sanitizeUiText(state.sackedAlert.clubName)}
+                    </div>
+                    <p className="mt-0.5">{sanitizeUiText(state.sackedAlert.reason)}</p>
+                    <p className="mt-1 text-[11px] text-[#FCA5A5]/90">
+                      Escolha uma vaga em aberto ou convite direto na tabela abaixo para continuar sua carreira.
+                    </p>
+                  </div>
                 </div>
-                <p className="mt-0.5">{state.sackedAlert.reason}</p>
+                {onRefreshManagerMarket && (
+                  <button
+                    type="button"
+                    onClick={onRefreshManagerMarket}
+                    className="focus-ring inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-[9px] bg-[#EF4444] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#DC2626] active:scale-[0.97]"
+                  >
+                    Abrir Mercado de Técnicos
+                  </button>
+                )}
               </div>
             )}
             <ManagerMarketDataTable

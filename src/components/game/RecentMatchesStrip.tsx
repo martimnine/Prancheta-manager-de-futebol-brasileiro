@@ -12,24 +12,21 @@ interface RecentMatchesStripProps {
 
 const RESULT_STYLE: Record<
   FormResult,
-  { backgroundColor: string; color: string; border: string; label: string }
+  { accentColor: string; tagColor: string; label: string }
 > = {
   V: {
-    backgroundColor: 'rgba(16, 185, 129, 0.16)',
-    color: '#10B981',
-    border: '1px solid rgba(16, 185, 129, 0.38)',
+    accentColor: '#10B981',
+    tagColor: '#34D399',
     label: 'Vitória',
   },
   E: {
-    backgroundColor: 'rgba(148, 163, 184, 0.12)',
-    color: '#CBD5E1',
-    border: '1px solid rgba(148, 163, 184, 0.28)',
+    accentColor: '#94A3B8',
+    tagColor: '#CBD5E1',
     label: 'Empate',
   },
   D: {
-    backgroundColor: 'rgba(239, 68, 68, 0.14)',
-    color: '#EF4444',
-    border: '1px solid rgba(239, 68, 68, 0.36)',
+    accentColor: '#EF4444',
+    tagColor: '#F87171',
     label: 'Derrota',
   },
 };
@@ -43,13 +40,14 @@ function matchAriaLabel(item: RecentMatchHistoryItem, seasonYear: number): strin
 function EmptySlot({ index }: { index: number }) {
   return (
     <li
-      className="flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center rounded-[10px] border border-dashed border-white/[0.08] bg-white/[0.015] px-1.5 py-1.5"
+      className="flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center rounded-[8px] border border-white/[0.06] bg-[#081222]/55 px-2 py-1.5"
+      style={{ borderBottom: '2px solid rgba(255, 255, 255, 0.08)' }}
       aria-hidden="true"
     >
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-        {index + 1}
+      <span className="text-[9px] font-semibold uppercase tracking-wider text-[#64748B]">
+        J{index + 1}
       </span>
-      <span className="font-display text-lg font-bold leading-none text-[#64748B]">—</span>
+      <span className="font-display text-base font-bold leading-none text-[#475569]">—</span>
     </li>
   );
 }
@@ -64,29 +62,29 @@ function MatchChip({
   const style = RESULT_STYLE[item.result];
   return (
     <li
-      className="flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center rounded-[10px] px-1.5 py-1.5"
+      className="flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center rounded-[8px] border border-white/[0.09] bg-[#091426]/90 px-2 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors hover:border-white/20"
       style={{
-        backgroundColor: style.backgroundColor,
-        border: style.border,
+        borderBottom: `2px solid ${style.accentColor}`,
       }}
       title={matchAriaLabel(item, seasonYear)}
       aria-label={matchAriaLabel(item, seasonYear)}
     >
-      <span
-        className="text-[10px] font-semibold uppercase tracking-wider"
-        style={{ color: style.color }}
-      >
-        {item.result} · {item.venue === 'casa' ? 'C' : 'F'}
-      </span>
-      <span className="font-display text-lg font-bold leading-none tabular-nums text-white sm:text-xl">
-        {item.userGoals}–{item.opponentGoals}
-      </span>
-      <span className="mt-0.5 max-w-full truncate text-[10px] font-semibold uppercase tracking-wider text-[#CBD5E1]">
-        {item.opponentShortName}
-        {item.decidedByPenalties && item.penaltyUser !== null && item.penaltyOpponent !== null
-          ? ` · ${item.penaltyUser}–${item.penaltyOpponent}p`
-          : ''}
-      </span>
+      <div className="flex w-full items-center justify-between gap-1 text-[9px] font-semibold uppercase tracking-wider">
+        <span className="truncate text-[#9EB2C9]">{item.opponentShortName}</span>
+        <span className="shrink-0 tabular-nums" style={{ color: style.tagColor }}>
+          {item.result}·{item.venue === 'casa' ? 'C' : 'F'}
+        </span>
+      </div>
+      <div className="mt-0.5 flex items-baseline gap-1">
+        <span className="font-display text-base font-bold leading-none tabular-nums text-white sm:text-lg">
+          {item.userGoals}–{item.opponentGoals}
+        </span>
+        {item.decidedByPenalties && item.penaltyUser !== null && item.penaltyOpponent !== null && (
+          <span className="text-[9px] font-semibold tabular-nums text-[#9EB2C9]">
+            ({item.penaltyUser}–{item.penaltyOpponent}p)
+          </span>
+        )}
+      </div>
     </li>
   );
 }

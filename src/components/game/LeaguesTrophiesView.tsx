@@ -1,5 +1,18 @@
 import React, { Suspense, useMemo, useState } from 'react';
-import { BookOpen, Globe, History, Shield, Sparkles, Trophy } from 'lucide-react';
+import {
+  AutoSparkIcon,
+  AwardsLaurelIcon,
+  ExportFileIcon,
+  HistoryBookIcon,
+  NationalCrestIcon,
+  TimeHistoryIcon,
+  WorldLeagueIcon,
+} from './PranchetaIcons';
+import {
+  buildCareerArchive,
+  exportCareerArchiveToText,
+  type CareerArchiveCategory,
+} from '../../game/careerArchive';
 import { pickClubCaptainOrStar } from '../../game/ceremonyHelpers';
 import { formatCompetitionGalleryStatus } from '../../game/competitionsEngine';
 import { formatCurrencyShortBRL } from '../../game/simulationLoop';
@@ -77,6 +90,36 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
   const [selectedCompId, setSelectedCompId] = useState<string>(state.leagueId);
   const [selectedClubId, setSelectedClubId] = useState<string>(state.userClubId);
   const [activeTrophyCeremony, setActiveTrophyCeremony] = useState<TrophyRecord | null>(null);
+  const [archiveCategory, setArchiveCategory] = useState<CareerArchiveCategory>('todos');
+  const [archiveQuery, setArchiveQuery] = useState('');
+  const [archiveExportFeedback, setArchiveExportFeedback] = useState<string | null>(null);
+
+  const careerArchive = useMemo(
+    () =>
+      buildCareerArchive(state, {
+        category: archiveCategory,
+        query: archiveQuery.trim() || undefined,
+      }),
+    [state, archiveCategory, archiveQuery],
+  );
+
+  const handleExportArchiveText = () => {
+    try {
+      const content = exportCareerArchiveToText(state);
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `prancheta-arquivo-carreira-${state.seasonYear}.txt`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setArchiveExportFeedback('Arquivo exportado em texto.');
+    } catch {
+      setArchiveExportFeedback('Não foi possível exportar o arquivo agora.');
+    }
+  };
 
   const activeComp =
     competitions.find((c) => c.id === selectedCompId) ??
@@ -110,7 +153,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
       <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
           <div className="flex items-center gap-2">
-            <Trophy className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+            <AwardsLaurelIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
             <h1 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-xl">
               Galeria de Troféus e Honrarias
             </h1>
@@ -142,7 +185,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                   onClick={() => setActiveTrophyCeremony(t)}
                   className="focus-ring mt-2.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/35 bg-[#FFC53D]/12 px-3 py-1.5 text-[11px] font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/22 sm:min-h-0"
                 >
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <AutoSparkIcon className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Ver Cerimônia 3D</span>
                 </button>
               </div>
@@ -204,7 +247,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
         <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center gap-2.5">
-              <History className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
+              <TimeHistoryIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                 Carreira do Técnico · {state.coachHistory?.coachName ?? state.coach.name}
               </h2>
@@ -284,7 +327,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
         <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
             <div className="flex items-center gap-2.5">
-              <BookOpen className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+              <HistoryBookIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                 Hall Histórico e Campeões
               </h2>
@@ -338,7 +381,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
       <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
           <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 shrink-0 text-[#6CC4F5]" aria-hidden="true" />
+            <WorldLeagueIcon className="h-4 w-4 shrink-0 text-[#6CC4F5]" aria-hidden="true" />
             <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-xl">
               Explorador de Competições e Clubes ({state.clubs.length})
             </h2>
@@ -469,7 +512,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
 
                   <div className="text-left text-xs tabular-nums sm:text-right">
                     <div className="inline-flex items-center gap-1.5 font-semibold text-[#6CC4F5]">
-                      <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                      <NationalCrestIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Caixa {formatCurrencyShortBRL(inspectedClub.budget)}</span>
                     </div>
                     <div className="text-white/50">
@@ -597,6 +640,131 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
             ) : null}
           </div>
         </div>
+      </section>
+
+      {/* Arquivo da Carreira (Fase 7.1 — fatos reais persistidos) */}
+      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
+          <div className="flex items-center gap-2">
+            <HistoryBookIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
+            <div>
+              <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-xl">
+                Arquivo da Carreira
+              </h2>
+              <p className="text-xs text-white/55">
+                Registros reais salvos por temporada: títulos, prêmios, transferências, lesões, recordes e decisões.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs tabular-nums text-white/55">
+              {careerArchive.totalEntries} registro(s)
+            </span>
+            <button
+              type="button"
+              onClick={handleExportArchiveText}
+              className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.1]"
+            >
+              <ExportFileIcon className="h-3.5 w-3.5 text-[#6CC4F5]" aria-hidden="true" />
+              <span>Exportar texto</span>
+            </button>
+          </div>
+        </div>
+
+        {archiveExportFeedback ? (
+          <div className="mt-2.5 text-xs text-[#6CC4F5]">{archiveExportFeedback}</div>
+        ) : null}
+
+        <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-4 overflow-x-auto border-b border-white/[0.07] pb-2">
+            {(
+              [
+                ['todos', 'Todos'],
+                ['temporadas', 'Temporadas'],
+                ['titulos', 'Títulos'],
+                ['premios', 'Prêmios'],
+                ['transferencias', 'Transferências'],
+                ['lesoes', 'Lesões'],
+                ['recordes', 'Recordes'],
+                ['decisoes', 'Decisões'],
+                ['diretoria', 'Diretoria'],
+              ] as Array<[CareerArchiveCategory, string]>
+            ).map(([cat, label]) => {
+              const active = archiveCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setArchiveCategory(cat)}
+                  className={`focus-ring whitespace-nowrap pb-1 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'border-b-2 border-[#FFC53D] text-white'
+                      : 'text-white/50 hover:text-white/85'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            type="search"
+            value={archiveQuery}
+            onChange={(e) => setArchiveQuery(e.target.value)}
+            placeholder="Filtrar por clube, atleta ou evento..."
+            className="focus-ring min-h-[38px] w-full rounded-[9px] border border-white/[0.1] bg-[#091221] px-3 py-1.5 text-xs text-white placeholder:text-white/40 sm:w-64"
+          />
+        </div>
+
+        {careerArchive.seasons.length === 0 ? (
+          <div className="mt-4 rounded-[10px] border border-white/[0.06] bg-white/[0.02] p-4 text-xs text-white/60">
+            {careerArchive.emptyExplanation ??
+              'Nenhum registro encontrado para este filtro. Avance dias, dispute partidas ou ajuste os filtros acima.'}
+          </div>
+        ) : (
+          <div className="mt-4 space-y-4">
+            {careerArchive.seasons.map((group) => (
+              <div
+                key={group.season}
+                className="rounded-[10px] border border-white/[0.07] bg-white/[0.02] p-3 sm:p-4"
+              >
+                <div className="flex items-center justify-between border-b border-white/[0.07] pb-2">
+                  <span className="font-display text-base font-bold uppercase tracking-wide tabular-nums text-[#FFC53D]">
+                    Temporada {group.season}
+                  </span>
+                  <span className="text-[11px] tabular-nums text-white/50">
+                    {group.entries.length} fato(s)
+                  </span>
+                </div>
+                <ul className="mt-2 divide-y divide-white/[0.06]">
+                  {group.entries.slice(0, 40).map((entry) => (
+                    <li
+                      key={entry.id}
+                      className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="mr-2 rounded-full border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white/75">
+                          {entry.category}
+                        </span>
+                        <span className="font-semibold text-white">
+                          {sanitizeUiText(entry.title)}
+                        </span>
+                        {entry.detail ? (
+                          <p className="mt-0.5 text-[11px] text-white/60">
+                            {sanitizeUiText(entry.detail)}
+                          </p>
+                        ) : null}
+                      </div>
+                      <span className="shrink-0 text-[11px] tabular-nums text-white/45">
+                        Dia {entry.day}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {activeTrophyCeremony && (() => {

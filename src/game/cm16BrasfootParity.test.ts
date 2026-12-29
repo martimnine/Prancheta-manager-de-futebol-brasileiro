@@ -227,9 +227,23 @@ test('Pillar 4: mid-season manager market generates openings, rescue offers on l
   let state = createBaseState(404);
   const originalClubId = state.userClubId;
 
-  // Regular openings
-  const openings = refreshMidSeasonJobMarket(state);
-  assert.ok(openings.length >= 3, 'Should generate mid-season vacancies');
+  // Day 1 before Round 4 must not invent artificial vacancies
+  assert.equal(refreshMidSeasonJobMarket(state).length, 0, 'Day 1 without crisis must have 0 artificial vacancies');
+
+  // Regular openings after 5 rounds played with realistic standings pressure
+  const clubIndex = new Map(state.clubs.map((c, idx) => [c.id, idx]));
+  const midSeasonState = {
+    ...state,
+    currentRound: 6,
+    currentDay: 22,
+    fixtures: state.fixtures.map((f) => {
+      if (f.round > 5) return f;
+      const homeStronger = (clubIndex.get(f.homeClubId) ?? 0) < (clubIndex.get(f.awayClubId) ?? 1);
+      return { ...f, played: true, homeGoals: homeStronger ? 2 : 0, awayGoals: homeStronger ? 0 : 2 };
+    }),
+  };
+  const openings = refreshMidSeasonJobMarket(midSeasonState);
+  assert.ok(openings.length >= 3, 'Should generate mid-season vacancies after Round 4+');
 
   // Force low board confidence -> emergency rescue offers
   const crisisState = {

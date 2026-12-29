@@ -12,8 +12,10 @@ import {
   acceptMidSeasonManagerJob,
   applyForManagerJob,
   completeManagerInterview,
+  declineManagerJobOffer,
   refreshMidSeasonJobMarket,
 } from './managerMarketEngine';
+import { evaluateBoardObjectives } from './careerGuidance';
 import {
   computeClubPitchPartnerships,
   computeOpponentInstructionEffect,
@@ -35,7 +37,9 @@ import {
   setPlayerPositionRetraining,
 } from './clubLifeEngine';
 import {
+  declineLoanBuyOption,
   exerciseLoanBuyOption,
+  releaseExpiredContracts,
   settleSeasonPreContracts,
   signBosmanPreContract,
   signLoanWithBuyOption,
@@ -60,6 +64,7 @@ import {
   recordCoachDecision,
   recordPlayerInjuryHistory,
   recordPlayerTransferHistory,
+  recordPlayerTransferHistoryBatch,
   runLivingWorldPulse,
   snapshotSeasonHistoryBeforeRollover,
   updateHistoryAfterMatches,
@@ -80,6 +85,10 @@ import {
   repayClubDebt as repayClubDebtCycle,
   takeClubCredit as takeClubCreditCycle,
 } from './clubFinanceCycle';
+import {
+  evaluateMidSeasonBudgetBargain,
+  processStadiumNamingRightsMonthly,
+} from './clubEconomyDepth';
 import { applySeasonContinuity } from './seasonContinuity';
 import {
   buildBuyNews,
@@ -908,36 +917,6 @@ function applySimulatedRoundResults(
   const nextBoardConf = boardEval.value.confidence;
   const nextSupConf = fanEval.value.confidence;
 
-  const nextObjectives = state.objectives.map((obj) => {
-    if (obj.targetRankMax !== undefined) {
-      return {
-        ...obj,
-        status:
-          userRank <= obj.targetRankMax
-            ? ('cumprido' as const)
-            : userRank <= obj.targetRankMax + 3
-              ? ('em_andamento' as const)
-              : ('em_risco' as const),
-      };
-    }
-    if (obj.keepPositiveBalance) {
-      return {
-        ...obj,
-        status: userClub.budget >= 0 ? ('cumprido' as const) : ('em_risco' as const),
-      };
-    }
-    if (obj.promoteYouthCount !== undefined) {
-      return {
-        ...obj,
-        status:
-          state.promotedYouthCount >= obj.promoteYouthCount
-            ? ('cumprido' as const)
-            : ('em_andamento' as const),
-      };
-    }
-    return obj;
-  });
-
   // Ensure AI clubs always update their next starting lineup excluding injured/suspended players
   const cleanedClubs = Array.from(clubMap.values()).map((c) => {
     if (c.id !== state.userClubId) {
@@ -1317,6 +1296,17 @@ function applySimulatedRoundResults(
       supporterConfidence: nextSupConf,
     },
   });
+
+  const nextObjectives = evaluateBoardObjectives(
+    {
+      ...state,
+      clubs: cleanedClubs,
+      fixtures: updatedFixtures,
+      competitions: nextCompetitions,
+      seasonFinished: seasonDone,
+    },
+    { standingsOverride: standings, isSeasonEnd: seasonDone }
+  );
 
   const baseFinishedState: GameState = {
     ...state,
@@ -2061,28 +2051,59 @@ export function advanceDay(
     appearanceBonuses: marketSettled.appearanceBonuses,
   };
 
+  // Monthly stadium naming rights revenue + automatic expiration & name restoration
+  const hasExpiredNamingRights = advancedState.clubs.some(
+    (c) => Boolean(c.stadiumNamingRights) && advancedState.currentDay > c.stadiumNamingRights!.endDay
+  );
+  if (isMonthlyPayday || hasExpiredNamingRights) {
+    advancedState = processStadiumNamingRightsMonthly(advancedState).state;
+  }
+
+  // Mid-season budget bargain evaluation on monthly cycle when none is pending
+  if (isMonthlyPayday && !advancedState.pendingBudgetBargain) {
+    const bargainEval = evaluateMidSeasonBudgetBargain(advancedState);
+    if (bargainEval.eligible && bargainEval.proposal) {
+      advancedState = {
+        ...advancedState,
+        pendingBudgetBargain: bargainEval.proposal,
+      };
+    }
+  }
+
+  advancedState = {
+    ...advancedState,
+    objectives: evaluateBoardObjectives(advancedState),
+  };
+
   // Refresh mid-season managerial job market & playable sacking rescue when confidence collapses
   const criticalBoardCrisis = advancedState.boardConfidence <= 14;
+  const sackedNowOrActive = criticalBoardCrisis || hasActiveSackedAlert(advancedState);
   if (
-    criticalBoardCrisis ||
+    sackedNowOrActive ||
     advancedState.currentDay % 10 === 0 ||
     !(advancedState.managerJobOpenings && advancedState.managerJobOpenings.length > 0)
   ) {
     const refreshedOpenings = refreshMidSeasonJobMarket(advancedState, {
-      forceEmergency: criticalBoardCrisis,
+      forceEmergency: sackedNowOrActive,
     });
     const currentUserClub = advancedState.clubs.find((c) => c.id === advancedState.userClubId);
+    const nextSackedAlert =
+      criticalBoardCrisis && !advancedState.sackedAlert && currentUserClub
+        ? {
+            clubName: currentUserClub.name,
+            reason:
+              'A diretoria comunicou rompimento de confiança. Acesse Mercado > Técnicos para aceitar uma proposta e continuar a carreira.',
+            day: advancedState.currentDay,
+          }
+        : advancedState.sackedAlert ?? null;
+    const sackedGuidance = 'Acesse Mercado > Técnicos para aceitar uma proposta e continuar a carreira.';
     advancedState = {
       ...advancedState,
       managerJobOpenings: refreshedOpenings,
-      sackedAlert:
-        criticalBoardCrisis && !advancedState.sackedAlert && currentUserClub
-          ? {
-              clubName: currentUserClub.name,
-              reason: 'A diretoria comunicou rompimento de confiança e liberou você para negociar com outros clubes imediatamente.',
-              day: advancedState.currentDay,
-            }
-          : advancedState.sackedAlert ?? null,
+      sackedAlert: nextSackedAlert,
+      lastAiReasons: nextSackedAlert
+        ? [sackedGuidance, ...(advancedState.lastAiReasons ?? []).filter((r) => r !== sackedGuidance)].slice(0, 6)
+        : advancedState.lastAiReasons,
     };
   }
 
@@ -2204,9 +2225,12 @@ function detectSmartAdvanceTrigger(
         curr.ultimatumRemaining <= 2) ||
       hasActiveSackedAlert(curr))
   ) {
+    const reason = hasActiveSackedAlert(curr)
+      ? 'Ciclo encerrado no clube atual. Acesse Mercado > Técnicos para aceitar uma proposta e continuar a carreira.'
+      : 'Avanço pausado: decisão urgente da diretoria exige atenção.';
     return {
       trigger: 'decisao_diretoria',
-      reason: 'Avanço pausado: decisão urgente da diretoria exige atenção.',
+      reason,
     };
   }
 
@@ -2296,8 +2320,15 @@ export function advanceToNextEventSmart(
   for (let i = 0; i < maxDays; i++) {
     const hit = detectSmartAdvanceTrigger(curr, i, baseline, allowedSet, true);
     if (hit) {
+      const nextState =
+        hasActiveSackedAlert(curr) && !(curr.managerJobOpenings && curr.managerJobOpenings.length > 0)
+          ? {
+              ...curr,
+              managerJobOpenings: refreshMidSeasonJobMarket(curr, { forceEmergency: true }),
+            }
+          : curr;
       return {
-        state: curr,
+        state: nextState,
         stopReason: hit.reason,
         trigger: hit.trigger,
         daysAdvanced: i,
@@ -2334,8 +2365,15 @@ export function advanceToMatchdaySmart(state: GameState): SmartAdvanceResult {
   for (let i = 0; i < 30; i++) {
     const hit = detectSmartAdvanceTrigger(curr, i, baseline, matchdayTriggers, false);
     if (hit) {
+      const nextState =
+        hasActiveSackedAlert(curr) && !(curr.managerJobOpenings && curr.managerJobOpenings.length > 0)
+          ? {
+              ...curr,
+              managerJobOpenings: refreshMidSeasonJobMarket(curr, { forceEmergency: true }),
+            }
+          : curr;
       return {
-        state: curr,
+        state: nextState,
         stopReason: hit.reason,
         trigger: hit.trigger,
         daysAdvanced: i,
@@ -2755,7 +2793,20 @@ export function renewPlayerContract(
   const userClub = getUserClub(state);
   const target = userClub.players.find((p) => p.id === playerId);
   if (!target) return { state, error: 'Jogador não pertence ao clube.' };
+  if (!Number.isFinite(extraYears) || Math.round(extraYears) < 1) {
+    return { state, error: 'Informe ao menos 1 ano adicional de contrato.' };
+  }
+  const lockedByBosman = (state.pendingPreContracts ?? []).find(
+    (pc) => pc.playerId === playerId && !pc.settled && pc.toClubId !== state.userClubId
+  );
+  if (lockedByBosman) {
+    return {
+      state,
+      error: `${target.shortName} já assinou pré-contrato com outro clube e não pode renovar.`,
+    };
+  }
 
+  const safeExtra = Math.max(1, Math.round(extraYears));
   const newWage = Math.round(target.weeklyWage * 1.12);
   const clubs = state.clubs.map((c) => {
     if (c.id !== state.userClubId) return c;
@@ -2765,7 +2816,7 @@ export function renewPlayerContract(
         p.id === playerId
           ? {
               ...p,
-              contractYears: Math.min(5, p.contractYears + extraYears),
+              contractYears: Math.min(5, Math.max(1, p.contractYears + safeExtra)),
               weeklyWage: newWage,
               morale: Math.min(99, p.morale + 8),
               moralLowDays: 0,
@@ -2776,7 +2827,12 @@ export function renewPlayerContract(
   });
 
   return {
-    state: { ...state, clubs, updatedAt: new Date().toISOString() },
+    state: {
+      ...state,
+      clubs,
+      lastAiReasons: [`Contrato de ${target.name} renovado por +${safeExtra} ano(s).`],
+      updatedAt: new Date().toISOString(),
+    },
   };
 }
 
@@ -3259,17 +3315,11 @@ export function promoteYouthPlayer(
   });
 
   const nextPromotedCount = state.promotedYouthCount + 1;
-  const objectives = state.objectives.map((obj) =>
-    obj.promoteYouthCount !== undefined
-      ? {
-          ...obj,
-          status:
-            nextPromotedCount >= obj.promoteYouthCount
-              ? ('cumprido' as const)
-              : ('em_andamento' as const),
-        }
-      : obj
-  );
+  const objectives = evaluateBoardObjectives({
+    ...state,
+    clubs,
+    promotedYouthCount: nextPromotedCount,
+  });
 
   const news: NewsItem[] = [
     {
@@ -3850,6 +3900,62 @@ export function hireStaffMember(
   };
 }
 
+const BOARD_REQUEST_COOLDOWN_DAYS = 14;
+
+/**
+ * Allows a manager facing an active sacking alert or severe board crisis to negotiate
+ * a final 3-match ultimatum with the board, unblocking career progression without forcing
+ * an immediate club switch (while accepting a job opening also clears sackedAlert cleanly).
+ */
+export function requestBoardUltimatum(
+  state: GameState
+): { state: GameState; granted: boolean; message: string } {
+  const userClub = getUserClub(state);
+  if (!state.sackedAlert && state.boardConfidence > 25 && !state.boardAlertActive) {
+    return {
+      granted: false,
+      message: 'A diretoria não está em crise crítica; nenhum ultimato emergencial é necessário.',
+      state,
+    };
+  }
+  if (state.ultimatumRemaining !== null && state.ultimatumRemaining !== undefined && state.ultimatumRemaining > 0 && !state.sackedAlert) {
+    return {
+      granted: false,
+      message: `Já existe um ultimato ativo (${state.ultimatumRemaining} jogo(s) restante(s)).`,
+      state,
+    };
+  }
+
+  const nextConfidence = Math.max(state.boardConfidence, 38);
+  const msg = `Diretoria do ${userClub.shortName} concedeu última chance sob ultimato de 3 jogos (confiança ajustada para ${nextConfidence}%).`;
+  return {
+    granted: true,
+    message: msg,
+    state: {
+      ...state,
+      boardConfidence: nextConfidence,
+      boardAlertActive: false,
+      sackedAlert: null,
+      coachFired: false,
+      ultimatumRemaining: 3,
+      lastBoardRequestDay: state.currentDay,
+      news: [
+        {
+          id: `news-board-ultimatum-${state.seasonYear}-d${state.currentDay}`,
+          day: state.currentDay,
+          category: 'diretoria' as const,
+          title: `Última chance: ${userClub.shortName} impõe ultimato de 3 jogos a ${state.coach.name}`,
+          body: msg,
+          read: false,
+        },
+        ...state.news,
+      ].slice(0, 40),
+      lastAiReasons: [msg],
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
 export function requestBoardFavor(
   state: GameState,
   kind: BoardFavorKind
@@ -3863,6 +3969,28 @@ export function requestBoardFavor(
         : kind === 'olheiros'
           ? 'scout'
           : kind;
+
+  const lastReqDay = state.lastBoardRequestDay;
+  if (
+    typeof lastReqDay === 'number' &&
+    state.currentDay >= lastReqDay &&
+    state.currentDay - lastReqDay < BOARD_REQUEST_COOLDOWN_DAYS
+  ) {
+    const daysSince = state.currentDay - lastReqDay;
+    const waitDays = BOARD_REQUEST_COOLDOWN_DAYS - daysSince;
+    const msg =
+      daysSince === 0
+        ? `Você já enviou uma solicitação à diretoria hoje. Aguarde ${waitDays} dias para fazer novo pedido.`
+        : `A diretoria já analisou um pedido recente (há ${daysSince} dia(s)). Aguarde ${waitDays} dia(s) para nova solicitação.`;
+    return {
+      approved: false,
+      message: msg,
+      state: {
+        ...state,
+        lastAiReasons: [msg],
+      },
+    };
+  }
 
   const thresholdMap: Record<
     'budget' | 'medical' | 'scout' | 'folha' | 'base' | 'estadio' | 'comissao' | 'paciencia',
@@ -3880,13 +4008,18 @@ export function requestBoardFavor(
   const threshold = thresholdMap[normalizedKind];
 
   if (state.boardConfidence < threshold) {
+    const nextConfidence =
+      state.boardConfidence > 35
+        ? Math.max(35, state.boardConfidence - 2)
+        : state.boardConfidence;
     const msg = `Diretoria recusou o pedido (confiança atual em ${state.boardConfidence}%, mínimo ${threshold}%).`;
     return {
       approved: false,
       message: msg,
       state: {
         ...state,
-        boardConfidence: Math.max(10, state.boardConfidence - 2),
+        boardConfidence: nextConfidence,
+        lastBoardRequestDay: state.currentDay,
         lastAiReasons: [msg],
       },
     };
@@ -3905,7 +4038,7 @@ export function requestBoardFavor(
     const boost = Math.round(Math.max(1_200_000, userClub.weeklyWageBudget * 2.5));
     nextState = {
       ...state,
-      boardConfidence: Math.max(40, state.boardConfidence - 6),
+      boardConfidence: Math.max(45, state.boardConfidence - 5),
       clubs: state.clubs.map((c) =>
         c.id === state.userClubId ? { ...c, budget: c.budget + boost } : c
       ),
@@ -3925,7 +4058,7 @@ export function requestBoardFavor(
     const nextMed = Math.min(5, fac.medicalLevel + 1);
     nextState = {
       ...state,
-      boardConfidence: Math.max(40, state.boardConfidence - 4),
+      boardConfidence: Math.max(45, state.boardConfidence - 4),
       clubs: state.clubs.map((c) =>
         c.id === state.userClubId
           ? {
@@ -3948,7 +4081,7 @@ export function requestBoardFavor(
   } else if (normalizedKind === 'scout') {
     nextState = {
       ...state,
-      boardConfidence: Math.max(40, state.boardConfidence - 4),
+      boardConfidence: Math.max(45, state.boardConfidence - 4),
       clubs: state.clubs.map((c) =>
         c.id === state.userClubId
           ? {
@@ -3964,7 +4097,7 @@ export function requestBoardFavor(
     const extraWage = Math.round(Math.max(80_000, userClub.weeklyWageBudget * 0.15));
     nextState = {
       ...state,
-      boardConfidence: Math.max(40, state.boardConfidence - 5),
+      boardConfidence: Math.max(45, state.boardConfidence - 5),
       clubs: state.clubs.map((c) =>
         c.id === state.userClubId
           ? { ...c, weeklyWageBudget: c.weeklyWageBudget + extraWage }
@@ -3988,7 +4121,7 @@ export function requestBoardFavor(
     const youthGrant = fac.youthLevel >= 5 ? 500_000 : 250_000;
     nextState = {
       ...state,
-      boardConfidence: Math.max(40, state.boardConfidence - 4),
+      boardConfidence: Math.max(45, state.boardConfidence - 4),
       clubs: state.clubs.map((c) =>
         c.id === state.userClubId
           ? {
@@ -4025,7 +4158,7 @@ export function requestBoardFavor(
 
     nextState = {
       ...state,
-      boardConfidence: Math.max(40, state.boardConfidence - 5),
+      boardConfidence: Math.max(45, state.boardConfidence - 5),
       clubs: state.clubs.map((c) =>
         c.id === state.userClubId
           ? {
@@ -4060,7 +4193,7 @@ export function requestBoardFavor(
     const staffFund = Math.round(Math.max(600_000, userClub.weeklyWageBudget * 1.1));
     nextState = {
       ...state,
-      boardConfidence: Math.max(40, state.boardConfidence - 4),
+      boardConfidence: Math.max(45, state.boardConfidence - 4),
       clubs: state.clubs.map((c) =>
         c.id === state.userClubId
           ? {
@@ -4096,6 +4229,7 @@ export function requestBoardFavor(
       ...state,
       boardConfidence: boostedConf,
       boardAlertActive: false,
+      sackedAlert: null,
       ultimatumRemaining: nextUltimatum,
       news: [
         {
@@ -4117,6 +4251,7 @@ export function requestBoardFavor(
     message: msg,
     state: {
       ...nextState,
+      lastBoardRequestDay: state.currentDay,
       lastAiReasons: [msg],
       updatedAt: new Date().toISOString(),
     },
@@ -4132,7 +4267,20 @@ export function renewPlayerContractCustom(
   const userClub = getUserClub(state);
   const target = userClub.players.find((p) => p.id === playerId);
   if (!target) return { state, error: 'Atleta não pertence ao elenco.' };
+  if (!Number.isFinite(extraYears) || Math.round(extraYears) < 1) {
+    return { state, error: 'Informe ao menos 1 ano adicional de contrato.' };
+  }
+  const lockedByBosman = (state.pendingPreContracts ?? []).find(
+    (pc) => pc.playerId === playerId && !pc.settled && pc.toClubId !== state.userClubId
+  );
+  if (lockedByBosman) {
+    return {
+      state,
+      error: `${target.shortName} já assinou pré-contrato com outro clube e não pode renovar.`,
+    };
+  }
 
+  const safeExtra = Math.max(1, Math.round(extraYears));
   const minAcceptable = Math.round(target.weeklyWage * 0.96);
   const nextWage = weeklyWageOverride ?? Math.round(target.weeklyWage * 1.12);
   if (nextWage < minAcceptable) {
@@ -4150,7 +4298,7 @@ export function renewPlayerContractCustom(
         p.id === playerId
           ? {
               ...p,
-              contractYears: Math.min(5, Math.max(1, p.contractYears + extraYears)),
+              contractYears: Math.min(5, Math.max(1, p.contractYears + safeExtra)),
               weeklyWage: nextWage,
               morale: Math.min(99, p.morale + 9),
               moralLowDays: 0,
@@ -4164,7 +4312,7 @@ export function renewPlayerContractCustom(
     state: {
       ...state,
       clubs,
-      lastAiReasons: [`Contrato de ${target.name} renovado por +${extraYears} ano(s).`],
+      lastAiReasons: [`Contrato de ${target.name} renovado por +${safeExtra} ano(s).`],
       updatedAt: new Date().toISOString(),
     },
   };
@@ -4572,6 +4720,7 @@ export {
   acceptMidSeasonManagerJob,
   applyForManagerJob,
   completeManagerInterview,
+  declineManagerJobOffer,
   refreshMidSeasonJobMarket,
 };
 
@@ -5269,6 +5418,11 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     };
   }
 
+  closingState = {
+    ...closingState,
+    objectives: evaluateBoardObjectives(closingState, { isSeasonEnd: true }),
+  };
+
   const awards = closingState.seasonAwards ?? computeSeasonAwardsSummary(closingState);
   const divSummary = getLeaguePromotionRelegationSummary(closingState);
   const seasonSnapshot = snapshotSeasonHistoryBeforeRollover({
@@ -5367,14 +5521,49 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     };
   });
 
+  const pendingPreContractPlayerIds = new Set(
+    (closingState.pendingPreContracts ?? [])
+      .filter((pc) => !pc.settled)
+      .map((pc) => pc.playerId)
+  );
   const playerRollover = rolloverCareerPlayers({
     clubs,
     freeAgents: closingState.freeAgents ?? [],
     nextYear,
     seed: nextYear * 9176 + closingState.clubs.length,
+    pendingPreContractPlayerIds,
   });
   const clubsAfterPlayers = playerRollover.clubs;
   const retiredIds = new Set(playerRollover.retiredPlayerIds);
+
+  const freeAgentById = new Map(playerRollover.freeAgents.map((p) => [p.id, p]));
+  const expiredTransferEntries: Array<{
+    player: Pick<Player, 'id' | 'name' | 'overall'>;
+    season: number;
+    day: number;
+    fromClub: string;
+    toClub: string;
+    fee: number;
+    kind: 'free';
+  }> = [];
+  for (const dep of playerRollover.expiredDepartures) {
+    const freePlayer = freeAgentById.get(dep.playerId);
+    if (freePlayer) {
+      expiredTransferEntries.push({
+        player: freePlayer,
+        season: nextYear,
+        day: 1,
+        fromClub: dep.clubName,
+        toClub: 'Agente Livre',
+        fee: 0,
+        kind: 'free',
+      });
+    }
+  }
+  const rolloverPlayerHistory =
+    expiredTransferEntries.length > 0
+      ? recordPlayerTransferHistoryBatch(seasonSnapshot.playerHistory, expiredTransferEntries)
+      : seasonSnapshot.playerHistory;
 
   // Build updated league definitions preserving custom DataPack leagues or Série A/B/C/D pyramid
   const leagueDefinitions =
@@ -5489,6 +5678,19 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
       read: false,
     });
   }
+  const userExpiredDepartures = playerRollover.expiredDepartures.filter(
+    (d) => d.clubId === activeClub.id
+  );
+  if (userExpiredDepartures.length > 0) {
+    rolloverNews.push({
+      id: `news-expired-free-${nextYear}-${activeClub.id}`,
+      day: 1,
+      category: 'transferencias',
+      title: `Saída livre por fim de contrato (${userExpiredDepartures.length})`,
+      body: `Sem renovação após término de vínculo, deixaram o ${activeClub.shortName} como agentes livres: ${userExpiredDepartures.map((d) => d.playerName).join(', ')}.`,
+      read: false,
+    });
+  }
 
   const nextCoachHistory = {
     ...seasonSnapshot.coachHistory,
@@ -5502,7 +5704,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     closingAwardsReport,
     ...(closingState.awardsHistory ?? []).filter((r) => r.seasonYear !== closingState.seasonYear),
   ].slice(0, 15);
-  const nextIntFixtures = buildInternationalSchedule(closingState.nationalTeams ?? [], nextYear);
+  const nextIntFixtures = buildInternationalSchedule(nextNationalTeams, nextYear);
 
   const rolledState: GameState = {
     ...closingState,
@@ -5519,6 +5721,8 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     boardAlertActive: false,
     ultimatumRemaining: null,
     sackedAlert: null,
+    lastBoardRequestDay: null,
+    managerJobOpenings: [],
     promotedYouthCount: 0,
     clubs: clubsWithTvAdvance,
     freeAgents: playerRollover.freeAgents,
@@ -5528,7 +5732,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     internationalFixtures: nextIntFixtures,
     awardsHistory: nextAwardsHistory,
     clubHistory: seasonSnapshot.clubHistory,
-    playerHistory: seasonSnapshot.playerHistory,
+    playerHistory: rolloverPlayerHistory,
     coachHistory: nextCoachHistory,
     historicalRecords: seasonSnapshot.historicalRecords,
     worldMemory: seasonSnapshot.worldMemory,
@@ -5536,14 +5740,18 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
       {
         id: `obj-rank-${nextYear}`,
         title: `Terminar entre os ${targetRank} primeiros da ${leagueShort} ${nextYear}`,
+        category: 'esportiva',
         targetRankMax: targetRank,
         status: 'em_andamento',
+        deadlineSeasonYear: nextYear,
       },
       {
         id: `obj-fin-${nextYear}`,
         title: 'Manter saldo financeiro positivo no caixa do clube',
+        category: 'financeira',
         keepPositiveBalance: true,
         status: activeClub.budget >= 0 ? 'cumprido' : 'em_risco',
+        deadlineSeasonYear: nextYear,
       },
     ],
     finances: [
@@ -5576,6 +5784,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     rolledState: rolledWithBosman,
     clubs: rolledWithBosman.clubs,
   });
+  continued.objectives = evaluateBoardObjectives(continued);
   const continuedClub = getUserClub(continued);
   continued.news = prependCareerNews(
     buildOpeningCareerNews({
@@ -5610,10 +5819,12 @@ export {
   applyMedicalRiskDecision,
   createMentoringPair,
   criticizePlayerPublicly,
+  declineLoanBuyOption,
   exerciseLoanBuyOption,
   holdTeamMeeting,
   praisePlayerPublicly,
   registerPlayerPromise,
+  releaseExpiredContracts,
   removeMentoringPair,
   setPlayerPositionRetraining,
   signBosmanPreContract,

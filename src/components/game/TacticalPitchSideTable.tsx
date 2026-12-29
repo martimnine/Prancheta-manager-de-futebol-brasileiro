@@ -43,7 +43,7 @@ export function TacticalPitchSideTable({
         render: (r) => (
           <div>
             <span className="font-semibold text-white">{r.playerName}</span>{' '}
-            <span className="font-mono text-[10px] text-[#6CC4F5]">({r.slotPositionLabel})</span>
+            <span className="tabular-nums text-[10px] text-[#6CC4F5]">({r.slotPositionLabel})</span>
           </div>
         ),
       },
@@ -61,7 +61,7 @@ export function TacticalPitchSideTable({
         essential: true,
         align: 'right',
         sortable: false,
-        render: (r) => <span className="font-mono font-bold text-white">{r.roleRating}</span>,
+        render: (r) => <span className="tabular-nums font-bold text-white">{r.roleRating}</span>,
       },
       {
         id: 'stamina',
@@ -113,7 +113,7 @@ export function TacticalPitchSideTable({
         essential: false,
         align: 'right',
         sortable: false,
-        render: (r) => <span className="font-mono text-[#C6D4E5]">{r.defensiveCoverage}</span>,
+        render: (r) => <span className="tabular-nums text-[#C6D4E5]">{r.defensiveCoverage}</span>,
       },
       {
         id: 'off',
@@ -121,7 +121,7 @@ export function TacticalPitchSideTable({
         essential: false,
         align: 'right',
         sortable: false,
-        render: (r) => <span className="font-mono text-[#C6D4E5]">{r.offensiveContribution}</span>,
+        render: (r) => <span className="tabular-nums text-[#C6D4E5]">{r.offensiveContribution}</span>,
       },
       {
         id: 'chem',
@@ -129,7 +129,7 @@ export function TacticalPitchSideTable({
         essential: true,
         align: 'right',
         sortable: false,
-        render: (r) => <span className="font-mono text-[#6CC4F5]">{r.chemistryScore}</span>,
+        render: (r) => <span className="tabular-nums text-[#6CC4F5]">{r.chemistryScore}</span>,
       },
       {
         id: 'impact',

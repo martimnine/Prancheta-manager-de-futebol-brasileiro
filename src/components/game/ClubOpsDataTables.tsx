@@ -96,9 +96,9 @@ export function ScoutingDataTable({
         label: 'Pos',
         essential: true,
         align: 'center',
-        render: (r) => <span className="font-mono font-bold text-[#6CC4F5]">{r.positionLabel}</span>,
+        render: (r) => <span className="tabular-nums font-bold text-[#6CC4F5]">{r.positionLabel}</span>,
       },
-      { id: 'overall', label: 'OVR Atual', essential: true, align: 'right', render: (r) => <span className="font-mono font-bold text-white">{r.overallDisplay}</span> },
+      { id: 'overall', label: 'OVR Atual', essential: true, align: 'right', render: (r) => <span className="tabular-nums font-bold text-white">{r.overallDisplay}</span> },
       {
         id: 'potential',
         label: 'POT Est.',
@@ -106,7 +106,7 @@ export function ScoutingDataTable({
         align: 'right',
         headerTitle: 'Quando a confiança é baixa (<70%), o potencial exato permanece mascarado em faixa incerta.',
         render: (r) => (
-          <span className={r.confidencePct >= 70 ? 'font-mono font-bold text-[#36D399]' : 'font-mono text-[#FFC53D]'}>
+          <span className={r.confidencePct >= 70 ? 'tabular-nums font-bold text-[#36D399]' : 'tabular-nums text-[#FFC53D]'}>
             {r.potentialDisplay}
           </span>
         ),
@@ -360,7 +360,7 @@ export function TrainingDataTable({
         ),
       },
       { id: 'expectedGain', label: 'Ganho Esperado', essential: true, sortable: false, render: (r) => <span>{r.expectedGain}</span> },
-      { id: 'physicalCost', label: 'Custo Físico', essential: true, sortable: false, render: (r) => <span className="font-mono">{r.physicalCost}</span> },
+      { id: 'physicalCost', label: 'Custo Físico', essential: true, sortable: false, render: (r) => <span className="tabular-nums">{r.physicalCost}</span> },
       { id: 'injuryRisk', label: 'Risco', essential: true, sortable: false, render: (r) => <span>{r.injuryRisk}</span> },
       { id: 'tacticalBenefit', label: 'Benefício Tático', essential: false, sortable: false, render: (r) => <span>{r.tacticalBenefit}</span> },
       { id: 'moraleEffect', label: 'Moral', essential: false, sortable: false, render: (r) => <span>{r.moraleEffect}</span> },
@@ -493,7 +493,7 @@ export function FinanceDataPanel({
         align: 'right',
         sortable: false,
         render: (r) => (
-          <span className={r.currentMonth > 0 ? 'font-mono text-[#36D399]' : r.currentMonth < 0 ? 'font-mono text-[#F87171]' : 'font-mono text-[#9EB2C9]'}>
+          <span className={r.currentMonth > 0 ? 'tabular-nums text-[#36D399]' : r.currentMonth < 0 ? 'tabular-nums text-[#F87171]' : 'tabular-nums text-[#9EB2C9]'}>
             {r.currentMonth >= 0 ? `+${formatCurrencyShortBRL(r.currentMonth)}` : formatCurrencyShortBRL(r.currentMonth)}
           </span>
         ),
@@ -505,7 +505,7 @@ export function FinanceDataPanel({
         align: 'right',
         sortable: false,
         render: (r) => (
-          <span className="font-mono text-[#9EB2C9]">
+          <span className="tabular-nums text-[#9EB2C9]">
             {r.previousMonth >= 0 ? `+${formatCurrencyShortBRL(r.previousMonth)}` : formatCurrencyShortBRL(r.previousMonth)}
           </span>
         ),
@@ -517,7 +517,7 @@ export function FinanceDataPanel({
         align: 'right',
         sortable: false,
         render: (r) => (
-          <span className={r.variation > 0 ? 'font-mono font-bold text-[#36D399]' : r.variation < 0 ? 'font-mono font-bold text-[#F87171]' : 'font-mono text-[#9EB2C9]'}>
+          <span className={r.variation > 0 ? 'tabular-nums font-bold text-[#36D399]' : r.variation < 0 ? 'tabular-nums font-bold text-[#F87171]' : 'tabular-nums text-[#9EB2C9]'}>
             {r.variation >= 0 ? `+${formatCurrencyShortBRL(r.variation)}` : formatCurrencyShortBRL(r.variation)}
           </span>
         ),
@@ -528,7 +528,7 @@ export function FinanceDataPanel({
 
   const ledgerColumns = useMemo<DataTableColumn<FinanceEntry>[]>(
     () => [
-      { id: 'day', label: 'Data', sticky: true, essential: true, sortable: false, render: (e) => <span className="font-mono text-[#9EB2C9]">{formatCareerDate(e.day, state.seasonYear)}</span> },
+      { id: 'day', label: 'Data', sticky: true, essential: true, sortable: false, render: (e) => <span className="tabular-nums text-[#9EB2C9]">{formatCareerDate(e.day, state.seasonYear)}</span> },
       { id: 'label', label: 'Lançamento', essential: true, sortable: false, render: (e) => <span className="text-white">{e.label}</span> },
       { id: 'category', label: 'Categoria', essential: false, sortable: false, render: (e) => <span className="capitalize text-[#9EB2C9]">{e.category}</span> },
       {
@@ -538,7 +538,7 @@ export function FinanceDataPanel({
         align: 'right',
         sortable: false,
         render: (e) => (
-          <span className={`font-mono font-bold ${e.amount >= 0 ? 'text-[#36D399]' : 'text-[#F87171]'}`}>
+          <span className={`tabular-nums font-bold ${e.amount >= 0 ? 'text-[#36D399]' : 'text-[#F87171]'}`}>
             {e.amount >= 0 ? `+${formatCurrencyShortBRL(e.amount)}` : formatCurrencyShortBRL(e.amount)}
           </span>
         ),
@@ -550,7 +550,7 @@ export function FinanceDataPanel({
         align: 'right',
         sortable: false,
         render: (e) => (
-          <span className="font-mono text-[#C6D4E5]">
+          <span className="tabular-nums text-[#C6D4E5]">
             {typeof e.balanceAfter === 'number' ? formatCurrencyShortBRL(e.balanceAfter) : 'N/D'}
           </span>
         ),
@@ -616,7 +616,7 @@ export function FinanceDataPanel({
                     style={{ width: `${Math.max(row.currentMonth === 0 ? 0 : 4, pct)}%` }}
                   />
                 </div>
-                <span className="col-span-3 text-right font-mono tabular-nums text-white">
+                <span className="col-span-3 text-right tabular-nums text-white">
                   {row.currentMonth >= 0
                     ? `+${formatCurrencyShortBRL(row.currentMonth)}`
                     : formatCurrencyShortBRL(row.currentMonth)}
@@ -727,14 +727,14 @@ export function ManagerMarketDataTable({
       { id: 'clubName', label: 'Clube', sticky: true, essential: true, defaultSortDir: 'asc', render: (r) => <span className="font-semibold text-white">{r.clubName}</span> },
       { id: 'country', label: 'País', essential: false, sortable: false, render: (r) => <span>{r.country}</span> },
       { id: 'division', label: 'Divisão', essential: true, sortable: false, render: (r) => <span className="text-[#9EB2C9]">{r.division}</span> },
-      { id: 'reputation', label: 'Rep.', essential: true, align: 'right', render: (r) => <span className="font-mono font-bold text-white">{r.reputation}</span> },
-      { id: 'monthlySalary', label: 'Salário/mês', essential: true, align: 'right', render: (r) => <span className="font-mono">{formatCurrencyShortBRL(r.monthlySalary)}</span> },
+      { id: 'reputation', label: 'Rep.', essential: true, align: 'right', render: (r) => <span className="tabular-nums font-bold text-white">{r.reputation}</span> },
+      { id: 'monthlySalary', label: 'Salário/mês', essential: true, align: 'right', render: (r) => <span className="tabular-nums">{formatCurrencyShortBRL(r.monthlySalary)}</span> },
       { id: 'duration', label: 'Duração', essential: false, align: 'right', sortable: false, render: (r) => <span>{r.durationMonths}m</span> },
-      { id: 'budget', label: 'Orçamento', essential: true, align: 'right', render: (r) => <span className="font-mono text-[#36D399]">{formatCurrencyShortBRL(r.budget)}</span> },
+      { id: 'budget', label: 'Orçamento', essential: true, align: 'right', render: (r) => <span className="tabular-nums text-[#36D399]">{formatCurrencyShortBRL(r.budget)}</span> },
       { id: 'objective', label: 'Objetivo', essential: false, sortable: false, render: (r) => <span className="text-[#C6D4E5]">{r.objective}</span> },
       { id: 'pressure', label: 'Pressão', essential: false, sortable: false, render: (r) => <span className={r.pressureLabel === 'Alta' ? 'text-[#F87171]' : 'text-[#FFC53D]'}>{r.pressureLabel}</span> },
       { id: 'firingRisk', label: 'Risco Dem.', essential: false, sortable: false, render: (r) => <span>{r.firingRiskLabel}</span> },
-      { id: 'coachFitPct', label: 'Compatib.', essential: true, align: 'right', render: (r) => <span className="font-mono font-bold text-[#6CC4F5]">{r.coachFitPct}%</span> },
+      { id: 'coachFitPct', label: 'Compatib.', essential: true, align: 'right', render: (r) => <span className="tabular-nums font-bold text-[#6CC4F5]">{r.coachFitPct}%</span> },
       { id: 'status', label: 'Situação', essential: false, sortable: false, render: (r) => <span className="text-[#9EB2C9]">{r.statusLabel}</span> },
       {
         id: 'action',

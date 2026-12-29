@@ -1,5 +1,5 @@
 import React from 'react';
-import { FilterX } from 'lucide-react';
+import { FilterClearIcon } from '../game/PranchetaIcons';
 
 export interface EmptyDataStateProps {
   title: string;
@@ -23,7 +23,7 @@ export function EmptyDataState({
         compact ? 'px-4 py-6' : 'px-5 py-9'
       }`}
     >
-      <FilterX className="mb-2 h-5 w-5 text-[#6CC4F5]/75" aria-hidden="true" />
+      <FilterClearIcon className="mb-2 h-5 w-5 text-[#6CC4F5]/75" aria-hidden="true" />
       <p className="text-xs font-bold uppercase tracking-wide text-white">{title}</p>
       <p className="mt-1 max-w-md text-xs text-[#9EB2C9]">{description}</p>
       {actionLabel && onAction && (

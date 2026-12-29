@@ -211,7 +211,18 @@ test('runLivingWorldPulse is deterministic and records AI transfer ledger decisi
 
 test('Manager Market candidacy, 3-question interview (accept & reject), and mid-season club switch work end-to-end', () => {
   let state = makeBaseState();
-  const openings = refreshMidSeasonJobMarket({ ...state, currentDay: 12 }, { forceEmergency: false });
+  const clubIndex = new Map(state.clubs.map((c, idx) => [c.id, idx]));
+  const midSeasonState = {
+    ...state,
+    currentDay: 22,
+    currentRound: 6,
+    fixtures: state.fixtures.map((f) => {
+      if (f.round > 5) return f;
+      const homeStronger = (clubIndex.get(f.homeClubId) ?? 0) < (clubIndex.get(f.awayClubId) ?? 1);
+      return { ...f, played: true, homeGoals: homeStronger ? 2 : 0, awayGoals: homeStronger ? 0 : 2 };
+    }),
+  };
+  const openings = refreshMidSeasonJobMarket(midSeasonState, { forceEmergency: false });
   assert.ok(openings.length >= 1);
   const openVacancy = openings.find((o) => o.kind === 'vaga_aberta') ?? openings[0];
   state = {

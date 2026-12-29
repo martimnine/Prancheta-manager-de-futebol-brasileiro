@@ -1,15 +1,15 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import {
-  Award,
-  BarChart3,
-  Crown,
-  Sparkles,
-  TrendingDown,
-  TrendingUp,
-  Trophy,
-  Users,
-} from 'lucide-react';
-import { GalaTrophyIcon } from './PranchetaIcons';
+  AutoSparkIcon,
+  AwardsLaurelIcon,
+  ChampionCrownIcon,
+  GalaTrophyIcon,
+  MedalRibbonIcon,
+  StaffGroupIcon,
+  StatsBarsIcon,
+  TrendDownIcon,
+  TrendUpIcon,
+} from './PranchetaIcons';
 import {
   computeSeasonAwardsReport,
   computeWorldRankings,
@@ -96,7 +96,7 @@ function AwardCard({
           </div>
           {isUserClubWinner && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#10B981]/45 bg-[#10B981]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#10B981]">
-              <Sparkles className="h-2.5 w-2.5 text-[#FFC53D]" aria-hidden="true" />
+              <AutoSparkIcon className="h-2.5 w-2.5 text-[#FFC53D]" aria-hidden />
               <span>Seu Clube</span>
             </span>
           )}
@@ -128,13 +128,13 @@ function AwardCard({
                 onClick={onOpenCeremony}
                 className="focus-ring mt-2 inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/40 bg-[#FFC53D]/15 px-3 py-1.5 text-[11px] font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/25 sm:mt-2.5 sm:min-h-0"
               >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Abrir Cerimônia 3D</span>
+                <AutoSparkIcon className="h-3.5 w-3.5" aria-hidden />
+                <span>Assistir cerimônia 3D</span>
               </button>
             )}
           </div>
         ) : (
-          <p className="mt-2.5 text-xs text-[#9EB2C9] sm:mt-3">Aguardando jogos oficiais para definir candidato.</p>
+          <p className="mt-2.5 text-xs text-[#9EB2C9] sm:mt-3">Os favoritos aparecem assim que a bola rolar nos jogos oficiais.</p>
         )}
       </div>
 
@@ -376,7 +376,7 @@ export function AwardsRankingsView({
         label: 'Pos',
         essential: true,
         sortable: false,
-        render: (e) => <span className="font-mono font-bold text-[#FFC53D]">{e.rank}º</span>,
+        render: (e) => <span className="font-display text-sm font-bold tabular-nums text-[#FFC53D]">{e.rank}º</span>,
       },
       {
         id: 'trend',
@@ -385,12 +385,12 @@ export function AwardsRankingsView({
         sortable: false,
         render: (e) =>
           e.trend === 'up' ? (
-            <span className="inline-flex items-center gap-0.5 text-[#4ADE80]">
-              <TrendingUp className="h-3 w-3" />+{e.delta}
+            <span className="inline-flex items-center gap-0.5 tabular-nums text-[#4ADE80]">
+              <TrendUpIcon className="h-3 w-3" aria-hidden />+{e.delta}
             </span>
           ) : e.trend === 'down' ? (
-            <span className="inline-flex items-center gap-0.5 text-[#D66666]">
-              <TrendingDown className="h-3 w-3" />
+            <span className="inline-flex items-center gap-0.5 tabular-nums text-[#D66666]">
+              <TrendDownIcon className="h-3 w-3" aria-hidden />
               {e.delta}
             </span>
           ) : (
@@ -424,7 +424,7 @@ export function AwardsRankingsView({
         align: 'right',
         sortable: false,
         render: (e) => (
-          <span className="font-mono text-[#9EB2C9]">
+          <span className="tabular-nums text-[#9EB2C9]">
             #{e.bestRank} / #{e.worstRank}
           </span>
         ),
@@ -435,7 +435,7 @@ export function AwardsRankingsView({
         essential: true,
         align: 'right',
         sortable: false,
-        render: (e) => <span className="font-mono font-bold text-[#6CC4F5]">{e.score.toFixed(1)}</span>,
+        render: (e) => <span className="font-bold tabular-nums text-[#6CC4F5]">{e.score.toFixed(1)}</span>,
       },
     ],
     []
@@ -467,7 +467,7 @@ export function AwardsRankingsView({
         essential: true,
         align: 'right',
         sortable: false,
-        render: ({ player }) => <span className="font-mono font-bold text-[#FFC53D]">{player.overall}</span>,
+        render: ({ player }) => <span className="font-display text-sm font-bold tabular-nums text-[#FFC53D]">{player.overall}</span>,
       },
       {
         id: 'apps',
@@ -476,7 +476,7 @@ export function AwardsRankingsView({
         align: 'right',
         sortable: false,
         render: ({ player }) => (
-          <span className="font-mono text-[#C6D4E5]">
+          <span className="tabular-nums text-[#C6D4E5]">
             {player.appearances} ({player.minutesPlayed ?? 0}&apos;)
           </span>
         ),
@@ -488,7 +488,7 @@ export function AwardsRankingsView({
         align: 'right',
         sortable: false,
         render: ({ player }) => (
-          <span className="font-mono text-white">
+          <span className="tabular-nums text-white">
             {player.goals} / {player.assists}
           </span>
         ),
@@ -500,7 +500,7 @@ export function AwardsRankingsView({
         align: 'right',
         sortable: false,
         render: ({ player }) => (
-          <span className="font-mono text-[#6CC4F5]">
+          <span className="tabular-nums text-[#6CC4F5]">
             {(player.xg ?? 0).toFixed(2)} / {(player.xa ?? 0).toFixed(2)}
           </span>
         ),
@@ -512,7 +512,7 @@ export function AwardsRankingsView({
         align: 'right',
         sortable: false,
         render: ({ player }) => (
-          <span className="font-mono font-bold text-[#4ADE80]">{player.averageRating.toFixed(1)}</span>
+          <span className="font-bold tabular-nums text-[#4ADE80]">{player.averageRating.toFixed(1)}</span>
         ),
       },
       {
@@ -524,7 +524,7 @@ export function AwardsRankingsView({
         render: ({ player }) => {
           const mins = player.minutesPlayed ?? 0;
           const gaPer90 = mins > 0 ? (((player.goals + player.assists) * 90) / mins).toFixed(2) : '0.00';
-          return <span className="font-mono font-semibold text-white">{gaPer90}</span>;
+          return <span className="font-semibold tabular-nums text-white">{gaPer90}</span>;
         },
       },
     ],
@@ -538,14 +538,14 @@ export function AwardsRankingsView({
         <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#FFC53D] sm:text-xs">
-              <Crown className="h-4 w-4 shrink-0" />
+              <ChampionCrownIcon className="h-4 w-4 shrink-0" aria-hidden />
               <span>Central de Prêmios · {state.seasonYear}</span>
             </div>
             <h2 className="mt-1 font-display text-lg font-bold uppercase text-white sm:text-2xl">
               Bola de Ouro, Seleções e Índices
             </h2>
             <p className="mt-1 hidden text-xs text-[#B8C7D9] sm:block">
-              Premiação calculada por desempenho real (nota, gols, assistências, xG/xA, títulos e jogos grandes — nunca só overall).
+              Premiação definida pelo que acontece em campo: nota média, gols, assistências, xG/xA, títulos e jogos grandes.
             </p>
           </div>
           <button
@@ -562,7 +562,7 @@ export function AwardsRankingsView({
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] border border-[#10B981]/35 bg-[#10B981]/10 px-3 py-2.5 sm:mt-4 sm:gap-3 sm:px-4 sm:py-3">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFC53D]/20 text-[#FFC53D] sm:h-9 sm:w-9">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <AutoSparkIcon className="h-4 w-4" aria-hidden />
               </span>
               <div className="min-w-0">
                 <div className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#10B981] sm:text-[11px] sm:tracking-[0.12em]">
@@ -578,8 +578,8 @@ export function AwardsRankingsView({
               onClick={openMainGalaCeremony}
               className="focus-ring inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/45 bg-[#FFC53D]/15 px-3 py-1.5 text-xs font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/25 sm:min-h-0 sm:px-3.5 sm:py-2"
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Cerimônia 3D</span>
+              <AutoSparkIcon className="h-3.5 w-3.5" aria-hidden />
+              <span>Ver cerimônia 3D</span>
             </button>
           </div>
         )}
@@ -591,10 +591,10 @@ export function AwardsRankingsView({
         >
           {(
             [
-              ['awards', 'Prêmios', 'Prêmios Individuais', Award],
-              ['best_xi', 'Seleções XI', 'Seleção do Campeonato e Mundial', Users],
-              ['rankings', 'Rankings', 'Rankings Históricos', Trophy],
-              ['deep_stats', 'Stats xG/xA', 'Estatísticas xG/xA', BarChart3],
+              ['awards', 'Prêmios', 'Prêmios Individuais', MedalRibbonIcon],
+              ['best_xi', 'Seleções XI', 'Seleção do Campeonato e Mundial', StaffGroupIcon],
+              ['rankings', 'Rankings', 'Rankings Históricos', AwardsLaurelIcon],
+              ['deep_stats', 'Números xG', 'Estatísticas xG/xA', StatsBarsIcon],
             ] as const
           ).map(([id, shortLabel, fullLabel, Icon]) => {
             const isActive = tab === id;
@@ -613,7 +613,7 @@ export function AwardsRankingsView({
               >
                 <Icon
                   className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-[#FFC53D]' : 'text-current'}`}
-                  aria-hidden="true"
+                  aria-hidden={true}
                 />
                 <span className="whitespace-nowrap sm:hidden">{shortLabel}</span>
                 <span className="hidden whitespace-nowrap sm:inline">{fullLabel}</span>
@@ -716,7 +716,7 @@ export function AwardsRankingsView({
                             }
                             className="focus-ring inline-flex min-h-[36px] items-center gap-1 rounded-[9px] border border-[#FFC53D]/40 bg-[#FFC53D]/15 px-2 py-1 text-[10px] font-bold text-[#FFC53D] hover:bg-[#FFC53D]/25 sm:min-h-0"
                           >
-                            <Sparkles className="h-3 w-3" aria-hidden="true" />
+                            <AutoSparkIcon className="h-3 w-3" aria-hidden />
                             <span>3D</span>
                           </button>
                         )}
@@ -792,7 +792,7 @@ export function AwardsRankingsView({
               <option value="goals">Ordenar por Gols</option>
               <option value="xg">Ordenar por xG</option>
               <option value="xa">Ordenar por xA</option>
-              <option value="overall">Ordenar por Overall</option>
+              <option value="overall">Ordenar por Nota Geral (OVR)</option>
             </select>
           </div>
 
@@ -822,7 +822,7 @@ export function AwardsRankingsView({
         <Suspense
           fallback={
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 text-xs font-semibold text-white">
-              Carregando palco 3D da cerimônia...
+              Preparando palco da cerimônia...
             </div>
           }
         >

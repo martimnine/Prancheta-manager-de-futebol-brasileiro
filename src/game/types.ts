@@ -11,6 +11,8 @@ export type PlayerPosition =
   | 'ST';
 
 import type { PendingPresentationEvent } from './presentationQueue';
+import type { CareerEventLogState } from './careerEventLog';
+import type { SaveEnvelopeMetadata } from './saveMetadata';
 import type { MatchEnvironment } from '../sim/match/environment';
 import type {
   ClubPriorityCompetition,
@@ -355,6 +357,7 @@ export interface Player {
   consecutiveUnusedMatches?: number;
   lastPublicFeedbackDay?: number;
   appearance?: Partial<import('./playerAppearance').Player3DAppearance>;
+  agent?: PlayerAgentProfile;
   attributes: PlayerAttributes;
 }
 
@@ -435,6 +438,16 @@ export interface Club {
   inCrisis?: boolean;
   newlyPromoted?: boolean;
   titlesCount?: number;
+  lastDebtServiceDay?: number;
+  stadiumNamingRights?: StadiumNamingRightsContract | null;
+  lastExpiredNamingRights?: StadiumNamingRightsContract | null;
+  squadDepthTargets?: Partial<SquadDepthTarget>;
+  legendBusts?: StadiumLegendBust[];
+  squadPairRelations?: SquadPairRelation[];
+  lastSquadRelationUpdateDay?: number;
+  coachMethodLegacy?: CoachLegacySnapshot | null;
+  inheritedMethodBonusPct?: number;
+  ambassadors?: ClubAmbassador[];
 }
 
 export interface MatchEvent {
@@ -545,7 +558,11 @@ export interface BoardObjective {
   targetRankMax?: number;
   keepPositiveBalance?: boolean;
   promoteYouthCount?: number;
-  status: 'em_andamento' | 'cumprido' | 'em_risco';
+  status: 'em_andamento' | 'cumprido' | 'em_risco' | 'falhou';
+  progressPct?: number;
+  progressLabel?: string;
+  deadlineSeasonYear?: number;
+  resolvedSeasonYear?: number;
 }
 
 export interface FinanceEntry {
@@ -732,6 +749,9 @@ export interface LoanAgreement {
   feeReceived: number;
   buyOptionFee?: number;
   buyOptionExercised?: boolean;
+  startDay?: number;
+  buyOptionDeadlineDay?: number;
+  buyOptionStatus?: 'available' | 'exercised' | 'declined' | 'expired';
 }
 
 export interface LoanOffer {
@@ -968,6 +988,13 @@ export interface CoachSeasonRecord {
   relegated: boolean;
   titles: string[];
   formationUsed: string;
+  midSeasonExit?: boolean;
+  objectivesSummary?: Array<{
+    id: string;
+    title: string;
+    status: BoardObjective['status'];
+    progressLabel?: string;
+  }>;
 }
 
 export interface CoachHistoryRecord {
@@ -1000,6 +1027,8 @@ export interface GameState {
   version?: string;
   slotKey?: SlotKey;
   saveId: string;
+  saveMetadata?: SaveEnvelopeMetadata;
+  careerEventLog?: CareerEventLogState;
   createdAt: string;
   updatedAt: string;
   dataProfile?: DataProfileId;
@@ -1014,6 +1043,15 @@ export interface GameState {
   totalRounds: number;
   userClubId: string;
   coach: CoachProfile;
+  coachContract?: {
+    clubId: string;
+    clubName: string;
+    monthlySalary: number;
+    durationMonths: number;
+    signedDay: number;
+    signedSeasonYear: number;
+    targetObjective: string;
+  } | null;
   boardConfidence: number; // 0-100
   supporterConfidence: number; // 0-100
   boardAlertActive?: boolean;
@@ -1107,7 +1145,11 @@ export interface GameState {
   opponentInstruction?: OpponentMatchInstruction | null;
   activePromises?: PlayerPromise[];
   lastTeamMeetingDay?: number | null;
+  lastBoardRequestDay?: number | null;
   pendingPreContracts?: PreContractDeal[];
+  pendingBudgetBargain?: MidSeasonBudgetBargain | null;
+  budgetBargainHistory?: MidSeasonBudgetBargain[];
+  coachLegacySnapshots?: CoachLegacySnapshot[];
   onboardingProgress?: OnboardingProgressState;
   lastMatchId: string | null;
   seasonFinished: boolean;
@@ -1273,6 +1315,10 @@ export interface InternationalFixture {
   played: boolean;
   homeGoals: number | null;
   awayGoals: number | null;
+  decidedByPenalties?: boolean;
+  penaltyHome?: number | null;
+  penaltyAway?: number | null;
+  winnerTeamId?: string | null;
   scorers: Array<{ teamId: string; playerId: string; playerName: string; minute: number }>;
 }
 
@@ -1428,5 +1474,114 @@ export interface BiddingWarState {
   rivalBid: number;
   round: number;
   status: 'active' | 'won' | 'lost';
+}
+
+export interface StadiumNamingRightsContract {
+  id: string;
+  originalName: string;
+  commercialName: string;
+  sponsorName: string;
+  monthlyValueBrl: number;
+  startDay: number;
+  endDay: number;
+  renewalEligible: boolean;
+  lastPaidDay?: number;
+}
+
+export type PlayerAgentPersonality = 'agressivo' | 'diplomatico' | 'ganancioso' | 'leal';
+
+export interface PlayerAgentProfile {
+  id: string;
+  name: string;
+  personality: PlayerAgentPersonality;
+  commissionPct: number;
+  relationWithClub: number; // 0-100
+}
+
+export interface MidSeasonBudgetBargain {
+  id: string;
+  seasonYear: number;
+  day: number;
+  clubId: string;
+  trigger: 'acima_meta' | 'abaixo_meta';
+  currentRank: number;
+  currentTargetRankMax: number;
+  proposedTargetRankMax: number;
+  budgetDeltaBrl: number;
+  boardConfidenceDeltaOnAccept: number;
+  boardConfidenceDeltaOnReject: number;
+  headline: string;
+  rationale: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  resolvedDay?: number;
+}
+
+export type SquadDepthSector = 'GOL' | 'LAT' | 'ZAG' | 'MEI' | 'PON' | 'ATA';
+
+export interface SquadSectorTarget {
+  minTotal: number;
+  minStarters: number;
+  minBackups: number;
+  minYouth: number;
+}
+
+export type SquadDepthTarget = Record<SquadDepthSector, SquadSectorTarget>;
+
+export interface StadiumLegendBust {
+  id: string;
+  playerId: string;
+  playerName: string;
+  clubId: string;
+  stadiumName: string;
+  inauguratedDay: number;
+  inauguratedSeasonYear: number;
+  seasonsAtClub: number;
+  appearancesAtClub: number;
+  titlesAtClub: number;
+  youthMoraleBonusApplied: number;
+  summary: string;
+}
+
+export interface SquadPairRelation {
+  id: string;
+  playerAId: string;
+  playerBId: string;
+  kind: 'amizade' | 'atrito';
+  origin: string;
+  intensity: number; // 1-100
+  createdDay: number;
+  expiresDay: number;
+}
+
+export interface CoachLegacySnapshot {
+  id: string;
+  coachName: string;
+  trainingMethod: TrainingFocus;
+  tacticalStyle: TacticalStyle;
+  formation: FormationId;
+  infrastructureBonusPct: number; // 0-12
+  originClubId: string;
+  originClubName: string;
+  seasonYear: number;
+  recordedDay: number;
+}
+
+export type ClubAmbassadorRole =
+  | 'marca_global'
+  | 'base_mentoria'
+  | 'relacoes_institucionais';
+
+export interface ClubAmbassador {
+  id: string;
+  playerId: string;
+  playerName: string;
+  clubId: string;
+  role: ClubAmbassadorRole;
+  activatedDay: number;
+  expiresDay: number;
+  commercialBonusPct: number;
+  youthMoraleBonus: number;
+  scoutingRepBonus: number;
+  reason: string;
 }
 

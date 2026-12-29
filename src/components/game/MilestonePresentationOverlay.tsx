@@ -1,4 +1,10 @@
-import { Award, CalendarClock, Flame, ShieldAlert, Trophy } from 'lucide-react';
+import {
+  AwardsLaurelIcon,
+  CalendarClockIcon,
+  FormFlameIcon,
+  MedalRibbonIcon,
+  ShieldAlertIcon,
+} from './PranchetaIcons';
 import {
   resolveEffectivePresentationTier,
   type MilestonePresentationPayload,
@@ -38,10 +44,10 @@ export function MilestonePresentationOverlay({
         : '#6CC4F5';
 
   const renderBadgeIcon = () => {
-    if (isTitle) return <Trophy className="h-5 w-5" style={{ color: accentHex }} aria-hidden="true" />;
-    if (isPromo) return <Award className="h-5 w-5" style={{ color: accentHex }} aria-hidden="true" />;
-    if (isDerby) return <Flame className="h-5 w-5" style={{ color: accentHex }} aria-hidden="true" />;
-    return <ShieldAlert className="h-5 w-5" style={{ color: accentHex }} aria-hidden="true" />;
+    if (isTitle) return <AwardsLaurelIcon className="h-5 w-5" style={{ color: accentHex }} aria-hidden="true" />;
+    if (isPromo) return <MedalRibbonIcon className="h-5 w-5" style={{ color: accentHex }} aria-hidden="true" />;
+    if (isDerby) return <FormFlameIcon className="h-5 w-5" style={{ color: accentHex }} aria-hidden="true" />;
+    return <ShieldAlertIcon className="h-5 w-5" style={{ color: accentHex }} aria-hidden="true" />;
   };
 
   const targetActionLabel =
@@ -63,7 +69,7 @@ export function MilestonePresentationOverlay({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5"
     >
       <div
-        className="stadium-panel relative w-full max-w-lg overflow-hidden rounded-[16px] border border-white/15 shadow-2xl"
+        className="stadium-panel relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-[14px] border border-white/15 shadow-2xl"
         style={{
           borderTop: `3px solid ${accentHex}`,
           animation: effectiveTier === 'basic' ? undefined : 'fadeInUp 220ms cubic-bezier(0.16, 1, 0.3, 1)',
@@ -79,10 +85,10 @@ export function MilestonePresentationOverlay({
               Temporada {event.season} · Dia {event.day}
             </span>
           </div>
-          <h2 className="mt-1.5 font-display text-xl font-bold uppercase tracking-tight text-white sm:text-2xl">
+          <h2 className="mt-1.5 font-display text-xl font-bold uppercase leading-tight tracking-tight text-white break-words sm:text-2xl">
             {event.title}
           </h2>
-          <p className="mt-0.5 text-xs text-[#9EB2C9]">{event.context}</p>
+          <p className="mt-0.5 text-xs leading-snug text-[#9EB2C9] break-words">{event.context}</p>
         </div>
 
         <div className="space-y-4 p-4 sm:p-6">
@@ -118,16 +124,16 @@ export function MilestonePresentationOverlay({
           </div>
 
           {payload.stats.length > 0 && (
-            <div className="grid grid-cols-2 gap-2.5 text-center">
+            <div className="grid grid-cols-2 items-stretch gap-2.5 text-center">
               {payload.stats.map((st) => (
                 <div
                   key={st.label}
-                  className="rounded-[10px] border border-white/[0.08] bg-white/[0.03] px-3 py-2"
+                  className="flex flex-col justify-center rounded-[10px] border border-white/[0.08] bg-white/[0.03] px-3 py-2.5"
                 >
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
                     {st.label}
                   </div>
-                  <div className="mt-0.5 truncate text-sm font-bold tabular-nums text-white">
+                  <div className="mt-1 text-sm font-bold leading-snug tabular-nums text-white break-words">
                     {st.value}
                   </div>
                 </div>
@@ -141,7 +147,7 @@ export function MilestonePresentationOverlay({
               onClick={() => onDefer(event.id)}
               className="focus-ring inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[8px] border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-[#CBD5E1] transition-colors hover:bg-white/[0.1] hover:text-white sm:min-h-[40px]"
             >
-              <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+              <CalendarClockIcon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ver Depois</span>
             </button>
 

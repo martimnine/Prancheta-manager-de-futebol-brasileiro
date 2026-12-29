@@ -8,6 +8,7 @@ import {
   type SimPlayer,
 } from '../sim';
 import { computeStandings } from './matchEngine';
+import { evaluateBoardObjectives } from './careerGuidance';
 import {
   DEFAULT_TRANSFER_CLAUSE_CONFIG,
   makeTransferSettlementId,
@@ -134,21 +135,38 @@ export function recordPlayerTransferHistory(
     kind: 'transfer' | 'loan' | 'free' | 'academy';
   }
 ): Record<string, PlayerHistoryRecord> {
+  return recordPlayerTransferHistoryBatch(playerHistory, [params]);
+}
+
+export function recordPlayerTransferHistoryBatch(
+  playerHistory: Record<string, PlayerHistoryRecord> | undefined,
+  items: ReadonlyArray<{
+    player: Pick<Player, 'id' | 'name' | 'overall'>;
+    season: number;
+    day: number;
+    fromClub: string;
+    toClub: string;
+    fee: number;
+    kind: 'transfer' | 'loan' | 'free' | 'academy';
+  }>
+): Record<string, PlayerHistoryRecord> {
   const next = { ...(playerHistory ?? {}) };
-  const entry = ensurePlayerHistoryEntry(next, params.player, params.season);
-  entry.transfers.unshift({
-    season: params.season,
-    day: params.day,
-    fromClub: params.fromClub,
-    toClub: params.toClub,
-    fee: params.fee,
-    kind: params.kind,
-  });
-  entry.transfers = entry.transfers.slice(0, 30);
-  if (params.fromClub && params.fromClub !== 'Agente Livre' && !entry.previousClubs.includes(params.fromClub)) {
-    entry.previousClubs.push(params.fromClub);
+  for (const params of items) {
+    const entry = ensurePlayerHistoryEntry(next, params.player, params.season);
+    entry.transfers.unshift({
+      season: params.season,
+      day: params.day,
+      fromClub: params.fromClub,
+      toClub: params.toClub,
+      fee: params.fee,
+      kind: params.kind,
+    });
+    entry.transfers = entry.transfers.slice(0, 30);
+    if (params.fromClub && params.fromClub !== 'Agente Livre' && !entry.previousClubs.includes(params.fromClub)) {
+      entry.previousClubs.push(params.fromClub);
+    }
+    next[params.player.id] = entry;
   }
-  next[params.player.id] = entry;
   return next;
 }
 
@@ -368,15 +386,17 @@ export function updateHistoryAfterMatches(params: {
     }
   }
 
-  // Record match injuries
+  // Record match injuries (mutates the freshly cloned playerHistory map directly to avoid O(N*K) full-map copies)
   for (const inj of params.injuryEvents ?? []) {
-    playerHistory = recordPlayerInjuryHistory(playerHistory, {
-      player: inj.player,
+    const entry = ensurePlayerHistoryEntry(playerHistory, inj.player, params.seasonYear);
+    entry.injuries.unshift({
       season: params.seasonYear,
       day: params.currentDay,
       type: inj.type,
       days: inj.days,
     });
+    entry.injuries = entry.injuries.slice(0, 25);
+    playerHistory[inj.player.id] = entry;
   }
 
   // Record newly finished cup/state competitions into historicalRecords, clubHistory, playerHistory, coachHistory
@@ -628,6 +648,18 @@ export function snapshotSeasonHistoryBeforeRollover(params: {
       }
 
       if (club.id === state.userClubId) {
+        const finalObjectives = evaluateBoardObjectives(state, {
+          standingsOverride: table,
+          isSeasonEnd: true,
+        });
+        const objectivesSummary = finalObjectives.map((obj) => ({
+          id: obj.id,
+          title: obj.title,
+          status: obj.status,
+          progressLabel: obj.progressLabel,
+        }));
+        const fulfilledCount = objectivesSummary.filter((o) => o.status === 'cumprido').length;
+        const failedCount = objectivesSummary.filter((o) => o.status === 'falhou').length;
         const seasonTitles = (state.trophies ?? [])
           .filter((t) => t.year === state.seasonYear)
           .map((t) => t.title);
@@ -649,6 +681,24 @@ export function snapshotSeasonHistoryBeforeRollover(params: {
             relegated: isRel,
             titles: seasonTitles,
             formationUsed: club.formation,
+            objectivesSummary,
+          });
+        }
+        if (objectivesSummary.length > 0) {
+          const objSummaryText = `Metas ${state.seasonYear} (${club.shortName}): ${fulfilledCount}/${objectivesSummary.length} cumprida(s)${failedCount > 0 ? `, ${failedCount} falhou(aram)` : ''}.`;
+          coachHistory.decisionsLog.unshift({
+            day: state.currentDay,
+            season: state.seasonYear,
+            summary: objSummaryText,
+          });
+          coachHistory.decisionsLog = coachHistory.decisionsLog.slice(0, 60);
+          worldMemory = appendWorldMemory(worldMemory, {
+            id: `mem-obj-${state.seasonYear}-${club.id}`,
+            day: state.currentDay,
+            season: state.seasonYear,
+            kind: 'key_decision',
+            clubId: club.id,
+            summary: objSummaryText,
           });
         }
         if (isChamp) {

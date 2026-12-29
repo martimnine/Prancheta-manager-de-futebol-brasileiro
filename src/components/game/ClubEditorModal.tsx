@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pencil, PlusCircle, Shield, UserCog, X } from 'lucide-react';
+import {
+  CloseCrossIcon,
+  CoachSettingsIcon,
+  EditPencilIcon,
+  NationalCrestIcon,
+  PlusCircleIcon,
+} from './PranchetaIcons';
 import {
   applyClubEdit,
-  applyPlayerEdit,
   createCustomPlayerInClub,
+  estimateEditedMarketValue,
+  renamePlayerPreservingCore,
 } from '../../game/clubEditorEngine';
 import { formatCurrencyShortBRL } from '../../game/simulationLoop';
-import type { GameState, PlayerPosition } from '../../game/types';
+import type { Club, GameState, PlayerPosition } from '../../game/types';
 import { POSITION_LABEL_PT } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
 
@@ -15,6 +22,135 @@ interface ClubEditorModalProps {
   state: GameState;
   onApplyState: (nextState: GameState, feedback: string) => void;
   onClose: () => void;
+}
+
+type NewPlayerArrivalProfile = 'promessa' | 'reforco' | 'titular';
+
+const ARRIVAL_PROFILES: ReadonlyArray<{
+  id: NewPlayerArrivalProfile;
+  label: string;
+  description: string;
+}> = [
+  {
+    id: 'promessa',
+    label: 'Promessa da base',
+    description: 'Chega em desenvolvimento com maior margem de evolução.',
+  },
+  {
+    id: 'reforco',
+    label: 'Reforço do elenco',
+    description: 'Peça equilibrada de rotação para a divisão atual.',
+  },
+  {
+    id: 'titular',
+    label: 'Titular do clube',
+    description: 'Pronto para disputar vaga no time principal.',
+  },
+];
+
+function clampInt(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(max, Math.round(value)));
+}
+
+function deterministicHash(input: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function resolveDivisionCap(club: Club): number {
+  const league = (club.leagueId ?? '').toLowerCase();
+  if (league.includes('serie-d') || league.includes('serie_d')) return 68;
+  if (league.includes('serie-c') || league.includes('serie_c')) return 73;
+  if (league.includes('serie-b') || league.includes('serie_b')) return 77;
+  if (club.tier === 'grande') return 83;
+  if (club.tier === 'medio') return 79;
+  return 75;
+}
+
+function computeAutoCreatedPlayerRatings(
+  club: Club,
+  input: {
+    name: string;
+    position: PlayerPosition;
+    nationality: string;
+    age: number;
+    profile: NewPlayerArrivalProfile;
+    seasonYear: number;
+  }
+): { age: number; overall: number; potential: number; marketValue: number } {
+  const age = clampInt(input.age, 16, 38);
+  const topStarters = [...club.players]
+    .sort((a, b) => b.overall - a.overall)
+    .slice(0, 11);
+  const squadAvg =
+    topStarters.length > 0
+      ? topStarters.reduce((acc, player) => acc + player.overall, 0) / topStarters.length
+      : Math.max(58, club.reputation - 4);
+
+  const clubAnchor = Math.round(squadAvg * 0.65 + (club.reputation - 3) * 0.35);
+  const divCap = resolveDivisionCap(club);
+
+  const profileOvrDelta =
+    input.profile === 'promessa' ? -7 : input.profile === 'reforco' ? -2 : 1;
+
+  const ageOvrAdj =
+    age <= 18
+      ? -4
+      : age <= 20
+        ? -2
+        : age <= 23
+          ? -1
+          : age <= 29
+            ? 0
+            : age <= 33
+              ? -1
+              : -3;
+
+  const seedPayload = `${club.id}|${input.seasonYear}|${input.position}|${age}|${input.profile}|${input.name.trim().toLowerCase()}|${input.nationality.trim().toLowerCase()}`;
+  const nudge = (deterministicHash(seedPayload) % 3) - 1;
+
+  const overall = clampInt(clubAnchor + profileOvrDelta + ageOvrAdj + nudge, 52, divCap);
+
+  const ageHeadroom =
+    age <= 18
+      ? 13
+      : age <= 20
+        ? 10
+        : age <= 22
+          ? 7
+          : age <= 24
+            ? 4
+            : age <= 26
+              ? 2
+              : age <= 28
+                ? 1
+                : 0;
+
+  const profilePotBonus =
+    input.profile === 'promessa' && age <= 23
+      ? 3
+      : input.profile === 'reforco' && age <= 25
+        ? 1
+        : 0;
+
+  const potCap = Math.min(89, divCap + (age <= 21 ? 6 : 3));
+  const potential = clampInt(
+    Math.max(overall, overall + ageHeadroom + profilePotBonus),
+    overall,
+    potCap
+  );
+
+  return {
+    age,
+    overall,
+    potential,
+    marketValue: estimateEditedMarketValue(overall, age, potential),
+  };
 }
 
 const ALL_POSITIONS: PlayerPosition[] = [
@@ -53,21 +189,17 @@ export function ClubEditorModal({
   const [primaryColor, setPrimaryColor] = useState('#10B981');
   const [secondaryColor, setSecondaryColor] = useState('#FFFFFF');
 
-  // Edit player form
+  // Edit player form (anti-cheat: apenas Nome e Nacionalidade; OVR/Potencial/Idade preservados)
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>('');
   const [playerName, setPlayerName] = useState('');
-  const [playerPos, setPlayerPos] = useState<PlayerPosition>('ST');
-  const [playerAge, setPlayerAge] = useState<number>(24);
-  const [playerOvr, setPlayerOvr] = useState<number>(76);
-  const [playerPot, setPlayerPot] = useState<number>(80);
+  const [playerNationality, setPlayerNationality] = useState('Brasil');
 
-  // Create player form
+  // Create player form (OVR e Potencial calculados automaticamente)
   const [newName, setNewName] = useState('');
   const [newPos, setNewPos] = useState<PlayerPosition>('ST');
   const [newAge, setNewAge] = useState<number>(19);
-  const [newOvr, setNewOvr] = useState<number>(74);
-  const [newPot, setNewPot] = useState<number>(85);
   const [newNationality, setNewNationality] = useState('Brasil');
+  const [newArrivalProfile, setNewArrivalProfile] = useState<NewPlayerArrivalProfile>('reforco');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -89,10 +221,7 @@ export function ClubEditorModal({
     if (current) {
       setSelectedPlayerId(current.id);
       setPlayerName(current.name);
-      setPlayerPos(current.position);
-      setPlayerAge(current.age);
-      setPlayerOvr(current.overall);
-      setPlayerPot(current.potential);
+      setPlayerNationality(current.nationality || 'Brasil');
     }
   }, [selectedClub?.id]);
 
@@ -104,11 +233,20 @@ export function ClubEditorModal({
   useEffect(() => {
     if (!selectedPlayer) return;
     setPlayerName(selectedPlayer.name);
-    setPlayerPos(selectedPlayer.position);
-    setPlayerAge(selectedPlayer.age);
-    setPlayerOvr(selectedPlayer.overall);
-    setPlayerPot(selectedPlayer.potential);
+    setPlayerNationality(selectedPlayer.nationality || 'Brasil');
   }, [selectedPlayer?.id]);
+
+  const autoCreatedPreview = useMemo(() => {
+    if (!selectedClub) return null;
+    return computeAutoCreatedPlayerRatings(selectedClub, {
+      name: newName,
+      position: newPos,
+      nationality: newNationality,
+      age: newAge,
+      profile: newArrivalProfile,
+      seasonYear: state.seasonYear,
+    });
+  }, [selectedClub, newName, newPos, newNationality, newAge, newArrivalProfile, state.seasonYear]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -138,7 +276,7 @@ export function ClubEditorModal({
       setError(res.error);
       return;
     }
-    const msg = `Clube ${clubName.trim()} atualizado no save.`;
+    const msg = `Clube ${clubName.trim()} atualizado na carreira.`;
     setFeedback(msg);
     onApplyState(res.state, msg);
   };
@@ -146,37 +284,57 @@ export function ClubEditorModal({
   const handleSavePlayer = () => {
     if (!selectedPlayer) return;
     setError(null);
-    const res = applyPlayerEdit(state, selectedClub.id, selectedPlayer.id, {
-      name: playerName,
-      position: playerPos,
-      age: playerAge,
-      overall: playerOvr,
-      potential: Math.max(playerOvr, playerPot),
-    });
+    const cleanNationality = playerNationality.trim();
+    if (cleanNationality.length < 2) {
+      setError('Informe uma nacionalidade válida para o atleta.');
+      return;
+    }
+
+    const res = renamePlayerPreservingCore(state, selectedClub.id, selectedPlayer.id, playerName);
     if (res.error) {
       setError(res.error);
       return;
     }
-    const msg = `Atleta ${playerName.trim()} (${playerOvr} OVR) atualizado no ${selectedClub.shortName}.`;
+
+    let nextState = res.state;
+    if (cleanNationality !== selectedPlayer.nationality) {
+      nextState = {
+        ...nextState,
+        clubs: nextState.clubs.map((club) =>
+          club.id !== selectedClub.id
+            ? club
+            : {
+                ...club,
+                players: club.players.map((p) =>
+                  p.id === selectedPlayer.id ? { ...p, nationality: cleanNationality } : p
+                ),
+              }
+        ),
+      };
+    }
+
+    const msg = `Atleta ${playerName.trim()} atualizado no ${selectedClub.shortName} (OVR, potencial e idade preservados).`;
     setFeedback(msg);
-    onApplyState(res.state, msg);
+    onApplyState(nextState, msg);
   };
 
   const handleCreatePlayer = () => {
+    if (!autoCreatedPreview) return;
     setError(null);
+    const cleanNationality = newNationality.trim() || 'Brasil';
     const res = createCustomPlayerInClub(state, selectedClub.id, {
       name: newName,
       position: newPos,
-      age: newAge,
-      overall: newOvr,
-      potential: Math.max(newOvr, newPot),
-      nationality: newNationality,
+      age: autoCreatedPreview.age,
+      overall: autoCreatedPreview.overall,
+      potential: autoCreatedPreview.potential,
+      nationality: cleanNationality,
     });
     if (res.error || !res.createdPlayer) {
       setError(res.error ?? 'Não foi possível criar o atleta.');
       return;
     }
-    const msg = `${res.createdPlayer.name} (${res.createdPlayer.overall} OVR) adicionado ao ${selectedClub.shortName}.`;
+    const msg = `${res.createdPlayer.name} (${res.createdPlayer.overall} OVR / POT ${res.createdPlayer.potential}) adicionado ao ${selectedClub.shortName}.`;
     setFeedback(msg);
     setNewName('');
     onApplyState(res.state, msg);
@@ -189,17 +347,17 @@ export function ClubEditorModal({
       aria-modal="true"
       aria-label="Editor rápido de clubes e atletas"
     >
-      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[14px] border border-white/[0.12] bg-[#0B1526] shadow-2xl">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[14px] border border-white/[0.12] bg-[#0B1526] shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3.5 sm:px-5">
+        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <Pencil className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
+            <EditPencilIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
             <div>
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                 Editor Prancheta
               </h2>
               <p className="text-[11px] text-white/55">
-                Personalize clubes, atletas e crie promessas direto na carreira ativa
+                Personalize clubes, renomeie atletas e crie novos jogadores equilibrados na carreira ativa
               </p>
             </div>
           </div>
@@ -210,7 +368,7 @@ export function ClubEditorModal({
             aria-label="Fechar editor"
             className="focus-ring inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[9px] border border-white/[0.1] bg-white/[0.04] text-white/75 hover:bg-white/[0.1] hover:text-white"
           >
-            <X className="h-4 w-4" />
+            <CloseCrossIcon className="h-4 w-4" />
           </button>
         </div>
 
@@ -239,9 +397,9 @@ export function ClubEditorModal({
 
             <div className="flex items-center gap-1" role="tablist" aria-label="Abas do editor">
               {([
-                { id: 'club', label: 'Clube', icon: Shield },
-                { id: 'player', label: 'Editar Atleta', icon: UserCog },
-                { id: 'create', label: 'Criar Atleta', icon: PlusCircle },
+                { id: 'club', label: 'Clube', icon: NationalCrestIcon },
+                { id: 'player', label: 'Editar Atleta', icon: CoachSettingsIcon },
+                { id: 'create', label: 'Criar Atleta', icon: PlusCircleIcon },
               ] as const).map((item) => {
                 const Icon = item.icon;
                 const active = tab === item.id;
@@ -398,7 +556,7 @@ export function ClubEditorModal({
               {selectedPlayer && (
                 <>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="block sm:col-span-2">
+                    <label className="block">
                       <span className="font-semibold text-white/70">Nome do Atleta</span>
                       <input
                         type="text"
@@ -410,65 +568,47 @@ export function ClubEditorModal({
                     </label>
 
                     <label className="block">
-                      <span className="font-semibold text-white/70">Posição</span>
-                      <select
-                        value={playerPos}
-                        onChange={(e) => setPlayerPos(e.target.value as PlayerPosition)}
-                        className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs font-semibold text-white"
-                      >
-                        {ALL_POSITIONS.map((pos) => (
-                          <option key={pos} value={pos}>
-                            {POSITION_LABEL_PT[pos]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="block">
-                      <span className="font-semibold text-white/70">Idade ({playerAge} anos)</span>
+                      <span className="font-semibold text-white/70">Nacionalidade</span>
                       <input
-                        type="number"
-                        min={16}
-                        max={42}
-                        value={playerAge}
-                        onChange={(e) => setPlayerAge(Number(e.target.value))}
-                        className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs tabular-nums text-white"
+                        type="text"
+                        value={playerNationality}
+                        onChange={(e) => setPlayerNationality(e.target.value)}
+                        maxLength={24}
+                        className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs text-white"
                       />
                     </label>
+                  </div>
 
-                    <label className="block">
-                      <span className="flex justify-between font-semibold text-white/70">
-                        <span>Overall</span>
-                        <strong className="tabular-nums text-[#6CC4F5]">{playerOvr}</strong>
-                      </span>
-                      <input
-                        type="range"
-                        min={50}
-                        max={95}
-                        value={playerOvr}
-                        onChange={(e) => {
-                          const v = Number(e.target.value);
-                          setPlayerOvr(v);
-                          if (playerPot < v) setPlayerPot(v);
-                        }}
-                        className="mt-2 w-full accent-[#6CC4F5]"
-                      />
-                    </label>
-
-                    <label className="block">
-                      <span className="flex justify-between font-semibold text-white/70">
-                        <span>Potencial</span>
-                        <strong className="tabular-nums text-[#FFC53D]">{Math.max(playerOvr, playerPot)}</strong>
-                      </span>
-                      <input
-                        type="range"
-                        min={playerOvr}
-                        max={99}
-                        value={Math.max(playerOvr, playerPot)}
-                        onChange={(e) => setPlayerPot(Number(e.target.value))}
-                        className="mt-2 w-full accent-[#FFC53D]"
-                      />
-                    </label>
+                  <div className="rounded-[10px] border border-white/[0.08] bg-[#08101E] p-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#9EB2C9]">
+                      Dados esportivos protegidos (somente leitura)
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
+                        <div className="text-[10px] text-white/50">Posição</div>
+                        <div className="font-bold text-white">
+                          {POSITION_LABEL_PT[selectedPlayer.position]}
+                        </div>
+                      </div>
+                      <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
+                        <div className="text-[10px] text-white/50">Idade</div>
+                        <div className="font-bold tabular-nums text-white">
+                          {selectedPlayer.age} anos
+                        </div>
+                      </div>
+                      <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
+                        <div className="text-[10px] text-white/50">Nota Geral (OVR)</div>
+                        <div className="font-bold tabular-nums text-[#6CC4F5]">
+                          {selectedPlayer.overall}
+                        </div>
+                      </div>
+                      <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
+                        <div className="text-[10px] text-white/50">Potencial</div>
+                        <div className="font-bold tabular-nums text-[#FFC53D]">
+                          {selectedPlayer.potential}
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-white/[0.08] bg-[#08101E] px-3 py-2.5 text-[11px] text-white/60">
@@ -478,7 +618,7 @@ export function ClubEditorModal({
                       onClick={handleSavePlayer}
                       className="btn-confirm focus-ring min-h-[42px] rounded-[9px] px-4 py-1.5 text-xs font-bold sm:min-h-0"
                     >
-                      Salvar Atleta
+                      Salvar Identidade do Atleta
                     </button>
                   </div>
                 </>
@@ -527,53 +667,84 @@ export function ClubEditorModal({
                   />
                 </label>
 
-                <label className="block">
-                  <span className="font-semibold text-white/70">Idade ({newAge}a)</span>
+                <label className="block sm:col-span-2">
+                  <span className="font-semibold text-white/70">
+                    Idade (16 a 38 anos)
+                  </span>
                   <input
                     type="number"
                     min={16}
-                    max={40}
-                    value={newAge}
-                    onChange={(e) => setNewAge(Number(e.target.value))}
+                    max={38}
+                    value={Number.isFinite(newAge) ? newAge : ''}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setNewAge(raw === '' ? Number.NaN : Number(raw));
+                    }}
+                    onBlur={() => setNewAge((prev) => clampInt(Number.isFinite(prev) ? prev : 19, 16, 38))}
                     className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs tabular-nums text-white"
                   />
                 </label>
 
-                <div className="space-y-2">
-                  <label className="block">
-                    <span className="flex justify-between font-semibold text-white/70">
-                      <span>OVR inicial</span>
-                      <strong className="tabular-nums text-[#6CC4F5]">{newOvr}</strong>
-                    </span>
-                    <input
-                      type="range"
-                      min={50}
-                      max={95}
-                      value={newOvr}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        setNewOvr(v);
-                        if (newPot < v) setNewPot(v);
-                      }}
-                      className="mt-1 w-full accent-[#6CC4F5]"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="flex justify-between font-semibold text-white/70">
-                      <span>Potencial</span>
-                      <strong className="tabular-nums text-[#FFC53D]">{Math.max(newOvr, newPot)}</strong>
-                    </span>
-                    <input
-                      type="range"
-                      min={newOvr}
-                      max={99}
-                      value={Math.max(newOvr, newPot)}
-                      onChange={(e) => setNewPot(Number(e.target.value))}
-                      className="mt-1 w-full accent-[#FFC53D]"
-                    />
-                  </label>
+                <div className="sm:col-span-2">
+                  <span className="block font-semibold text-white/70">Perfil de chegada</span>
+                  <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    {ARRIVAL_PROFILES.map((profile) => {
+                      const active = newArrivalProfile === profile.id;
+                      return (
+                        <button
+                          key={profile.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setNewArrivalProfile(profile.id)}
+                          className={`focus-ring rounded-[9px] border px-3 py-2 text-left transition-colors ${
+                            active
+                              ? 'border-[#FFC53D]/60 bg-[#FFC53D]/12 text-white'
+                              : 'border-white/[0.08] bg-[#08101E] text-white/70 hover:border-white/20 hover:text-white'
+                          }`}
+                        >
+                          <div className="text-xs font-bold">{profile.label}</div>
+                          <div className="mt-0.5 text-[10px] leading-snug text-white/55">
+                            {profile.description}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
+
+              {autoCreatedPreview && (
+                <div className="rounded-[10px] border border-[#6CC4F5]/25 bg-[#08101E] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#6CC4F5]">
+                      Prévia automática do atleta
+                    </span>
+                    <span className="text-[10px] font-semibold text-white/55">
+                      Calculado automaticamente pelo nível do clube e idade
+                    </span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
+                      <div className="text-[10px] text-white/50">OVR estimado</div>
+                      <div className="text-sm font-bold tabular-nums text-[#6CC4F5]">
+                        {autoCreatedPreview.overall}
+                      </div>
+                    </div>
+                    <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
+                      <div className="text-[10px] text-white/50">Potencial</div>
+                      <div className="text-sm font-bold tabular-nums text-[#FFC53D]">
+                        {autoCreatedPreview.potential}
+                      </div>
+                    </div>
+                    <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
+                      <div className="text-[10px] text-white/50">Valor de mercado</div>
+                      <div className="text-sm font-bold tabular-nums text-[#36D399]">
+                        {formatCurrencyShortBRL(autoCreatedPreview.marketValue)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] tabular-nums text-white/55">

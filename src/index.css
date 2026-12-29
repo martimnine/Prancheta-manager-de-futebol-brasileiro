@@ -10,15 +10,15 @@
 @import "./styles/components.css";
 
 @theme {
-  --color-neutral: #0B1220;
-  --color-surface: #172235;
+  --color-neutral: #050A14;
+  --color-surface: #101C30;
   --color-primary: #6CC4F5;
-  --color-secondary: #D9E2EA;
+  --color-secondary: #8399B5;
   --color-tertiary: #FFC53D;
-  --color-confirm: #157A3A;
-  --color-danger: #D66666;
+  --color-confirm: #22C55E;
+  --color-danger: #F87171;
   --color-low: #9B1C1C;
-  --color-on-surface: #F5F7FA;
+  --color-on-surface: #F8FAFC;
   --color-on-light: #101828;
 
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
@@ -40,6 +40,7 @@
     overscroll-behavior: none;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   button,
@@ -50,7 +51,24 @@
   label,
   select {
     touch-action: manipulation;
-    -webkit-tap-highlight-color: rgba(108, 196, 245, 0.22);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  header,
+  nav,
+  .broadcast-topbar,
+  .glass-pill {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'] {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   * {
@@ -93,14 +111,37 @@
   }
 
   code,
-  pre,
-  .font-mono {
+  pre {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
 }
 
-/* Safe-area insets for notched mobile devices in landscape & portrait.
+/* Utilitário para barras horizontais deslizáveis por toque sem barra de rolagem visível */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Feedback tátil nativo em toque */
+button:not(:disabled):active,
+[role='button']:not([aria-disabled='true']):active {
+  transform: scale(0.97);
+}
+
+button,
+[role='button'] {
+  transition-property: transform, background-color, border-color, color, opacity, filter, box-shadow;
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
+}
+
+/* Safe-area insets for notched mobile devices in landscape and portrait.
    These rules are unlayered and beat Tailwind's px-/pt-/pb- utilities, so base
    padding must come from --safe-pad-x, --safe-pad-top and --safe-pad-bottom. */
 .safe-area-x {
@@ -114,6 +155,33 @@
 
 .safe-area-bottom {
   padding-bottom: max(var(--safe-pad-bottom, 0px), env(safe-area-inset-bottom, 0px));
+}
+
+/* Alvos de toque confortáveis em telas touch (pointer: coarse) sem afetar desktop */
+@media (pointer: coarse) {
+  button,
+  [role='button'],
+  [role='tab'],
+  select {
+    min-height: 40px;
+  }
+
+  .tactics-touch-target {
+    display: inline;
+    cursor: pointer;
+  }
+}
+
+/* Modo Mobile (layoutMode === 'mobile') — barra única no topo sem espaço ocioso de dock inferior */
+[data-layout-mode='mobile'] .single-bar-main {
+  padding-top: 0.5rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+[data-layout-mode='mobile'] .broadcast-topbar {
+  min-height: 44px;
 }
 
 /* Retrato e toque: alvos grandes, campos que cabem, sem zoom acidental no iOS */
@@ -148,7 +216,7 @@
 }
 
 :root[data-ui='mobile'] .game-shell-main {
-  padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* The full live HUD is taller than a phone viewport and would hide the pitch:
@@ -231,9 +299,28 @@
   /* The match waits on this alert, and the view opens scrolled past its place in the flow. */
   :root[data-ui='mobile'] .live-match-alert {
     position: sticky;
-    top: 3.5rem;
+    top: 3.1rem;
     z-index: 20;
     background-color: #3a1220 !important;
+  }
+
+  .tactics-touch-target {
+    display: inline;
+    cursor: pointer;
+  }
+
+  /* HUD superior ultra-enxuto (42px-44px) com safe-area para notch/câmera lateral */
+  .broadcast-topbar {
+    height: 44px !important;
+    min-height: 44px !important;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .broadcast-topbar > div {
+    height: 42px !important;
+    min-height: 42px !important;
+    padding-left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(12px, env(safe-area-inset-right, 0px)) !important;
   }
 
   .stadium-header-bar > div {
@@ -241,9 +328,25 @@
     padding-bottom: 0.25rem !important;
   }
 
-  .landscape-compact-main {
-    padding: 0.625rem max(0.75rem, env(safe-area-inset-right, 0px))
-      calc(5.75rem + env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px)) !important;
+  /* Conteúdo principal compacto respeitando notch lateral e barra inferior do gesto */
+  .landscape-compact-main,
+  .single-bar-main {
+    padding: 8px max(12px, env(safe-area-inset-right, 0px))
+      max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)) !important;
+  }
+
+  /* Modais nunca cortam botões em 390px de altura */
+  [role='dialog'] > div {
+    max-height: 92dvh !important;
+    overflow-y: auto;
+  }
+
+  /* Botões na barra única podem ser 36px-40px para caber no HUD de 44px */
+  :root[data-ui='mobile'] .broadcast-topbar button,
+  :root[data-ui='mobile'] .broadcast-topbar [role='button'],
+  :root[data-ui='mobile'] .broadcast-topbar [role='tab'] {
+    min-height: 36px;
+    min-width: 36px;
   }
 
   .landscape-two-col {
@@ -253,9 +356,63 @@
     align-items: start;
   }
 
-  .landscape-compact-nav button {
-    padding-top: 0.35rem !important;
-    padding-bottom: 0.35rem !important;
+  /* TitleScreen em 2 colunas lado a lado cabendo sem cortar botões */
+  .title-landscape-header {
+    padding-top: max(6px, env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: 4px !important;
+    padding-left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(12px, env(safe-area-inset-right, 0px)) !important;
+  }
+
+  .title-landscape-main {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+    padding-left: max(14px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(14px, env(safe-area-inset-right, 0px)) !important;
+  }
+
+  .title-landscape-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.15fr) !important;
+    gap: 1rem !important;
+    align-items: center !important;
+    max-width: 100% !important;
+  }
+
+  .title-landscape-actions {
+    margin-top: 0 !important;
+    gap: 0.45rem !important;
+  }
+
+  .title-landscape-footer {
+    padding-top: 2px !important;
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    padding-right: max(12px, env(safe-area-inset-right, 0px)) !important;
+    font-size: 11px !important;
+  }
+
+  /* DashboardView: grade 3x2 compacta no celular deitado */
+  .dashboard-landscape-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .dashboard-landscape-grid > article {
+    grid-column: span 1 / span 1 !important;
+  }
+
+  .dashboard-landscape-grid .dashboard-card-header {
+    padding: 6px 10px !important;
+  }
+
+  .dashboard-landscape-grid .dashboard-card-body {
+    padding: 8px 10px !important;
+  }
+
+  .dashboard-landscape-grid .stadium-panel-hero {
+    box-shadow: 0 10px 26px rgba(2, 6, 16, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 }
 

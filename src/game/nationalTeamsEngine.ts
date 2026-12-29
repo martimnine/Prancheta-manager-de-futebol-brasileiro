@@ -9,9 +9,12 @@ import type {
   NewsItem,
   Player,
   PlayerPosition,
+  TrophyRecord,
+  WorldHistoricalRecord,
 } from './types';
 import type { NationalTeamSeed } from '../data/packs/types';
 import { NATIONAL_TEAM_SEEDS } from '../data/packs/privateRealCatalog';
+import { appendWorldMemory } from './historyEngine';
 
 /**
  * Fictional national teams used strictly when `dataProfile === 'fictional'`
@@ -158,15 +161,22 @@ function normalizeCountry(str: string): string {
 export function getEligiblePlayersForNationalTeam(
   clubs: Array<Club & ClubExtended>,
   freeAgents: Player[],
-  team: Pick<NationalTeam, 'country' | 'naturalizationRule'>
+  team: Pick<NationalTeam, 'country' | 'naturalizationRule'>,
+  options?: {
+    excludedPlayerIds?: ReadonlySet<string>;
+    includeFallbackPool?: boolean;
+  }
 ): EligiblePlayerEntry[] {
   const targetNorm = normalizeCountry(team.country);
   const allowNaturalized = team.naturalizationRule === 'flexivel';
+  const excluded = options?.excludedPlayerIds;
+  const includeFallbackPool = Boolean(options?.includeFallbackPool);
   const list: EligiblePlayerEntry[] = [];
 
   for (const club of clubs) {
     const clubCountryMatch = normalizeCountry(club.country) === targetNorm;
     for (const player of club.players) {
+      if (excluded?.has(player.id)) continue;
       const natMatch = normalizeCountry(player.nationality) === targetNorm;
       if (natMatch || (allowNaturalized && clubCountryMatch && player.age >= 22)) {
         list.push({
@@ -181,6 +191,7 @@ export function getEligiblePlayersForNationalTeam(
   }
 
   for (const player of freeAgents) {
+    if (excluded?.has(player.id)) continue;
     if (normalizeCountry(player.nationality) === targetNorm) {
       list.push({
         player,
@@ -192,14 +203,14 @@ export function getEligiblePlayersForNationalTeam(
     }
   }
 
-  // Fallback pool if a national team in a regional pack has fewer than 16 direct nationals:
-  // allow players from the same continent or highest-overall domestic free pool without mutating nationality
-  if (list.length < 16) {
+  // Optional fallback pool ONLY for automatic initial/AI squad filling in single-country packs,
+  // strictly skipping already claimed players so zero player is duplicated across national teams.
+  if (includeFallbackPool && list.length < 16) {
     const already = new Set(list.map((e) => e.player.id));
     const extras: EligiblePlayerEntry[] = [];
     for (const club of clubs) {
       for (const player of club.players) {
-        if (already.has(player.id)) continue;
+        if (already.has(player.id) || excluded?.has(player.id)) continue;
         extras.push({
           player,
           clubId: club.id,
@@ -209,7 +220,20 @@ export function getEligiblePlayersForNationalTeam(
         });
       }
     }
-    extras.sort((a, b) => b.player.overall - a.player.overall);
+    for (const player of freeAgents) {
+      if (already.has(player.id) || excluded?.has(player.id)) continue;
+      extras.push({
+        player,
+        clubId: null,
+        clubName: 'Agente Livre',
+        clubShortName: 'LIVRE',
+        isNaturalizedOption: true,
+      });
+    }
+    extras.sort(
+      (a, b) =>
+        b.player.overall - a.player.overall || a.player.id.localeCompare(b.player.id)
+    );
     for (const ex of extras.slice(0, 23 - list.length)) {
       list.push(ex);
     }
@@ -218,7 +242,10 @@ export function getEligiblePlayersForNationalTeam(
   return list.sort(
     (a, b) =>
       Number(a.isNaturalizedOption) - Number(b.isNaturalizedOption) ||
-      b.player.overall * 0.75 + b.player.form * 0.25 - (a.player.overall * 0.75 + a.player.form * 0.25)
+      b.player.overall * 0.75 +
+        b.player.form * 0.25 -
+        (a.player.overall * 0.75 + a.player.form * 0.25) ||
+      a.player.id.localeCompare(b.player.id)
   );
 }
 
@@ -289,14 +316,14 @@ export function buildInitialNationalTeams(params: {
   coachName?: string;
 }): NationalTeam[] {
   const seeds = [...getNationalTeamSeedsForProfile(params.profile, params.customSeeds)].sort(
-    (a, b) => b.rankingPoints - a.rankingPoints
+    (a, b) => b.rankingPoints - a.rankingPoints || a.id.localeCompare(b.id)
   );
-  return seeds.map((seed, idx) => {
+  const teams: NationalTeam[] = seeds.map((seed, idx) => {
     const isUser = Boolean(params.userNationalTeamId && seed.id === params.userNationalTeamId);
     const pairColors: [string, string] = Array.isArray(seed.colors)
       ? [seed.colors[0] ?? '#6CC4F5', seed.colors[1] ?? '#172235']
       : [seed.colors?.primary ?? '#6CC4F5', seed.colors?.secondary ?? '#172235'];
-    const baseTeam: NationalTeam = {
+    return {
       id: seed.id,
       name: seed.name,
       shortName: seed.shortName,
@@ -317,19 +344,96 @@ export function buildInitialNationalTeams(params: {
       naturalizationRule: 'padrao',
       titles: [],
     };
-    const eligible = getEligiblePlayersForNationalTeam(params.clubs, params.freeAgents, baseTeam);
-    const squad = selectOptimal23Squad(eligible);
-    return {
-      ...baseTeam,
+  });
+
+  // Two-pass deterministic squad assignment guarantees:
+  // 1) Every national team claims its own strictly eligible nationals first.
+  // 2) Zero player is ever duplicated across different national teams.
+  const claimedPlayerIds = new Set<string>();
+
+  for (let i = 0; i < teams.length; i += 1) {
+    const strictEligible = getEligiblePlayersForNationalTeam(
+      params.clubs,
+      params.freeAgents,
+      teams[i],
+      { excludedPlayerIds: claimedPlayerIds, includeFallbackPool: false }
+    );
+    const squad = selectOptimal23Squad(strictEligible);
+    teams[i] = {
+      ...teams[i],
       calledUpPlayerIds: squad.calledUpPlayerIds,
       captainId: squad.captainId,
     };
-  });
+    for (const pid of squad.calledUpPlayerIds) {
+      claimedPlayerIds.add(pid);
+    }
+  }
+
+  for (let i = 0; i < teams.length; i += 1) {
+    if (teams[i].calledUpPlayerIds.length >= 16) continue;
+    const ownIds = new Set(teams[i].calledUpPlayerIds);
+    const othersClaimed = new Set(claimedPlayerIds);
+    for (const id of ownIds) othersClaimed.delete(id);
+
+    const supplemented = getEligiblePlayersForNationalTeam(
+      params.clubs,
+      params.freeAgents,
+      teams[i],
+      { excludedPlayerIds: othersClaimed, includeFallbackPool: true }
+    );
+    const squad = selectOptimal23Squad(supplemented);
+    teams[i] = {
+      ...teams[i],
+      calledUpPlayerIds: squad.calledUpPlayerIds,
+      captainId: squad.captainId,
+    };
+    for (const pid of squad.calledUpPlayerIds) {
+      claimedPlayerIds.add(pid);
+    }
+  }
+
+  return teams;
+}
+
+/**
+ * Deterministic circle-method round-robin generator: guarantees distinct opponents
+ * across rounds (never repeating the same matchup across consecutive group rounds).
+ */
+function buildRoundRobinRounds(
+  pool: NationalTeam[],
+  maxRounds: number
+): Array<Array<[NationalTeam, NationalTeam]>> {
+  if (pool.length < 2 || maxRounds <= 0) return [];
+  const list: Array<NationalTeam | null> = [...pool];
+  if (list.length % 2 === 1) list.push(null);
+  const n = list.length;
+  const totalPossible = n - 1;
+  const roundsToBuild = Math.min(maxRounds, totalPossible);
+  const fixed = list[0];
+  let rotating = list.slice(1);
+  const rounds: Array<Array<[NationalTeam, NationalTeam]>> = [];
+
+  for (let r = 0; r < roundsToBuild; r += 1) {
+    const line = [fixed, ...rotating];
+    const pairings: Array<[NationalTeam, NationalTeam]> = [];
+    for (let i = 0; i < n / 2; i += 1) {
+      const a = line[i];
+      const b = line[n - 1 - i];
+      if (!a || !b) continue;
+      pairings.push(r % 2 === 0 ? [a, b] : [b, a]);
+    }
+    rounds.push(pairings);
+    rotating = [rotating[rotating.length - 1], ...rotating.slice(0, rotating.length - 1)];
+  }
+  return rounds;
 }
 
 /**
  * Generates clean FIFA window fixtures across the season (Amistosos, Eliminatórias,
  * Copa América / Eurocopa, and Copa do Mundo on World Cup years like 2026 / 2030).
+ * Major tournaments schedule full 3-round Group Stages, and knockout stages
+ * (Semifinais -> 3º Lugar & Final -> entrega de título) advance deterministically
+ * inside simulateInternationalWindow.
  */
 export function buildInternationalSchedule(
   nationalTeams: NationalTeam[],
@@ -344,27 +448,22 @@ export function buildInternationalSchedule(
   const isContinentalYear = seasonYear % 4 === 0; // 2028, 2032, ...
 
   let counter = 1;
-  const addPairings = (
-    pool: NationalTeam[],
+  const addRoundMatches = (
+    pairings: Array<[NationalTeam, NationalTeam]>,
     day: number,
     competitionName: string,
     competitionType: InternationalFixture['competitionType'],
-    stageLabel: string,
-    roundShift: number
+    stageLabel: string
   ) => {
-    if (pool.length < 2) return;
-    const rotated = [...pool];
-    const shift = roundShift % rotated.length;
-    const ordered = [...rotated.slice(shift), ...rotated.slice(0, shift)];
-    for (let i = 0; i + 1 < ordered.length; i += 2) {
+    for (const [home, away] of pairings) {
       fixtures.push({
         id: `int-${seasonYear}-${counter++}`,
         competitionName,
         competitionType,
         stageLabel,
         day,
-        homeTeamId: ordered[i].id,
-        awayTeamId: ordered[i + 1].id,
+        homeTeamId: home.id,
+        awayTeamId: away.id,
         played: false,
         homeGoals: null,
         awayGoals: null,
@@ -374,37 +473,110 @@ export function buildInternationalSchedule(
   };
 
   // Window 1 (Day 42): Data FIFA — Amistosos Internacionais
-  addPairings(nationalTeams, 42, `Data FIFA — Amistosos ${seasonYear}`, 'friendly', 'Amistoso Internacional', 0);
+  const friendlyRounds = buildRoundRobinRounds(nationalTeams, 1);
+  if (friendlyRounds[0]) {
+    addRoundMatches(
+      friendlyRounds[0],
+      42,
+      `Data FIFA — Amistosos ${seasonYear}`,
+      'friendly',
+      'Amistoso Internacional'
+    );
+  }
 
-  // Window 2 (Day 82): Eliminatórias Rodada 1
+  // Windows 2 & 3 (Days 82 & 122): Eliminatórias Rodadas 1 e 2 (adversários distintos)
   if (conmebol.length >= 2) {
-    addPairings(conmebol, 82, `Eliminatórias Sul-Americanas ${seasonYear}`, 'qualifiers', 'Rodada 1', 1);
+    const cRounds = buildRoundRobinRounds(conmebol, 2);
+    if (cRounds[0]) {
+      addRoundMatches(
+        cRounds[0],
+        82,
+        `Eliminatórias Sul-Americanas ${seasonYear}`,
+        'qualifiers',
+        'Rodada 1'
+      );
+    }
+    if (cRounds[1]) {
+      addRoundMatches(
+        cRounds[1],
+        122,
+        `Eliminatórias Sul-Americanas ${seasonYear}`,
+        'qualifiers',
+        'Rodada 2'
+      );
+    }
   }
   if (uefa.length >= 2) {
-    addPairings(uefa, 82, `Eliminatórias Europeias ${seasonYear}`, 'qualifiers', 'Rodada 1', 1);
+    const uRounds = buildRoundRobinRounds(uefa, 2);
+    if (uRounds[0]) {
+      addRoundMatches(
+        uRounds[0],
+        82,
+        `Eliminatórias Europeias ${seasonYear}`,
+        'qualifiers',
+        'Rodada 1'
+      );
+    }
+    if (uRounds[1]) {
+      addRoundMatches(
+        uRounds[1],
+        122,
+        `Eliminatórias Europeias ${seasonYear}`,
+        'qualifiers',
+        'Rodada 2'
+      );
+    }
   }
 
-  // Window 3 (Day 122): Eliminatórias Rodada 2
-  if (conmebol.length >= 2) {
-    addPairings(conmebol, 122, `Eliminatórias Sul-Americanas ${seasonYear}`, 'qualifiers', 'Rodada 2', 2);
-  }
-  if (uefa.length >= 2) {
-    addPairings(uefa, 122, `Eliminatórias Europeias ${seasonYear}`, 'qualifiers', 'Rodada 2', 2);
-  }
-
-  // Window 4 (Day 162): Major Tournament or Continental Friendly Cup
+  // Window 4 (Days 162, 167, 172): Major Tournament Group Stage (3 distinct rounds -> Semifinais -> Final)
+  const groupDays = [162, 167, 172];
   if (isWorldCupYear) {
-    addPairings(nationalTeams, 162, `Copa do Mundo ${seasonYear}`, 'world_cup', 'Fase de Grupos · Rodada 1', 3);
-    addPairings(nationalTeams, 168, `Copa do Mundo ${seasonYear}`, 'world_cup', 'Fase de Grupos · Rodada 2', 5);
+    const wcRounds = buildRoundRobinRounds(nationalTeams, Math.min(3, Math.max(1, nationalTeams.length - 1)));
+    wcRounds.forEach((pairings, idx) => {
+      addRoundMatches(
+        pairings,
+        groupDays[idx] ?? 162 + idx * 5,
+        `Copa do Mundo ${seasonYear}`,
+        'world_cup',
+        `Fase de Grupos · Rodada ${idx + 1}`
+      );
+    });
   } else if (isContinentalYear) {
     if (conmebol.length >= 2) {
-      addPairings(conmebol, 162, `Copa América ${seasonYear}`, 'continental_cup', 'Fase de Grupos', 3);
+      const caRounds = buildRoundRobinRounds(conmebol, Math.min(3, Math.max(1, conmebol.length - 1)));
+      caRounds.forEach((pairings, idx) => {
+        addRoundMatches(
+          pairings,
+          groupDays[idx] ?? 162 + idx * 5,
+          `Copa América ${seasonYear}`,
+          'continental_cup',
+          `Fase de Grupos · Rodada ${idx + 1}`
+        );
+      });
     }
     if (uefa.length >= 2) {
-      addPairings(uefa, 162, `Eurocopa ${seasonYear}`, 'continental_cup', 'Fase de Grupos', 3);
+      const euRounds = buildRoundRobinRounds(uefa, Math.min(3, Math.max(1, uefa.length - 1)));
+      euRounds.forEach((pairings, idx) => {
+        addRoundMatches(
+          pairings,
+          groupDays[idx] ?? 162 + idx * 5,
+          `Eurocopa ${seasonYear}`,
+          'continental_cup',
+          `Fase de Grupos · Rodada ${idx + 1}`
+        );
+      });
     }
   } else {
-    addPairings(nationalTeams, 162, `Torneio Intercontinental FIFA ${seasonYear}`, 'continental_cup', 'Rodada Única', 4);
+    const icRounds = buildRoundRobinRounds(nationalTeams, Math.min(3, Math.max(1, nationalTeams.length - 1)));
+    icRounds.forEach((pairings, idx) => {
+      addRoundMatches(
+        pairings,
+        groupDays[idx] ?? 162 + idx * 5,
+        `Torneio Intercontinental FIFA ${seasonYear}`,
+        'continental_cup',
+        `Fase de Grupos · Rodada ${idx + 1}`
+      );
+    });
   }
 
   return fixtures.sort((a, b) => a.day - b.day || a.id.localeCompare(b.id));
@@ -421,19 +593,60 @@ export function toggleNationalTeamCallUp(
     return { state, message: '', error: 'Seleção não encontrada.' };
   }
 
-  const eligible = getEligiblePlayersForNationalTeam(state.clubs, state.freeAgents, team);
-  const entry = eligible.find((e) => e.player.id === playerId);
-  if (!entry) {
-    return { state, message: '', error: 'Jogador não é elegível para esta seleção.' };
+  const alreadyIn = team.calledUpPlayerIds.includes(playerId);
+
+  // Locate player metadata across clubs & free agents (needed for both cut & call-up)
+  let foundPlayer: Player | null = null;
+  let foundClubId: string | null = null;
+  let foundClubName = 'Agente Livre';
+  let foundClubShort = 'LIVRE';
+  for (const club of state.clubs) {
+    const p = club.players.find((pl) => pl.id === playerId);
+    if (p) {
+      foundPlayer = p;
+      foundClubId = club.id;
+      foundClubName = club.name;
+      foundClubShort = club.shortName;
+      break;
+    }
+  }
+  if (!foundPlayer) {
+    const fa = state.freeAgents.find((pl) => pl.id === playerId);
+    if (fa) foundPlayer = fa;
+  }
+  if (!foundPlayer) {
+    return { state, message: '', error: 'Jogador não encontrado na base de atletas.' };
   }
 
-  const alreadyIn = team.calledUpPlayerIds.includes(playerId);
-  if (!alreadyIn && team.calledUpPlayerIds.length >= 23) {
-    return {
-      state,
-      message: '',
-      error: 'Lista cheia (23 convocados). Remova um atleta antes de convocar outro.',
-    };
+  if (!alreadyIn) {
+    const conflictingTeam = teams.find(
+      (other) => other.id !== teamId && other.calledUpPlayerIds.includes(playerId)
+    );
+    if (conflictingTeam) {
+      return {
+        state,
+        message: '',
+        error: `${foundPlayer.name} já está convocado pela ${conflictingTeam.name}.`,
+      };
+    }
+
+    const strictlyEligible = getEligiblePlayersForNationalTeam(
+      state.clubs,
+      state.freeAgents,
+      team,
+      { includeFallbackPool: false }
+    );
+    if (!strictlyEligible.some((e) => e.player.id === playerId)) {
+      return { state, message: '', error: 'Jogador não é elegível para esta seleção.' };
+    }
+
+    if (team.calledUpPlayerIds.length >= 23) {
+      return {
+        state,
+        message: '',
+        error: 'Lista cheia (23 convocados). Remova um atleta antes de convocar outro.',
+      };
+    }
   }
 
   const nextIds = alreadyIn
@@ -455,7 +668,7 @@ export function toggleNationalTeamCallUp(
 
   // Boost morale for called-up player & log press news
   const nextClubs = state.clubs.map((c) => {
-    if (c.id !== entry.clubId) return c;
+    if (c.id !== foundClubId) return c;
     return {
       ...c,
       players: c.players.map((p) =>
@@ -467,8 +680,8 @@ export function toggleNationalTeamCallUp(
   });
 
   const actionText = alreadyIn
-    ? `${entry.player.name} cortado da convocação da ${team.name}`
-    : `${entry.player.name} (${entry.clubShortName}) convocado para a ${team.name}!`;
+    ? `${foundPlayer.name} cortado da convocação da ${team.name}`
+    : `${foundPlayer.name} (${foundClubShort}) convocado para a ${team.name}!`;
 
   const nextNews: NewsItem[] = [
     {
@@ -478,7 +691,7 @@ export function toggleNationalTeamCallUp(
       title: actionText,
       body: alreadyIn
         ? `Comissão técnica da ${team.shortName} ajustou a lista de convocados (${nextIds.length}/23).`
-        : `${entry.player.name} ganha moral com a convocação. O clube ${entry.clubName} acompanha o desgaste na Data FIFA.`,
+        : `${foundPlayer.name} ganha moral com a convocação. O clube ${foundClubName} acompanha o desgaste na Data FIFA.`,
       read: false,
     },
     ...state.news,
@@ -504,8 +717,26 @@ export function autoPickNationalTeamSquad(
   const team = teams.find((t) => t.id === teamId);
   if (!team) return state;
 
-  const eligible = getEligiblePlayersForNationalTeam(state.clubs, state.freeAgents, team);
-  const picked = selectOptimal23Squad(eligible);
+  const otherTeamPlayerIds = new Set<string>();
+  for (const other of teams) {
+    if (other.id === teamId) continue;
+    for (const pid of other.calledUpPlayerIds) {
+      otherTeamPlayerIds.add(pid);
+    }
+  }
+
+  const strictEligible = getEligiblePlayersForNationalTeam(state.clubs, state.freeAgents, team, {
+    excludedPlayerIds: otherTeamPlayerIds,
+    includeFallbackPool: false,
+  });
+  const pool =
+    strictEligible.length >= 16
+      ? strictEligible
+      : getEligiblePlayersForNationalTeam(state.clubs, state.freeAgents, team, {
+          excludedPlayerIds: otherTeamPlayerIds,
+          includeFallbackPool: true,
+        });
+  const picked = selectOptimal23Squad(pool);
 
   return {
     ...state,
@@ -548,23 +779,93 @@ function deterministicUnit(seed: number): number {
   return x - Math.floor(x);
 }
 
+function isInternationalKnockoutStage(stageLabel: string): boolean {
+  const lower = stageLabel.toLowerCase();
+  return lower.includes('semifinal') || lower.includes('final') || lower.includes('3º lugar');
+}
+
+function resolveFixtureWinnerId(fix: InternationalFixture): string | null {
+  if (!fix.played) return null;
+  if (fix.winnerTeamId) return fix.winnerTeamId;
+  const hg = fix.homeGoals ?? 0;
+  const ag = fix.awayGoals ?? 0;
+  if (hg > ag) return fix.homeTeamId;
+  if (ag > hg) return fix.awayTeamId;
+  if (fix.decidedByPenalties) {
+    return (fix.penaltyHome ?? 0) >= (fix.penaltyAway ?? 0) ? fix.homeTeamId : fix.awayTeamId;
+  }
+  return fix.homeTeamId;
+}
+
+function computeGroupStageRanking(
+  groupFixtures: InternationalFixture[],
+  teamMap: Map<string, NationalTeam>
+): string[] {
+  const stats = new Map<
+    string,
+    { points: number; gd: number; gf: number; rankPts: number }
+  >();
+  const ensure = (id: string) => {
+    if (!stats.has(id)) {
+      stats.set(id, {
+        points: 0,
+        gd: 0,
+        gf: 0,
+        rankPts: teamMap.get(id)?.rankingPoints ?? 1500,
+      });
+    }
+    return stats.get(id)!;
+  };
+
+  for (const fix of groupFixtures) {
+    const hs = ensure(fix.homeTeamId);
+    const as = ensure(fix.awayTeamId);
+    if (!fix.played || fix.homeGoals === null || fix.awayGoals === null) continue;
+    hs.gf += fix.homeGoals;
+    hs.gd += fix.homeGoals - fix.awayGoals;
+    as.gf += fix.awayGoals;
+    as.gd += fix.awayGoals - fix.homeGoals;
+    if (fix.homeGoals > fix.awayGoals) hs.points += 3;
+    else if (fix.awayGoals > fix.homeGoals) as.points += 3;
+    else {
+      hs.points += 1;
+      as.points += 1;
+    }
+  }
+
+  return Array.from(stats.entries())
+    .sort((a, b) => {
+      if (b[1].points !== a[1].points) return b[1].points - a[1].points;
+      if (b[1].gd !== a[1].gd) return b[1].gd - a[1].gd;
+      if (b[1].gf !== a[1].gf) return b[1].gf - a[1].gf;
+      if (b[1].rankPts !== a[1].rankPts) return b[1].rankPts - a[1].rankPts;
+      return a[0].localeCompare(b[0]);
+    })
+    .map(([teamId]) => teamId);
+}
+
+function slugifyCompetition(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 /**
  * Simulates all due international fixtures on or before `upToDay`.
  * Updates FIFA ranking points, team standings/rankings, player international caps/goals,
- * mild fatigue on called-up players, and press headlines.
+ * mild fatigue on called-up players, deterministic knockout progression (Semifinals ->
+ * 3rd Place & Final with penalty tiebreakers), champion title delivery, and press headlines.
  */
 export function simulateInternationalWindow(
   state: GameState,
   upToDay: number = state.currentDay
 ): { state: GameState; playedCount: number; highlights: string[] } {
   const teams = state.nationalTeams ?? [];
-  const fixtures = state.internationalFixtures ?? [];
-  if (teams.length === 0 || fixtures.length === 0) {
-    return { state, playedCount: 0, highlights: [] };
-  }
-
-  const due = fixtures.filter((f) => !f.played && f.day <= upToDay);
-  if (due.length === 0) {
+  const initialFixtures = state.internationalFixtures ?? [];
+  if (teams.length === 0 || initialFixtures.length === 0) {
     return { state, playedCount: 0, highlights: [] };
   }
 
@@ -574,12 +875,26 @@ export function simulateInternationalWindow(
   }
   for (const fa of state.freeAgents) playerMap.set(fa.id, fa);
 
-  const teamMap = new Map(teams.map((t) => [t.id, { ...t }]));
+  const teamMap = new Map(
+    teams.map((t) => [t.id, { ...t, previousRank: t.fifaRank, titles: [...(t.titles ?? [])] }])
+  );
   const capsDelta = new Map<string, number>();
   const goalsDelta = new Map<string, number>();
   const staminaDrain = new Map<string, number>();
   const highlights: string[] = [];
   const newNews: NewsItem[] = [];
+  let nextHistoricalRecords: WorldHistoricalRecord[] = [...(state.historicalRecords ?? [])];
+  let nextTrophies: TrophyRecord[] = [...(state.trophies ?? [])];
+  let nextWorldMemory = [...(state.worldMemory ?? [])];
+  let nextCoachHistory = state.coachHistory
+    ? {
+        ...state.coachHistory,
+        clubsManaged: [...state.coachHistory.clubsManaged],
+        formationsUsed: { ...state.coachHistory.formationsUsed },
+        decisionsLog: [...state.coachHistory.decisionsLog],
+        seasons: [...state.coachHistory.seasons],
+      }
+    : undefined;
 
   const getTeamStrength = (team: NationalTeam): number => {
     const squad = team.calledUpPlayerIds
@@ -592,120 +907,404 @@ export function simulateInternationalWindow(
     return Math.round(avgOvr * 0.65 + team.reputation * 0.35);
   };
 
-  const nextFixtures = fixtures.map((fix, idx) => {
-    if (fix.played || fix.day > upToDay) return fix;
-    const home = teamMap.get(fix.homeTeamId);
-    const away = teamMap.get(fix.awayTeamId);
-    if (!home || !away) return fix;
+  let workingFixtures: InternationalFixture[] = [...initialFixtures];
+  let totalPlayedCount = 0;
 
-    const hStr = getTeamStrength(home) + 2; // home advantage
-    const aStr = getTeamStrength(away);
-    const seedBase = state.seasonYear * 1009 + fix.day * 97 + idx * 31;
-    const r1 = deterministicUnit(seedBase + 1);
-    const r2 = deterministicUnit(seedBase + 2);
-    const r3 = deterministicUnit(seedBase + 3);
+  const advanceTournamentBracketsAndAwards = () => {
+    const byComp = new Map<string, InternationalFixture[]>();
+    for (const fix of workingFixtures) {
+      if (fix.competitionType !== 'world_cup' && fix.competitionType !== 'continental_cup') continue;
+      const arr = byComp.get(fix.competitionName) ?? [];
+      arr.push(fix);
+      byComp.set(fix.competitionName, arr);
+    }
 
-    const diff = (hStr - aStr) / 14;
-    const hExpected = Math.max(0.25, Math.min(3.8, 1.35 + diff * 0.7 + (r1 - 0.5) * 1.1));
-    const aExpected = Math.max(0.2, Math.min(3.5, 1.15 - diff * 0.65 + (r2 - 0.5) * 1.1));
-    const homeGoals = Math.max(0, Math.min(6, Math.round(hExpected)));
-    const awayGoals = Math.max(0, Math.min(6, Math.round(aExpected)));
+    for (const [compName, compFixes] of byComp.entries()) {
+      const compType = compFixes[0].competitionType;
+      const slug = slugifyCompetition(compName);
+      const groupFixes = compFixes.filter(
+        (f) => f.stageLabel.startsWith('Fase de Grupos') || f.stageLabel === 'Rodada Única'
+      );
+      const semiFixes = compFixes.filter((f) => f.stageLabel.startsWith('Semifinal'));
+      const finalFix = compFixes.find((f) => f.stageLabel === 'Final');
 
-    const pickScorers = (team: NationalTeam, count: number, offset: number): Array<{ teamId: string; playerId: string; playerName: string; minute: number }> => {
-      const squad = team.calledUpPlayerIds
-        .map((id) => playerMap.get(id))
-        .filter((p): p is Player => Boolean(p));
-      const attackers = squad.filter((p) => p.position === 'ST' || p.position === 'LW' || p.position === 'RW' || p.position === 'AM');
-      const pool = attackers.length > 0 ? attackers : squad;
-      const list: Array<{ teamId: string; playerId: string; playerName: string; minute: number }> = [];
-      for (let g = 0; g < count; g++) {
-        const chosen = pool.length > 0
-          ? pool[Math.floor(deterministicUnit(seedBase + offset + g * 13) * pool.length)]
-          : undefined;
-        if (chosen) {
-          goalsDelta.set(chosen.id, (goalsDelta.get(chosen.id) ?? 0) + 1);
-          list.push({
-            teamId: team.id,
-            playerId: chosen.id,
-            playerName: chosen.name,
-            minute: Math.max(4, Math.min(89, Math.round(10 + ((g + 1) * 75) / (count + 1) + (r3 - 0.5) * 12))),
+      // 1) Group Stage finished -> generate Semifinals (or direct Final if < 4 teams)
+      if (
+        groupFixes.length > 0 &&
+        groupFixes.every((f) => f.played) &&
+        semiFixes.length === 0 &&
+        !finalFix
+      ) {
+        const rankedIds = computeGroupStageRanking(groupFixes, teamMap);
+        const lastGroupDay = groupFixes.reduce((m, f) => Math.max(m, f.day), 162);
+        if (rankedIds.length >= 4) {
+          const semiDay = lastGroupDay + 5;
+          workingFixtures.push(
+            {
+              id: `int-${slug}-sf1`,
+              competitionName: compName,
+              competitionType: compType,
+              stageLabel: 'Semifinal · Jogo 1',
+              day: semiDay,
+              homeTeamId: rankedIds[0],
+              awayTeamId: rankedIds[3],
+              played: false,
+              homeGoals: null,
+              awayGoals: null,
+              scorers: [],
+            },
+            {
+              id: `int-${slug}-sf2`,
+              competitionName: compName,
+              competitionType: compType,
+              stageLabel: 'Semifinal · Jogo 2',
+              day: semiDay,
+              homeTeamId: rankedIds[1],
+              awayTeamId: rankedIds[2],
+              played: false,
+              homeGoals: null,
+              awayGoals: null,
+              scorers: [],
+            }
+          );
+        } else if (rankedIds.length >= 2) {
+          workingFixtures.push({
+            id: `int-${slug}-final`,
+            competitionName: compName,
+            competitionType: compType,
+            stageLabel: 'Final',
+            day: lastGroupDay + 5,
+            homeTeamId: rankedIds[0],
+            awayTeamId: rankedIds[1],
+            played: false,
+            homeGoals: null,
+            awayGoals: null,
+            scorers: [],
           });
         }
+        continue;
       }
-      return list;
-    };
 
-    const scorers = [
-      ...pickScorers(home, homeGoals, 20),
-      ...pickScorers(away, awayGoals, 50),
-    ].sort((a, b) => a.minute - b.minute);
+      // 2) Semifinals finished -> generate 3rd Place & Final
+      if (semiFixes.length >= 2 && semiFixes.every((f) => f.played) && !finalFix) {
+        const sf1 = semiFixes[0];
+        const sf2 = semiFixes[1];
+        const w1 = resolveFixtureWinnerId(sf1) ?? sf1.homeTeamId;
+        const w2 = resolveFixtureWinnerId(sf2) ?? sf2.homeTeamId;
+        const l1 = w1 === sf1.homeTeamId ? sf1.awayTeamId : sf1.homeTeamId;
+        const l2 = w2 === sf2.homeTeamId ? sf2.awayTeamId : sf2.homeTeamId;
+        const lastSemiDay = semiFixes.reduce((m, f) => Math.max(m, f.day), 177);
 
-    // Record caps & mild fatigue on starting 11 of each national team + any goalscorer who came off the bench
-    const cappedInMatch = new Set<string>();
-    for (const tid of [home, away]) {
-      for (const pid of tid.calledUpPlayerIds.slice(0, 11)) {
-        cappedInMatch.add(pid);
-        capsDelta.set(pid, (capsDelta.get(pid) ?? 0) + 1);
-        staminaDrain.set(pid, (staminaDrain.get(pid) ?? 0) + 7);
+        workingFixtures.push(
+          {
+            id: `int-${slug}-3rd`,
+            competitionName: compName,
+            competitionType: compType,
+            stageLabel: 'Disputa de 3º Lugar',
+            day: lastSemiDay + 4,
+            homeTeamId: l1,
+            awayTeamId: l2,
+            played: false,
+            homeGoals: null,
+            awayGoals: null,
+            scorers: [],
+          },
+          {
+            id: `int-${slug}-final`,
+            competitionName: compName,
+            competitionType: compType,
+            stageLabel: 'Final',
+            day: lastSemiDay + 5,
+            homeTeamId: w1,
+            awayTeamId: w2,
+            played: false,
+            homeGoals: null,
+            awayGoals: null,
+            scorers: [],
+          }
+        );
+        continue;
+      }
+
+      // 3) Final finished -> award title to champion!
+      if (finalFix && finalFix.played) {
+        const champId = resolveFixtureWinnerId(finalFix);
+        const runnerUpId =
+          champId === finalFix.homeTeamId ? finalFix.awayTeamId : finalFix.homeTeamId;
+        const champion = champId ? teamMap.get(champId) : undefined;
+        const runnerUp = runnerUpId ? teamMap.get(runnerUpId) : undefined;
+        if (champion && !champion.titles.includes(compName)) {
+          champion.titles = [compName, ...champion.titles];
+          champion.rankingPoints = Math.min(2400, champion.rankingPoints + 25);
+          champion.fanConfidence = Math.min(99, champion.fanConfidence + 10);
+          champion.federationPressure = Math.max(5, champion.federationPressure - 12);
+
+          const histId = `hist-int-${slug}`;
+          if (!nextHistoricalRecords.some((r) => r.id === histId)) {
+            const scoreStr = finalFix.decidedByPenalties
+              ? `${finalFix.homeGoals}x${finalFix.awayGoals} (Pên. ${finalFix.penaltyHome}x${finalFix.penaltyAway})`
+              : `${finalFix.homeGoals}x${finalFix.awayGoals}`;
+            nextHistoricalRecords.unshift({
+              id: histId,
+              season: state.seasonYear,
+              competitionId: `int-${slug}`,
+              competitionName: compName,
+              winnerClubId: champion.id,
+              winnerClubName: champion.name,
+              runnerUpClubId: runnerUp?.id,
+              runnerUpClubName: runnerUp?.name,
+              notes: `Final: ${scoreStr}`,
+            });
+          }
+
+          const titleNews = `Campeã! ${champion.name} conquista a ${compName}!`;
+          highlights.push(titleNews);
+          newNews.unshift({
+            id: `news-int-title-${slug}`,
+            day: Math.max(state.currentDay, finalFix.day),
+            category: 'selecao',
+            title: titleNews,
+            body: runnerUp
+              ? `${champion.name} superou ${runnerUp.name} na decisão (${finalFix.homeGoals}x${finalFix.awayGoals}${finalFix.decidedByPenalties ? `, pênaltis ${finalFix.penaltyHome}x${finalFix.penaltyAway}` : ''}) e levantou a taça da ${compName}.`
+              : `${champion.name} levantou a taça da ${compName}.`,
+            read: false,
+          });
+
+          nextWorldMemory = appendWorldMemory(nextWorldMemory, {
+            id: `mem-int-title-${slug}`,
+            day: Math.max(state.currentDay, finalFix.day),
+            season: state.seasonYear,
+            kind: 'title',
+            clubId: champion.id,
+            summary: `${champion.name} conquistou o título da ${compName}.`,
+          });
+
+          if (champion.id === state.userNationalTeamId) {
+            const trophyId = `trp-int-${slug}`;
+            if (!nextTrophies.some((t) => t.id === trophyId)) {
+              nextTrophies.unshift({
+                id: trophyId,
+                title: `Campeão da ${compName}`,
+                competition: compName,
+                year: state.seasonYear,
+                clubName: champion.name,
+                tier: 1,
+              });
+            }
+            if (nextCoachHistory) {
+              nextCoachHistory.titles += 1;
+              nextCoachHistory.reputation = Math.min(99, nextCoachHistory.reputation + 8);
+              nextCoachHistory.decisionsLog.unshift({
+                day: Math.max(state.currentDay, finalFix.day),
+                season: state.seasonYear,
+                summary: `Conquistou a ${compName} no comando da ${champion.name}.`,
+              });
+              nextCoachHistory.decisionsLog = nextCoachHistory.decisionsLog.slice(0, 60);
+            }
+          }
+        }
       }
     }
-    for (const sc of scorers) {
-      if (!cappedInMatch.has(sc.playerId)) {
-        cappedInMatch.add(sc.playerId);
-        capsDelta.set(sc.playerId, (capsDelta.get(sc.playerId) ?? 0) + 1);
-        staminaDrain.set(sc.playerId, (staminaDrain.get(sc.playerId) ?? 0) + 4);
+  };
+
+  // Up to 4 passes allow Group Stage -> Semifinals -> 3rd Place & Final to settle seamlessly
+  // whether simulated day-by-day or in a single call spanning the entire tournament window.
+  for (let pass = 0; pass < 4; pass += 1) {
+    const dueNow = workingFixtures.filter((f) => !f.played && f.day <= upToDay);
+    if (dueNow.length === 0) {
+      advanceTournamentBracketsAndAwards();
+      const generatedDue = workingFixtures.some((f) => !f.played && f.day <= upToDay);
+      if (!generatedDue) break;
+      continue;
+    }
+
+    workingFixtures = workingFixtures.map((fix, idx) => {
+      if (fix.played || fix.day > upToDay) return fix;
+      const home = teamMap.get(fix.homeTeamId);
+      const away = teamMap.get(fix.awayTeamId);
+      if (!home || !away) return fix;
+
+      totalPlayedCount += 1;
+      const hStr = getTeamStrength(home) + (isInternationalKnockoutStage(fix.stageLabel) ? 0 : 2);
+      const aStr = getTeamStrength(away);
+      let idHash = 0;
+      for (let i = 0; i < fix.id.length; i += 1) {
+        idHash = (idHash * 31 + fix.id.charCodeAt(i)) | 0;
       }
-    }
+      const seedBase = state.seasonYear * 1009 + fix.day * 97 + idx * 31 + Math.abs(idHash % 997);
+      const r1 = deterministicUnit(seedBase + 1);
+      const r2 = deterministicUnit(seedBase + 2);
+      const r3 = deterministicUnit(seedBase + 3);
 
-    // Update FIFA ranking points & federation pressure
-    const importance =
-      fix.competitionType === 'world_cup'
-        ? 28
-        : fix.competitionType === 'continental_cup'
-          ? 22
-          : fix.competitionType === 'qualifiers'
-            ? 16
-            : 8;
-    const hOutcome = homeGoals > awayGoals ? 1 : homeGoals === awayGoals ? 0.5 : 0;
-    const aOutcome = 1 - hOutcome;
-    const hExpWin = 1 / (1 + Math.pow(10, (away.rankingPoints - home.rankingPoints) / 400));
+      const diff = (hStr - aStr) / 14;
+      const hExpected = Math.max(0.25, Math.min(3.8, 1.35 + diff * 0.7 + (r1 - 0.5) * 1.1));
+      const aExpected = Math.max(0.2, Math.min(3.5, 1.15 - diff * 0.65 + (r2 - 0.5) * 1.1));
+      const homeGoals = Math.max(0, Math.min(6, Math.round(hExpected)));
+      const awayGoals = Math.max(0, Math.min(6, Math.round(aExpected)));
 
-    home.rankingPoints = Math.max(1100, Math.round(home.rankingPoints + importance * (hOutcome - hExpWin)));
-    away.rankingPoints = Math.max(1100, Math.round(away.rankingPoints + importance * (aOutcome - (1 - hExpWin))));
+      let decidedByPenalties = false;
+      let penaltyHome: number | null = null;
+      let penaltyAway: number | null = null;
+      let winnerTeamId: string | null =
+        homeGoals > awayGoals ? home.id : awayGoals > homeGoals ? away.id : null;
 
-    home.fanConfidence = Math.max(20, Math.min(99, home.fanConfidence + (hOutcome === 1 ? 4 : hOutcome === 0 ? -5 : 0)));
-    away.fanConfidence = Math.max(20, Math.min(99, away.fanConfidence + (aOutcome === 1 ? 5 : aOutcome === 0 ? -4 : 1)));
-    home.federationPressure = Math.max(5, Math.min(95, home.federationPressure + (hOutcome === 1 ? -4 : hOutcome === 0 ? 7 : 1)));
-    away.federationPressure = Math.max(5, Math.min(95, away.federationPressure + (aOutcome === 1 ? -5 : aOutcome === 0 ? 6 : 0)));
+      if (isInternationalKnockoutStage(fix.stageLabel) && homeGoals === awayGoals) {
+        decidedByPenalties = true;
+        const pRoll = deterministicUnit(seedBase + 71);
+        const homeAdvantagePen = (hStr - aStr) * 0.005;
+        const homeWinsPen = pRoll < Math.max(0.25, Math.min(0.75, 0.5 + homeAdvantagePen));
+        const basePen = 3 + Math.floor(deterministicUnit(seedBase + 79) * 3); // 3..5
+        penaltyHome = homeWinsPen ? basePen + 1 : basePen;
+        penaltyAway = homeWinsPen ? basePen : basePen + 1;
+        winnerTeamId = homeWinsPen ? home.id : away.id;
+      }
 
-    const headline = `${fix.competitionName}: ${home.shortName} ${homeGoals} x ${awayGoals} ${away.shortName}`;
-    highlights.push(headline);
+      const pickScorers = (
+        team: NationalTeam,
+        count: number,
+        offset: number
+      ): Array<{ teamId: string; playerId: string; playerName: string; minute: number }> => {
+        const squad = team.calledUpPlayerIds
+          .map((id) => playerMap.get(id))
+          .filter((p): p is Player => Boolean(p));
+        const attackers = squad.filter(
+          (p) => p.position === 'ST' || p.position === 'LW' || p.position === 'RW' || p.position === 'AM'
+        );
+        const pool = attackers.length > 0 ? attackers : squad;
+        const list: Array<{ teamId: string; playerId: string; playerName: string; minute: number }> = [];
+        for (let g = 0; g < count; g++) {
+          const chosen =
+            pool.length > 0
+              ? pool[Math.floor(deterministicUnit(seedBase + offset + g * 13) * pool.length)]
+              : undefined;
+          if (chosen) {
+            goalsDelta.set(chosen.id, (goalsDelta.get(chosen.id) ?? 0) + 1);
+            list.push({
+              teamId: team.id,
+              playerId: chosen.id,
+              playerName: chosen.name,
+              minute: Math.max(
+                4,
+                Math.min(89, Math.round(10 + ((g + 1) * 75) / (count + 1) + (r3 - 0.5) * 12))
+              ),
+            });
+          }
+        }
+        return list;
+      };
 
-    if (home.id === state.userNationalTeamId || away.id === state.userNationalTeamId) {
-      newNews.unshift({
-        id: `news-int-${fix.id}`,
-        day: Math.max(state.currentDay, fix.day),
-        category: 'selecao',
-        title: headline,
-        body:
-          scorers.length > 0
-            ? `Gols de ${scorers.map((s) => `${s.playerName} (${s.minute}')`).join(', ')}. Ranking FIFA atualizado.`
-            : 'Partida equilibrada na Data FIFA sem gols. Ranking FIFA atualizado.',
-        read: false,
-      });
-    }
+      const scorers = [
+        ...pickScorers(home, homeGoals, 20),
+        ...pickScorers(away, awayGoals, 50),
+      ].sort((a, b) => a.minute - b.minute);
 
-    return {
-      ...fix,
-      played: true,
-      homeGoals,
-      awayGoals,
-      scorers,
-    };
-  });
+      const cappedInMatch = new Set<string>();
+      for (const tid of [home, away]) {
+        for (const pid of tid.calledUpPlayerIds.slice(0, 11)) {
+          cappedInMatch.add(pid);
+          capsDelta.set(pid, (capsDelta.get(pid) ?? 0) + 1);
+          staminaDrain.set(pid, (staminaDrain.get(pid) ?? 0) + 7);
+        }
+      }
+      for (const sc of scorers) {
+        if (!cappedInMatch.has(sc.playerId)) {
+          cappedInMatch.add(sc.playerId);
+          capsDelta.set(sc.playerId, (capsDelta.get(sc.playerId) ?? 0) + 1);
+          staminaDrain.set(sc.playerId, (staminaDrain.get(sc.playerId) ?? 0) + 4);
+        }
+      }
+
+      const importance =
+        fix.competitionType === 'world_cup'
+          ? 28
+          : fix.competitionType === 'continental_cup'
+            ? 22
+            : fix.competitionType === 'qualifiers'
+              ? 16
+              : 8;
+      const hOutcome =
+        winnerTeamId === home.id
+          ? 1
+          : winnerTeamId === away.id
+            ? 0
+            : homeGoals > awayGoals
+              ? 1
+              : homeGoals === awayGoals
+                ? 0.5
+                : 0;
+      const aOutcome = 1 - hOutcome;
+      const hExpWin = 1 / (1 + Math.pow(10, (away.rankingPoints - home.rankingPoints) / 400));
+
+      home.rankingPoints = Math.max(
+        1100,
+        Math.round(home.rankingPoints + importance * (hOutcome - hExpWin))
+      );
+      away.rankingPoints = Math.max(
+        1100,
+        Math.round(away.rankingPoints + importance * (aOutcome - (1 - hExpWin)))
+      );
+
+      home.fanConfidence = Math.max(
+        20,
+        Math.min(99, home.fanConfidence + (hOutcome === 1 ? 4 : hOutcome === 0 ? -5 : 0))
+      );
+      away.fanConfidence = Math.max(
+        20,
+        Math.min(99, away.fanConfidence + (aOutcome === 1 ? 5 : aOutcome === 0 ? -4 : 1))
+      );
+      home.federationPressure = Math.max(
+        5,
+        Math.min(95, home.federationPressure + (hOutcome === 1 ? -4 : hOutcome === 0 ? 7 : 1))
+      );
+      away.federationPressure = Math.max(
+        5,
+        Math.min(95, away.federationPressure + (aOutcome === 1 ? -5 : aOutcome === 0 ? 6 : 0))
+      );
+
+      const penSuffix = decidedByPenalties ? ` (Pên. ${penaltyHome}x${penaltyAway})` : '';
+      const headline = `${fix.competitionName} (${fix.stageLabel}): ${home.shortName} ${homeGoals} x ${awayGoals} ${away.shortName}${penSuffix}`;
+      highlights.push(headline);
+
+      if (home.id === state.userNationalTeamId || away.id === state.userNationalTeamId) {
+        newNews.unshift({
+          id: `news-int-${fix.id}`,
+          day: Math.max(state.currentDay, fix.day),
+          category: 'selecao',
+          title: headline,
+          body:
+            scorers.length > 0
+              ? `Gols de ${scorers.map((s) => `${s.playerName} (${s.minute}')`).join(', ')}. Ranking FIFA atualizado.`
+              : decidedByPenalties
+                ? `Empate no tempo regulamentar e decisão por pênaltis (${penaltyHome}x${penaltyAway}). Ranking FIFA atualizado.`
+                : 'Partida equilibrada na Data FIFA sem gols. Ranking FIFA atualizado.',
+          read: false,
+        });
+      }
+
+      return {
+        ...fix,
+        played: true,
+        homeGoals,
+        awayGoals,
+        decidedByPenalties,
+        penaltyHome,
+        penaltyAway,
+        winnerTeamId,
+        scorers,
+      };
+    });
+
+    advanceTournamentBracketsAndAwards();
+  }
+
+  if (totalPlayedCount === 0 && workingFixtures.length === initialFixtures.length) {
+    return { state, playedCount: 0, highlights: [] };
+  }
 
   // Recompute FIFA ranks cleanly sorted by rankingPoints
-  const sortedTeams = Array.from(teamMap.values()).sort((a, b) => b.rankingPoints - a.rankingPoints);
+  const sortedTeams = Array.from(teamMap.values()).sort(
+    (a, b) => b.rankingPoints - a.rankingPoints || a.id.localeCompare(b.id)
+  );
   sortedTeams.forEach((t, idx) => {
     t.fifaRank = idx + 1;
   });
@@ -727,16 +1326,22 @@ export function simulateInternationalWindow(
     }),
   }));
 
+  workingFixtures.sort((a, b) => a.day - b.day || a.id.localeCompare(b.id));
+
   return {
     state: {
       ...state,
       clubs: nextClubs,
       nationalTeams: sortedTeams,
-      internationalFixtures: nextFixtures,
+      internationalFixtures: workingFixtures,
+      historicalRecords: nextHistoricalRecords.slice(0, 120),
+      trophies: nextTrophies,
+      worldMemory: nextWorldMemory,
+      coachHistory: nextCoachHistory ?? state.coachHistory,
       news: [...newNews, ...state.news].slice(0, 40),
       updatedAt: new Date().toISOString(),
     },
-    playedCount: due.length,
+    playedCount: totalPlayedCount,
     highlights,
   };
 }
