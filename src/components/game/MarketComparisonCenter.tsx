@@ -6,6 +6,7 @@ import {
   type MarketModality,
   type MarketTableRow,
 } from '../../game/tableProjections';
+import { getTransferWindowStatus } from '../../game/marketDealsEngine';
 import type { Club, GameState, Player, PlayerPosition } from '../../game/types';
 import { POSITION_LABEL_PT } from '../../game/worldGenerator';
 import { useResponsiveTable } from '../../hooks/useResponsiveTable';
@@ -81,6 +82,7 @@ export function MarketComparisonCenter({
 
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const marketOpen = getTransferWindowStatus(state.currentDay).isOpen;
 
   const { visibleColumnIds, densityMode, toggleColumn, setDensityMode, resetPreferences } =
     useTablePreferences(
@@ -466,11 +468,14 @@ export function MarketComparisonCenter({
             ) : r.clubId ? (
               <button
                 type="button"
+                disabled={!marketOpen}
+                title={!marketOpen ? 'Janela de transferências fechada' : undefined}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (!marketOpen) return;
                   onNegotiate(r.clubId!, r.player);
                 }}
-                className="min-h-[30px] rounded bg-[#D97706] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#F59E0B]"
+                className="min-h-[30px] rounded bg-[#D97706] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#F59E0B] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 Negociar
               </button>
@@ -479,7 +484,7 @@ export function MarketComparisonCenter({
         ),
       },
     ],
-    [onNegotiate, onSignBosman, onSignFreeAgent, onToggleShortlist]
+    [marketOpen, onNegotiate, onSignBosman, onSignFreeAgent, onToggleShortlist]
   );
 
   const columnOptions = useMemo(

@@ -22,6 +22,7 @@ import {
   formatInjurySeverity,
   projectPlayerAvailability,
 } from '../../game/playerAvailability';
+import { getTransferWindowStatus } from '../../game/marketDealsEngine';
 import { formatCurrencyShortBRL, getUserClub } from '../../game/simulationLoop';
 import type {
   GameState,
@@ -220,6 +221,7 @@ export function SquadView({
   onCriticizePlayer,
 }: SquadViewProps) {
   const userClub = getUserClub(state);
+  const marketOpen = getTransferWindowStatus(state.currentDay).isOpen;
   const clubAvgOverall = useMemo(
     () =>
       Math.round(
@@ -1234,8 +1236,10 @@ export function SquadView({
                             </button>
                             <button
                               type="button"
+                              disabled={!marketOpen}
+                              title={!marketOpen ? 'Janela de transferências fechada' : undefined}
                               onClick={() => setConfirmSellId(selectedPlayer.id)}
-                              className="focus-ring min-h-[44px] rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3.5 py-2 font-semibold text-white/80 hover:bg-white/[0.08] sm:min-h-0"
+                              className="focus-ring min-h-[44px] rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3.5 py-2 font-semibold text-white/80 hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0"
                             >
                               Vender
                             </button>

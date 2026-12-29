@@ -10,14 +10,17 @@ import type {
   ClubHistoryRecord,
   CoachHistoryRecord,
   CompetitionState,
+  CustomTacticSlot,
   DataProfileId,
+  FormationId,
   GameState,
   MatchFixture,
   Player,
   PlayerHistoryRecord,
+  PlayerPosition,
 } from './types';
 import { normalizePresentationQueue } from './presentationQueue';
-import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
+import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile, SIM_FORMATION_SLOTS } from '../sim';
 import { deriveClubOpeningDebt } from '../sim/club/finance';
 import { ensureCareerSocialFeed } from './socialNetwork';
 import { rewriteStockCareerNews } from './careerNews';
@@ -58,34 +61,84 @@ function dedupeFixtures(fixtures: MatchFixture[], fallbackCompId: string): Match
   return out;
 }
 
-function buildSafeStartingIds(players: Player[], requestedIds: string[]): string[] {
+export function isUnavailableForStartingXi(player: Player): boolean {
+  return (
+    (player.injuredDays ?? 0) > 0 ||
+    (player.suspensionMatches ?? 0) > 0 ||
+    player.status === 'injured' ||
+    player.status === 'suspended'
+  );
+}
+
+function positionGroup(pos: PlayerPosition): 'GK' | 'DEF' | 'MID' | 'FWD' {
+  if (pos === 'GK') return 'GK';
+  if (pos === 'CB' || pos === 'LB' || pos === 'RB') return 'DEF';
+  if (pos === 'DM' || pos === 'CM' || pos === 'AM') return 'MID';
+  return 'FWD';
+}
+
+function replacementScore(player: Player, slot: PlayerPosition): number {
+  const samePos = player.position === slot ? 300 : 0;
+  const sameGroup = positionGroup(player.position) === positionGroup(slot) ? 120 : 0;
+  const gkPenalty = slot !== 'GK' && player.position === 'GK' ? -400 : 0;
+  const missingGkPenalty = slot === 'GK' && player.position !== 'GK' ? -400 : 0;
+  return samePos + sameGroup + gkPenalty + missingGkPenalty + player.overall;
+}
+
+function formationSlots(
+  formation?: FormationId,
+  customSlots?: CustomTacticSlot[] | null
+): PlayerPosition[] {
+  if (Array.isArray(customSlots) && customSlots.length === 11) {
+    return customSlots.map((slot) => slot.role);
+  }
+  return SIM_FORMATION_SLOTS[formation ?? '4-3-3'] ?? SIM_FORMATION_SLOTS['4-3-3'];
+}
+
+export function repairClubStartingIds(
+  players: Player[],
+  requestedIds: string[],
+  formation?: FormationId,
+  customSlots?: CustomTacticSlot[] | null
+): string[] {
   const byId = new Map(players.map((p) => [p.id, p]));
-  const isAvailable = (p: Player) =>
-    (p.injuredDays ?? 0) <= 0 &&
-    (p.suspensionMatches ?? 0) <= 0 &&
-    p.status !== 'injured' &&
-    p.status !== 'suspended';
-  const available = players.filter(isAvailable);
-  const selected: Player[] = [];
-  const add = (p: Player | undefined) => {
-    if (p && !selected.some((item) => item.id === p.id)) selected.push(p);
+  const isAvailable = (p: Player) => !isUnavailableForStartingXi(p);
+  const slots = formationSlots(formation, customSlots);
+  const selected: Array<Player | undefined> = Array.from({ length: 11 }, () => undefined);
+  const used = new Set<string>();
+
+  requestedIds.slice(0, 11).forEach((id, index) => {
+    const player = byId.get(id);
+    if (player && isAvailable(player) && !used.has(player.id)) {
+      selected[index] = player;
+      used.add(player.id);
+    }
+  });
+
+  const pickBest = (slot: PlayerPosition, pool: Player[]) => {
+    let best: Player | undefined;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    for (const player of pool) {
+      if (used.has(player.id)) continue;
+      const score = replacementScore(player, slot);
+      if (score > bestScore) {
+        best = player;
+        bestScore = score;
+      }
+    }
+    return best;
   };
 
-  for (const id of requestedIds) {
-    const player = byId.get(id);
-    if (player && isAvailable(player)) add(player);
+  for (let index = 0; index < 11; index++) {
+    if (selected[index]) continue;
+    const available = players.filter(isAvailable);
+    const chosen = pickBest(slots[index] ?? 'CM', available) ?? pickBest(slots[index] ?? 'CM', players);
+    if (!chosen) continue;
+    selected[index] = chosen;
+    used.add(chosen.id);
   }
-  const goalkeeper = available.find((p) => p.position === 'GK');
-  if (goalkeeper && !selected.some((p) => p.position === 'GK')) selected.unshift(goalkeeper);
-  for (const player of available) {
-    if (selected.length >= 11) break;
-    add(player);
-  }
-  for (const player of players) {
-    if (selected.length >= 11) break;
-    add(player);
-  }
-  return selected.slice(0, 11).map((p) => p.id);
+
+  return selected.filter((player): player is Player => Boolean(player)).map((player) => player.id);
 }
 
 function buildDefaultCompetitionsFromLegacy(
@@ -281,7 +334,7 @@ export function migrateGameState(rawSave: GameState): GameState {
       tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
       rivalries: c.rivalries ?? [],
       customSlots: c.customSlots ?? null,
-      startingIds: buildSafeStartingIds(cleanPlayers, cleanStarters),
+      startingIds: repairClubStartingIds(cleanPlayers, cleanStarters, c.formation, c.customSlots),
       players: cleanPlayers,
       youthAcademy: cleanYouth,
       freeKickTakerId: c.freeKickTakerId ?? c.penaltyTakerId ?? cleanPlayers[0]?.id ?? null,
@@ -394,4 +447,36 @@ export function migrateGameState(rawSave: GameState): GameState {
     ...migrated,
     socialFeed: ensureCareerSocialFeed(migrated),
   });
+}
+
+export function repairUnavailableUserStarters(state: GameState): GameState {
+  const club = state.clubs.find((item) => item.id === state.userClubId);
+  if (!club) return state;
+  const nextIds = repairClubStartingIds(
+    club.players,
+    club.startingIds ?? [],
+    club.formation,
+    club.customSlots
+  );
+  const currentIds = club.startingIds ?? [];
+  if (
+    nextIds.length === currentIds.length &&
+    nextIds.every((id, index) => id === currentIds[index])
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    clubs: state.clubs.map((item) =>
+      item.id === club.id ? { ...item, startingIds: nextIds } : item
+    ),
+  };
+}
+
+export function userStartingIdsDiffer(left: GameState, right: GameState): boolean {
+  const leftClub = left.clubs.find((item) => item.id === left.userClubId);
+  const rightClub = right.clubs.find((item) => item.id === right.userClubId);
+  const leftIds = leftClub?.startingIds ?? [];
+  const rightIds = rightClub?.startingIds ?? [];
+  return leftIds.length !== rightIds.length || leftIds.some((id, index) => id !== rightIds[index]);
 }

@@ -14,7 +14,7 @@ import {
   saveSettingsToIndexedDb,
   saveSlotToIndexedDb,
 } from './indexedDbStorage';
-import { migrateGameState } from './migration';
+import { migrateGameState, repairUnavailableUserStarters, userStartingIdsDiffer } from './migration';
 import { rewriteStockCareerNews } from './careerNews';
 import type { GameSettings, GameState, SaveSlotSummary, SlotKey } from './types';
 
@@ -263,7 +263,7 @@ export function loadAllSaves(): GameState[] {
 
 export function saveGameState(state: GameState): void {
   const slotKey: SlotKey = state.slotKey ?? 'auto';
-  const updated = stampCareerState(state, slotKey);
+  const updated = stampCareerState(repairUnavailableUserStarters(state), slotKey);
   rememberSlot(updated);
 
   const autoState = slotKey === 'auto' ? updated : stampCareerState(updated, 'auto');
@@ -313,7 +313,8 @@ export async function syncIndexedDbSlotsToLocal(): Promise<Record<SlotKey, GameS
 
   for (const key of ALL_SLOT_KEYS) {
     try {
-      const idbMatch = idbSlots[key] ? normalizeLoadedSave(idbSlots[key]!) : null;
+      const rawIdb = idbSlots[key] ?? null;
+      const idbMatch = rawIdb ? normalizeLoadedSave(rawIdb) : null;
       const localMatch =
         localSaves.find((s) => s.slotKey === key) ?? (key === 'auto' ? localSaves[0] : undefined);
       const cached = memorySlots.get(key) ?? null;
@@ -323,7 +324,12 @@ export async function syncIndexedDbSlotsToLocal(): Promise<Record<SlotKey, GameS
       result[key] = winner;
       if (winner) {
         rememberSlot({ ...winner, slotKey: key });
-        if (!idbMatch || String(winner.updatedAt ?? '') > String(idbMatch.updatedAt ?? '')) {
+        const repairedLineup = Boolean(rawIdb && idbMatch && userStartingIdsDiffer(rawIdb, idbMatch));
+        if (
+          repairedLineup ||
+          !idbMatch ||
+          String(winner.updatedAt ?? '') > String(idbMatch.updatedAt ?? '')
+        ) {
           queueSlotSave(key, { ...winner, slotKey: key });
         }
       }

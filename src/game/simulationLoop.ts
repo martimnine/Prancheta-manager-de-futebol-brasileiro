@@ -5,7 +5,9 @@ import {
   evaluateStructuredOfferValue,
   evaluateSwapPlayerForClub,
   settlePendingMarketCommitments,
+  transferWindowClosedError,
 } from './marketDealsEngine';
+import { repairUnavailableUserStarters } from './migration';
 import {
   acceptMidSeasonManagerJob,
   applyForManagerJob,
@@ -1464,7 +1466,7 @@ function applySimulatedRoundResults(
     enrichedState = resolvePostMatchInjectionRisks(enrichedState, nextUserFix.id, playedIds);
   }
 
-  return enrichedState;
+  return repairUnavailableUserStarters(enrichedState);
 }
 
 export function simulateCurrentRound(
@@ -2107,7 +2109,7 @@ export function advanceDay(
     }
   }
 
-  return advancedState;
+  return repairUnavailableUserStarters(advancedState);
 }
 
 export type SmartAdvanceStopTrigger =
@@ -2752,6 +2754,8 @@ export function renewPlayerContract(
 }
 
 export function sellPlayerFromClub(state: GameState, playerId: string): { state: GameState; error?: string } {
+  const windowError = transferWindowClosedError(state.currentDay);
+  if (windowError) return { state, error: windowError };
   const userClub = getUserClub(state);
   if (userClub.players.length <= 13) {
     return { state, error: 'Elenco mínimo atingido para competir na liga.' };
@@ -2892,6 +2896,8 @@ export function buyPlayerFromClub(
   playerId: string,
   offerOverride?: number
 ): { state: GameState; error?: string; counterOffer?: number; reasons?: string[] } {
+  const windowError = transferWindowClosedError(state.currentDay);
+  if (windowError) return { state, error: windowError };
   const userClub = getUserClub(state);
   const sellerClub = state.clubs.find((c) => c.id === fromClubId);
   if (!sellerClub) return { state, error: 'Clube vendedor não encontrado.' };
@@ -4344,6 +4350,10 @@ export function negotiateTransferOffer(
     swapPlayerId?: string | null;
   }
 ): { state: GameState; outcome: 'accepted' | 'counter' | 'rejected'; message: string } {
+  const windowError = transferWindowClosedError(state.currentDay);
+  if (windowError) {
+    return { state, outcome: 'rejected', message: windowError };
+  }
   const userClub = getUserClub(state);
   const sellerClub = state.clubs.find((c) => c.id === params.clubId);
   const player = sellerClub?.players.find((p) => p.id === params.playerId);

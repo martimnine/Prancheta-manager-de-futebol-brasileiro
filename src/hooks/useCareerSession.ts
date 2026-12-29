@@ -8,6 +8,7 @@ import {
   saveSettings,
   syncIndexedDbSlotsToLocal,
 } from '../game/storage';
+import { repairUnavailableUserStarters } from '../game/migration';
 import type {
   AppPhase,
   GameSettings,
@@ -48,7 +49,9 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
   const persistLatestCareer = useCallback(() => {
     const latest = latestGameStateRef.current;
     if (!latest || phaseRef.current !== 'playing') return;
-    saveGameState(latest);
+    const repaired = repairUnavailableUserStarters(latest);
+    latestGameStateRef.current = repaired;
+    saveGameState(repaired);
     void flushPendingCareerSaves();
   }, []);
 
@@ -134,14 +137,15 @@ export function useCareerSession(initialBoot: { phase: AppPhase; state: GameStat
   }, [phase, paused]);
 
   const commitGameState = useCallback((next: GameState, statusMsg?: string) => {
-    latestGameStateRef.current = next;
+    const repaired = repairUnavailableUserStarters(next);
+    latestGameStateRef.current = repaired;
     setGameState((prev) => {
-      if (!prev?.seasonFinished && next.seasonFinished) {
+      if (!prev?.seasonFinished && repaired.seasonFinished) {
         setSeasonEndModalOpen(true);
       }
-      return next;
+      return repaired;
     });
-    saveGameState(next);
+    saveGameState(repaired);
     setSaveSummaries(listSaveSummaries());
     if (statusMsg) {
       setSaveStatus(statusMsg);

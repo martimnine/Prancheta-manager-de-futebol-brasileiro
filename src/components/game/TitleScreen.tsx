@@ -62,6 +62,7 @@ export function TitleScreen({
   onOpenDataPacks,
 }: TitleScreenProps) {
   const [modal, setModal] = useState<TitleModal>(null);
+  const [confirmNewCareer, setConfirmNewCareer] = useState(false);
   const [quickHomeId, setQuickHomeId] = useState<string>(CLUB_TEMPLATES[0].id);
   const [quickAwayId, setQuickAwayId] = useState<string>(CLUB_TEMPLATES[1].id);
   const [quickResult, setQuickResult] = useState<{
@@ -74,17 +75,18 @@ export function TitleScreen({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (modal) setModal(null);
-      } else if (e.key === 'Enter' && !modal) {
+        if (confirmNewCareer) setConfirmNewCareer(false);
+        else if (modal) setModal(null);
+      } else if (e.key === 'Enter' && !modal && !confirmNewCareer) {
         const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
         if (activeTag !== 'BUTTON' && activeTag !== 'A') {
-          onNewGame();
+          requestNewGame();
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modal, onNewGame]);
+  }, [modal, confirmNewCareer, onNewGame, latestSave, savesHydrated]);
 
   useEffect(() => {
     if (!modal || modal === 'saves') return;
@@ -94,6 +96,15 @@ export function TitleScreen({
     );
     focusable?.focus();
   }, [modal]);
+
+  const requestNewGame = () => {
+    if (!savesHydrated) return;
+    if (latestSave) {
+      setConfirmNewCareer(true);
+      return;
+    }
+    onNewGame();
+  };
 
   const handleRunQuickMatch = () => {
     const away =
@@ -268,7 +279,8 @@ export function TitleScreen({
             <button
               type="button"
               data-start="true"
-              onClick={onNewGame}
+              disabled={!savesHydrated}
+              onClick={requestNewGame}
               className="glass-pill focus-ring group flex min-h-12 w-full items-center justify-between border-[var(--color-action)]/45 bg-[var(--color-action)]/14 px-4 py-3.5 text-left transition-all hover:border-[var(--color-action)]/70 hover:bg-[var(--color-action)]/22"
               style={{ borderRadius: 'var(--radius-card)' }}
             >
@@ -358,6 +370,60 @@ export function TitleScreen({
         </span>
         <span className="hidden sm:inline">Enter Iniciar · Esc Fechar</span>
       </footer>
+
+      {confirmNewCareer && latestSave && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-new-career-title"
+          data-title-modal="confirm_new_career"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setConfirmNewCareer(false)}
+        >
+          <div
+            className="stadium-panel w-full max-w-md p-5"
+            style={{ boxShadow: 'var(--shadow-float)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h2 id="confirm-new-career-title" className="font-display text-lg font-bold uppercase">
+                Substituir carreira salva?
+              </h2>
+              <button
+                type="button"
+                aria-label="Cancelar nova carreira"
+                onClick={() => setConfirmNewCareer(false)}
+                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-4 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+              Já existe uma carreira salva de {latestSave.clubName}. Começar uma nova carreira substitui o
+              save automático. Cancelar preserva a carreira atual.
+            </p>
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setConfirmNewCareer(false)}
+                className="focus-ring min-h-11 flex-1 rounded-[var(--radius-control)] border border-white/15 px-3 py-2 text-xs font-semibold text-white/90 hover:bg-white/10"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmNewCareer(false);
+                  onNewGame();
+                }}
+                className="btn-action focus-ring min-h-11 flex-1 rounded-[var(--radius-control)] px-3 py-2 text-xs font-bold"
+              >
+                Começar nova carreira
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <SaveLoadSlotsModal
         isOpen={modal === 'saves'}
