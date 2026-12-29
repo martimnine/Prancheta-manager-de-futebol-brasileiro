@@ -317,6 +317,37 @@ test('saving and reloading a corrupted injured lineup persists the healthy XI', 
   assert.deepEqual(getUserClub(stored.state).startingIds, getUserClub(latest).startingIds);
 });
 
+test('injured outfield starter is replaced by a positional backup, not an extra goalkeeper', () => {
+  const started = createCareer(41);
+  const club = getUserClub(started);
+  const outfieldStarter = club.players.find(
+    (player) => club.startingIds.includes(player.id) && player.position !== 'GK'
+  )!;
+  const repaired = repairUnavailableUserStarters({
+    ...started,
+    clubs: started.clubs.map((item) =>
+      item.id === started.userClubId
+        ? {
+            ...item,
+            players: item.players.map((player) =>
+              player.id === outfieldStarter.id
+                ? { ...player, injuredDays: 7, status: 'injured' as const }
+                : player
+            ),
+          }
+        : item
+    ),
+  });
+  const nextClub = getUserClub(repaired);
+  const nextPlayers = nextClub.startingIds.map((id) => nextClub.players.find((player) => player.id === id)!);
+  assert.equal(nextClub.startingIds.includes(outfieldStarter.id), false);
+  assert.equal(nextPlayers.filter((player) => player.position === 'GK').length, 1);
+  assert.equal(nextPlayers.every((player) => player.injuredDays === 0), true);
+  const replacement = nextPlayers.find((player) => !club.startingIds.includes(player.id));
+  assert.ok(replacement);
+  assert.notEqual(replacement?.position, 'GK');
+});
+
 test('saveGameState repairs an injured starter before writing the autosave', () => {
   installBrowserStorage();
   const started = createCareer(29);
