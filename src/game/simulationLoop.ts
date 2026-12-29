@@ -3584,42 +3584,39 @@ export function getFacilityUpgradeCost(currentLevel: number): number {
   return currentLevel * 1_800_000 + 1_200_000;
 }
 
+/** A obra pertence ao clube que pagou: segue nele mesmo se o técnico trocar de time. */
 export function advanceStadiumWorkDay(state: GameState): GameState {
-  const work = state.stadiumWork;
-  if (!work || work.remainingDays <= 0) return state;
+  if (!state.clubs.some((club) => club.stadiumWork)) return state;
 
-  const remainingDays = work.remainingDays - 1;
-  if (remainingDays > 0) {
-    return {
-      ...state,
-      stadiumWork: { ...work, remainingDays },
-    };
-  }
-
-  const userClub = getUserClub(state);
-  const fac = userClub.facilities ?? {
-    stadiumLevel: 2,
-    ctLevel: 2,
-    medicalLevel: 2,
-    youthLevel: 2,
-  };
+  let deliveredLevel: number | null = null;
   const clubs = state.clubs.map((club) => {
-    if (club.id !== state.userClubId) return club;
+    const work = club.stadiumWork;
+    if (!work) return club;
+    if (work.remainingDays > 1) {
+      return { ...club, stadiumWork: { ...work, remainingDays: work.remainingDays - 1 } };
+    }
+    const fac = club.facilities ?? { stadiumLevel: 2, ctLevel: 2, medicalLevel: 2, youthLevel: 2 };
+    // Soma sobre o nível atual: um favor da diretoria pode ter subido o estádio durante a obra.
+    const stadiumLevel = Math.min(5, fac.stadiumLevel + 1);
+    if (club.id === state.userClubId) deliveredLevel = stadiumLevel;
     return {
       ...club,
+      stadiumWork: null,
       stadiumCapacity: club.stadiumCapacity + 4500,
       socioCount: (club.socioCount ?? 15000) + 2800,
-      facilities: { ...(club.facilities ?? fac), stadiumLevel: work.targetLevel },
+      facilities: { ...fac, stadiumLevel },
     };
   });
 
+  if (deliveredLevel === null) return { ...state, clubs };
+
   const news: NewsItem[] = [
     {
-      id: `news-fac-done-${state.seasonYear}-d${state.currentDay}-stadium-${work.targetLevel}`,
+      id: `news-fac-done-${state.seasonYear}-d${state.currentDay}-stadium-${deliveredLevel}`,
       day: state.currentDay,
       category: 'clube' as const,
-      title: `${userClub.shortName} conclui a obra do estádio`,
-      body: `A ampliação entrega o nível ${work.targetLevel}/5, com +4.500 lugares e +2.800 sócios.`,
+      title: `${getUserClub(state).shortName} conclui a obra do estádio`,
+      body: `A ampliação entrega o nível ${deliveredLevel}/5, com +4.500 lugares e +2.800 sócios.`,
       read: false,
     },
     ...state.news,
@@ -3629,8 +3626,7 @@ export function advanceStadiumWorkDay(state: GameState): GameState {
     ...state,
     clubs,
     news,
-    stadiumWork: null,
-    lastAiReasons: [`Obra do estádio concluída: Nível ${work.targetLevel}.`],
+    lastAiReasons: [`Obra do estádio concluída: Nível ${deliveredLevel}.`],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -3666,15 +3662,27 @@ export function upgradeClubFacility(
   } as const;
 
   if (facilityKey === 'stadiumLevel') {
-    if (state.stadiumWork && state.stadiumWork.remainingDays > 0) {
+    if (userClub.stadiumWork) {
       return {
         state,
-        error: `Obra do estádio em andamento. Faltam ${state.stadiumWork.remainingDays} dia(s).`,
+        error: `Obra do estádio em andamento. Faltam ${userClub.stadiumWork.remainingDays} dia(s).`,
       };
     }
 
     const clubs = state.clubs.map((c) =>
-      c.id === state.userClubId ? { ...c, budget: c.budget - cost } : c
+      c.id === state.userClubId
+        ? {
+            ...c,
+            budget: c.budget - cost,
+            stadiumWork: {
+              startedSeason: state.seasonYear,
+              startedDay: state.currentDay,
+              remainingDays: STADIUM_WORK_DURATION_DAYS,
+              durationDays: STADIUM_WORK_DURATION_DAYS,
+              cost,
+            },
+          }
+        : c
     );
     const finances = [
       {
@@ -3704,14 +3712,6 @@ export function upgradeClubFacility(
         clubs,
         finances,
         news,
-        stadiumWork: {
-          startedSeason: state.seasonYear,
-          startedDay: state.currentDay,
-          remainingDays: STADIUM_WORK_DURATION_DAYS,
-          durationDays: STADIUM_WORK_DURATION_DAYS,
-          targetLevel: currLevel + 1,
-          cost,
-        },
         lastAiReasons: [`Obra do estádio iniciada. Entrega em ${STADIUM_WORK_DURATION_DAYS} dias.`],
         updatedAt: new Date().toISOString(),
       },

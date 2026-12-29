@@ -347,12 +347,12 @@ test('hireStaffMember, upgradeClubFacility, and requestBoardFavor enforce rules 
   state = up1.state;
   assert.equal(getUserClub(state).stadiumCapacity, startCap);
   assert.equal(getUserClub(state).socioCount, startSocio);
-  assert.equal(state.stadiumWork?.remainingDays, 14);
+  assert.equal(getUserClub(state).stadiumWork?.remainingDays, 14);
   assert.equal(state.finances[0]?.category, 'obra');
   for (let day = 0; day < 14; day++) {
     state = advanceDay(state);
   }
-  assert.equal(state.stadiumWork ?? null, null);
+  assert.equal(getUserClub(state).stadiumWork ?? null, null);
   assert.equal(getUserClub(state).stadiumCapacity, startCap + 4500);
   assert.equal(getUserClub(state).socioCount, startSocio + 2800);
 

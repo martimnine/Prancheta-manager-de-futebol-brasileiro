@@ -48,7 +48,7 @@ test('season rollover inherits squad, construction and unpaid debt into the next
   for (let day = 0; day < 14; day++) {
     state = advanceDay(state);
   }
-  assert.equal(state.stadiumWork ?? null, null);
+  assert.equal(getUserClub(state).stadiumWork ?? null, null);
   const credited = takeClubCredit(state, 2_400_000);
   assert.equal(credited.error, undefined);
   state = credited.state;

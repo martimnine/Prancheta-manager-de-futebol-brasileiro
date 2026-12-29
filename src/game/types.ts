@@ -425,6 +425,7 @@ export interface Club {
   youthAcademy: Player[];
   staff?: StaffMember[];
   facilities?: FacilityLevels;
+  stadiumWork?: StadiumWorkProject | null;
   sponsor?: SponsorContract;
   socioCount?: number;
   continent?: 'América do Sul' | 'Europa' | 'Mundo';
@@ -574,7 +575,6 @@ export interface StadiumWorkProject {
   startedDay: number;
   remainingDays: number;
   durationDays: number;
-  targetLevel: number;
   cost: number;
 }
 
@@ -1098,7 +1098,6 @@ export interface GameState {
   activeScoutingAssignment?: ScoutingAssignmentId;
   youthScoutAssignments?: YouthScoutAssignment[];
   youthScoutReports?: YouthScoutReport[];
-  stadiumWork?: StadiumWorkProject | null;
   pendingInstallments?: TransferInstallment[];
   appearanceBonuses?: TransferAppearanceBonus[];
   managerJobOpenings?: ManagerJobOpening[];

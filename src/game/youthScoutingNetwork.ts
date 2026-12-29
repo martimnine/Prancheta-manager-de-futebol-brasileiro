@@ -447,17 +447,17 @@ export function observeAcademyPotentialRange(
   const youthLevel = userClub.facilities?.youthLevel ?? 2;
   const rating = Math.min(94, Math.max(52, scout.rating + youthLevel * 2));
   const rng = createSeededRng(hashRegionSeed(`${salt}:${player.id}:academy-pot`));
-  const range = buildEstimatedRange(
+  const [low, high] = buildEstimatedRange(
     player.potential,
     rating,
     () => rng.next(),
     Math.max(player.overall, 48),
     97
   );
-  if (range[0] === range[1]) {
-    return [Math.max(1, range[0] - 1), Math.min(99, range[1] + 1)];
-  }
-  return range;
+  // O viés do olheiro pode deslocar a faixa para fora do valor real; aqui ela sempre o contém.
+  const min = Math.min(low, player.potential);
+  const max = Math.max(high, player.potential);
+  return min === max ? [Math.max(1, min - 1), Math.min(99, max + 1)] : [min, max];
 }
 
 export function formatAcademyPotentialObservation(range: [number, number]): string {

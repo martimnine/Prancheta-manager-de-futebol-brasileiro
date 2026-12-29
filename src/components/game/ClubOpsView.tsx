@@ -2023,8 +2023,8 @@ export function ClubOpsView({
                   const cost = getFacilityUpgradeCost(lvl);
                   const stadiumBusy =
                     item.key === 'stadiumLevel' &&
-                    Boolean(state.stadiumWork && state.stadiumWork.remainingDays > 0);
-                  const remaining = state.stadiumWork?.remainingDays ?? 0;
+                    Boolean(userClub.stadiumWork);
+                  const remaining = userClub.stadiumWork?.remainingDays ?? 0;
                   return (
                     <div
                       key={item.key}
