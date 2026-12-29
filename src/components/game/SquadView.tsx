@@ -17,6 +17,11 @@ import {
   computePlayerPersonality,
 } from '../../game/deepSystems';
 import type { ScreenNavigationIntent } from '../../game/careerGuidance';
+import {
+  formatHistoryInjuryReturn,
+  formatInjurySeverity,
+  projectPlayerAvailability,
+} from '../../game/playerAvailability';
 import { formatCurrencyShortBRL, getUserClub } from '../../game/simulationLoop';
 import type {
   GameState,
@@ -29,6 +34,7 @@ import type {
 } from '../../game/types';
 import {
   POSITION_LABEL_PT,
+  formatCareerDate,
   getPlayerImportance,
   getPositionGroup,
 } from '../../game/worldGenerator';
@@ -324,6 +330,13 @@ export function SquadView({
     () => (selectedPlayer ? computePlayerPersonality(selectedPlayer) : null),
     [selectedPlayer]
   );
+  const selectedAvailability = useMemo(
+    () =>
+      selectedPlayer
+        ? projectPlayerAvailability(selectedPlayer, state, userClub.id)
+        : null,
+    [selectedPlayer, state, userClub.id]
+  );
 
   return (
     <div className="space-y-3 sm:space-y-4">
@@ -577,11 +590,19 @@ export function SquadView({
                             {p.injuredDays > 0 && (
                               <span className="inline-flex items-center gap-1 text-[#EF4444]">
                                 {' '}
-                                · <MedicalCrossIcon className="h-3 w-3 shrink-0" aria-hidden /> Lesionado ({p.injuredDays}d)
+                                · <MedicalCrossIcon className="h-3 w-3 shrink-0" aria-hidden /> Lesionado ({p.injuredDays}d · ret.{' '}
+                                {projectPlayerAvailability(p, state, userClub.id).injury
+                                  ?.returnDateLabel ?? 'após a alta'})
                               </span>
                             )}
                             {p.suspensionMatches > 0 && (
-                              <span className="text-[#F59E0B]"> · Suspenso</span>
+                              <span className="text-[#F59E0B]">
+                                {' '}
+                                · Suspenso ({p.suspensionMatches}j · ret.{' '}
+                                {projectPlayerAvailability(p, state, userClub.id).suspension
+                                  ?.returnDateLabel ?? 'após o gancho'}
+                                )
+                              </span>
                             )}
                             {p.contractYears <= 1 && (
                               <span className="text-[#FFC53D]"> · Vence 1a</span>
@@ -664,6 +685,61 @@ export function SquadView({
                   </p>
                 </div>
               </div>
+
+              {selectedAvailability && (
+                <div
+                  className="mt-3 space-y-2 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3 text-xs"
+                  data-testid="player-availability"
+                >
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6CC4F5]">
+                    Disponibilidade
+                  </div>
+                  {selectedAvailability.available ? (
+                    <p className="font-semibold text-[#10B981]">
+                      Liberado pelo DM e apto para o próximo jogo.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {selectedAvailability.injury && (
+                        <div className="rounded-[8px] border border-[#EF4444]/25 bg-[#EF4444]/10 px-2.5 py-2">
+                          <div className="inline-flex items-center gap-1.5 font-semibold text-[#EF4444]">
+                            <MedicalCrossIcon className="h-3.5 w-3.5" aria-hidden />
+                            <span>Lesão · {selectedAvailability.injury.type}</span>
+                          </div>
+                          <p className="mt-1 text-white/75">
+                            {selectedAvailability.injury.remainingDays} dia(s) fora
+                            {formatInjurySeverity(selectedAvailability.injury.severity)
+                              ? ` · gravidade ${formatInjurySeverity(selectedAvailability.injury.severity)}`
+                              : ''}
+                          </p>
+                          <p className="mt-0.5 font-semibold tabular-nums text-white">
+                            Retorno previsto: {selectedAvailability.injury.returnDateLabel}
+                          </p>
+                        </div>
+                      )}
+                      {selectedAvailability.suspension && (
+                        <div className="rounded-[8px] border border-[#F59E0B]/25 bg-[#F59E0B]/10 px-2.5 py-2">
+                          <div className="font-semibold text-[#F59E0B]">
+                            Suspensão · {selectedAvailability.suspension.remainingMatches} jogo(s)
+                          </div>
+                          {selectedAvailability.suspension.lastMissedFixtureDay !== null && (
+                            <p className="mt-1 text-white/75">
+                              Cumpre o gancho até{' '}
+                              {formatCareerDate(
+                                selectedAvailability.suspension.lastMissedFixtureDay,
+                                state.seasonYear
+                              )}
+                            </p>
+                          )}
+                          <p className="mt-0.5 font-semibold tabular-nums text-white">
+                            Retorno previsto: {selectedAvailability.suspension.returnDateLabel}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="mt-3">
                 <Suspense
@@ -973,16 +1049,38 @@ export function SquadView({
                         )}
                       </dd>
                     </div>
-                    <div className="flex justify-between py-2.5">
+                    <div className="flex justify-between gap-3 py-2.5">
                       <dt className="text-white/55">Situação médica</dt>
-                      <dd className="inline-flex items-center gap-1 font-semibold">
-                        {selectedPlayer.injuredDays > 0 ? (
-                          <span className="inline-flex items-center gap-1 text-[#EF4444]">
-                            <MedicalCrossIcon className="h-3.5 w-3.5" aria-hidden />
-                            <span>Lesionado ({selectedPlayer.injuredDays} dias)</span>
+                      <dd className="inline-flex items-center gap-1 text-right font-semibold">
+                        {selectedAvailability?.injury ? (
+                          <span className="inline-flex flex-col items-end gap-0.5 text-[#EF4444]">
+                            <span className="inline-flex items-center gap-1">
+                              <MedicalCrossIcon className="h-3.5 w-3.5" aria-hidden />
+                              <span>
+                                {selectedAvailability.injury.type} ({selectedAvailability.injury.remainingDays} dias)
+                              </span>
+                            </span>
+                            <span className="tabular-nums text-[11px] font-semibold text-white">
+                              Retorno {selectedAvailability.injury.returnDateLabel}
+                            </span>
                           </span>
                         ) : (
                           <span className="text-[#10B981]">Liberado</span>
+                        )}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-2.5">
+                      <dt className="text-white/55">Suspensão</dt>
+                      <dd className="text-right font-semibold">
+                        {selectedAvailability?.suspension ? (
+                          <span className="inline-flex flex-col items-end gap-0.5 text-[#F59E0B]">
+                            <span>{selectedAvailability.suspension.remainingMatches} jogo(s)</span>
+                            <span className="tabular-nums text-[11px] font-semibold text-white">
+                              Retorno {selectedAvailability.suspension.returnDateLabel}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-[#10B981]">Sem gancho</span>
                         )}
                       </dd>
                     </div>
@@ -1480,12 +1578,23 @@ export function SquadView({
                           Histórico Médico ({pHist.injuries.length})
                         </div>
                         <div className="mt-1.5 divide-y divide-white/[0.06] text-[11px]">
-                          {pHist.injuries.slice(0, 4).map((inj, idx) => (
-                            <div key={idx} className="flex justify-between gap-2 py-1.5 text-white/75">
-                              <span>{inj.season} (Dia {inj.day}) · {inj.type}</span>
-                              <span className="tabular-nums text-white">{inj.days}d</span>
-                            </div>
-                          ))}
+                          {pHist.injuries.slice(0, 4).map((inj, idx) => {
+                            const historyReturn = formatHistoryInjuryReturn(
+                              inj.day,
+                              inj.days,
+                              inj.season
+                            );
+                            return (
+                              <div key={idx} className="flex justify-between gap-2 py-1.5 text-white/75">
+                                <span>
+                                  {inj.season} ({formatCareerDate(inj.day, inj.season)}) · {inj.type}
+                                </span>
+                                <span className="shrink-0 text-right tabular-nums text-white">
+                                  {inj.days}d · ret. {historyReturn.returnDateLabel}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
