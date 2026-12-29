@@ -644,3 +644,10 @@ export function criarReproducao() {
     },
   };
 }
+
+/**
+ * Ajustes do monitor de qualidade para o campo. Navegadores limitados a 30 fps
+ * (economia de bateria) levam o dobro de 16,7 ms por quadro sem estarem lentos;
+ * o rebaixamento só ocorre abaixo de cerca de 25 fps. O nível 'dom' volta ao SVG.
+ */
+export const MONITOR_DO_CAMPO = { slowRatio: 2.4, minLevel: 'dom' } as const;

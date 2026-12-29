@@ -184,9 +184,9 @@ function pentagono(ctx: Ctx, cx: number, cy: number, r: number, giro: number) {
   ctx.fill();
 }
 
-function desenharBola(ctx: Ctx, x: number, y: number, altura: number, girar: boolean) {
+function desenharBola(ctx: Ctx, x: number, y: number, altura: number, girar: boolean, zoom: number) {
   const elevacao = altura * 34;
-  const r = RAIO_BOLA * (1 + altura * 0.55);
+  const r = RAIO_BOLA * zoom * (1 + altura * 0.55);
   ctx.fillStyle = `rgba(4,15,10,${0.5 - altura * 0.22})`;
   ctx.beginPath();
   ctx.ellipse(x + 2 + altura * 6, y + 5, 7 * (1 - altura * 0.25), 3.6 * (1 - altura * 0.25), 0, 0, Math.PI * 2);
@@ -260,9 +260,22 @@ export function desenharQuadro(
     ctx.globalAlpha = 1;
   }
 
+  // Em telas estreitas, amplia um pouco bonecos e bola.
+  const zoom = Math.max(1, Math.min(1.3, 0.62 / e.escala));
+  const recursosZoom = zoom > 1 ? { ...recursos, escala: recursos.escala * zoom } : recursos;
   for (const item of quadro.atletas) {
     const ap = cena.aparencias.get(item.atleta.id);
-    if (ap) desenharAtleta(ctx, item, ap, recursos);
+    if (!ap) continue;
+    if (zoom === 1) {
+      desenharAtleta(ctx, item, ap, recursos);
+    } else {
+      ctx.save();
+      ctx.translate(item.x, item.y);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-item.x, -item.y);
+      desenharAtleta(ctx, item, ap, recursosZoom);
+      ctx.restore();
+    }
   }
 
   if (visual.ballTrail && qualidade.effects) {
@@ -291,7 +304,7 @@ export function desenharQuadro(
     ctx.globalAlpha = 1;
   }
 
-  desenharBola(ctx, x, y, quadro.altura, !visual.reducedMotion);
+  desenharBola(ctx, x, y, quadro.altura, !visual.reducedMotion, zoom);
 
   if (cena.chuva.length > 0 && qualidade.effects) {
     const total = Math.ceil(cena.chuva.length * qualidade.effectScale);

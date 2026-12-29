@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createPerformanceMonitor } from '../../canvas';
 import { CLUB_TEMPLATES, LEAGUE_TEMPLATES } from '../../data/seed/clubs';
 import { FORMATION_PITCH_COORDS, buildPresetCustomSlots } from '../../sim/match/ratings';
 import { resolveMatchPlaybackConfig } from '../deepSystems';
@@ -15,6 +16,7 @@ import type { GameSettings, MatchEvent, MatchFixture } from '../types';
 import { createNewGameState } from '../worldGenerator';
 import {
   DURACAO_GOL_MS,
+  MONITOR_DO_CAMPO,
   amostrarQuadro,
   calcularEnquadramento,
   calcularPosicaoAoVivo,
@@ -439,4 +441,13 @@ test('a reprodução interrompe o gol com um novo passo e não repete o mesmo pa
   const ajustada = { ...passe, cena: { ...passe.cena, atletas: elenco.slice(1) } };
   assert.equal(rep.atualizar(ajustada, 5100), false);
   assert.equal(rep.quadroEm(5100)!.atletas.length, elenco.length - 1);
+});
+
+test('o monitor do campo tolera 30 fps e rebaixa até dom com lentidão real', () => {
+  const estavel = createPerformanceMonitor(MONITOR_DO_CAMPO);
+  for (let i = 0; i < 600; i++) estavel.sample(1000 / 30);
+  assert.equal(estavel.getQuality().level, 'high');
+  const lento = createPerformanceMonitor(MONITOR_DO_CAMPO);
+  for (let i = 0; i < 400; i++) lento.sample(120);
+  assert.equal(lento.getQuality().level, 'dom');
 });

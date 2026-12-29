@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { createCanvasRuntime, type CanvasRuntime, type QualitySettings } from '../../../canvas';
+import { createCanvasRuntime, type CanvasRuntime, type QualityConstraints, type QualitySettings } from '../../../canvas';
 import {
+  MONITOR_DO_CAMPO,
   calcularEnquadramento,
   criarReproducao,
   encontrarAtletaNoPonto,
@@ -32,6 +33,13 @@ interface CampoCanvasProps {
   onSelectPlayerToken?: (playerId: string, isUserSide: boolean) => void;
   onIndisponivel: () => void;
 }
+
+// `reducedMotion` já combina a preferência local e a do sistema, acompanhada ao vivo.
+const restricoes = (v: EffectiveMatchVisualSettings): QualityConstraints => ({
+  economyMode: v.economyMode,
+  reduceMotion: v.reducedMotion,
+  prefersReducedMotion: v.reducedMotion,
+});
 
 export function CampoCanvas({
   snapshot,
@@ -105,7 +113,8 @@ export function CampoCanvas({
       const v = atual.current.cena.visual;
       runtime = createCanvasRuntime({
         canvas,
-        constraints: { economyMode: v.economyMode, reduceMotion: v.reducedMotion },
+        constraints: restricoes(v),
+        monitor: MONITOR_DO_CAMPO,
         staticKey: chaveDoFundo(atual.current.fundo),
         drawStatic: (ctx, size, quality) =>
           desenharFundo(ctx, size.width, size.height, atual.current.fundo, quality.effects),
@@ -150,6 +159,8 @@ export function CampoCanvas({
       ativo = false;
       canvas.removeEventListener('contextlost', falhar);
       runtime.dispose();
+      canvas.width = 0;
+      canvas.height = 0;
       runtimeRef.current = null;
     };
   }, [reproducao]);
@@ -157,12 +168,9 @@ export function CampoCanvas({
   useLayoutEffect(() => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
-    runtime.setConstraints({ economyMode: visual.economyMode, reduceMotion: visual.reducedMotion });
+    runtime.setConstraints(restricoes(visual));
     runtime.setStaticKey(chaveDoFundo(fundo));
-    const efetivo = runtime.getQuality().reducedMotion && !visual.reducedMotion
-      ? { ...visual, reducedMotion: true }
-      : visual;
-    if (reproducao.atualizar({ passo, cena, visual: efetivo, velocidade }, performance.now())) {
+    if (reproducao.atualizar({ passo, cena, visual, velocidade }, performance.now())) {
       runtime.start();
     } else {
       runtime.pause();
