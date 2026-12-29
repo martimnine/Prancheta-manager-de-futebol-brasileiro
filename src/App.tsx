@@ -106,6 +106,7 @@ import {
   signFreeAgent,
   signLoanWithBuyOption,
   skipCareerScene,
+  skipPlayerConversation,
   skipPressConference,
   startNextSeason,
   startYouthScoutingMission,
@@ -961,6 +962,12 @@ export default function App() {
     commitGameState(skipPressConference(gameState), 'Coletiva pulada');
   };
 
+  const handleSkipConversation = (conversationId: string) => {
+    if (!gameState) return;
+    setManualStageMode(null);
+    commitGameState(skipPlayerConversation(gameState, conversationId), 'Conversa pulada');
+  };
+
   const handleSetTraining = (focus: TrainingFocus) => {
     if (!gameState) return;
     const next = markOnboardingProgress(setTrainingFocus(gameState, focus), {
@@ -1636,6 +1643,10 @@ export default function App() {
     }
     if (activeStageMode?.kind === 'press') {
       handleSkipPress();
+      return;
+    }
+    if (activeStageMode?.kind === 'conversation') {
+      handleSkipConversation(activeStageMode.conversation.id);
       return;
     }
     setManualStageMode(null);

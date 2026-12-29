@@ -388,6 +388,18 @@ test('advanceToNextEventSmart stops deterministically across all 8 career trigge
   assert.equal(boardCrisis.trigger, 'decisao_diretoria');
   assert.equal(boardCrisis.daysAdvanced, 0);
 
+  const recoveredBoard = advanceToNextEventSmart({
+    ...base,
+    pendingPress: null,
+    pendingScene: null,
+    conversations: [],
+    boardAlertActive: false,
+    boardConfidence: 64,
+    sackedAlert: { clubName: 'Clube', reason: 'alerta herdado', day: 300 },
+  });
+  assert.notEqual(recoveredBoard.trigger, 'decisao_diretoria');
+  assert.equal(recoveredBoard.state.sackedAlert, null);
+
   // 2. Evento de carreira (pendingScene)
   const withScene = advanceToNextEventSmart({
     ...base,

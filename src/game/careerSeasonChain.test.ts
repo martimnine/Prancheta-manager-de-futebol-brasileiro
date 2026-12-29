@@ -5,6 +5,7 @@ import { takeClubCredit } from './clubFinanceCycle';
 import {
   advanceDay,
   advanceToMatchdaySmart,
+  advanceToNextEventSmart,
   getUserClub,
   simulateCurrentRound,
   startNextSeason,
@@ -180,4 +181,71 @@ test('two chained seasons keep debt, history and a playable calendar', () => {
   assert.equal(state.clubHistory?.[state.userClubId]?.seasons.length, 2);
   assert.equal(getUserClub(state).debt, debtAfterSecondSeason);
   assert.equal(validateGameWorld(state).valid, true);
+});
+
+test('season rollover clears inherited sacking alert so Continuar can advance', () => {
+  let state = makeCareer(2027);
+  const club = getUserClub(state);
+  state = {
+    ...state,
+    fixtures: state.fixtures.map((fixture) => ({
+      ...fixture,
+      played: true,
+      homeGoals: 0,
+      awayGoals: 1,
+    })),
+    seasonFinished: true,
+    boardConfidence: 5,
+    boardAlertActive: true,
+    sackedAlert: {
+      clubName: club.name,
+      reason: 'A diretoria comunicou rompimento de confiança e liberou você para negociar com outros clubes imediatamente.',
+      day: 300,
+    },
+  };
+
+  const next = startNextSeason(state);
+  assert.equal(next.seasonYear, 2027);
+  assert.equal(next.boardAlertActive, false);
+  assert.equal(next.sackedAlert, null);
+  assert.ok(next.boardConfidence >= 62);
+
+  const advanced = advanceToNextEventSmart({
+    ...next,
+    pendingPress: null,
+    pendingScene: null,
+    conversations: [],
+  });
+  assert.notEqual(advanced.trigger, 'decisao_diretoria');
+  assert.ok(advanced.daysAdvanced > 0 || advanced.trigger === 'jogo' || advanced.trigger === 'coletiva' || advanced.trigger === 'evento_carreira');
+
+  const leftover = advanceToNextEventSmart({
+    ...next,
+    pendingPress: null,
+    pendingScene: null,
+    conversations: [],
+    sackedAlert: {
+      clubName: club.name,
+      reason: 'alerta herdado',
+      day: 300,
+    },
+  });
+  assert.notEqual(leftover.trigger, 'decisao_diretoria');
+  assert.equal(leftover.state.sackedAlert, null);
+
+  const crisis = advanceToMatchdaySmart({
+    ...next,
+    pendingPress: null,
+    pendingScene: null,
+    conversations: [],
+    boardConfidence: 8,
+    boardAlertActive: true,
+    sackedAlert: {
+      clubName: club.name,
+      reason: 'crise atual',
+      day: next.currentDay,
+    },
+  });
+  assert.equal(crisis.trigger, 'decisao_diretoria');
+  assert.equal(crisis.daysAdvanced, 0);
 });

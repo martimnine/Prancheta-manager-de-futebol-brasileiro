@@ -2155,6 +2155,17 @@ function collectInitialSignalSets(state: GameState) {
   return { relevantInjuredIds, offerIds, expiringIds };
 }
 
+/** Alerta de demissão só vale enquanto a diretoria ainda está em crise. */
+function hasActiveSackedAlert(state: GameState): boolean {
+  if (!state.sackedAlert) return false;
+  return state.boardConfidence <= 25 || Boolean(state.boardAlertActive);
+}
+
+function dropStaleSackedAlert(state: GameState): GameState {
+  if (!state.sackedAlert || hasActiveSackedAlert(state)) return state;
+  return { ...state, sackedAlert: null };
+}
+
 function detectSmartAdvanceTrigger(
   curr: GameState,
   daysAdvanced: number,
@@ -2177,7 +2188,7 @@ function detectSmartAdvanceTrigger(
       (curr.ultimatumRemaining !== null &&
         curr.ultimatumRemaining !== undefined &&
         curr.ultimatumRemaining <= 2) ||
-      Boolean(curr.sackedAlert))
+      hasActiveSackedAlert(curr))
   ) {
     return {
       trigger: 'decisao_diretoria',
@@ -2264,9 +2275,10 @@ export function advanceToNextEventSmart(
 ): SmartAdvanceResult {
   const maxDays = options?.maxDays ?? 30;
   const allowedSet = options?.stopOnTriggers ? new Set(options.stopOnTriggers) : null;
-  const baseline = collectInitialSignalSets(state);
+  const readyState = dropStaleSackedAlert(state);
+  const baseline = collectInitialSignalSets(readyState);
 
-  let curr = state;
+  let curr = readyState;
   for (let i = 0; i < maxDays; i++) {
     const hit = detectSmartAdvanceTrigger(curr, i, baseline, allowedSet, true);
     if (hit) {
@@ -2293,7 +2305,8 @@ export function advanceToNextEventSmart(
  * Advances days up to the next matchday, pausing early if any urgent career decision or event arises.
  */
 export function advanceToMatchdaySmart(state: GameState): SmartAdvanceResult {
-  const baseline = collectInitialSignalSets(state);
+  const readyState = dropStaleSackedAlert(state);
+  const baseline = collectInitialSignalSets(readyState);
   const matchdayTriggers = new Set<SmartAdvanceStopTrigger>([
     'jogo',
     'evento_carreira',
@@ -2303,7 +2316,7 @@ export function advanceToMatchdaySmart(state: GameState): SmartAdvanceResult {
     'lesao_relevante',
   ]);
 
-  let curr = state;
+  let curr = readyState;
   for (let i = 0; i < 30; i++) {
     const hit = detectSmartAdvanceTrigger(curr, i, baseline, matchdayTriggers, false);
     if (hit) {
@@ -3342,6 +3355,19 @@ export function skipPressConference(state: GameState): GameState {
   return {
     ...state,
     pendingPress: null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+/** Pular a conversa do CT encerra a pendência sem aplicar resposta, no mesmo espírito da coletiva. */
+export function skipPlayerConversation(state: GameState, conversationId: string): GameState {
+  const convs = state.conversations ?? [];
+  const target = convs.find((c) => c.id === conversationId);
+  if (!target || target.resolved) return state;
+
+  return {
+    ...state,
+    conversations: convs.map((c) => (c.id === conversationId ? { ...c, resolved: true } : c)),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -5276,6 +5302,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     coachFired: false,
     boardAlertActive: false,
     ultimatumRemaining: null,
+    sackedAlert: null,
     promotedYouthCount: 0,
     clubs: clubsWithTvAdvance,
     freeAgents: playerRollover.freeAgents,
