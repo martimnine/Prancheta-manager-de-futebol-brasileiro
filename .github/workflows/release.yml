@@ -50,7 +50,7 @@ jobs:
         run: |
           sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
       - run: npm ci
-      - run: npm run build
+      - run: npm run build:store
       - run: npx cap sync android
       - name: Gerar keystore de distribuição
         run: |

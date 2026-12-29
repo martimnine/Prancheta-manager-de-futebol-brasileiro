@@ -440,15 +440,13 @@ export default function App() {
   };
 
   const handleStartNewGame = () => {
-    syncWizardDefaultsFor(activeDataProfile, regionId);
-    setPhase('new_game_profile');
-  };
-
-  const handleChangeWizardProfile = (nextProfile: DataProfileId) => {
-    const effectiveProfile: DataProfileId = storePublicBuild ? 'fictional' : nextProfile;
-    persistDataProfile(effectiveProfile);
-    setActiveDataProfile(effectiveProfile);
+    const effectiveProfile: DataProfileId = storePublicBuild ? 'fictional' : activeDataProfile;
+    if (storePublicBuild) {
+      persistDataProfile('fictional');
+      setActiveDataProfile('fictional');
+    }
     syncWizardDefaultsFor(effectiveProfile, regionId);
+    setPhase('new_game_career_type');
   };
 
   const handleChangeWizardRegion = (nextRegion: RegionId) => {
@@ -1497,6 +1495,7 @@ export default function App() {
           onLoadSaveState={handleLoadSaveState}
           onStartChallenge={handleStartChallenge}
           onUpdateSettings={handleUpdateSettings}
+          showDataPacks={!storePublicBuild}
           onOpenDataPacks={() => {
             if (!storePublicBuild) setDataPackModalOpen(true);
           }}
@@ -1508,9 +1507,11 @@ export default function App() {
             allowFallback={allowDataPackFallback}
             onChangeAllowFallback={setAllowDataPackFallback}
             onClose={() => setDataPackModalOpen(false)}
-            onProfileUpdated={(nextProfile) =>
-              setActiveDataProfile(storePublicBuild ? 'fictional' : nextProfile)
-            }
+            onProfileUpdated={(nextProfile) => {
+              const effectiveProfile: DataProfileId = storePublicBuild ? 'fictional' : nextProfile;
+              persistDataProfile(effectiveProfile);
+              setActiveDataProfile(effectiveProfile);
+            }}
           />
         )}
       </>
@@ -1518,7 +1519,6 @@ export default function App() {
   }
 
   if (
-    phase === 'new_game_profile' ||
     phase === 'new_game_career_type' ||
     phase === 'new_game_country' ||
     phase === 'new_game_league' ||
@@ -1527,7 +1527,6 @@ export default function App() {
     phase === 'new_game_summary'
   ) {
     const stepMap: Record<
-      | 'new_game_profile'
       | 'new_game_career_type'
       | 'new_game_country'
       | 'new_game_league'
@@ -1536,7 +1535,6 @@ export default function App() {
       | 'new_game_summary',
       WizardStepId
     > = {
-      new_game_profile: 'profile',
       new_game_career_type: 'career_type',
       new_game_country: 'country',
       new_game_league: 'league',
@@ -1563,9 +1561,9 @@ export default function App() {
           selectedClubId={selectedClubId}
           selectedNationalTeamId={selectedNationalTeamId}
           coachDraft={coachDraft}
-          activeDataProfile={activeDataProfile}
+          activeDataProfile={storePublicBuild ? 'fictional' : activeDataProfile}
           activeDataPack={privPack}
-          onChangeProfile={handleChangeWizardProfile}
+          allowDataPacks={!storePublicBuild}
           onChangeCareerMode={setCareerMode}
           onChangeRegion={handleChangeWizardRegion}
           onOpenDataPacks={() => {
@@ -1576,7 +1574,7 @@ export default function App() {
           onSelectNationalTeam={setSelectedNationalTeamId}
           onChangeCoach={setCoachDraft}
           onBack={() => {
-            if (phase === 'new_game_profile' || phase === 'new_game_career_type') setPhase('title');
+            if (phase === 'new_game_career_type') setPhase('title');
             else if (phase === 'new_game_country') setPhase('new_game_career_type');
             else if (phase === 'new_game_league') setPhase('new_game_country');
             else if (phase === 'new_game_club') setPhase('new_game_league');
@@ -1584,8 +1582,7 @@ export default function App() {
             else setPhase('new_game_coach');
           }}
           onNextStep={() => {
-            if (phase === 'new_game_profile') setPhase('new_game_career_type');
-            else if (phase === 'new_game_career_type') setPhase('new_game_country');
+            if (phase === 'new_game_career_type') setPhase('new_game_country');
             else if (phase === 'new_game_country') setPhase('new_game_league');
             else if (phase === 'new_game_league') setPhase('new_game_club');
             else if (phase === 'new_game_club') setPhase('new_game_coach');

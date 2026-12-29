@@ -11,9 +11,7 @@ import {
   Globe,
   RefreshCw,
   Search,
-  Shield,
   Shuffle,
-  Sparkles,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -32,7 +30,6 @@ const LazyCoach3DPreview = React.lazy(() =>
 );
 
 export type WizardStepId =
-  | 'profile'
   | 'career_type'
   | 'country'
   | 'league'
@@ -50,7 +47,7 @@ interface NewGameWizardProps {
   coachDraft: CoachProfile;
   activeDataProfile: DataProfileId;
   activeDataPack: DataPack | null;
-  onChangeProfile: (profile: DataProfileId) => void;
+  allowDataPacks?: boolean;
   onChangeCareerMode: (mode: CareerMode) => void;
   onChangeRegion: (region: RegionId) => void;
   onOpenDataPacks: () => void;
@@ -217,7 +214,7 @@ export function NewGameWizard({
   coachDraft,
   activeDataProfile,
   activeDataPack,
-  onChangeProfile,
+  allowDataPacks = true,
   onChangeCareerMode,
   onChangeRegion,
   onOpenDataPacks,
@@ -457,11 +454,6 @@ export function NewGameWizard({
     : 4;
 
   const stepMeta: Record<WizardStepId, { num: number; title: string; sub: string }> = {
-    profile: {
-      num: 1,
-      title: 'Perfil e Base de Dados',
-      sub: 'Configuração de Base · Escolha entre Base Real Privada ou Universo Fictício Isolado',
-    },
     career_type: {
       num: 1,
       title: 'Tipo de Carreira',
@@ -549,14 +541,16 @@ export function NewGameWizard({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenDataPacks}
-              className="focus-ring hidden min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/15 bg-[#132536] px-2.5 py-1.5 text-xs font-bold text-[#D9E2EA] hover:bg-[#1A3043] sm:inline-flex"
-            >
-              <Database className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{DATA_PROFILE_LABELS[activeDataProfile]}</span>
-            </button>
+            {allowDataPacks && (
+              <button
+                type="button"
+                onClick={onOpenDataPacks}
+                className="focus-ring hidden min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-white/15 bg-[#132536] px-2.5 py-1.5 text-xs font-bold text-[#D9E2EA] hover:bg-[#1A3043] sm:inline-flex"
+              >
+                <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{DATA_PROFILE_LABELS[activeDataProfile]}</span>
+              </button>
+            )}
             {step !== 'coach' && step !== 'summary' && (
               <button
                 type="button"
@@ -594,78 +588,6 @@ export function NewGameWizard({
           ))}
         </div>
       </div>
-
-      {/* STEP 1: PROFILE / DATAPACK */}
-      {step === 'profile' && (
-        <div className="mx-auto max-w-4xl px-4 py-7 sm:px-6 space-y-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => onChangeProfile('private-real')}
-              className="stadium-panel focus-ring p-5 text-left"
-              style={
-                activeDataProfile === 'private-real'
-                  ? { borderColor: '#FFC53D', boxShadow: '0 0 0 1px #FFC53D' }
-                  : undefined
-              }
-            >
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 font-display text-lg font-bold uppercase text-[#FFC53D]">
-                  <Sparkles className="h-4 w-4" />
-                  Base Real Privada (Uso Pessoal)
-                </span>
-                {activeDataProfile === 'private-real' && <Check className="h-5 w-5 text-[#FFC53D]" />}
-              </div>
-              <p className="mt-2 text-xs text-[#D9E2EA]">
-                Clubes reais do Brasil (Série A + B), América do Sul e Europa, atletas atuais com ratings derivados auditáveis (OpenFootball CC0 + Modelo Prancheta v1.0) e 12 Seleções Nacionais.
-              </p>
-              <div className="mt-3 text-[11px] font-semibold text-[#6CC4F5]">
-                Pronta para jogar agora · Suporta importação JSON, OpenFootball (.txt) e CSV de ratings
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeProfile('fictional')}
-              className="stadium-panel focus-ring p-5 text-left"
-              style={
-                activeDataProfile === 'fictional'
-                  ? { borderColor: '#6CC4F5', boxShadow: '0 0 0 1px #6CC4F5' }
-                  : undefined
-              }
-            >
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-2 font-display text-lg font-bold uppercase text-[#6CC4F5]">
-                  <Shield className="h-4 w-4" />
-                  Universo Fictício Isolado (Público)
-                </span>
-                {activeDataProfile === 'fictional' && <Check className="h-5 w-5 text-[#6CC4F5]" />}
-              </div>
-              <p className="mt-2 text-xs text-[#D9E2EA]">
-                56 clubes brasileiros originais, 8 seleções fictícias e atletas 100% ficcionais. Isolamento total: zero vazamento de nomes reais ou assets privados.
-              </p>
-              <div className="mt-3 text-[11px] font-semibold text-[#4ADE80]">
-                100% seguro para distribuição pública · Sem marcas reais
-              </div>
-            </button>
-          </div>
-
-          <div className="stadium-panel-alt flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
-            <div>
-              <strong className="text-white">Quer importar um DataPack JSON, OpenFootball (.txt) ou CSV de ratings privados?</strong>
-              <p className="text-[#9EB2C9]">Você pode carregar sua base agora ou usar o catálogo regional já embutido.</p>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenDataPacks}
-              className="btn-action rounded-[4px] px-3.5 py-2 font-bold inline-flex min-h-11 items-center gap-1.5"
-            >
-              <Database className="h-3.5 w-3.5" />
-              <span>Gerenciar DataPacks</span>
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* STEP 1: CAREER TYPE */}
       {step === 'career_type' && (

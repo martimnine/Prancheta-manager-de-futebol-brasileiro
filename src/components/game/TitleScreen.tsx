@@ -44,6 +44,7 @@ interface TitleScreenProps {
   onLoadSaveState: (state: GameState) => void;
   onStartChallenge: (challengeId: string) => void;
   onUpdateSettings: (next: GameSettings) => void;
+  showDataPacks?: boolean;
   onOpenDataPacks: () => void;
 }
 
@@ -59,6 +60,7 @@ export function TitleScreen({
   onLoadSaveState,
   onStartChallenge,
   onUpdateSettings,
+  showDataPacks = true,
   onOpenDataPacks,
 }: TitleScreenProps) {
   const [modal, setModal] = useState<TitleModal>(null);
@@ -170,16 +172,18 @@ export function TitleScreen({
             <PWAInstallButton compact />
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenDataPacks}
-            aria-label={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
-            title={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
-            className="glass-pill focus-ring inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-xs font-semibold text-white/90 transition-all hover:border-white/30 hover:text-white"
-          >
-            <Database className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
-            <span className="hidden sm:inline">Base de Dados</span>
-          </button>
+          {showDataPacks && (
+            <button
+              type="button"
+              onClick={onOpenDataPacks}
+              aria-label={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
+              title={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
+              className="glass-pill focus-ring inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-xs font-semibold text-white/90 transition-all hover:border-white/30 hover:text-white"
+            >
+              <Database className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
+              <span className="hidden sm:inline">Base de Dados</span>
+            </button>
+          )}
 
           <button
             type="button"

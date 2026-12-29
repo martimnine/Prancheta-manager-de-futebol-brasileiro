@@ -237,7 +237,6 @@ export type ScreenId =
 
 export type AppPhase =
   | 'title'
-  | 'new_game_profile'
   | 'new_game_career_type'
   | 'new_game_country'
   | 'new_game_league'
