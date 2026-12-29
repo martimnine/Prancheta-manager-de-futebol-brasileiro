@@ -1,3 +1,7 @@
+import { applySeasonCarryover } from './seasonCarryover';
+import { getLoanTransferBlock } from './loanRules';
+import { getLeagueMovement, getLeaguePromotionRelegationSummary } from './leagueMovement';
+import { evaluateClubPrestigeForSigning, type ClubSigningPrestigeEvaluation } from './signingPrestige';
 import { computeStandings, mapSimResultToLegacy, simulateMatch } from './matchEngine';
 import {
   buildAppearanceBonusRecord,
@@ -154,6 +158,7 @@ import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCata
 import { rolloverCareerPlayers } from './playerRollover';
 import {
   applyNewSeasonClubSwitch,
+  computeClubTargetRank,
   dismissCoach,
   evaluateCareerBoardConfidence,
   getCareerBlockReason,
@@ -905,6 +910,7 @@ function applySimulatedRoundResults(
     goalsAgainst: oppGoals,
     currentRank: userRank,
     leagueMatchesPlayed: standings.find((s) => s.clubId === state.userClubId)?.played ?? 0,
+    leaguePoints: standings.find((s) => s.clubId === state.userClubId)?.points,
     targetRankMax,
   });
   userAiReasons.push(...boardEval.reasons);
@@ -1444,13 +1450,13 @@ function applySimulatedRoundResults(
 
     const userStandingsRow = standings.find((s) => s.clubId === userClub.id);
     const userPoints = userStandingsRow?.points ?? 0;
-    const clubTier = getLeagueTierFromId(state.leagueId);
+    const movement = getLeagueMovement(enrichedState, userClub.id);
     const outcomeType =
       userRank === 1
         ? 'SeasonWon'
-        : clubTier >= 2 && userRank <= 4
+        : movement === 'acesso'
           ? 'PromotionConfirmed'
-          : clubTier <= 3 && userRank >= Math.max(17, standings.length - 3)
+          : movement === 'rebaixamento'
             ? 'RelegationConfirmed'
             : null;
 
@@ -2007,7 +2013,7 @@ export function advanceDay(
   // Prune expired loan offers & refresh offers periodically for loan-listed players
   let nextLoanOffers = (state.loanOffers ?? []).filter((o) => o.expiresDay >= nextDay);
   if (nextDay % 5 === 0) {
-    const listedPlayers = userClubAfterDay.players.filter((p) => p.loanListed && !p.loanedOut);
+    const listedPlayers = userClubAfterDay.players.filter((p) => p.loanListed && !p.loanedOut && !getLoanTransferBlock(state, p.id));
     for (const lp of listedPlayers) {
       const activeForPlayer = nextLoanOffers.filter((o) => o.playerId === lp.id);
       if (activeForPlayer.length < 2) {
@@ -2383,283 +2389,7 @@ export function advanceToMatchdaySmart(state: GameState): SmartAdvanceResult {
   };
 }
 
-const SOUTH_AMERICAN_COUNTRIES = new Set([
-  'brasil',
-  'argentina',
-  'uruguai',
-  'chile',
-  'colombia',
-  'paraguai',
-  'equador',
-  'peru',
-  'bolivia',
-  'venezuela',
-]);
-
-const EUROPEAN_COUNTRIES = new Set([
-  'espanha',
-  'inglaterra',
-  'italia',
-  'alemanha',
-  'franca',
-  'portugal',
-  'holanda',
-  'belgica',
-  'noruega',
-  'suecia',
-  'dinamarca',
-  'polonia',
-  'croacia',
-  'suica',
-  'austria',
-  'escocia',
-  'irlanda',
-  'grecia',
-  'turquia',
-]);
-
-function normalizeCountryKey(value?: string): string {
-  return (value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
-
-export interface ClubSigningPrestigeEvaluation {
-  allowed: boolean;
-  prestigeScore: number;
-  requiredPrestige: number;
-  wageMultiplier: number;
-  reasons: string[];
-}
-
-/**
- * Avalia o Prestígio Global (0–100) do clube do usuário para contratar um atleta,
- * combinando reputação base, divisão, títulos na carreira (Nacional, Copa, Continental, Mundial),
- * estrutura (Estádio + CT), receita comercial/sócios e posição atual na liga.
- *
- * Aplica regra realista de mercado Brasil/América do Sul vs Elite Europeia:
- * atletas de elite europeia/mundial (OVR >= 84, idade <= 31) exigem prestígio global
- * elevado (conquistado via títulos continentais/Mundial, estrutura top e forte receita comercial),
- * enquanto veteranos (idade >= 33) e atletas sul-americanos têm exigência reduzida.
- */
-export function evaluateClubPrestigeForSigning(
-  state: GameState,
-  targetPlayer: Player,
-  sellerClub?: Club | null
-): ClubSigningPrestigeEvaluation {
-  const userClub = getUserClub(state);
-
-  // 1. Reputação base do clube
-  const repComponent = Math.round(userClub.reputation * 0.62);
-
-  // 2. Divisão / Tier (Série A / B / C / D)
-  const clubLeague = state.competitions?.find((c) => c.id === userClub.leagueId);
-  const leagueIdLower = (userClub.leagueId ?? '').toLowerCase();
-  const tier =
-    clubLeague?.tier ??
-    (leagueIdLower.includes('serie-d')
-      ? 4
-      : leagueIdLower.includes('serie-c')
-        ? 3
-        : leagueIdLower.includes('serie-b')
-          ? 2
-          : 1);
-  const tierDelta = tier === 1 ? 4 : tier === 2 ? -12 : tier === 3 ? -22 : -30;
-
-  // 3. Títulos conquistados na carreira (Nacional, Copa, Continental/Libertadores, Mundial de Clubes)
-  const careerTrophies = (state.trophies ?? []).filter(
-    (t) =>
-      normalizeCountryKey(t.clubName) === normalizeCountryKey(userClub.name) ||
-      normalizeCountryKey(t.clubName) === normalizeCountryKey(userClub.shortName)
-  );
-  const historicalWins = (state.historicalRecords ?? []).filter(
-    (r) =>
-      r.winnerClubId === userClub.id &&
-      r.season >= state.seasonYear - 25 &&
-      !careerTrophies.some(
-        (t) =>
-          t.year === r.season &&
-          normalizeCountryKey(t.competition) === normalizeCountryKey(r.competitionName)
-      )
-  );
-
-  let worldTitles = 0;
-  let continentalTitles = 0;
-  let nationalLeagueTitles = 0;
-  let cupTitles = 0;
-
-  const classifyTitle = (labelRaw: string) => {
-    const label = normalizeCountryKey(labelRaw);
-    if (label.includes('mundial') || label.includes('world cup') || label.includes('intercontinental')) {
-      worldTitles += 1;
-    } else if (
-      label.includes('libertadores') ||
-      label.includes('champions') ||
-      label.includes('continental') ||
-      label.includes('sul-americana') ||
-      label.includes('sulamericana')
-    ) {
-      continentalTitles += 1;
-    } else if (label.includes('copa')) {
-      cupTitles += 1;
-    } else {
-      nationalLeagueTitles += 1;
-    }
-  };
-
-  for (const t of careerTrophies) classifyTitle(`${t.title} ${t.competition}`);
-  for (const h of historicalWins) classifyTitle(h.competitionName);
-
-  const recordedHistoryTitles = state.clubHistory?.[userClub.id]?.titles ?? 0;
-  const classifiedCount = worldTitles + continentalTitles + nationalLeagueTitles + cupTitles;
-  const extraHistoryTitles = Math.max(0, recordedHistoryTitles - classifiedCount);
-
-  const titleBonus = Math.min(
-    26,
-    Math.min(24, worldTitles * 12) +
-      Math.min(16, continentalTitles * 7) +
-      Math.min(12, nationalLeagueTitles * 4) +
-      Math.min(9, cupTitles * 3) +
-      Math.min(9, extraHistoryTitles * 3)
-  );
-
-  // 4. Estrutura (Estádio + CT)
-  const stadiumLevel = userClub.facilities?.stadiumLevel ?? 2;
-  const ctLevel = userClub.facilities?.ctLevel ?? 2;
-  const facilitiesScore = Math.round(((stadiumLevel + ctLevel) / 10) * 12);
-
-  // 5. Receita comercial / vendas de camisas / sócios
-  const sponsorMonthly = userClub.sponsor?.monthlyIncome ?? 0;
-  const socioCount = userClub.socioCount ?? 0;
-  const recentCommercial = state.finances
-    .filter(
-      (f) =>
-        f.amount > 0 &&
-        (f.category === 'patrocinio' ||
-          f.category === 'bilheteria' ||
-          /camisa|comercial|merchandising|patroc/i.test(f.label))
-    )
-    .slice(0, 12)
-    .reduce((sum, f) => sum + f.amount, 0);
-  const commercialRaw =
-    Math.min(4, sponsorMonthly / 900_000) +
-    Math.min(4, socioCount / 30_000 + userClub.fanBase / 50) +
-    Math.min(2, recentCommercial / 4_000_000);
-  const commercialScore = Math.round(Math.max(0, Math.min(10, commercialRaw)));
-
-  // 6. Posição atual na tabela
-  const standings = computeStandings(state.clubs, state.fixtures, userClub.leagueId, state.competitions);
-  const userRowIdx = standings.findIndex((s) => s.clubId === userClub.id);
-  const userRow = userRowIdx >= 0 ? standings[userRowIdx] : null;
-  let positionDelta = 0;
-  if (userRow && userRow.played > 0) {
-    const rank = userRowIdx + 1;
-    if (rank === 1) positionDelta = 4;
-    else if (rank <= 4) positionDelta = 2;
-    else if (standings.length >= 8 && rank >= standings.length - 3) positionDelta = -4;
-  }
-
-  const prestigeScore = Math.max(
-    0,
-    Math.min(100, repComponent + tierDelta + titleBonus + facilitiesScore + commercialScore + positionDelta)
-  );
-
-  // Avalia contexto geográfico e nível do atleta-alvo
-  const userCountryKey = normalizeCountryKey(userClub.country);
-  const isUserSouthAmerican =
-    userClub.continent === 'América do Sul' ||
-    (userClub.continent !== 'Europa' && SOUTH_AMERICAN_COUNTRIES.has(userCountryKey));
-
-  const sellerCountryKey = normalizeCountryKey(sellerClub?.country);
-  const isSellerEuropean =
-    sellerClub?.continent === 'Europa' || EUROPEAN_COUNTRIES.has(sellerCountryKey);
-  const isFreeAgent = !sellerClub;
-
-  const playerNatKey = normalizeCountryKey(targetPlayer.nationality);
-  const isSouthAmericanPlayer = SOUTH_AMERICAN_COUNTRIES.has(playerNatKey);
-
-  // Regra de mercado: Brasil/América do Sul tentando contratar estrela de elite europeia/mundial
-  const isEliteTarget =
-    (isSellerEuropean && targetPlayer.overall >= 84) ||
-    (isFreeAgent && targetPlayer.overall >= 85) ||
-    (!isSouthAmericanPlayer && targetPlayer.overall >= 85);
-
-  if (!isUserSouthAmerican || !isEliteTarget) {
-    const baselineRequired = Math.max(20, Math.min(78, targetPlayer.overall - 12));
-    return {
-      allowed: true,
-      prestigeScore,
-      requiredPrestige: baselineRequired,
-      wageMultiplier: 1.0,
-      reasons: [
-        `Prestígio global (${prestigeScore}/100) compatível com a negociação por ${targetPlayer.name}.`,
-      ],
-    };
-  }
-
-  // Exigência base por faixa de OVR para estrelas de elite europeia/mundial
-  let requiredPrestige =
-    targetPlayer.overall >= 90 ? 94 : targetPlayer.overall >= 87 ? 88 : 82;
-
-  // Ajuste realista: veteranos (33+) e atletas sul-americanos têm exigência reduzida
-  if (targetPlayer.age >= 33) {
-    requiredPrestige -= 18;
-  } else if (targetPlayer.age === 32) {
-    requiredPrestige -= 6;
-  }
-
-  if (isSouthAmericanPlayer) {
-    requiredPrestige -= 7;
-  }
-
-  requiredPrestige = Math.max(55, Math.min(98, requiredPrestige));
-
-  const allowed = prestigeScore >= requiredPrestige;
-  const deficit = Math.max(0, requiredPrestige - prestigeScore);
-  const wageMultiplier = allowed
-    ? Math.round((1.06 + Math.max(0, (targetPlayer.overall - 83) * 0.025)) * 100) / 100
-    : Math.round((1.28 + Math.min(0.32, deficit * 0.015)) * 100) / 100;
-
-  if (!allowed) {
-    const reasons: string[] = [
-      `Prestígio global insuficiente (${prestigeScore}/${requiredPrestige}): atletas de elite europeia exigem títulos continentais/Mundial, estrutura top e forte receita comercial.`,
-    ];
-    if (continentalTitles === 0 && worldTitles === 0) {
-      reasons.push(
-        `Falta peso internacional recente: conquiste títulos continentais (Libertadores) ou o Mundial de Clubes para atrair ${targetPlayer.name} (OVR ${targetPlayer.overall}).`
-      );
-    }
-    if (stadiumLevel < 4 || ctLevel < 4) {
-      reasons.push(
-        `Estrutura abaixo do padrão europeu (Estádio Nv.${stadiumLevel}, CT Nv.${ctLevel}): eleve o Estádio e o CT para ampliar o prestígio do clube.`
-      );
-    }
-    if (commercialScore < 7) {
-      reasons.push(
-        `Receita comercial e base de sócios ainda limitadas (${commercialScore}/10): fortaleça patrocínios e vendas de camisas.`
-      );
-    }
-    return {
-      allowed: false,
-      prestigeScore,
-      requiredPrestige,
-      wageMultiplier,
-      reasons,
-    };
-  }
-
-  return {
-    allowed: true,
-    prestigeScore,
-    requiredPrestige,
-    wageMultiplier,
-    reasons: [
-      `Prestígio global aprovado (${prestigeScore}/${requiredPrestige}): ${userClub.shortName} tem estatura internacional para atrair ${targetPlayer.name}.`,
-    ],
-  };
-}
+export { evaluateClubPrestigeForSigning, type ClubSigningPrestigeEvaluation };
 
 export function signFreeAgent(state: GameState, playerId: string): { state: GameState; error?: string } {
   const blocked = getCareerBlockReason(state);
@@ -2875,7 +2605,7 @@ export function sellPlayerFromClub(
 ): { state: GameState; error?: string; buyerClubName?: string; buyerClubId?: string } {
   const blocked = getCareerBlockReason(state);
   if (blocked) return { state, error: blocked };
-  const windowError = transferWindowClosedError(state.currentDay);
+  const windowError = transferWindowClosedError(state.currentDay) ?? getLoanTransferBlock(state, playerId);
   if (windowError) return { state, error: windowError };
   const userClub = getUserClub(state);
   if (userClub.players.length <= 13) {
@@ -3060,7 +2790,7 @@ export function buyPlayerFromClub(
 ): { state: GameState; error?: string; counterOffer?: number; reasons?: string[] } {
   const blocked = getCareerBlockReason(state);
   if (blocked) return { state, error: blocked };
-  const windowError = transferWindowClosedError(state.currentDay);
+  const windowError = transferWindowClosedError(state.currentDay) ?? getLoanTransferBlock(state, playerId);
   if (windowError) return { state, error: windowError };
   const userClub = getUserClub(state);
   const sellerClub = state.clubs.find((c) => c.id === fromClubId);
@@ -4221,7 +3951,7 @@ export function loanOutPlayer(
   playerId: string,
   targetClubId: string
 ): { state: GameState; error?: string } {
-  const blocked = getCareerBlockReason(state);
+  const blocked = getCareerBlockReason(state) ?? getLoanTransferBlock(state, playerId);
   if (blocked) return { state, error: blocked };
   const userClub = getUserClub(state);
   if (userClub.players.length <= 15) {
@@ -4425,6 +4155,8 @@ export function togglePlayerLoanList(
   if (target.loanedOut) {
     return { state, listed: false, offersGenerated: 0, error: 'Atleta já está emprestado.' };
   }
+  const loanBlock = getLoanTransferBlock(state, playerId);
+  if (loanBlock) return { state, listed: false, offersGenerated: 0, error: loanBlock };
 
   const nextListed = !Boolean(target.loanListed);
   const clubs = state.clubs.map((c) => {
@@ -4495,6 +4227,8 @@ export function acceptLoanOffer(
   if (!offer) {
     return { state, error: 'Proposta de empréstimo não encontrada ou expirada.' };
   }
+  const loanBlock = getLoanTransferBlock(state, offer.playerId);
+  if (loanBlock) return { state, error: loanBlock };
 
   const userClub = getUserClub(state);
   if (userClub.players.length <= 15) {
@@ -4642,7 +4376,11 @@ export function negotiateTransferOffer(
     swapPlayerId?: string | null;
   }
 ): { state: GameState; outcome: 'accepted' | 'counter' | 'rejected'; message: string } {
-  const windowError = getCareerBlockReason(state) ?? transferWindowClosedError(state.currentDay);
+  const windowError =
+    getCareerBlockReason(state) ??
+    transferWindowClosedError(state.currentDay) ??
+    getLoanTransferBlock(state, params.playerId) ??
+    getLoanTransferBlock(state, params.swapPlayerId);
   if (windowError) {
     return { state, outcome: 'rejected', message: windowError };
   }
@@ -5130,109 +4868,6 @@ function replaceYearSuffix(id: string, nextYear: number): string {
   return /\d{4}$/.test(id) ? id.replace(/\d{4}$/, String(nextYear)) : id;
 }
 
-function getLeaguePromotionRelegationSummary(state: GameState) {
-  const comps = state.competitions ?? [];
-  const leagueComps = comps
-    .filter((c) => c.type === 'league')
-    .sort((a, b) => (a.tier ?? getLeagueTierFromId(a.id)) - (b.tier ?? getLeagueTierFromId(b.id)));
-
-  const serieAComp = leagueComps.find((c) => (c.tier ?? getLeagueTierFromId(c.id)) === 1);
-  const serieBComp = leagueComps.find((c) => (c.tier ?? getLeagueTierFromId(c.id)) === 2);
-
-  const tableByCompId = new Map<string, ReturnType<typeof computeStandings>>();
-  for (const lg of leagueComps) {
-    tableByCompId.set(lg.id, computeStandings(state.clubs, state.fixtures, lg.id, comps));
-  }
-
-  const serieATable = serieAComp ? (tableByCompId.get(serieAComp.id) ?? []) : [];
-  const serieBTable = serieBComp ? (tableByCompId.get(serieBComp.id) ?? []) : [];
-
-  const promotedIds = new Set<string>();
-  const relegatedIds = new Set<string>();
-  const promotedToCompId = new Map<string, string>();
-  const relegatedToCompId = new Map<string, string>();
-  const promotedToLabel = new Map<string, string>();
-  const relegatedToLabel = new Map<string, string>();
-
-  const pairSummaries: Array<{
-    upperShort: string;
-    lowerShort: string;
-    promotedNames: string[];
-    relegatedNames: string[];
-  }> = [];
-
-  for (let i = 0; i < leagueComps.length - 1; i++) {
-    const upperComp = leagueComps[i];
-    const lowerComp = leagueComps[i + 1];
-    const upperTier = upperComp.tier ?? getLeagueTierFromId(upperComp.id);
-    const lowerTier = lowerComp.tier ?? getLeagueTierFromId(lowerComp.id);
-    if (lowerTier !== upperTier + 1) continue;
-
-    const upperTable = tableByCompId.get(upperComp.id) ?? [];
-    const lowerTable = tableByCompId.get(lowerComp.id) ?? [];
-    const configuredSwap = Math.min(
-      upperComp.rules?.relegatedCount ?? 4,
-      lowerComp.rules?.promotedCount ?? 4
-    );
-    const swap = Math.min(
-      configuredSwap > 0 ? configuredSwap : 4,
-      Math.floor(upperTable.length / 3),
-      Math.floor(lowerTable.length / 3)
-    );
-    if (swap <= 0) continue;
-
-    const upperShort = upperComp.shortName ?? getLeagueShortNameForTier(upperTier as 1 | 2 | 3 | 4);
-    const lowerShort = lowerComp.shortName ?? getLeagueShortNameForTier(lowerTier as 1 | 2 | 3 | 4);
-    const relRows = upperTable.slice(upperTable.length - swap);
-    const promRows = lowerTable.slice(0, swap);
-
-    for (const r of relRows) {
-      relegatedIds.add(r.clubId);
-      relegatedToCompId.set(r.clubId, lowerComp.id);
-      relegatedToLabel.set(r.clubId, lowerShort);
-    }
-    for (const r of promRows) {
-      promotedIds.add(r.clubId);
-      promotedToCompId.set(r.clubId, upperComp.id);
-      promotedToLabel.set(r.clubId, upperShort);
-    }
-
-    pairSummaries.push({
-      upperShort,
-      lowerShort,
-      promotedNames: promRows.map((r) => r.clubName),
-      relegatedNames: relRows.map((r) => r.clubName),
-    });
-  }
-
-  // Backward-compatible top-pair fields (Série A <-> Série B) + full pyramid maps
-  const topSwap =
-    serieAComp && serieBComp
-      ? Math.min(4, Math.floor(serieATable.length / 4), Math.floor(serieBTable.length / 3))
-      : 0;
-  const topRelegatedRows = topSwap > 0 ? serieATable.slice(serieATable.length - topSwap) : [];
-  const topPromotedRows = topSwap > 0 ? serieBTable.slice(0, topSwap) : [];
-
-  return {
-    leagueComps,
-    tableByCompId,
-    serieAComp,
-    serieBComp,
-    serieATable,
-    serieBTable,
-    swapCount: topSwap,
-    promotedIds,
-    relegatedIds,
-    promotedToCompId,
-    relegatedToCompId,
-    promotedToLabel,
-    relegatedToLabel,
-    pairSummaries,
-    relegatedClubNames: topRelegatedRows.map((r) => r.clubName),
-    promotedClubNames: topPromotedRows.map((r) => r.clubName),
-  };
-}
-
 export function computeSeasonAwardsSummary(state: GameState) {
   const standings = computeStandings(state.clubs, state.fixtures, state.leagueId, state.competitions);
   const userRank = Math.max(1, standings.findIndex((s) => s.clubId === state.userClubId) + 1);
@@ -5475,24 +5110,11 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     Math.max(1, (activeLeagueComp?.clubIds.length ?? clubs.length) * 2 - 2);
   const nextLeagueTier = (activeLeagueComp?.tier ?? getLeagueTierFromId(nextLeagueId)) as 1 | 2 | 3 | 4;
   const leagueShort = activeLeagueComp?.shortName ?? getLeagueShortNameForTier(nextLeagueTier);
-  const baseTargetRank =
-    nextLeagueTier === 1
-      ? activeClub.reputation >= 80
-        ? 4
-        : activeClub.reputation >= 74
-          ? 8
-          : 12
-      : nextLeagueTier === 2
-        ? activeClub.reputation >= 70
-          ? 4
-          : 6
-        : nextLeagueTier === 3
-          ? activeClub.reputation >= 64
-            ? 4
-            : 6
-          : activeClub.reputation >= 59
-            ? 4
-            : 6;
+  const baseTargetRank = computeClubTargetRank(
+    activeClub.reputation,
+    nextLeagueTier,
+    activeLeagueComp?.clubIds.length ?? clubs.length,
+  );
   const recentClubMemory = seasonSnapshot.worldMemory.filter(
     (m) => m.clubId === activeClub.id && m.season === closingState.seasonYear
   );
@@ -5531,7 +5153,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
       day: 1,
       category: 'clube',
       title: `Temporada ${nextYear} aberta no ${activeClub.name}!`,
-      body: `Elenco reapresentado na ${leagueShort} com premiação de ${formatCurrencyShortBRL(awards.prizeMoney)} e cota inicial de TV creditadas.${memoryOpeningNote}`,
+      body: `Elenco reapresentado na ${leagueShort} com premiação de ${formatCurrencyShortBRL(targetClubPrize)} e cota inicial de TV creditadas.${memoryOpeningNote}`,
       read: false,
     },
   ];
@@ -5595,7 +5217,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     objectives: [
       {
         id: `obj-rank-${nextYear}`,
-        title: `Terminar entre os ${targetRank} primeiros da ${leagueShort} ${nextYear}`,
+        title: `Terminar entre os ${targetRank} primeiros da ${leagueShort}${activeClub.id !== closingState.userClubId ? '' : ` ${nextYear}`}`,
         targetRankMax: targetRank,
         status: 'em_andamento',
       },
@@ -5632,10 +5254,12 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
   };
 
   const reported = applyContractRolloverReport(closingState, settleSeasonPreContracts(rolledState), playerRollover.contracts);
-  const rolledWithBosman =
+  const rolledWithBosman = applySeasonCarryover(
+    closingState,
     activeClub.id !== closingState.userClubId
       ? applyNewSeasonClubSwitch(closingState, reported, targetClubPrize)
-      : reported;
+      : reported,
+  );
   const continued = applySeasonContinuity({
     rolledState: rolledWithBosman,
     clubs: rolledWithBosman.clubs,

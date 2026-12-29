@@ -1,6 +1,7 @@
 import { CURRENT_SAVE_VERSION } from './constants';
 import { migrateCoachEmployment } from './coachEmployment';
 import { migrateContracts } from './contractsEngine';
+import { migrateSeasonCarryover } from './seasonCarryover';
 import {
   formatShortPersonName,
   isPlaceholderPersonName,
@@ -446,7 +447,7 @@ export function migrateGameState(rawSave: GameState): GameState {
   };
 
   return rewriteStockCareerNews({
-    ...migrateContracts(migrateCoachEmployment(migrated)),
+    ...migrateSeasonCarryover(migrateContracts(migrateCoachEmployment(migrated))),
     socialFeed: ensureCareerSocialFeed(migrated),
   });
 }

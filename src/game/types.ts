@@ -321,6 +321,8 @@ export interface Player {
   contractYears: number;
   /** Temporada da última renovação feita pelo usuário. */
   lastRenewalSeason?: number;
+  /** Temporada da última promessa de renovação. */
+  lastRenewalPromiseSeason?: number;
   weeklyWage: number;
   marketValue: number;
   squadRole: 'Titular' | 'Rodízio' | 'Jovem' | 'Reserva';
@@ -1168,7 +1170,10 @@ export interface TransferAppearanceBonus {
   receiverClubId: string;
   amount: number;
   targetMatches: number;
+  /** Base da contagem: progresso = jogos na temporada - esta base. Fica negativa quando há jogos acumulados. */
   startingMatchesCount: number;
+  /** Jogos já acumulados em temporadas anteriores (já descontados de `startingMatchesCount`). */
+  carriedMatches?: number;
   settled: boolean;
 }
 
@@ -1239,6 +1244,8 @@ export interface ManagerJobOpening {
   targetObjective?: string;
   pressureLevel?: 'Baixa' | 'Média' | 'Alta';
   firingRiskLevel?: 'Baixo' | 'Moderado' | 'Alto';
+  /** Mudança de divisão prevista para a temporada em que a oferta vale. */
+  leagueMovement?: 'acesso' | 'rebaixamento';
   applicationStatus?: 'none' | 'applied' | 'interviewed' | 'offered' | 'rejected';
   interviewScore?: number;
   interviewFeedback?: string;

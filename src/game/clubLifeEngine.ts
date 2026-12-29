@@ -521,6 +521,9 @@ export function registerPlayerPromise(
   if (kind === 'renovacao' && player.contractYears >= 2) {
     return { state, message: '', error: `${player.shortName} já tem contrato garantido por mais de uma temporada.` };
   }
+  if (kind === 'renovacao' && (player.lastRenewalSeason === state.seasonYear || player.lastRenewalPromiseSeason === state.seasonYear)) {
+    return { state, message: '', error: `${player.shortName} já tratou da renovação nesta temporada.` };
+  }
 
   const label =
     kind === 'titularidade'
@@ -549,7 +552,9 @@ export function registerPlayerPromise(
         ? {
             ...c,
             players: c.players.map((p) =>
-              p.id === playerId ? { ...p, morale: Math.min(100, p.morale + 7) } : p
+              p.id === playerId
+                ? { ...p, morale: Math.min(100, p.morale + 7), ...(kind === 'renovacao' ? { lastRenewalPromiseSeason: state.seasonYear } : {}) }
+                : p
             ),
           }
         : c

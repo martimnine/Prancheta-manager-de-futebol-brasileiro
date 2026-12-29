@@ -439,7 +439,7 @@ export function acceptMidSeasonManagerJob(
   };
 
   const prevDismissals =
-    !dismissed && (state.coachFired || Boolean(state.sackedAlert))
+    !dismissed && state.coachFired
       ? (state.coachHistory?.dismissals ?? 0) + 1
       : (state.coachHistory?.dismissals ?? 0);
 

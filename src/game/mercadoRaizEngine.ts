@@ -1,4 +1,7 @@
 import { getCareerBlockReason } from './coachEmployment';
+import { evaluateLoanRequest, findActiveLoan, getPreContractEligibility, type LoanRequestOptions } from './loanRules';
+import { makeTransferSettlementId, settleSellOnTransfer } from './transferClauses';
+import { pickBestLineup } from './worldGenerator';
 import type {
   BiddingWarState,
   Club,
@@ -40,6 +43,7 @@ export function listBosmanTargets(state: GameState, limit = 18): BosmanTarget[] 
     for (const p of club.players) {
       if (p.status !== 'active' && p.status !== 'transfer_listed') continue;
       if (p.contractYears > 1) continue;
+      if (findActiveLoan(state, p.id)) continue;
       if (p.age < 21) continue;
       targets.push({
         clubId: club.id,
@@ -92,9 +96,8 @@ export function signBosmanPreContract(
   }
 
   const existing = state.pendingPreContracts ?? [];
-  if (existing.some((pc) => pc.playerId === playerId && !pc.settled)) {
-    return { state, message: '', error: `${player.shortName} já tem pré-contrato assinado.` };
-  }
+  const eligibility = getPreContractEligibility(state, fromClubId, playerId);
+  if (!eligibility.allowed) return { state, message: '', error: eligibility.reason };
 
   const minWage = Math.round(player.weeklyWage * 1.12);
   const agreedWage = Math.max(minWage, Math.round(offeredWeeklyWage ?? minWage));
@@ -256,7 +259,7 @@ export function signLoanWithBuyOption(
   state: GameState,
   fromClubId: string,
   playerId: string,
-  options?: { loanFee?: number; buyOptionFee?: number; weeks?: number }
+  options?: LoanRequestOptions
 ): { state: GameState; message: string; error?: string } {
   const blocked = getCareerBlockReason(state);
   if (blocked) return { state, message: '', error: blocked };
@@ -267,34 +270,21 @@ export function signLoanWithBuyOption(
 
   const player = fromClub.players.find((p) => p.id === playerId);
   if (!player) return { state, message: '', error: 'Atleta não encontrado.' };
-  if (fromClub.players.length <= 16) {
-    return { state, message: '', error: `${fromClub.shortName} não pode emprestar com elenco reduzido.` };
-  }
-
-  const loanFee = Math.max(
-    100_000,
-    Math.round((options?.loanFee ?? player.marketValue * 0.14) / 25_000) * 25_000
-  );
-  const buyOptionFee = Math.max(
-    250_000,
-    Math.round((options?.buyOptionFee ?? player.marketValue * 1.15) / 50_000) * 50_000
-  );
-  const weeks = Math.max(12, Math.min(40, options?.weeks ?? 26));
-
-  if (userClub.budget < loanFee) {
-    return { state, message: '', error: 'Caixa insuficiente para a taxa de empréstimo.' };
-  }
+  const evaluation = evaluateLoanRequest(state, fromClubId, playerId, options);
+  if (!evaluation.allowed) return { state, message: '', error: evaluation.reason };
+  const { loanFee, buyOptionFee, weeks } = evaluation;
 
   const loanedPlayer: Player = {
     ...player,
     status: 'active',
     loanedOut: false,
+    loanListed: false,
     transferListed: false,
     morale: Math.min(100, Math.max(70, player.morale + 4)),
   };
 
   const agreement: LoanAgreement = {
-    id: `loan-opt-${player.id}-${state.currentDay}`,
+    id: `loan-opt-${player.id}-${state.seasonYear}-${state.currentDay}`,
     playerId: player.id,
     playerName: player.shortName,
     fromClubId: fromClub.id,
@@ -330,11 +320,14 @@ export function signLoanWithBuyOption(
     ...state,
     clubs: state.clubs.map((c) => {
       if (c.id === fromClub.id) {
+        const remaining = c.players.filter((p) => p.id !== player.id);
         return {
           ...c,
           budget: c.budget + loanFee,
-          players: c.players.filter((p) => p.id !== player.id),
-          startingIds: c.startingIds.filter((id) => id !== player.id),
+          players: remaining,
+          startingIds: c.startingIds.includes(player.id)
+            ? pickBestLineup(remaining, c.formation, c.customSlots)
+            : c.startingIds,
         };
       }
       if (c.id === userClub.id) {
@@ -385,7 +378,20 @@ export function exerciseLoanBuyOption(
     return { state, message: '', error: 'Caixa insuficiente para exercer a opção de compra.' };
   }
 
-  const newUserBudget = userClub.budget - loan.buyOptionFee;
+  const loanee = userClub.players.find((p) => p.id === loan.playerId);
+  if (!loanee) return { state, message: '', error: 'O atleta emprestado não está mais no elenco.' };
+  const settlement = settleSellOnTransfer({
+    player: loanee,
+    sellerClubId: loan.fromClubId,
+    buyerClubId: userClub.id,
+    transferFee: loan.buyOptionFee,
+    transferId: `${makeTransferSettlementId(state.currentDay, loanee.id, loan.fromClubId, userClub.id)}:${state.seasonYear}`,
+    day: state.currentDay,
+    clubs: state.clubs,
+    finances: state.finances,
+  });
+  const settledBudget = settlement.clubs.find((c) => c.id === userClub.id)!.budget;
+  const newUserBudget = settledBudget - loan.buyOptionFee;
   const finEntry: FinanceEntry = {
     id: `fin-loan-buy-${loan.playerId}-${state.currentDay}`,
     day: state.currentDay,
@@ -407,14 +413,14 @@ export function exerciseLoanBuyOption(
 
   const nextState: GameState = {
     ...state,
-    clubs: state.clubs.map((c) => {
+    clubs: settlement.clubs.map((c) => {
       if (c.id === userClub.id) {
         return {
           ...c,
           budget: newUserBudget,
           players: c.players.map((p) =>
             p.id === loan.playerId
-              ? { ...p, contractYears: 4, morale: Math.min(100, p.morale + 8) }
+              ? { ...settlement.player, loanedOut: false, contractYears: 4, morale: Math.min(100, p.morale + 8) }
               : p
           ),
         };
@@ -429,7 +435,7 @@ export function exerciseLoanBuyOption(
     }),
     // Remove loan so it won't auto-return player to original club!
     loans: loans.filter((l) => l.id !== loan.id),
-    finances: [finEntry, ...state.finances].slice(0, 80),
+    finances: [finEntry, ...settlement.finances].slice(0, 80),
     news: [newsItem, ...state.news].slice(0, 60),
   };
 

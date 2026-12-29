@@ -878,6 +878,7 @@ export function runLivingWorldPulse(params: {
                 (p.position !== 'GK' || gkCount > 2) &&
                 p.injuredDays === 0 &&
                 !p.loanedOut &&
+                !nextLoans.some((l) => l.playerId === p.id) &&
                 p.marketValue > 600_000 &&
                 askingPrice <= buyer.budget * 0.45
               );
@@ -888,7 +889,9 @@ export function runLivingWorldPulse(params: {
             const chosenTarget =
               targetFromScout ??
               candidates[0] ??
-              seller.players.find((p) => p.position !== 'GK' && p.injuredDays === 0);
+              seller.players.find(
+                (p) => p.position !== 'GK' && p.injuredDays === 0 && !nextLoans.some((l) => l.playerId === p.id),
+              );
 
             if (chosenTarget) {
               const buyout = DEFAULT_TRANSFER_CLAUSE_CONFIG.enabled.release

@@ -2,6 +2,7 @@ import { evaluateBoardConfidence } from '../sim/club/board';
 import type { BoardStatusUpdate, DecisionResult, SimClub } from '../sim/types';
 import { getLeagueShortNameForTier, getLeagueTierFromId } from './competitionsEngine';
 import { appendWorldMemory } from './historyEngine';
+import { getLeaguePromotionRelegationSummary, type LeagueMovement } from './leagueMovement';
 import { computeStandings } from './matchEngine';
 import { buildCareerFactPresentationEvent } from './presentationEvents';
 import { enqueuePresentationEvent } from './presentationQueue';
@@ -26,6 +27,7 @@ export const DISMISSED_BLOCK_MESSAGE =
 
 const ULTIMATUM_MATCHES = 3;
 const MIN_LEAGUE_MATCHES_FOR_RANK_PRESSURE = 6;
+const REFERENCE_LEAGUE_ROUNDS = 38;
 
 export function isCoachDismissed(state: Pick<GameState, 'coachDismissal'>): boolean {
   return Boolean(state.coachDismissal);
@@ -70,16 +72,22 @@ export function evaluateCareerBoardConfidence(params: {
   currentRank: number;
   leagueMatchesPlayed: number;
   targetRankMax: number;
+  leaguePoints?: number;
 }): DecisionResult<BoardStatusUpdate> {
   const { state, club, currentRank, targetRankMax } = params;
   const isLeagueMatch = (params.fixture.competitionId ?? state.leagueId) === state.leagueId;
   const peers = params.clubs.filter((c) => c.leagueId === club.leagueId);
   const expectedRank = 1 + peers.filter((c) => c.reputation > club.reputation).length;
+  // Em ligas curtas cada rodada pesa mais e a zona de pressão encolhe na mesma proporção.
+  const rounds = Math.max(10, peers.length * 2 - 2);
+  const pace = Math.max(1, Math.min(1.6, Math.pow(REFERENCE_LEAGUE_ROUNDS / rounds, 0.6)));
   const realisticRank = Math.max(
     targetRankMax,
     Math.min(Math.round((targetRankMax + expectedRank) / 2), peers.length - 2),
   );
-  const rankMatters = isLeagueMatch && params.leagueMatchesPlayed >= MIN_LEAGUE_MATCHES_FOR_RANK_PRESSURE;
+  const rankMatters =
+    isLeagueMatch && params.leagueMatchesPlayed >= Math.round(MIN_LEAGUE_MATCHES_FOR_RANK_PRESSURE / pace);
+  const pressureRank = Math.max(1, realisticRank - (4 - Math.max(2, Math.round(4 / pace))));
 
   const base = evaluateBoardConfidence({
     club: { ...club, budget: Math.max(0, club.budget) } as unknown as SimClub,
@@ -88,7 +96,7 @@ export function evaluateCareerBoardConfidence(params: {
     goalsFor: params.goalsFor,
     goalsAgainst: params.goalsAgainst,
     currentRank,
-    targetRankMax: rankMatters ? realisticRank : currentRank,
+    targetRankMax: rankMatters ? (currentRank > realisticRank ? pressureRank : realisticRank) : currentRank,
     previousConfidence: state.boardConfidence,
     ultimatumRemaining: null,
   });
@@ -97,8 +105,15 @@ export function evaluateCareerBoardConfidence(params: {
   const raw = base.value.delta;
   let delta =
     raw < 0
-      ? Math.min(-1, Math.round(raw * (isLeagueMatch ? 0.8 : 0.5)))
-      : Math.round(raw * (isLeagueMatch ? 1 : 0.6));
+      ? Math.min(-1, Math.round(raw * (isLeagueMatch ? 0.8 * pace : 0.5)))
+      : Math.round(raw * (isLeagueMatch ? pace : 0.6));
+  if (pace > 1 && rankMatters && params.leaguePoints !== undefined && params.goalsFor <= params.goalsAgainst) {
+    const pointsPerGame = params.leaguePoints / params.leagueMatchesPlayed;
+    if (pointsPerGame < 0.8 && currentRank > peers.length / 2) {
+      delta -= 2;
+      reasons.push('Aproveitamento muito baixo na liga aumenta a pressão da diretoria.');
+    }
+  }
   if (club.budget < 0 && isLeagueMatch) {
     if (params.leagueMatchesPlayed % 3 === 0) delta -= 1;
     reasons.push('Saldo negativo em caixa prejudica a nota de governança.');
@@ -193,7 +208,7 @@ export function computeClubTargetRank(reputation: number, tier: number, clubCoun
   return clubCount >= 2 ? Math.min(target, clubCount - 1) : target;
 }
 
-function objectiveTitle(targetRank: number, league: ClubLeagueContext): string {
+export function objectiveTitle(targetRank: number, league: ClubLeagueContext): string {
   return `Terminar entre os ${targetRank} primeiros da ${league.leagueShort}`;
 }
 
@@ -302,7 +317,8 @@ export function applyMidSeasonClubContext(
   const inLeague = (f: MatchFixture) => (f.competitionId ?? before.leagueId) === league.leagueId;
   const leagueLeft = before.fixtures.some((f) => !f.played && inLeague(f));
   const clubLeft = before.fixtures.some((f) => !f.played && involves(f, club.id));
-  const seasonFinished = !leagueLeft && !clubLeft;
+  // Só uma partida do usuário encerra a temporada; sem jogos restantes, ela termina aqui.
+  const seasonFinished = !clubLeft;
 
   const next: GameState = {
     ...switched,
@@ -371,8 +387,31 @@ function coachTermFor(club: Club): number {
 
 function buildOffers(
   state: GameState,
-  options: { count: number; reputationShift: number; kind: ManagerJobOpening['kind']; tag: string; reason: string },
+  options: {
+    count: number;
+    reputationShift: number;
+    kind: ManagerJobOpening['kind'];
+    tag: string;
+    reason: string;
+    nextSeason?: boolean;
+  },
 ): ManagerJobOpening[] {
+  const movement = options.nextSeason ? getLeaguePromotionRelegationSummary(state) : null;
+  const projected = (club: Club): { club: Club; league: ClubLeagueContext; move?: LeagueMovement } => {
+    const league = getClubLeagueContext(club, state.clubs, state.competitions);
+    if (!movement) return { club, league };
+    const up = movement.promotedToCompId.get(club.id);
+    const destId = up ?? movement.relegatedToCompId.get(club.id);
+    if (!destId) return { club, league };
+    // Mesmos ajustes de reputação aplicados na virada.
+    const reputation = up ? Math.min(92, club.reputation + 3) : Math.max(58, club.reputation - 3);
+    const moved = { ...club, leagueId: destId, reputation };
+    return {
+      club: moved,
+      league: getClubLeagueContext(moved, state.clubs, state.competitions),
+      move: up ? 'acesso' : 'rebaixamento',
+    };
+  };
   const current = state.clubs.find((c) => c.id === state.userClubId);
   const others = state.clubs.filter((c) => c.id !== state.userClubId);
   const withFixtures = others.filter((c) => state.fixtures.some((f) => involves(f, c.id)));
@@ -383,20 +422,20 @@ function buildOffers(
   const coachRep = state.coachHistory?.reputation ?? clubRep;
   // O patamar do último clube pesa mais; o currículo do técnico ajusta alguns pontos.
   const reference = clubRep * 0.75 + coachRep * 0.25 + options.reputationShift;
-  const currentTier = current ? getClubLeagueContext(current, state.clubs, state.competitions).tier : 1;
+  const currentTier = current ? projected(current).league.tier : 1;
 
   const ranked = pool
-    .map((club) => {
-      const league = getClubLeagueContext(club, state.clubs, state.competitions);
+    .map((original) => {
+      const { club, league, move } = projected(original);
       const gap = club.reputation - reference;
       const distance = (gap > 0 ? gap * 1.5 : -gap) + Math.abs(league.tier - currentTier) * 3;
-      return { club, league, distance, tie: hashText(`${state.saveId}:${state.seasonYear}:${options.tag}:${club.id}`) };
+      return { club, league, move, distance, tie: hashText(`${state.saveId}:${state.seasonYear}:${options.tag}:${club.id}`) };
     })
     .sort((a, b) => a.distance - b.distance || a.tie - b.tie || a.club.id.localeCompare(b.club.id))
     .slice(0, options.count);
 
   const tables = new Map<string, ReturnType<typeof computeStandings>>();
-  return ranked.map(({ club, league }) => {
+  return ranked.map(({ club, league, move }) => {
     let table = tables.get(league.leagueId);
     if (!table) {
       table = computeStandings(state.clubs, state.fixtures, league.leagueId, state.competitions);
@@ -425,6 +464,7 @@ function buildOffers(
       pressureLevel: impatient || club.reputation >= 79 ? 'Alta' : club.reputation >= 70 ? 'Média' : 'Baixa',
       firingRiskLevel: club.inCrisis || impatient ? 'Alto' : club.reputation >= 79 ? 'Moderado' : 'Baixo',
       applicationStatus: 'offered',
+      ...(move ? { leagueMovement: move } : {}),
     };
   });
 }
@@ -436,6 +476,7 @@ function buildDismissalOffers(state: GameState): ManagerJobOpening[] {
     kind: 'resgate',
     tag: 'pos-demissao',
     reason: 'A diretoria procura um novo técnico e enviou proposta direta.',
+    nextSeason: state.seasonFinished,
   });
 }
 
@@ -454,6 +495,7 @@ export function getEndOfSeasonJobOffers(state: GameState, count = END_OF_SEASON_
     kind: 'convite_direto',
     tag: 'fim-temporada',
     reason: 'Convite para comandar o clube na próxima temporada.',
+    nextSeason: true,
   });
 }
 
