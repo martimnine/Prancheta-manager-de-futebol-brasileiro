@@ -1,6 +1,7 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import { BookOpen, Globe, History, Shield, Sparkles, Trophy } from 'lucide-react';
 import { pickClubCaptainOrStar } from '../../game/ceremonyHelpers';
+import { formatCompetitionGalleryStatus } from '../../game/competitionsEngine';
 import { formatCurrencyShortBRL } from '../../game/simulationLoop';
 import type { Club, CompetitionState, GameState, TrophyRecord } from '../../game/types';
 import { POSITION_LABEL_PT } from '../../game/worldGenerator';
@@ -174,11 +175,16 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                               : 'rgba(255, 255, 255, 0.5)',
                       }}
                     >
-                      {comp.status === 'finished'
-                        ? `Campeão: ${champ?.shortName ?? 'Definido'}`
-                        : userIn
-                          ? `Em disputa · ${sanitizeUiText(comp.currentPhase) || state.seasonYear}`
-                          : `Ativa · ${comp.season}`}
+                      {sanitizeUiText(
+                        formatCompetitionGalleryStatus({
+                          competition: comp,
+                          userClubId: state.userClubId,
+                          currentDay: state.currentDay,
+                          fixtures: state.fixtures,
+                          seasonYear: state.seasonYear,
+                          championShortName: champ?.shortName,
+                        }),
+                      )}
                     </div>
                     <div className="mt-0.5 font-display text-base font-bold uppercase leading-tight text-white sm:text-lg">
                       Taça {sanitizeUiText(comp.shortName ?? comp.name)}

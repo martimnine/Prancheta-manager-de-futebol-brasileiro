@@ -172,6 +172,7 @@ import type {
   TeamMeetingTone,
   TrainingFocus,
 } from './game/types';
+import { conversationSceneDay } from './game/seasonContinuity';
 import { createNewGameState, formatCareerDate } from './game/worldGenerator';
 
 function formatCompactCareerDate(day: number, seasonYear: number): string {
@@ -1624,7 +1625,12 @@ export default function App() {
         const liveConv = (gameState.conversations ?? []).find(
           (c) => c.id === manualStageMode.conversation.id && !c.resolved
         );
-        if (liveConv) return { kind: 'conversation', conversation: liveConv };
+        if (liveConv) {
+          return {
+            kind: 'conversation',
+            conversation: { ...liveConv, day: conversationSceneDay(liveConv, gameState) },
+          };
+        }
       }
     }
     if (

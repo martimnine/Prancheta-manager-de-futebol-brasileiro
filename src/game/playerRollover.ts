@@ -86,7 +86,7 @@ function ageSeniorPlayer(player: Player): Player {
     age: nextAge,
     overall: nextOvr,
     attributes: scaleAttributes(player.attributes, delta),
-    contractYears: Math.max(1, player.contractYears - 1),
+    contractYears: Math.max(0, player.contractYears - 1),
   };
   aged.marketValue = recomputeMarketValue(aged);
   aged.weeklyWage = Math.round(aged.marketValue * 0.0052 + 4800);

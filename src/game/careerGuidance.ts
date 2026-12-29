@@ -546,12 +546,7 @@ export function computeOnboardingChecklist(state: GameState): OnboardingChecklis
 
   const lineupReady = userClub.startingIds.length >= 11 && blockedCount === 0;
   const tacticsDone = Boolean(progress.tacticsReviewed || state.currentDay >= 2);
-  const trainingDefined = Boolean(
-    progress.trainingPlanned ||
-      state.trainingIntensity ||
-      state.trainingFocus !== 'tatico' ||
-      state.currentDay >= 2
-  );
+  const trainingDefined = Boolean(progress.trainingPlanned);
   const opponentPrepared = Boolean(
     progress.opponentReportOpened || state.opponentInstruction || state.lastMatchId
   );

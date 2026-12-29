@@ -343,6 +343,10 @@ export function computePitchZoneOccupancy(
   };
 }
 
+export function formatPitchSectorHeader(occupancy: PitchZoneOccupancy): string {
+  return `${occupancy.thirdCounts.defesa} DEF · ${occupancy.thirdCounts.meio} MEI · ${occupancy.thirdCounts.ataque} ATA`;
+}
+
 export function computePitchZoneRatingModifiers(
   occupancy: PitchZoneOccupancy,
   clubShortName: string

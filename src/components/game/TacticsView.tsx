@@ -56,6 +56,7 @@ import {
   buildPresetCustomSlots,
   computePitchZoneOccupancy,
   findPrimaryOccupantForZone,
+  formatPitchSectorHeader,
   getSimPositionGroup,
   inferRoleFromPitchCoords,
   type PitchZoneId,
@@ -1160,7 +1161,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
         <div className="tactical-grid-overlay rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:p-4 lg:col-span-8">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px] sm:mb-3 sm:gap-2 sm:text-xs">
             <span className="font-semibold tabular-nums text-white">
-              {sectorCount.def} DEF · {sectorCount.mid} MEI · {sectorCount.fwd} ATA · Entr.{' '}
+              {formatPitchSectorHeader(zoneOccupancy)} · Entr.{' '}
               {strength.cohesion}%
             </span>
             <span className="font-semibold tabular-nums text-white/60">

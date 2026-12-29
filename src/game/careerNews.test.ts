@@ -132,13 +132,14 @@ test('penalty news tells the shootout result instead of treating 1 a 1 as the fi
     played: true,
     homeGoals: 1,
     awayGoals: 1,
+    extraTime: true,
     decidedByPenalties: true,
     penaltyHome: 6,
     penaltyAway: 7,
     events: [],
     stats: null,
   };
-  const [news] = buildUserMatchNews({
+  const newsParams = {
     fixture,
     home,
     away: userClub,
@@ -151,10 +152,18 @@ test('penalty news tells the shootout result instead of treating 1 a 1 as the fi
     day: fixture.day,
     isLeague: false,
     injuries: [],
-  });
+  };
+  const [news] = buildUserMatchNews(newsParams);
   assert.ok(news.title.includes('6x7 pên.'), news.title);
-  assert.match(news.body, /vence fora .* nos pênaltis por 7 a 6, após 1 a 1/);
+  assert.match(news.body, /vence fora .* nos pênaltis por 7 a 6, após 1 a 1 na prorrogação/);
+  assert.equal(/tempo regulamentar/.test(news.body), false, news.body);
   assert.equal(/vence .* por 1 a 1/.test(news.body), false, news.body);
+
+  const [regulationNews] = buildUserMatchNews({
+    ...newsParams,
+    fixture: { ...fixture, extraTime: false },
+  });
+  assert.match(regulationNews.body, /após 1 a 1 no tempo regulamentar/);
 });
 
 test('match news uses the real score, scorers and keeps the social feed', () => {

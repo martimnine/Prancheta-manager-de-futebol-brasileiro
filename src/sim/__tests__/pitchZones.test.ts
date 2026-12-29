@@ -5,6 +5,7 @@ import { computeTeamSectorRatings, buildPresetCustomSlots } from '../match/ratin
 import {
   computePitchZoneOccupancy,
   computePitchZoneRatingModifiers,
+  formatPitchSectorHeader,
   resolvePitchZone,
 } from '../match/pitchZones';
 import { buildCalibrationClub } from './calibrate';
@@ -60,6 +61,13 @@ test('each preset formation occupies a distinct zone fingerprint', () => {
   assert.equal(wide.attackLaneCoverage, 3);
   assert.ok(packed.thirdCounts.defesa >= 5);
   assert.ok(twin.thirdCounts.meio >= 4);
+
+  const shape4231 = computePitchZoneOccupancy('4-2-3-1', buildPresetCustomSlots('4-2-3-1'), []);
+  assert.equal(shape4231.thirdCounts.defesa, 4);
+  assert.equal(shape4231.thirdCounts.meio, 2);
+  assert.equal(shape4231.thirdCounts.ataque, 4);
+  assert.equal(formatPitchSectorHeader(shape4231), '4 DEF · 2 MEI · 4 ATA');
+  assert.match(shape4231.summary, /Defesa 4 · Meio 2 · Ataque 4/);
 });
 
 test('zone occupancy changes sector ratings according to the chosen formation', () => {

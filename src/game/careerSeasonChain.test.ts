@@ -13,8 +13,8 @@ import {
 } from './simulationLoop';
 import { listRecentUserMatches } from './recentMatchHistory';
 import { listUpcomingUserMatches, projectSeasonCalendar } from './seasonCalendar';
-import { weeklyPayroll } from './seasonContinuity';
-import { createNewGameState } from './worldGenerator';
+import { conversationSceneDay, weeklyPayroll } from './seasonContinuity';
+import { createNewGameState, formatCareerDate } from './worldGenerator';
 import { validateGameWorld } from './worldValidator';
 import { advanceYouthScoutingDay, startYouthScoutingMission } from './youthScoutingNetwork';
 
@@ -248,4 +248,66 @@ test('season rollover clears inherited sacking alert so Continuar can advance', 
   });
   assert.equal(crisis.trigger, 'decisao_diretoria');
   assert.equal(crisis.daysAdvanced, 0);
+});
+
+test('season rollover decrements one-year contracts and restamps inherited conversations', () => {
+  let state = makeCareer(3030);
+  const club = getUserClub(state);
+  const seniors = [...club.players].sort((a, b) => a.age - b.age);
+  const expiring = seniors[0];
+  const longer = seniors[1];
+  state = {
+    ...state,
+    fixtures: state.fixtures.map((fixture) => ({
+      ...fixture,
+      played: true,
+      homeGoals: 1,
+      awayGoals: 0,
+    })),
+    seasonFinished: true,
+    currentDay: 124,
+    clubs: state.clubs.map((item) =>
+      item.id === club.id
+        ? {
+            ...item,
+            players: item.players.map((player) =>
+              player.id === expiring.id
+                ? { ...player, contractYears: 1 }
+                : player.id === longer.id
+                  ? { ...player, contractYears: 3 }
+                  : player,
+            ),
+          }
+        : item,
+    ),
+    conversations: [
+      {
+        id: `conv-${expiring.id}-late`,
+        day: 124,
+        seasonYear: 2026,
+        playerId: expiring.id,
+        playerName: expiring.name,
+        topic: 'minutos',
+        message: 'Preciso conversar',
+        resolved: false,
+      },
+    ],
+  };
+
+  const next = startNextSeason(state);
+  const after = getUserClub(next);
+  const inheritedExpiring = after.players.find((player) => player.id === expiring.id);
+  const inheritedLonger = after.players.find((player) => player.id === longer.id);
+  assert.ok(inheritedExpiring, 'o atleta de contrato curto precisa seguir no elenco');
+  assert.equal(inheritedExpiring!.contractYears, 0);
+  if (inheritedLonger) {
+    assert.equal(inheritedLonger.contractYears, 2);
+  }
+
+  const inheritedConv = (next.conversations ?? []).find((conversation) => conversation.id === `conv-${expiring.id}-late`);
+  assert.ok(inheritedConv);
+  assert.equal(inheritedConv!.seasonYear, 2027);
+  assert.equal(inheritedConv!.day, 1);
+  assert.equal(conversationSceneDay(inheritedConv!, next), 1);
+  assert.match(formatCareerDate(conversationSceneDay(inheritedConv!, next), next.seasonYear), /Jan 2027/);
 });
