@@ -93,11 +93,13 @@ test('venda permanente liquida a mais-valia uma vez; empréstimo não liquida o 
     2
   );
 
-  const transferId = makeTransferSettlementId(base.currentDay, target.id, userClub.id, 'free-agent-market');
+  const buyerAfterSale = sale.state.clubs.find((club) => club.players.some((player) => player.id === target.id));
+  assert.ok(buyerAfterSale);
+  const transferId = makeTransferSettlementId(base.currentDay, target.id, userClub.id, buyerAfterSale!.id);
   const repeatedSettlement = settleSellOnTransfer({
     player: { ...target, contractClauses: { version: 1, sellOn: { beneficiaryClubId: beneficiary.id, baseAmount, rateBps, trigger: 'permanent_transfer', status: 'pending' } } },
     sellerClubId: userClub.id,
-    buyerClubId: 'free-agent-market',
+    buyerClubId: buyerAfterSale!.id,
     transferFee: salePrice,
     transferId,
     day: base.currentDay,
@@ -124,8 +126,9 @@ test('venda permanente liquida a mais-valia uma vez; empréstimo não liquida o 
   assert.equal(unresolvedSettlement.player.contractClauses?.sellOn?.status, 'pending');
   assert.equal(unresolvedSettlement.finances.length, 0);
 
-  const freeAgent = sale.state.freeAgents.find((player) => player.id === target.id)! as Player & { contractClauses?: { sellOn?: { status: string } } };
-  assert.equal(freeAgent.contractClauses?.sellOn?.status, 'settled');
+  const soldPlayer = buyerAfterSale!.players.find((player) => player.id === target.id)! as Player & { contractClauses?: { sellOn?: { status: string } } };
+  assert.equal(soldPlayer.contractClauses?.sellOn?.status, 'settled');
+  assert.equal(sale.state.freeAgents.some((player) => player.id === target.id), false);
 });
 
 test('cláusula de liberação permite compra direta pelo valor fixado no contrato', () => {

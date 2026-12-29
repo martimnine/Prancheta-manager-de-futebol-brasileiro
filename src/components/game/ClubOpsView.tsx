@@ -30,9 +30,11 @@ import {
 } from '../../game/marketDealsEngine';
 import {
   YOUTH_SCOUTING_REGIONS,
+  formatAcademyPotentialObservation,
   formatCurrencyShortBRL,
   getFacilityUpgradeCost,
   getUserClub,
+  observeAcademyPotentialRange,
 } from '../../game/simulationLoop';
 import type {
   BoardFavorKind,
@@ -1502,7 +1504,12 @@ export function ClubOpsView({
               </p>
             ) : (
               <div className="mt-2 divide-y divide-white/[0.06] text-xs">
-                {userClub.youthAcademy.map((y) => (
+                {userClub.youthAcademy.map((y) => {
+                  const report = (state.youthScoutReports ?? []).find((item) => item.playerId === y.id);
+                  const potRange =
+                    report?.estimatedPotentialRange ??
+                    observeAcademyPotentialRange(y, userClub, state.saveId);
+                  return (
                   <div key={y.id} className="flex items-center justify-between gap-3 py-3">
                     <div>
                       <div className="font-semibold text-white">
@@ -1512,7 +1519,7 @@ export function ClubOpsView({
                         {y.name}
                       </div>
                       <div className="text-[11px] tabular-nums text-white/55">
-                        {y.age} anos · OVR {y.overall} · POT {y.potential} · Sal.{' '}
+                        {y.age} anos · OVR {y.overall} · POT {formatAcademyPotentialObservation(potRange)} · Sal.{' '}
                         {formatCurrencyShortBRL(y.weeklyWage)}/sem
                       </div>
                     </div>
@@ -1524,7 +1531,8 @@ export function ClubOpsView({
                       Promover
                     </button>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -2013,6 +2021,10 @@ export function ClubOpsView({
                   const lvl = fac[item.key];
                   const maxed = lvl >= 5;
                   const cost = getFacilityUpgradeCost(lvl);
+                  const stadiumBusy =
+                    item.key === 'stadiumLevel' &&
+                    Boolean(state.stadiumWork && state.stadiumWork.remainingDays > 0);
+                  const remaining = state.stadiumWork?.remainingDays ?? 0;
                   return (
                     <div
                       key={item.key}
@@ -2026,16 +2038,24 @@ export function ClubOpsView({
                           </span>
                         </div>
                         <div className="mt-1 text-[11px] text-white/55">
-                          {item.desc}
+                          {stadiumBusy
+                            ? `Obra em andamento · ${remaining} dia(s) restante(s)`
+                            : item.key === 'stadiumLevel'
+                              ? `${item.desc} · prazo de 14 dias`
+                              : item.desc}
                         </div>
                       </div>
                       <button
                         type="button"
-                        disabled={maxed || userClub.budget < cost}
+                        disabled={maxed || stadiumBusy || userClub.budget < cost}
                         onClick={() => onUpgradeFacility(item.key)}
                         className="btn-action focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45 sm:min-h-0"
                       >
-                        {maxed ? 'Nível Máximo' : `Ampliar (${formatCurrencyShortBRL(cost)})`}
+                        {maxed
+                          ? 'Nível Máximo'
+                          : stadiumBusy
+                            ? `Obra · ${remaining}d`
+                            : `Ampliar (${formatCurrencyShortBRL(cost)})`}
                       </button>
                     </div>
                   );
@@ -2140,6 +2160,7 @@ export function ClubOpsView({
                 transferencia: 'Mercado',
                 patrocinio: 'Patrocínio',
                 base: 'Base',
+                obra: 'Obra',
                 premiacao: 'Premiação',
                 transmissao: 'TV',
                 operacional: 'Operacional',

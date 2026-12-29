@@ -922,7 +922,7 @@ export default function App() {
             goals: soldPlayer.goals,
             assists: soldPlayer.assists,
             isYouthProspect: Boolean(soldPlayer.isYouthProspect),
-            destinationClubName: 'Mercado Livre',
+            destinationClubName: res.buyerClubName ?? 'Clube comprador',
             transferFee: Math.round(soldPlayer.marketValue * 0.9),
             coachName: nextState.coach.name,
           },
@@ -930,7 +930,11 @@ export default function App() {
         nextState = enqueuePresentationEvent(nextState, farewellEvent) as GameState;
       }
       setSquadFeedback(
-        soldPlayer ? `${soldPlayer.shortName} negociado e liberado do elenco.` : 'Venda concluída.'
+        soldPlayer && res.buyerClubName
+          ? `${soldPlayer.shortName} vendido ao ${res.buyerClubName}.`
+          : soldPlayer
+            ? `${soldPlayer.shortName} negociado e liberado do elenco.`
+            : 'Venda concluída.'
       );
       commitGameState(nextState, 'Venda concluída');
     }
@@ -1278,6 +1282,9 @@ export default function App() {
     const res = upgradeClubFacility(gameState, facilityKey);
     if (res.error) {
       setClubOpsFeedback(res.error);
+    } else if (facilityKey === 'stadiumLevel') {
+      setClubOpsFeedback('Obra do estádio iniciada. A entrega segue o prazo de 14 dias.');
+      commitGameState(res.state);
     } else {
       setClubOpsFeedback('Infraestrutura do clube ampliada com sucesso.');
       commitGameState(res.state);

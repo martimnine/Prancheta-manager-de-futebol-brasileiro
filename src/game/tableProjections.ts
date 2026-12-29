@@ -1334,7 +1334,7 @@ export function projectFinanceSummary(state: GameState, club: Club): FinanceProj
     { id: 'patrocinio', label: 'Patrocínio e TV', cats: ['patrocinio', 'transmissao'] },
     { id: 'transferencia', label: 'Transferências', cats: ['transferencia'] },
     { id: 'premiacao', label: 'Premiações', cats: ['premiacao'] },
-    { id: 'operacional', label: 'Obras, Base e Operacional', cats: ['operacional', 'base'] },
+    { id: 'operacional', label: 'Obras, Base e Operacional', cats: ['operacional', 'base', 'obra'] },
   ];
 
   const monthlyComparison: FinanceMonthlyComparisonRow[] = buckets.map((b) => {

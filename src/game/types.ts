@@ -562,10 +562,20 @@ export interface FinanceEntry {
     | 'transferencia'
     | 'patrocinio'
     | 'base'
+    | 'obra'
     | 'premiacao'
     | 'transmissao'
     | 'operacional'
     | 'divida';
+}
+
+export interface StadiumWorkProject {
+  startedSeason: number;
+  startedDay: number;
+  remainingDays: number;
+  durationDays: number;
+  targetLevel: number;
+  cost: number;
 }
 
 export type NewsCategory =
@@ -1088,6 +1098,7 @@ export interface GameState {
   activeScoutingAssignment?: ScoutingAssignmentId;
   youthScoutAssignments?: YouthScoutAssignment[];
   youthScoutReports?: YouthScoutReport[];
+  stadiumWork?: StadiumWorkProject | null;
   pendingInstallments?: TransferInstallment[];
   appearanceBonuses?: TransferAppearanceBonus[];
   managerJobOpenings?: ManagerJobOpening[];

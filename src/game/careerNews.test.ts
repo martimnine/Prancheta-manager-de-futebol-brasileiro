@@ -303,6 +303,8 @@ test('big user transfers write news with player, fee and remaining cash', () => 
   const saleNews = sold.state.news.find((item) => item.id.startsWith('news-sale-'));
   assert.ok(saleNews);
   assert.ok(saleNews!.title.includes(saleTarget.name) || saleNews!.body.includes(saleTarget.name));
+  assert.ok(sold.buyerClubName);
+  assert.ok(saleNews!.title.includes(sold.buyerClubName!) || saleNews!.body.includes(sold.buyerClubName!));
   assert.ok(/caixa/i.test(saleNews!.body));
   assert.ok((sold.state.socialFeed ?? []).length > 0, 'a rede social precisa continuar após a venda');
   assertNoPlaceholderNews(sold.state);

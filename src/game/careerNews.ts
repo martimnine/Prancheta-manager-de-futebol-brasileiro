@@ -374,6 +374,7 @@ export function buildSaleNews(params: {
   club: CareerClub;
   player: Player;
   fee: number;
+  buyerName: string;
   fanReason?: string;
 }): NewsItem {
   const books = evaluateCareerClubFinances(params.club);
@@ -383,9 +384,9 @@ export function buildSaleNews(params: {
     params.day,
     big ? 'transferencias' : 'torcida',
     big
-      ? `${params.club.shortName} vende ${params.player.name} por ${formatNewsBRL(params.fee)}`
-      : `Venda de ${params.player.name} repercute no ${params.club.shortName}`,
-    `${params.player.name} (${params.player.position}, OVR ${params.player.overall}) deixa o elenco por ${formatNewsBRL(params.fee)}. Caixa agora: ${formatNewsBRL(books.cash)}. Dívida: ${formatNewsBRL(books.debt)}.${params.fanReason ? ` ${params.fanReason}` : ''}`,
+      ? `${params.club.shortName} vende ${params.player.name} ao ${params.buyerName} por ${formatNewsBRL(params.fee)}`
+      : `Venda de ${params.player.name} ao ${params.buyerName} repercute no ${params.club.shortName}`,
+    `${params.player.name} (${params.player.position}, OVR ${params.player.overall}) deixa o elenco e segue para o ${params.buyerName} por ${formatNewsBRL(params.fee)}. Caixa agora: ${formatNewsBRL(books.cash)}. Dívida: ${formatNewsBRL(books.debt)}.${params.fanReason ? ` ${params.fanReason}` : ''}`,
   );
 }
 

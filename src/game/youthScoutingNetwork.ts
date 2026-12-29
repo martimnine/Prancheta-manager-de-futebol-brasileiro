@@ -436,3 +436,30 @@ export function advanceYouthScoutingDay(state: GameState): GameState {
       : state.lastAiReasons,
   };
 }
+
+/** Faixa de observação da base: o potencial exato permanece oculto. */
+export function observeAcademyPotentialRange(
+  player: Player,
+  userClub: Club,
+  salt: string
+): [number, number] {
+  const scout = resolveScoutForMission(userClub);
+  const youthLevel = userClub.facilities?.youthLevel ?? 2;
+  const rating = Math.min(94, Math.max(52, scout.rating + youthLevel * 2));
+  const rng = createSeededRng(hashRegionSeed(`${salt}:${player.id}:academy-pot`));
+  const range = buildEstimatedRange(
+    player.potential,
+    rating,
+    () => rng.next(),
+    Math.max(player.overall, 48),
+    97
+  );
+  if (range[0] === range[1]) {
+    return [Math.max(1, range[0] - 1), Math.min(99, range[1] + 1)];
+  }
+  return range;
+}
+
+export function formatAcademyPotentialObservation(range: [number, number]): string {
+  return `${range[0]}–${range[1]}`;
+}
