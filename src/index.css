@@ -191,7 +191,39 @@
   scroll-margin-top: 4rem;
 }
 
+:root[data-ui='mobile'] .live-match-alert {
+  flex-wrap: nowrap;
+  margin-top: 0.375rem;
+  padding-block: 0.1875rem;
+}
+
+:root[data-ui='mobile'] .live-match-alert > button {
+  flex-shrink: 0;
+}
+
+:root[data-ui='mobile'] .match-replay-caption {
+  flex-wrap: nowrap;
+}
+
 @media (orientation: portrait) {
+  /* The alert stands in for the modes and skip rows, at their height: the pitch does not
+     move, and the replay fits above the dock with the alert open or closed. */
+  :root[data-ui='mobile'] .live-match-alert {
+    min-height: 5.875rem;
+  }
+
+  :root[data-ui='mobile'] .live-match-alert + .live-match-controls .live-match-modes,
+  :root[data-ui='mobile'] .live-match-alert + .live-match-controls > button {
+    display: none;
+  }
+
+  :root[data-ui='mobile'] .live-match-replay {
+    bottom: auto;
+    height: calc(100dvh - var(--live-pitch-top, 26.5rem) - 3.75rem - env(safe-area-inset-bottom, 0px));
+    min-height: 11rem;
+    max-height: 100%;
+  }
+
   :root[data-ui='mobile'] .live-match-score {
     position: sticky;
     top: 0;
@@ -234,15 +266,8 @@
     position: sticky;
     top: 0;
     z-index: 20;
-    flex-wrap: nowrap;
     min-height: 3.25rem;
-    margin-top: 0.375rem;
-    padding-block: 0.1875rem;
     background-color: #3a1220 !important;
-  }
-
-  :root[data-ui='mobile'] .live-match-alert > button {
-    flex-shrink: 0;
   }
 
   :root[data-ui='mobile'] .live-match-alert + .live-match-controls .live-match-playback {
@@ -257,7 +282,6 @@
   }
 
   :root[data-ui='mobile'] .match-replay-caption {
-    flex-wrap: nowrap;
     padding-block: 0.125rem;
   }
 
