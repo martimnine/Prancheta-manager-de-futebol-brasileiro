@@ -14,31 +14,36 @@ on:
 permissions:
   contents: write
 
+# Uma publicação por tag de cada vez, sem cancelar a que já está rodando.
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+# Testes e builds rodam em paralelo. Só o job publish espera os três.
 jobs:
   test:
     name: Testes e build web
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npm run lint
       - run: npm run build
 
   android:
     name: APK Android
-    needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -49,7 +54,7 @@ jobs:
       - name: Instalar SDK Android 37
         run: |
           sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npm run build:store
       - run: npx cap sync android
       - name: Gerar keystore de distribuição
@@ -81,42 +86,46 @@ jobs:
 
   desktop:
     name: Instalador desktop Windows
-    needs: test
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
+      # Versão do Rust e shared-key precisam ser iguais às de cache-rust.yml.
+      - uses: dtolnay/rust-toolchain@1.101.0
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npm ci
-      - run: npm run tauri:build
+          shared-key: desktop-windows
+          # Cache gravado numa tag não serve a outra tag; só vale gravar na main.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: npm ci --no-audit --no-fund
+      - run: npx tauri build --bundles msi
       - name: Preparar instalador
         shell: bash
         run: |
           mkdir -p dist-release
-          installer=$(find src-tauri/target/release/bundle -type f \( -name '*-setup.exe' -o -name '*.msi' \) | head -n 1)
+          installer=$(find src-tauri/target/release/bundle -type f -name '*.msi' | head -n 1)
           if [ -z "$installer" ]; then
             echo "Instalador desktop não encontrado"
             find src-tauri/target/release/bundle -type f || true
             exit 1
           fi
-          ext="${installer##*.}"
-          cp "$installer" "dist-release/Prancheta-windows-setup.${ext}"
+          cp "$installer" dist-release/Prancheta-windows-setup.msi
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-installer
-          path: dist-release/Prancheta-windows-setup.*
+          path: dist-release/Prancheta-windows-setup.msi
           if-no-files-found: error
 
   publish:
     name: Publicar GitHub Release
-    needs: [android, desktop]
+    # Sem `if`, o job só roda quando testes e os dois builds passam.
+    needs: [test, android, desktop]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@v4
         with:
