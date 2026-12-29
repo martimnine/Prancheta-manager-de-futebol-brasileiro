@@ -190,6 +190,7 @@ export default function App() {
     if (shouldAutostart()) {
       const existing = getLatestSave();
       if (existing) {
+        saveGameState(existing);
         return { phase: 'playing' as AppPhase, state: existing };
       }
       const quick = createNewGameState({
@@ -490,6 +491,7 @@ export default function App() {
       .then(() => {
         const latest = getLatestSave();
         if (!latest) return;
+        saveGameState(latest);
         setGameState(latest);
         latestGameStateRef.current = latest;
         setActiveScreen('dashboard');
@@ -500,6 +502,7 @@ export default function App() {
       .catch(() => {
         const latest = getLatestSave();
         if (!latest) return;
+        saveGameState(latest);
         setGameState(latest);
         latestGameStateRef.current = latest;
         setActiveScreen('dashboard');

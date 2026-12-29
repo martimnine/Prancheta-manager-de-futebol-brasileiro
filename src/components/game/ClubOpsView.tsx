@@ -190,6 +190,12 @@ export function ClubOpsView({
     () => getTransferWindowStatus(state.currentDay),
     [state.currentDay]
   );
+  const marketOpen = transferWindow.isOpen;
+  const closedMarketTitle = 'Janela de transferências fechada';
+  const openNegotiation = (clubId: string, player: Player) => {
+    if (!marketOpen) return;
+    setNegTarget({ clubId, player });
+  };
   const deadlineDeals = useMemo(() => buildDeadlineDayOpportunities(state), [state]);
   const clubScoutRating = userClub.staff?.find((s) => s.role === 'olheiro')?.rating ?? 68;
   const activeAssignmentId: ScoutingAssignmentId =
@@ -580,6 +586,7 @@ export function ClubOpsView({
                   : transferWindow.nextOpenDay
                     ? `Reabre no Dia ${transferWindow.nextOpenDay}`
                     : 'Próxima janela na temporada seguinte'}
+                {!marketOpen ? ' · Compra e venda bloqueadas' : ''}
               </span>
             </div>
 
@@ -614,8 +621,10 @@ export function ClubOpsView({
                         {onNegotiateTransfer && (
                           <button
                             type="button"
-                            onClick={() => setNegTarget({ clubId: seller.id, player })}
-                            className="btn-action focus-ring min-h-[36px] rounded-[8px] px-2.5 py-1 text-[11px] font-bold sm:min-h-0"
+                            disabled={!marketOpen}
+                            title={!marketOpen ? closedMarketTitle : undefined}
+                            onClick={() => openNegotiation(seller.id, player)}
+                            className="btn-action focus-ring min-h-[36px] rounded-[8px] px-2.5 py-1 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0"
                           >
                             Negociar
                           </button>
@@ -633,7 +642,7 @@ export function ClubOpsView({
             <MarketComparisonCenter
               state={state}
               userClub={userClub}
-              onNegotiate={(clubId, player) => setNegTarget({ clubId, player })}
+              onNegotiate={(clubId, player) => openNegotiation(clubId, player)}
               onSignFreeAgent={onSignFreeAgent}
               onSignBosman={onSignBosman}
               onToggleShortlist={onToggleShortlist}
@@ -749,8 +758,10 @@ export function ClubOpsView({
               {activeNeg.counterOffer !== null && (
                 <button
                   type="button"
+                  disabled={!marketOpen}
+                  title={!marketOpen ? closedMarketTitle : undefined}
                   onClick={() => onBuyPlayer(activeNeg.clubId, activeNeg.playerId, activeNeg.counterOffer!)}
-                  className="btn-confirm focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold whitespace-nowrap sm:min-h-0"
+                  className="btn-confirm focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0"
                 >
                   Aceitar contraproposta ({formatCurrencyShortBRL(activeNeg.counterOffer)})
                 </button>
@@ -968,15 +979,18 @@ export function ClubOpsView({
                               ) : onNegotiateTransfer ? (
                                 <button
                                   type="button"
-                                  onClick={() => setNegTarget({ clubId: hit.clubId!, player: hit.player })}
-                                  className="btn-action focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold sm:min-h-0 sm:text-xs"
+                                  disabled={!marketOpen}
+                                  title={!marketOpen ? closedMarketTitle : undefined}
+                                  onClick={() => openNegotiation(hit.clubId!, hit.player)}
+                                  className="btn-action focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:text-xs"
                                 >
                                   Negociar
                                 </button>
                               ) : (
                                 <button
                                   type="button"
-                                  disabled={!canAfford}
+                                  disabled={!canAfford || !marketOpen}
+                                  title={!marketOpen ? closedMarketTitle : undefined}
                                   onClick={() => onBuyPlayer(hit.clubId!, hit.player.id)}
                                   className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:text-xs"
                                 >
@@ -1120,8 +1134,9 @@ export function ClubOpsView({
                                     {onNegotiateTransfer && (
                                       <button
                                         type="button"
-                                        disabled={!sellerCanSell}
-                                        onClick={() => setNegTarget({ clubId: row.clubId!, player: p })}
+                                        disabled={!sellerCanSell || !marketOpen}
+                                        title={!marketOpen ? closedMarketTitle : undefined}
+                                        onClick={() => openNegotiation(row.clubId!, p)}
                                         className="btn-action focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:text-xs"
                                       >
                                         Negociar
@@ -1129,7 +1144,8 @@ export function ClubOpsView({
                                     )}
                                     <button
                                       type="button"
-                                      disabled={!canAfford || !sellerCanSell}
+                                      disabled={!canAfford || !sellerCanSell || !marketOpen}
+                                      title={!marketOpen ? closedMarketTitle : undefined}
                                       onClick={() => onBuyPlayer(row.clubId!, p.id, row.askingPrice)}
                                       className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:text-xs"
                                     >
@@ -1277,9 +1293,10 @@ export function ClubOpsView({
                               {onNegotiateTransfer && (
                                 <button
                                   type="button"
-                                  disabled={(selectedRival?.players.length ?? 0) <= 13}
+                                  disabled={(selectedRival?.players.length ?? 0) <= 13 || !marketOpen}
+                                  title={!marketOpen ? closedMarketTitle : undefined}
                                   onClick={() =>
-                                    selectedRival && setNegTarget({ clubId: selectedRival.id, player: p })
+                                    selectedRival && openNegotiation(selectedRival.id, p)
                                   }
                                   className="btn-action focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:py-1.5 sm:text-xs"
                                 >
@@ -1288,7 +1305,8 @@ export function ClubOpsView({
                               )}
                               <button
                                 type="button"
-                                disabled={!canBuy}
+                                disabled={!canBuy || !marketOpen}
+                                title={!marketOpen ? closedMarketTitle : undefined}
                                 onClick={() =>
                                   selectedRival && onBuyPlayer(selectedRival.id, p.id, discountOffer)
                                 }
@@ -1298,7 +1316,8 @@ export function ClubOpsView({
                               </button>
                               <button
                                 type="button"
-                                disabled={!canBuy}
+                                disabled={!canBuy || !marketOpen}
+                                title={!marketOpen ? closedMarketTitle : undefined}
                                 onClick={() => selectedRival && onBuyPlayer(selectedRival.id, p.id)}
                                 className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:px-3 sm:py-1.5 sm:text-xs"
                               >
@@ -1714,10 +1733,9 @@ export function ClubOpsView({
                           ) : clubOwner && persistedTarget && onNegotiateTransfer ? (
                             <button
                               type="button"
-                              disabled={clubOwner.players.length <= 13}
-                              onClick={() =>
-                                setNegTarget({ clubId: clubOwner.id, player: persistedTarget })
-                              }
+                              disabled={clubOwner.players.length <= 13 || !marketOpen}
+                              title={!marketOpen ? closedMarketTitle : undefined}
+                              onClick={() => openNegotiation(clubOwner.id, persistedTarget)}
                               className="btn-action focus-ring min-h-[44px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0"
                             >
                               Negociar

@@ -22,6 +22,7 @@ const LazyNegotiation3DStage = React.lazy(() =>
 import {
   evaluateStructuredOfferValue,
   evaluateSwapPlayerForClub,
+  getTransferWindowStatus,
 } from '../../game/marketDealsEngine';
 import { evaluateBiddingWarEntry } from '../../game/mercadoRaizEngine';
 
@@ -115,6 +116,7 @@ export function NegotiationModal({
 
   if (!isOpen || !sellerClub || !player) return null;
 
+  const marketOpen = allState ? getTransferWindowStatus(allState.currentDay).isOpen : true;
   const currentRound = sessionMatches ? activeSession!.round : 0;
   const patience = sessionMatches ? activeSession!.patience : 100;
   const isAccepted = sessionMatches && activeSession!.status === 'accepted';
@@ -668,12 +670,14 @@ export function NegotiationModal({
               <button
                 type="button"
                 disabled={
+                  !marketOpen ||
                   isRejected ||
                   remainingBudget < 0 ||
                   Boolean(swapEval.error) ||
                   biddingWar?.status === 'active'
                 }
                 onClick={() => {
+                  if (!marketOpen) return;
                   if (allState && !biddingWarResolved && !biddingWar) {
                     const war = evaluateBiddingWarEntry(
                       allState,

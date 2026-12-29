@@ -58,13 +58,18 @@ function dedupeFixtures(fixtures: MatchFixture[], fallbackCompId: string): Match
   return out;
 }
 
-function buildSafeStartingIds(players: Player[], requestedIds: string[]): string[] {
+export function isUnavailableForStartingXi(player: Player): boolean {
+  return (
+    (player.injuredDays ?? 0) > 0 ||
+    (player.suspensionMatches ?? 0) > 0 ||
+    player.status === 'injured' ||
+    player.status === 'suspended'
+  );
+}
+
+export function repairClubStartingIds(players: Player[], requestedIds: string[]): string[] {
   const byId = new Map(players.map((p) => [p.id, p]));
-  const isAvailable = (p: Player) =>
-    (p.injuredDays ?? 0) <= 0 &&
-    (p.suspensionMatches ?? 0) <= 0 &&
-    p.status !== 'injured' &&
-    p.status !== 'suspended';
+  const isAvailable = (p: Player) => !isUnavailableForStartingXi(p);
   const available = players.filter(isAvailable);
   const selected: Player[] = [];
   const add = (p: Player | undefined) => {
@@ -281,7 +286,7 @@ export function migrateGameState(rawSave: GameState): GameState {
       tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
       rivalries: c.rivalries ?? [],
       customSlots: c.customSlots ?? null,
-      startingIds: buildSafeStartingIds(cleanPlayers, cleanStarters),
+      startingIds: repairClubStartingIds(cleanPlayers, cleanStarters),
       players: cleanPlayers,
       youthAcademy: cleanYouth,
       freeKickTakerId: c.freeKickTakerId ?? c.penaltyTakerId ?? cleanPlayers[0]?.id ?? null,
@@ -394,4 +399,31 @@ export function migrateGameState(rawSave: GameState): GameState {
     ...migrated,
     socialFeed: ensureCareerSocialFeed(migrated),
   });
+}
+
+export function repairUnavailableUserStarters(state: GameState): GameState {
+  const club = state.clubs.find((item) => item.id === state.userClubId);
+  if (!club) return state;
+  const nextIds = repairClubStartingIds(club.players, club.startingIds ?? []);
+  const currentIds = club.startingIds ?? [];
+  if (
+    nextIds.length === currentIds.length &&
+    nextIds.every((id, index) => id === currentIds[index])
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    clubs: state.clubs.map((item) =>
+      item.id === club.id ? { ...item, startingIds: nextIds } : item
+    ),
+  };
+}
+
+export function userStartingIdsDiffer(left: GameState, right: GameState): boolean {
+  const leftClub = left.clubs.find((item) => item.id === left.userClubId);
+  const rightClub = right.clubs.find((item) => item.id === right.userClubId);
+  const leftIds = leftClub?.startingIds ?? [];
+  const rightIds = rightClub?.startingIds ?? [];
+  return leftIds.length !== rightIds.length || leftIds.some((id, index) => id !== rightIds[index]);
 }

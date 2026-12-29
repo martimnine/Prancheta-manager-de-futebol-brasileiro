@@ -100,6 +100,17 @@ export function getTransferWindowStatus(currentDay: number): TransferWindowStatu
   };
 }
 
+export const TRANSFER_WINDOW_CLOSED_MESSAGE =
+  'A janela de transferências está fechada. Compra e venda só valem com a janela aberta.';
+
+export function isTransferWindowOpen(currentDay: number): boolean {
+  return getTransferWindowStatus(currentDay).isOpen;
+}
+
+export function transferWindowClosedError(currentDay: number): string | null {
+  return isTransferWindowOpen(currentDay) ? null : TRANSFER_WINDOW_CLOSED_MESSAGE;
+}
+
 export function findTransferWindowForDay(day: number): TransferWindowDefinition | null {
   if (day <= SEASON_TRANSFER_WINDOWS[0].endDay) {
     return SEASON_TRANSFER_WINDOWS[0];
