@@ -25,6 +25,7 @@ import {
 import { buildDecisionCenterRows, type DecisionCenterRow } from '../../game/decisionCenter';
 import { DataTable, type DataTableColumn } from '../data/DataTable';
 import { computeStandings } from '../../game/matchEngine';
+import { listRecentUserMatches } from '../../game/recentMatchHistory';
 import {
   formatCurrencyShortBRL,
   getNextUserFixture,
@@ -45,6 +46,7 @@ import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
 import { SeasonCalendarPanel } from './SeasonCalendarPanel';
 import { PortraitAvatar, type PortraitAppearance } from './PortraitAvatar';
+import { RecentMatchesStrip } from './RecentMatchesStrip';
 import {
   AdvancePlayIcon,
   ClubOfficeIcon,
@@ -187,6 +189,7 @@ export function DashboardView({
   const rankIdx = standings.findIndex((s) => s.clubId === userClub.id);
   const rank = rankIdx >= 0 ? rankIdx + 1 : 1;
   const userRow = standings[rankIdx] ?? standings[0];
+  const recentUserMatches = useMemo(() => listRecentUserMatches(state), [state]);
   const nextFixComp = nextFix
     ? state.competitions?.find((c) => c.id === nextFix.competitionId)
     : undefined;
@@ -326,6 +329,8 @@ export function DashboardView({
 
   return (
     <div className="space-y-3 sm:space-y-4">
+      <RecentMatchesStrip state={state} />
+
       {/* Primeiros Passos da Carreira (1ª Semana + 1ª Janela) */}
       {onboardingChecklist.visible && !onboardingDismissed && (
         <section
@@ -1180,26 +1185,27 @@ export function DashboardView({
               </div>
             </div>
 
-            <div className="mt-3 hidden items-center justify-between rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-3 py-2 sm:flex">
+            <div className="mt-3 hidden items-center justify-between gap-2 rounded-[10px] border border-white/[0.06] bg-white/[0.025] px-3 py-2 sm:flex">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
                 Forma Recente
               </span>
-              <div className="flex items-center gap-1">
-                {(userRow?.recentForm ?? []).length === 0 ? (
+              <div className="flex min-w-0 items-center gap-1">
+                {recentUserMatches.length === 0 ? (
                   <span className="text-[10px] font-medium text-[#8FA4BE]">Estreia</span>
                 ) : (
-                  (userRow?.recentForm ?? []).slice(-5).map((res, idx) => (
+                  recentUserMatches.map((item) => (
                     <span
-                      key={idx}
-                      className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-bold"
+                      key={item.fixtureId}
+                      title={`${item.result} ${item.scoreLabel} vs ${item.opponentShortName}`}
+                      className="inline-flex min-h-5 items-center justify-center rounded-md px-1 text-[10px] font-bold tabular-nums"
                       style={
-                        res === 'V'
+                        item.result === 'V'
                           ? {
                               backgroundColor: 'rgba(16, 185, 129, 0.2)',
                               color: '#10B981',
                               border: '1px solid rgba(16, 185, 129, 0.4)',
                             }
-                          : res === 'D'
+                          : item.result === 'D'
                             ? {
                                 backgroundColor: 'rgba(239, 68, 68, 0.18)',
                                 color: '#EF4444',
@@ -1212,7 +1218,7 @@ export function DashboardView({
                               }
                       }
                     >
-                      {res}
+                      {item.userGoals}–{item.opponentGoals}
                     </span>
                   ))
                 )}
