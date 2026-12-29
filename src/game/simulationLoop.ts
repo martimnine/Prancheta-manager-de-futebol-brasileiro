@@ -78,12 +78,14 @@ import {
   repayClubDebt as repayClubDebtCycle,
   takeClubCredit as takeClubCreditCycle,
 } from './clubFinanceCycle';
+import { applySeasonContinuity } from './seasonContinuity';
 import {
   buildBuyNews,
   buildCreditNews,
   buildDebtRepayNews,
   buildDevelopmentNews,
   buildMonthlyFinanceNews,
+  buildOpeningCareerNews,
   buildSaleNews,
   buildTicketPriceNews,
   buildUserMatchNews,
@@ -5317,8 +5319,27 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
   };
 
   const rolledWithBosman = settleSeasonPreContracts(rolledState);
-  rolledWithBosman.worldRankings = computeWorldRankings(rolledWithBosman, closingState.worldRankings);
-  return rolledWithBosman;
+  const continued = applySeasonContinuity({
+    rolledState: rolledWithBosman,
+    clubs: rolledWithBosman.clubs,
+  });
+  const continuedClub = getUserClub(continued);
+  continued.news = prependCareerNews(
+    buildOpeningCareerNews({
+      day: 1,
+      coachName: continued.coach.name,
+      club: continuedClub,
+      leagueName: continued.leagueName,
+      targetRank,
+      fixtures: continued.fixtures,
+      clubs: continued.clubs,
+      seasonYear: continued.seasonYear,
+      packLabel: continued.dataPackName,
+    }),
+    continued.news,
+  );
+  continued.worldRankings = computeWorldRankings(continued, closingState.worldRankings);
+  return continued;
 }
 
 export function updateOpponentInstruction(

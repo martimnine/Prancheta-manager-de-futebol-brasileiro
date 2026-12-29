@@ -477,6 +477,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                   const cHist = state.clubHistory?.[inspectedClub.id];
                   if (!cHist) return null;
                   return (
+                    <>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] sm:px-4 sm:py-2.5">
                       <div className="flex flex-wrap items-center gap-3 tabular-nums text-white/75 sm:gap-3.5">
                         <span>
@@ -505,6 +506,32 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                           : inspectedClub.managerName}
                       </span>
                     </div>
+                    {cHist.seasons.length > 0 && (
+                      <div className="border-b border-white/[0.06] px-3 py-2 text-[11px] sm:px-4">
+                        <div className="mb-1.5 font-semibold uppercase tracking-[0.1em] text-white/45">
+                          Temporadas anteriores
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          {cHist.seasons.slice(0, 6).map((season) => (
+                            <div
+                              key={`${season.season}-${season.competitionId}`}
+                              className="flex flex-wrap items-center justify-between gap-2 tabular-nums text-white/75"
+                            >
+                              <span>
+                                {season.season} · {season.competitionName}
+                              </span>
+                              <span>
+                                {season.position}º · {season.points} pts
+                                {season.champion ? ' · campeão' : ''}
+                                {season.promoted ? ' · acesso' : ''}
+                                {season.relegated ? ' · queda' : ''}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    </>
                   );
                 })()}
 

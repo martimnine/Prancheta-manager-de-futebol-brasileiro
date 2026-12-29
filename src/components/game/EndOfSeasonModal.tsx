@@ -4,9 +4,11 @@ import { pickClubCaptainOrStar } from '../../game/ceremonyHelpers';
 import {
   computeSeasonAwardsSummary,
   formatCurrencyBRL,
+  formatCurrencyShortBRL,
   getUserClub,
 } from '../../game/simulationLoop';
-import type { GameState } from '../../game/types';
+import { getLeagueShortNameForTier, getLeagueTierFromId } from '../../game/competitionsEngine';
+import type { GameState, LeagueTier } from '../../game/types';
 import { ClubCrest } from './ClubCrest';
 
 const LazyCeremony3DStage = React.lazy(() =>
@@ -48,6 +50,16 @@ export function EndOfSeasonModal({
     .filter((c) => c.id !== userClub.id)
     .sort((a, b) => Math.abs(b.reputation - userClub.reputation) - Math.abs(a.reputation - userClub.reputation))
     .slice(0, 3);
+  const userTier = getLeagueTierFromId(state.leagueId);
+  const inheritedDebt = Math.max(0, Math.round(userClub.debt ?? 0));
+  const inheritedSquad = userClub.players.length;
+  const inheritedYouth = userClub.youthAcademy.length;
+  const inheritedStadium = userClub.stadiumCapacity;
+  const facility = userClub.facilities;
+  const accessLabel =
+    userTier > 1 ? getLeagueShortNameForTier((userTier - 1) as LeagueTier) : 'Série A';
+  const dropLabel =
+    userTier < 4 ? getLeagueShortNameForTier((userTier + 1) as LeagueTier) : 'Série D';
 
   return (
     <div
@@ -142,7 +154,7 @@ export function EndOfSeasonModal({
             {awards.promotedClubNames && awards.promotedClubNames.length > 0 && (
               <div className="stadium-panel-alt border-l-4 p-3" style={{ borderLeftColor: 'var(--color-success)' }}>
                 <div className="text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--color-success)' }}>
-                  Acesso à Série A ({state.seasonYear + 1})
+                  Acesso à {accessLabel} ({state.seasonYear + 1})
                 </div>
                 <div className="mt-1 font-semibold">
                   {awards.promotedClubNames.join(' · ')}
@@ -152,7 +164,7 @@ export function EndOfSeasonModal({
             {awards.relegatedClubNames && awards.relegatedClubNames.length > 0 && (
               <div className="stadium-panel-alt border-l-4 p-3" style={{ borderLeftColor: 'var(--color-danger)' }}>
                 <div className="text-[11px] font-bold uppercase tracking-[0.1em]" style={{ color: 'var(--color-danger)' }}>
-                  Rebaixados à Série B ({state.seasonYear + 1})
+                  Rebaixados à {dropLabel} ({state.seasonYear + 1})
                 </div>
                 <div className="mt-1 font-semibold">
                   {awards.relegatedClubNames.join(' · ')}
@@ -161,6 +173,36 @@ export function EndOfSeasonModal({
             )}
           </div>
         ) : null}
+
+        <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+          <div className="stadium-panel-alt p-3.5">
+            <div style={{ color: 'var(--color-text-secondary)' }}>Elenco que segue</div>
+            <div className="mt-1 font-display text-xl font-bold tabular-nums">
+              {inheritedSquad} profissionais
+            </div>
+            <div className="mt-0.5 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+              {inheritedYouth} na base · envelhecem na virada
+            </div>
+          </div>
+          <div className="stadium-panel-alt p-3.5">
+            <div style={{ color: 'var(--color-text-secondary)' }}>Dívida para {state.seasonYear + 1}</div>
+            <div className="mt-1 font-display text-xl font-bold tabular-nums" style={{ color: inheritedDebt > 0 ? 'var(--color-danger)' : 'var(--color-success)' }}>
+              {formatCurrencyShortBRL(inheritedDebt)}
+            </div>
+            <div className="mt-0.5 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+              Caixa atual {formatCurrencyShortBRL(userClub.budget)}
+            </div>
+          </div>
+          <div className="stadium-panel-alt p-3.5">
+            <div style={{ color: 'var(--color-text-secondary)' }}>Estrutura construída</div>
+            <div className="mt-1 font-display text-xl font-bold tabular-nums">
+              {inheritedStadium.toLocaleString('pt-BR')} lug.
+            </div>
+            <div className="mt-0.5 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+              Estádio {facility?.stadiumLevel ?? 1}/5 · CT {facility?.ctLevel ?? 1}/5 · Base {facility?.youthLevel ?? 1}/5
+            </div>
+          </div>
+        </div>
 
         <div className="mt-5 space-y-3">
           <button
