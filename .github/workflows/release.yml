@@ -43,6 +43,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Conferir chave de assinatura
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: scripts/assinar-apk.sh conferir
       - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
@@ -52,27 +57,36 @@ jobs:
       - run: npm ci
       - run: npm run build:store
       - run: npx cap sync android
-      - name: Gerar keystore de distribuição
-        run: |
-          keytool -genkeypair -v \
-            -keystore "$RUNNER_TEMP/prancheta-release.jks" \
-            -alias prancheta \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass prancheta-release \
-            -keypass prancheta-release \
-            -dname "CN=Prancheta, OU=Release, O=Prancheta, L=Brasil, ST=BR, C=BR"
-      - name: Compilar APK
+      - name: Compilar APK sem assinatura
         working-directory: android
         env:
-          PRANCHETA_STORE_FILE: ${{ runner.temp }}/prancheta-release.jks
-          PRANCHETA_STORE_PASSWORD: prancheta-release
-          PRANCHETA_KEY_ALIAS: prancheta
-          PRANCHETA_KEY_PASSWORD: prancheta-release
+          # O número do run só cresce, então cada release atualiza a anterior.
+          # Renomear este arquivo zera a contagem e faria o Android recusar a atualização.
+          PRANCHETA_VERSION_CODE: ${{ github.run_number }}
+          PRANCHETA_VERSION_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: ./gradlew assembleRelease --no-daemon
-      - name: Preparar APK
+      - name: Assinar e conferir APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          mkdir -p dist-release
-          cp android/app/build/outputs/apk/release/app-release.apk dist-release/Prancheta-android.apk
+          scripts/assinar-apk.sh assinar \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            dist-release/Prancheta-android.apk
+      - name: Conferir versão do APK
+        env:
+          EXPECTED_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          version_code=$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging dist-release/Prancheta-android.apk \
+            | sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p")
+          echo "versionCode: $version_code"
+          if [ "$version_code" != "$EXPECTED_VERSION_CODE" ]; then
+            echo "::error title=Versão do APK::versionCode deveria ser $EXPECTED_VERSION_CODE"
+            exit 1
+          fi
+      - name: Apagar arquivos temporários da assinatura
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/prancheta-assinatura"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk

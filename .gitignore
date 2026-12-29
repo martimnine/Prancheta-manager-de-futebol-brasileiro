@@ -9,3 +9,13 @@ coverage/
 !.env.store
 src-tauri/target/
 src-tauri/gen/
+# Chaves de assinatura e suas cópias em texto
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.pk8
+*.base64
+*.b64
