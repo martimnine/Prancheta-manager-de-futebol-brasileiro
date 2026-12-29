@@ -521,7 +521,7 @@ export function GameShell({
             className={
               isDesktopLayout
                 ? 'game-scrollbar safe-area-x min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:overflow-y-auto lg:px-6 lg:py-5 lg:pb-8'
-                : 'game-shell-main game-scrollbar landscape-compact-main safe-area-x min-h-0 min-w-0 flex-1 overflow-y-auto p-3.5 sm:p-4'
+                : 'game-shell-main game-scrollbar landscape-compact-main safe-area-x min-h-0 min-w-0 flex-1 overflow-y-auto pt-3.5 [--safe-pad-x:0.875rem] sm:pt-4 sm:[--safe-pad-x:1rem]'
             }
           >
             {children}
@@ -619,7 +619,7 @@ export function GameShell({
           onClick={() => setMoreMenuOpen(false)}
         >
           <div
-            className="game-scrollbar safe-area-bottom max-h-[min(82dvh,640px)] w-full overflow-y-auto rounded-t-2xl border-t border-white/15 bg-[#0B1628]/98 p-4 pb-6 shadow-[0_-12px_40px_rgba(0,0,0,0.65)]"
+            className="game-scrollbar safe-area-bottom max-h-[min(82dvh,640px)] w-full overflow-y-auto rounded-t-2xl border-t border-white/15 bg-[#0B1628]/98 p-4 [--safe-pad-bottom:1.5rem] shadow-[0_-12px_40px_rgba(0,0,0,0.65)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">

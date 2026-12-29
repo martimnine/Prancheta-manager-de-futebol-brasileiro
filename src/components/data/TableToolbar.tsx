@@ -41,7 +41,7 @@ export function TableToolbar({
   return (
     <div className="space-y-2 rounded-lg border border-white/10 bg-[#0A1628]/90 p-2.5 sm:p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1">
           {onSearchChange !== undefined && (
             <label className="relative w-full basis-full sm:max-w-xs sm:basis-auto sm:min-w-[180px] sm:flex-1">
               <Search

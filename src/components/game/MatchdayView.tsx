@@ -1484,7 +1484,7 @@ export function MatchdayView({
           </section>
         ) : (
         <section className="stadium-panel cut-corner-card p-3.5 sm:p-5" aria-live="polite">
-          <div className="sticky top-0 z-20 -mx-3.5 mb-3 border-b border-white/10 bg-[rgba(6,13,26,0.96)] px-3.5 pb-3 pt-1 sm:-mx-5 sm:px-5">
+          <div className="live-match-hud sticky top-0 z-20 -mx-3.5 mb-3 border-b border-white/10 bg-[rgba(6,13,26,0.96)] px-3.5 pb-3 pt-1 sm:-mx-5 sm:px-5">
           {/* Broadcast Top Scoreboard */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5 text-xs sm:pb-3">
             <span className="font-bold uppercase tabular-nums" style={{ color: 'var(--color-info)' }}>
@@ -1548,7 +1548,7 @@ export function MatchdayView({
           </div>
 
           {/* Score Strip */}
-          <div className="stadium-panel-alt mt-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2.5 py-2 sm:mt-3 sm:grid-cols-3 sm:gap-3 sm:px-4 sm:py-3">
+          <div className="live-match-score stadium-panel-alt mt-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2.5 py-2 sm:mt-3 sm:grid-cols-3 sm:gap-3 sm:px-4 sm:py-3">
             <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
               <ClubCrest
                 shortName={resultHome.shortName}
@@ -1723,7 +1723,7 @@ export function MatchdayView({
                   </span>
                 )}
               </div>
-              <div className="relative overflow-hidden rounded-[6px]">
+              <div className="relative isolate overflow-hidden rounded-[6px]">
                 <LiveMatchPitch
                   snapshot={liveSim.snapshot}
                   minute={liveSim.minute}
