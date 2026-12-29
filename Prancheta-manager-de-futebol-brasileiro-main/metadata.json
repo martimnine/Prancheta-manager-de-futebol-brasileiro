@@ -1,6 +1,0 @@
-{
-  "name": "ApkForge 26 — Conversor de APK 2016 para 2026",
-  "description": "Analisador binário de APK Android e bancada de migração para atualizar jogos de 2016 para Android 15/16 (API 35/36, ARM64 e páginas de 16 KB).",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
