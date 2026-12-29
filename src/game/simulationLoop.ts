@@ -98,7 +98,6 @@ import {
 import {
   createSeededRng,
   deriveFixtureMatchSeed,
-  evaluateBoardConfidence,
   evaluateFanMatchReaction,
   evaluateFanSaleReaction,
   evaluateTransferNegotiation,
@@ -153,6 +152,21 @@ import {
 } from './socialNetwork';
 import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCatalog';
 import { rolloverCareerPlayers } from './playerRollover';
+import {
+  applyNewSeasonClubSwitch,
+  dismissCoach,
+  evaluateCareerBoardConfidence,
+  getCareerBlockReason,
+  getDismissalOffers,
+  isCoachDismissed,
+} from './coachEmployment';
+import {
+  applyContractRolloverReport,
+  applyRenewal,
+  buildContractRolloverPolicy,
+  getRenewalEligibility,
+  newContractYears,
+} from './contractsEngine';
 import {
   buildBoardMeetingPresentationEvent,
   buildCareerFactPresentationEvent,
@@ -698,6 +712,8 @@ function mapToBaseSimFocus(focus: TrainingFocus): SimTrainingFocus {
 }
 
 export function repayClubDebt(state: GameState, amount: number): { state: GameState; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const result = repayClubDebtCycle(state, amount);
   if (result.error) return result;
   const club = result.state.clubs.find((item) => item.id === result.state.userClubId);
@@ -720,6 +736,8 @@ export function repayClubDebt(state: GameState, amount: number): { state: GameSt
 }
 
 export function takeClubCredit(state: GameState, amount: number): { state: GameState; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const result = takeClubCreditCycle(state, amount);
   if (result.error) return result;
   const club = result.state.clubs.find((item) => item.id === result.state.userClubId);
@@ -876,16 +894,18 @@ function applySimulatedRoundResults(
   const rankObj = state.objectives.find((o) => o.targetRankMax !== undefined);
   const targetRankMax = rankObj?.targetRankMax ?? 8;
 
-  const boardEval = evaluateBoardConfidence({
-    club: userClub as unknown as SimClub,
-    opponent: oppClub as unknown as SimClub,
+  const boardEval = evaluateCareerBoardConfidence({
+    state,
+    clubs: clubsAfterMatch,
+    club: userClub,
+    opponent: oppClub,
+    fixture: userFixResult,
     isHome: isUserHome,
     goalsFor: uGoals,
     goalsAgainst: oppGoals,
     currentRank: userRank,
+    leagueMatchesPlayed: standings.find((s) => s.clubId === state.userClubId)?.played ?? 0,
     targetRankMax,
-    previousConfidence: state.boardConfidence,
-    ultimatumRemaining: state.ultimatumRemaining ?? null,
   });
   userAiReasons.push(...boardEval.reasons);
 
@@ -1476,6 +1496,10 @@ function applySimulatedRoundResults(
     enrichedState = resolvePostMatchInjectionRisks(enrichedState, nextUserFix.id, playedIds);
   }
 
+  if (boardEval.value.fired) {
+    enrichedState = dismissCoach(enrichedState, { leaguePosition: userRank, targetRankMax });
+  }
+
   return repairUnavailableUserStarters(enrichedState);
 }
 
@@ -1483,6 +1507,7 @@ export function simulateCurrentRound(
   state: GameState,
   rng?: () => number
 ): GameState {
+  if (isCoachDismissed(state)) return state;
   const nextUserFix = getNextUserFixture(state);
   if (!nextUserFix) return state;
 
@@ -1589,6 +1614,7 @@ export async function simulateCurrentRoundAsync(
   state: GameState,
   seed?: number
 ): Promise<GameState> {
+  if (isCoachDismissed(state)) return state;
   const resolvedSeed =
     seed ??
     hashDeterministic(`${state.saveId}:${state.seasonYear}:${state.currentDay}:${state.currentRound}`);
@@ -1642,6 +1668,7 @@ export function advanceDay(
   state: GameState,
   rng?: () => number
 ): GameState {
+  if (isCoachDismissed(state)) return state;
   const defaultRngObj = rng
     ? null
     : createSeededRng(state.currentDay * 977 + state.currentRound * 31);
@@ -2079,7 +2106,7 @@ export function advanceDay(
         criticalBoardCrisis && !advancedState.sackedAlert && currentUserClub
           ? {
               clubName: currentUserClub.name,
-              reason: 'A diretoria comunicou rompimento de confiança e liberou você para negociar com outros clubes imediatamente.',
+              reason: 'A confiança da diretoria está em nível crítico. Se o ultimato não for cumprido, você será demitido.',
               day: advancedState.currentDay,
             }
           : advancedState.sackedAlert ?? null,
@@ -2287,6 +2314,8 @@ export function advanceToNextEventSmart(
   state: GameState,
   options?: SmartAdvanceOptions
 ): SmartAdvanceResult {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, stopReason: blocked, trigger: 'decisao_diretoria', daysAdvanced: 0 };
   const maxDays = options?.maxDays ?? 30;
   const allowedSet = options?.stopOnTriggers ? new Set(options.stopOnTriggers) : null;
   const readyState = dropStaleSackedAlert(state);
@@ -2319,6 +2348,8 @@ export function advanceToNextEventSmart(
  * Advances days up to the next matchday, pausing early if any urgent career decision or event arises.
  */
 export function advanceToMatchdaySmart(state: GameState): SmartAdvanceResult {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, stopReason: blocked, trigger: 'decisao_diretoria', daysAdvanced: 0 };
   const readyState = dropStaleSackedAlert(state);
   const baseline = collectInitialSignalSets(readyState);
   const matchdayTriggers = new Set<SmartAdvanceStopTrigger>([
@@ -2631,6 +2662,8 @@ export function evaluateClubPrestigeForSigning(
 }
 
 export function signFreeAgent(state: GameState, playerId: string): { state: GameState; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const player = state.freeAgents.find((p) => p.id === playerId);
   if (!player) return { state, error: 'Jogador livre não encontrado.' };
 
@@ -2658,6 +2691,7 @@ export function signFreeAgent(state: GameState, playerId: string): { state: Game
 
   const incomingFree: Player = {
     ...player,
+    contractYears: Math.max(player.contractYears || 0, newContractYears(player.age)),
     weeklyWage: adjustedWage,
     morale: 85,
     status: 'active',
@@ -2743,7 +2777,7 @@ export function signFreeAgent(state: GameState, playerId: string): { state: Game
       worldMemory: nextMemory,
       lastAiReasons: nextReasons,
       updatedAt: new Date().toISOString(),
-    }, player, 'livre', signingBonus, Math.max(1, player.contractYears)),
+    }, player, 'livre', signingBonus, incomingFree.contractYears),
   };
 }
 
@@ -2752,9 +2786,14 @@ export function renewPlayerContract(
   playerId: string,
   extraYears: number
 ): { state: GameState; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const userClub = getUserClub(state);
   const target = userClub.players.find((p) => p.id === playerId);
   if (!target) return { state, error: 'Jogador não pertence ao clube.' };
+
+  const eligibility = getRenewalEligibility(state, playerId);
+  if (!eligibility.allowed) return { state, error: eligibility.reason };
 
   const newWage = Math.round(target.weeklyWage * 1.12);
   const clubs = state.clubs.map((c) => {
@@ -2763,13 +2802,7 @@ export function renewPlayerContract(
       ...c,
       players: c.players.map((p) =>
         p.id === playerId
-          ? {
-              ...p,
-              contractYears: Math.min(5, p.contractYears + extraYears),
-              weeklyWage: newWage,
-              morale: Math.min(99, p.morale + 8),
-              moralLowDays: 0,
-            }
+          ? applyRenewal(p, { extraYears, weeklyWage: newWage, seasonYear: state.seasonYear, moraleBonus: Math.min(8, eligibility.moraleBonus) })
           : p
       ),
     };
@@ -2840,6 +2873,8 @@ export function sellPlayerFromClub(
   state: GameState,
   playerId: string
 ): { state: GameState; error?: string; buyerClubName?: string; buyerClubId?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const windowError = transferWindowClosedError(state.currentDay);
   if (windowError) return { state, error: windowError };
   const userClub = getUserClub(state);
@@ -3023,6 +3058,8 @@ export function buyPlayerFromClub(
   playerId: string,
   offerOverride?: number
 ): { state: GameState; error?: string; counterOffer?: number; reasons?: string[] } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const windowError = transferWindowClosedError(state.currentDay);
   if (windowError) return { state, error: windowError };
   const userClub = getUserClub(state);
@@ -3124,6 +3161,8 @@ export function buyPlayerFromClub(
 
   const incomingBuy: Player = {
     ...settlement.player,
+    contractYears: Math.max(settlement.player.contractYears || 0, newContractYears(player.age)),
+    lastRenewalSeason: undefined,
     weeklyWage: Math.round(evalRes.value.proposedWage * prestigeEval.wageMultiplier),
     morale: 86,
     status: 'active',
@@ -3225,7 +3264,7 @@ export function buyPlayerFromClub(
       transferNegotiation: null,
       lastAiReasons: combinedReasons,
       updatedAt: new Date().toISOString(),
-    }, settlement.player, 'compra', agreedFee, Math.max(1, player.contractYears)),
+    }, settlement.player, 'compra', agreedFee, incomingBuy.contractYears),
   };
 }
 
@@ -3233,6 +3272,8 @@ export function promoteYouthPlayer(
   state: GameState,
   youthId: string
 ): { state: GameState; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const userClub = getUserClub(state);
   if (userClub.players.length >= 35) {
     return { state, error: 'Elenco atingiu o limite máximo de 35 atletas.' };
@@ -3665,6 +3706,8 @@ export function upgradeClubFacility(
   state: GameState,
   facilityKey: 'stadiumLevel' | 'ctLevel' | 'medicalLevel' | 'youthLevel'
 ): { state: GameState; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const userClub = getUserClub(state);
   const fac = userClub.facilities ?? {
     stadiumLevel: 2,
@@ -3797,6 +3840,8 @@ export function hireStaffMember(
   state: GameState,
   staffId: string
 ): { state: GameState; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const candidate = (state.staffMarket ?? []).find((s) => s.id === staffId);
   if (!candidate) return { state, error: 'Profissional não encontrado no mercado.' };
 
@@ -3854,6 +3899,8 @@ export function requestBoardFavor(
   state: GameState,
   kind: BoardFavorKind
 ): { state: GameState; approved: boolean; message: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, approved: false, message: blocked };
   const userClub = getUserClub(state);
   const normalizedKind =
     kind === 'verba'
@@ -4129,13 +4176,18 @@ export function renewPlayerContractCustom(
   extraYears: number,
   weeklyWageOverride?: number
 ): { state: GameState; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const userClub = getUserClub(state);
   const target = userClub.players.find((p) => p.id === playerId);
   if (!target) return { state, error: 'Atleta não pertence ao elenco.' };
 
+  const eligibility = getRenewalEligibility(state, playerId);
+  if (!eligibility.allowed) return { state, error: eligibility.reason };
+
   const minAcceptable = Math.round(target.weeklyWage * 0.96);
   const nextWage = weeklyWageOverride ?? Math.round(target.weeklyWage * 1.12);
-  if (nextWage < minAcceptable) {
+  if (!(nextWage >= minAcceptable) || !Number.isFinite(nextWage)) {
     return {
       state,
       error: `${target.shortName} recusou: salário mínimo esperado de ${formatCurrencyBRL(minAcceptable)}/sem.`,
@@ -4148,13 +4200,7 @@ export function renewPlayerContractCustom(
       ...c,
       players: c.players.map((p) =>
         p.id === playerId
-          ? {
-              ...p,
-              contractYears: Math.min(5, Math.max(1, p.contractYears + extraYears)),
-              weeklyWage: nextWage,
-              morale: Math.min(99, p.morale + 9),
-              moralLowDays: 0,
-            }
+          ? applyRenewal(p, { extraYears, weeklyWage: nextWage, seasonYear: state.seasonYear, moraleBonus: eligibility.moraleBonus })
           : p
       ),
     };
@@ -4175,6 +4221,8 @@ export function loanOutPlayer(
   playerId: string,
   targetClubId: string
 ): { state: GameState; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const userClub = getUserClub(state);
   if (userClub.players.length <= 15) {
     return { state, error: 'Mantenha ao menos 15 atletas disponíveis antes de emprestar.' };
@@ -4441,6 +4489,8 @@ export function acceptLoanOffer(
   state: GameState,
   offerId: string
 ): { state: GameState; error?: string; message?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const offer = (state.loanOffers ?? []).find((o) => o.id === offerId);
   if (!offer) {
     return { state, error: 'Proposta de empréstimo não encontrada ou expirada.' };
@@ -4592,7 +4642,7 @@ export function negotiateTransferOffer(
     swapPlayerId?: string | null;
   }
 ): { state: GameState; outcome: 'accepted' | 'counter' | 'rejected'; message: string } {
-  const windowError = transferWindowClosedError(state.currentDay);
+  const windowError = getCareerBlockReason(state) ?? transferWindowClosedError(state.currentDay);
   if (windowError) {
     return { state, outcome: 'rejected', message: windowError };
   }
@@ -4739,6 +4789,8 @@ export function negotiateTransferOffer(
     };
     const incomingPlayer: Player = {
       ...settlement.player,
+      contractYears: Math.max(settlement.player.contractYears || 0, newContractYears(settlement.player.age)),
+      lastRenewalSeason: undefined,
       weeklyWage: Math.round(evalRes.value.proposedWage * prestigeEval.wageMultiplier),
       morale: 88,
       status: 'active',
@@ -4937,6 +4989,8 @@ export function negotiateTransferOffer(
 export function scoutNewYouthProspect(
   state: GameState
 ): { state: GameState; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, error: blocked };
   const userClub = getUserClub(state);
   if (userClub.youthAcademy.length >= 9) {
     return { state, error: 'Sub-20 atingiu capacidade máxima de 9 observados. Promova ou aguarde.' };
@@ -5020,6 +5074,7 @@ export function commitLiveUserMatchResult(
   seed?: number,
   aiDifficultyMult = 1
 ): GameState {
+  if (isCoachDismissed(state)) return state;
   const resolvedSeed =
     seed ??
     hashDeterministic(`${state.saveId}:${state.seasonYear}:${state.currentDay}:${userMatchResult.fixture.id}`);
@@ -5244,6 +5299,7 @@ export function computeSeasonAwardsSummary(state: GameState) {
 }
 
 export function startNextSeason(state: GameState, newClubId?: string): GameState {
+  if (isCoachDismissed(state) && !getDismissalOffers(state).some((o) => o.clubId === newClubId)) return state;
   // Ensure any remaining AI league/cup matches from the closing season are completed before calculating promotion/relegation
   let closingState = state;
   const unplayedRemaining = closingState.fixtures.filter((f) => !f.played);
@@ -5294,6 +5350,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     });
   }
 
+  let targetClubPrize = awards.prizeMoney;
   const clubs = closingState.clubs.map((c) => {
     const isOldUser = c.id === closingState.userClubId;
     const isPromoted = divSummary.promotedIds.has(c.id);
@@ -5325,6 +5382,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
             Math.max(0.25, 1.35 - ((rankInfo?.rank ?? 10) - 1) * 0.06)
         );
 
+    if (c.id === targetClubId) targetClubPrize = leaguePrize;
     let nextReputation = c.reputation;
     let nextFanBase = c.fanBase;
     let nextWeeklyWageBudget = c.weeklyWageBudget;
@@ -5372,6 +5430,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     freeAgents: closingState.freeAgents ?? [],
     nextYear,
     seed: nextYear * 9176 + closingState.clubs.length,
+    contractPolicy: buildContractRolloverPolicy(closingState),
   });
   const clubsAfterPlayers = playerRollover.clubs;
   const retiredIds = new Set(playerRollover.retiredPlayerIds);
@@ -5516,6 +5575,7 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     boardConfidence: newClubId ? 78 : Math.min(90, Math.max(62, closingState.boardConfidence + 8)),
     supporterConfidence: newClubId ? 76 : Math.min(90, Math.max(60, closingState.supporterConfidence + 6)),
     coachFired: false,
+    coachDismissal: null,
     boardAlertActive: false,
     ultimatumRemaining: null,
     sackedAlert: null,
@@ -5571,7 +5631,11 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     updatedAt: new Date().toISOString(),
   };
 
-  const rolledWithBosman = settleSeasonPreContracts(rolledState);
+  const reported = applyContractRolloverReport(closingState, settleSeasonPreContracts(rolledState), playerRollover.contracts);
+  const rolledWithBosman =
+    activeClub.id !== closingState.userClubId
+      ? applyNewSeasonClubSwitch(closingState, reported, targetClubPrize)
+      : reported;
   const continued = applySeasonContinuity({
     rolledState: rolledWithBosman,
     clubs: rolledWithBosman.clubs,

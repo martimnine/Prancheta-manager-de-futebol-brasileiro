@@ -518,6 +518,10 @@ export function registerPlayerPromise(
     return { state, message: '', error: `${player.shortName} já possui uma promessa ativa em avaliação.` };
   }
 
+  if (kind === 'renovacao' && player.contractYears >= 2) {
+    return { state, message: '', error: `${player.shortName} já tem contrato garantido por mais de uma temporada.` };
+  }
+
   const label =
     kind === 'titularidade'
       ? 'Garantir 3 jogos como titular'

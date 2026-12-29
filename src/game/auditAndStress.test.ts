@@ -7,6 +7,8 @@ import {
   simulateCurrentRound,
   startNextSeason,
 } from './simulationLoop';
+import { getDismissalOffers, isCoachDismissed } from './coachEmployment';
+import { acceptDismissalOffer } from './managerMarketEngine';
 import { createNewGameState } from './worldGenerator';
 import { repairGameWorldSafe, validateGameWorld } from './worldValidator';
 
@@ -82,6 +84,16 @@ test('Prompt 5: 10-season automated stress simulation preserves all world invari
       if (state.seasonFinished) break;
       const rng = createSeededRng(s * 7919 + guard * 41);
       state = simulateCurrentRound(state, () => rng.next());
+      if (isCoachDismissed(state)) {
+        const dismissedReport = validateGameWorld(state);
+        assert.equal(dismissedReport.valid, true, JSON.stringify(dismissedReport.errors.slice(0, 5)));
+        const offer = getDismissalOffers(state)[0];
+        assert.ok(offer, 'A dismissed coach needs at least one offer');
+        const hired = acceptDismissalOffer(state, offer.id);
+        assert.equal(hired.error, undefined);
+        state = hired.state;
+        assert.equal(state.userClubId, offer.clubId);
+      }
     }
 
     assert.equal(state.seasonFinished, true, `Season ${s} should finish cleanly`);

@@ -319,6 +319,8 @@ export interface Player {
   injuryHistoryCount?: number;
   suspensionMatches: number;
   contractYears: number;
+  /** Temporada da última renovação feita pelo usuário. */
+  lastRenewalSeason?: number;
   weeklyWage: number;
   marketValue: number;
   squadRole: 'Titular' | 'Rodízio' | 'Jovem' | 'Reserva';
@@ -1019,6 +1021,9 @@ export interface GameState {
   boardAlertActive?: boolean;
   ultimatumRemaining?: number | null;
   coachFired?: boolean;
+  coachDismissal?: CoachDismissal | null;
+  coachContract?: CoachContract | null;
+  lastContractRolloverReport?: ContractRolloverReport | null;
   trainingFocus: TrainingFocus;
   trainingIntensity?: 'leve' | 'media' | 'alta';
   promotedYouthCount: number;
@@ -1430,3 +1435,56 @@ export interface BiddingWarState {
   status: 'active' | 'won' | 'lost';
 }
 
+
+/** Demissão em vigor: a carreira só avança depois que o técnico aceita uma das ofertas. */
+export interface CoachDismissal {
+  id: string;
+  clubId: string;
+  clubName: string;
+  leagueName: string;
+  seasonYear: number;
+  day: number;
+  reason: string;
+  boardConfidence: number;
+  leaguePosition: number;
+  targetRankMax: number;
+  offers: ManagerJobOpening[];
+}
+
+/** Condições do contrato aceito pelo técnico no clube atual. */
+export interface CoachContract {
+  clubId: string;
+  signedSeasonYear: number;
+  signedDay: number;
+  monthlySalary?: number;
+  durationMonths?: number;
+  objective?: string;
+  /** Técnico da IA substituído pelo usuário; volta ao clube quando o usuário sai. */
+  previousManagerName?: string;
+}
+
+export interface ContractDeparture {
+  playerId: string;
+  playerName: string;
+  position: PlayerPosition;
+  age: number;
+  overall: number;
+  weeklyWage: number;
+  destination: 'agente_livre' | 'pre_contrato';
+  destinationClubId?: string;
+  destinationClubName?: string;
+}
+
+export interface ContractRolloverReport {
+  fromSeasonYear: number;
+  toSeasonYear: number;
+  clubId: string;
+  clubName: string;
+  departures: ContractDeparture[];
+  weeklyWageSaved: number;
+  /** Atletas promovidos ou gerados para manter um elenco mínimo jogável. */
+  emergencyReinforcements: Array<{ playerId: string; playerName: string; position: PlayerPosition }>;
+  squadSizeAfter: number;
+  aiRenewals: number;
+  aiReleases: number;
+}

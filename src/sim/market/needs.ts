@@ -247,6 +247,7 @@ export function runAiClubSquadMaintenance(
       updatedClub.budget -= Math.round(affordable.weeklyWage * 6);
       updatedClub.players.push({
         ...affordable,
+        contractYears: Math.max(2, affordable.contractYears || 0),
         status: 'active',
         morale: 82,
       });

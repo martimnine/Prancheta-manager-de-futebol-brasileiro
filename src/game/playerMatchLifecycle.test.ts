@@ -32,7 +32,7 @@ test('season rollover retires veterans, ages youth and regenerates only departed
         ? club
         : {
             ...club,
-            players: club.players.map((p) => (p.id === veteran.id ? { ...p, age: 37, overall: 68 } : p)),
+            players: club.players.map((p) => (p.id === veteran.id ? { ...p, age: 37, overall: 68 } : { ...p, contractYears: 3 })),
             youthAcademy: club.youthAcademy.map((p) => ({ ...p, age: 20 })),
           }
     ),
@@ -73,7 +73,7 @@ test('retiring both goalkeepers regenerates keepers without inflating the squad'
         ? club
         : {
             ...club,
-            players: club.players.map((p) => (gkIds.has(p.id) ? { ...p, age: 38, overall: 70 } : p)),
+            players: club.players.map((p) => (gkIds.has(p.id) ? { ...p, age: 38, overall: 70 } : { ...p, contractYears: 3 })),
             penaltyTakerId: [...gkIds][0],
             freeKickTakerId: [...gkIds][0],
             cornerTakerId: [...gkIds][0],

@@ -1,6 +1,19 @@
 import { createSeededRng, type SeededRng } from '../sim';
 import type { Club, Player, PlayerAttributes, PlayerPosition } from './types';
 import { buildGeneratedPlayer, pickBestLineup } from './worldGenerator';
+import {
+  capFreeAgents,
+  marketWeeklyWage,
+  MIN_USER_SQUAD_AFTER_EXPIRY,
+  newContractYears,
+  pickAiReplacement,
+  settleClubContracts,
+  signAiFreeAgent,
+  toFreeAgent,
+  willRetireAtRollover,
+  type ContractRolloverOutcome,
+  type ContractRolloverPolicy,
+} from './contractsEngine';
 import type { ClubSquadIdentity } from './squadPopulation';
 import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCatalog';
 
@@ -89,7 +102,7 @@ function ageSeniorPlayer(player: Player): Player {
     contractYears: Math.max(0, player.contractYears - 1),
   };
   aged.marketValue = recomputeMarketValue(aged);
-  aged.weeklyWage = Math.round(aged.marketValue * 0.0052 + 4800);
+  // O salário combinado vale durante todo o contrato.
   return aged;
 }
 
@@ -139,6 +152,7 @@ export interface CareerPlayerRolloverResult {
   clubs: Club[];
   freeAgents: Player[];
   retiredPlayerIds: string[];
+  contracts: ContractRolloverOutcome;
 }
 
 /**
@@ -152,6 +166,7 @@ export function rolloverCareerPlayers(params: {
   freeAgents: Player[];
   nextYear: number;
   seed: number;
+  contractPolicy?: ContractRolloverPolicy;
 }): CareerPlayerRolloverResult {
   const rng = createSeededRng(params.seed);
   const usedNames = collectUsedNames(params.clubs, params.freeAgents);
@@ -163,8 +178,14 @@ export function rolloverCareerPlayers(params: {
       retiredPlayerIds.push(fa.id);
       continue;
     }
-    freeAgents.push({ ...ageSeniorPlayer(fa), status: 'free_agent' });
+    const aged = ageSeniorPlayer(fa);
+    // Sem clube, o pedido salarial acompanha o mercado.
+    freeAgents.push({ ...aged, weeklyWage: marketWeeklyWage(aged.marketValue), status: 'free_agent' });
   }
+
+  const policy = params.contractPolicy;
+  const contracts: ContractRolloverOutcome = { userReleased: [], emergencyIds: [], aiRenewals: 0, aiReleases: 0 };
+  const aiReleased: Player[] = [];
 
   const clubs = params.clubs.map((club) => {
     const previousSquadSize = club.players.length;
@@ -181,14 +202,35 @@ export function rolloverCareerPlayers(params: {
       formation: club.formation,
     };
 
-    const retained: Player[] = [];
+    let retained: Player[] = [];
     for (const player of club.players) {
-      if (shouldRetirePlayer(player, rng)) {
+      if (policy ? willRetireAtRollover(player) : shouldRetirePlayer(player, rng)) {
         retiredPlayerIds.push(player.id);
         continue;
       }
       retained.push(ageSeniorPlayer(player));
     }
+
+    const isUser = policy?.userClubId === club.id;
+    let releasedHere: Player[] = [];
+    if (policy) {
+      const settled = settleClubContracts(club, retained, policy);
+      retained = settled.kept;
+      releasedHere = settled.released;
+      contracts.aiRenewals += settled.renewed;
+      if (isUser) contracts.userReleased.push(...releasedHere);
+      else {
+        contracts.aiReleases += releasedHere.length;
+        aiReleased.push(...releasedHere.map(toFreeAgent));
+      }
+    }
+    // Saídas por fim de contrato do usuário não são repostas automaticamente.
+    const userLoss = isUser ? releasedHere.length : 0;
+    const squadTarget =
+      userLoss > 0
+        ? Math.max(previousSquadSize - userLoss, Math.min(previousSquadSize, MIN_USER_SQUAD_AFTER_EXPIRY))
+        : previousSquadSize;
+    const emergencyFloor = userLoss > 0 && previousSquadSize - userLoss < squadTarget;
 
     const academyAged = (club.youthAcademy ?? []).map(ageYouthPlayer);
     const stillYouth: Player[] = [];
@@ -199,11 +241,14 @@ export function rolloverCareerPlayers(params: {
     }
     overAgeYouth.sort((a, b) => b.overall - a.overall || b.potential - a.potential);
     for (const youth of overAgeYouth) {
-      if (retained.length < previousSquadSize && retained.length < 35) {
+      if (retained.length < squadTarget && retained.length < 35) {
+        if (emergencyFloor) contracts.emergencyIds.push(youth.id);
         retained.push({
           ...youth,
           isYouthProspect: false,
           squadRole: 'Jovem',
+          contractYears: newContractYears(youth.age),
+          weeklyWage: Math.max(youth.weeklyWage, marketWeeklyWage(youth.marketValue)),
         });
       } else {
         freeAgents.push({ ...youth, isYouthProspect: false, status: 'free_agent', squadRole: 'Reserva' });
@@ -228,15 +273,24 @@ export function rolloverCareerPlayers(params: {
     }
 
     let rSeq = 1;
-    const refillTarget = Math.max(previousSquadSize, Math.min(11, previousSquadSize === 0 ? 0 : 11));
+    const refillTarget = Math.max(squadTarget, Math.min(11, previousSquadSize === 0 ? 0 : 11));
     const gkTarget = previousGkCount >= 2 ? 2 : previousGkCount >= 1 || refillTarget >= 11 ? 1 : 0;
     const gkCount = () => retained.filter((p) => p.position === 'GK').length;
     const spawnSenior = (position: PlayerPosition, id: string) =>
       makeRegen(id, position, Math.max(52, club.reputation - 12), () => rng.next(), usedNames, false, clubIdentity);
 
     while (retained.length < refillTarget && retained.length < 35) {
-      const pos = gkCount() < gkTarget ? 'GK' : SENIOR_POSITIONS[(retained.length + rSeq) % SENIOR_POSITIONS.length];
-      retained.push(spawnSenior(pos, `regen-${club.id}-${params.nextYear}-p${rSeq++}`));
+      const lost = !isUser ? releasedHere[rSeq - 1] : undefined;
+      const pos = gkCount() < gkTarget ? 'GK' : lost?.position ?? SENIOR_POSITIONS[(retained.length + rSeq) % SENIOR_POSITIONS.length];
+      const id = `regen-${club.id}-${params.nextYear}-p${rSeq++}`;
+      const signing = lost ? pickAiReplacement(freeAgents, club, pos) : undefined;
+      if (signing) {
+        freeAgents.splice(freeAgents.indexOf(signing), 1);
+        retained.push(signAiFreeAgent(signing));
+        continue;
+      }
+      if (userLoss > 0) contracts.emergencyIds.push(id);
+      retained.push(spawnSenior(pos, id));
     }
 
     while (gkCount() < gkTarget) {
@@ -250,7 +304,15 @@ export function rolloverCareerPlayers(params: {
         }
       }
       if (weakestIdx < 0) break;
-      retained[weakestIdx] = spawnSenior('GK', `regen-gk-${club.id}-${params.nextYear}-${weakestIdx}`);
+      const gkId = `regen-gk-${club.id}-${params.nextYear}-${weakestIdx}`;
+      if (userLoss > 0) {
+        contracts.emergencyIds.push(gkId);
+        if (retained.length < 35) {
+          retained.push(spawnSenior('GK', gkId));
+          continue;
+        }
+      }
+      retained[weakestIdx] = spawnSenior('GK', gkId);
     }
 
     const startingIds = pickBestLineup(retained, club.formation, club.customSlots);
@@ -286,5 +348,9 @@ export function rolloverCareerPlayers(params: {
     freeAgents.push({ ...regen, status: 'free_agent' });
   }
 
-  return { clubs, freeAgents, retiredPlayerIds };
+  const userFree = contracts.userReleased.map(toFreeAgent);
+  const pool = policy
+    ? capFreeAgents([...userFree, ...freeAgents, ...aiReleased], new Set(userFree.map((p) => p.id)))
+    : freeAgents;
+  return { clubs, freeAgents: pool, retiredPlayerIds, contracts };
 }

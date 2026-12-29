@@ -7,6 +7,7 @@ import type {
   NewsItem,
 } from './types';
 import { getLeagueShortNameForTier, getLeagueTierFromId } from './competitionsEngine';
+import { applyMidSeasonClubContext, getDismissalOffers, isCoachDismissed } from './coachEmployment';
 import { appendWorldMemory } from './historyEngine';
 import { computeStandings } from './matchEngine';
 
@@ -135,6 +136,7 @@ export function refreshMidSeasonJobMarket(
   state: GameState,
   options?: { forceEmergency?: boolean }
 ): ManagerJobOpening[] {
+  if (isCoachDismissed(state)) return getDismissalOffers(state);
   const existing = (state.managerJobOpenings ?? []).filter(
     (o) =>
       o.clubId !== state.userClubId &&
@@ -392,7 +394,8 @@ export function acceptMidSeasonManagerJob(
   state: GameState,
   openingId: string
 ): { state: GameState; error?: string } {
-  const openings = state.managerJobOpenings ?? [];
+  const dismissed = isCoachDismissed(state);
+  const openings = dismissed ? getDismissalOffers(state) : state.managerJobOpenings ?? [];
   const opening = openings.find((o) => o.id === openingId);
   if (!opening) {
     return { state, error: 'Esta vaga não está mais disponível no mercado de técnicos.' };
@@ -436,7 +439,7 @@ export function acceptMidSeasonManagerJob(
   };
 
   const prevDismissals =
-    state.coachFired || Boolean(state.sackedAlert)
+    !dismissed && (state.coachFired || Boolean(state.sackedAlert))
       ? (state.coachHistory?.dismissals ?? 0) + 1
       : (state.coachHistory?.dismissals ?? 0);
 
@@ -490,5 +493,16 @@ export function acceptMidSeasonManagerJob(
     updatedAt: new Date().toISOString(),
   };
 
-  return { state: nextState };
+  return { state: applyMidSeasonClubContext(state, nextState, opening) };
+}
+
+/** Aceita uma das ofertas feitas após a demissão, pelo ID da oferta ou do clube. */
+export function acceptDismissalOffer(
+  state: GameState,
+  offerOrClubId: string
+): { state: GameState; error?: string } {
+  if (!isCoachDismissed(state)) return { state, error: 'Não há demissão pendente.' };
+  const offer = getDismissalOffers(state).find((o) => o.id === offerOrClubId || o.clubId === offerOrClubId);
+  if (!offer) return { state, error: 'Esta proposta não está disponível.' };
+  return acceptMidSeasonManagerJob(state, offer.id);
 }

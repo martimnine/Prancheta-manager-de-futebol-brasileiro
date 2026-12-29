@@ -1,3 +1,4 @@
+import { getCareerBlockReason } from './coachEmployment';
 import type {
   BiddingWarState,
   Club,
@@ -77,6 +78,8 @@ export function signBosmanPreContract(
   playerId: string,
   offeredWeeklyWage?: number
 ): { state: GameState; message: string; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, message: '', error: blocked };
   const userClub = state.clubs.find((c) => c.id === state.userClubId);
   const fromClub = state.clubs.find((c) => c.id === fromClubId);
   if (!userClub || !fromClub) return { state, message: '', error: 'Clube não encontrado.' };
@@ -255,6 +258,8 @@ export function signLoanWithBuyOption(
   playerId: string,
   options?: { loanFee?: number; buyOptionFee?: number; weeks?: number }
 ): { state: GameState; message: string; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, message: '', error: blocked };
   const userClub = state.clubs.find((c) => c.id === state.userClubId);
   const fromClub = state.clubs.find((c) => c.id === fromClubId);
   if (!userClub || !fromClub) return { state, message: '', error: 'Clube não encontrado.' };
@@ -359,6 +364,8 @@ export function exerciseLoanBuyOption(
   state: GameState,
   loanId: string
 ): { state: GameState; message: string; error?: string } {
+  const blocked = getCareerBlockReason(state);
+  if (blocked) return { state, message: '', error: blocked };
   const loans = state.loans ?? [];
   const loan = loans.find((l) => l.id === loanId);
   if (!loan) return { state, message: '', error: 'Empréstimo não encontrado.' };

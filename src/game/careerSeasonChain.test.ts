@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSeededRng } from '../sim';
+import { getDismissalOffers, isCoachDismissed } from './coachEmployment';
+import { acceptDismissalOffer } from './managerMarketEngine';
 import { takeClubCredit } from './clubFinanceCycle';
 import {
   advanceDay,
@@ -36,6 +38,11 @@ function playSeason(state: ReturnType<typeof makeCareer>) {
     if (next.seasonFinished) break;
     const rng = createSeededRng(next.seasonYear * 10000 + guard * 37);
     next = simulateCurrentRound(next, () => rng.next());
+    if (isCoachDismissed(next)) {
+      const hired = acceptDismissalOffer(next, getDismissalOffers(next)[0].id);
+      assert.equal(hired.error, undefined);
+      next = hired.state;
+    }
   }
   return next;
 }
@@ -54,7 +61,8 @@ test('season rollover inherits squad, construction and unpaid debt into the next
   state = credited.state;
 
   const before = getUserClub(state);
-  const squadIds = before.players.map((player) => player.id);
+  const squadIds = before.players.filter((player) => player.contractYears > 1).map((player) => player.id);
+  assert.ok(squadIds.length > 0);
   const youthIds = before.youthAcademy.map((player) => player.id);
   const debtBefore = before.debt ?? 0;
   const capBefore = before.stadiumCapacity;
@@ -254,7 +262,7 @@ test('season rollover clears inherited sacking alert so Continuar can advance', 
   assert.equal(crisis.daysAdvanced, 0);
 });
 
-test('season rollover decrements one-year contracts and restamps inherited conversations', () => {
+test('season rollover releases expired contracts, decrements the rest and restamps inherited conversations', () => {
   let state = makeCareer(3030);
   const club = getUserClub(state);
   const seniors = [...club.players].sort((a, b) => a.age - b.age);
@@ -286,11 +294,11 @@ test('season rollover decrements one-year contracts and restamps inherited conve
     ),
     conversations: [
       {
-        id: `conv-${expiring.id}-late`,
+        id: `conv-${longer.id}-late`,
         day: 124,
         seasonYear: 2026,
-        playerId: expiring.id,
-        playerName: expiring.name,
+        playerId: longer.id,
+        playerName: longer.name,
         topic: 'minutos',
         message: 'Preciso conversar',
         resolved: false,
@@ -302,13 +310,12 @@ test('season rollover decrements one-year contracts and restamps inherited conve
   const after = getUserClub(next);
   const inheritedExpiring = after.players.find((player) => player.id === expiring.id);
   const inheritedLonger = after.players.find((player) => player.id === longer.id);
-  assert.ok(inheritedExpiring, 'o atleta de contrato curto precisa seguir no elenco');
-  assert.equal(inheritedExpiring!.contractYears, 0);
-  if (inheritedLonger) {
-    assert.equal(inheritedLonger.contractYears, 2);
-  }
+  assert.equal(inheritedExpiring, undefined, 'o atleta com contrato vencido deixa o elenco');
+  assert.ok(next.freeAgents.some((player) => player.id === expiring.id));
+  assert.ok(inheritedLonger, 'o atleta com contrato vigente segue no elenco');
+  assert.equal(inheritedLonger!.contractYears, 2);
 
-  const inheritedConv = (next.conversations ?? []).find((conversation) => conversation.id === `conv-${expiring.id}-late`);
+  const inheritedConv = (next.conversations ?? []).find((conversation) => conversation.id === `conv-${longer.id}-late`);
   assert.ok(inheritedConv);
   assert.equal(inheritedConv!.seasonYear, 2027);
   assert.equal(inheritedConv!.day, 1);

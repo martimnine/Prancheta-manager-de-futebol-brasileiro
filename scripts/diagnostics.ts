@@ -5,6 +5,8 @@ import {
   simulateCurrentRound,
   startNextSeason,
 } from '../src/game/simulationLoop';
+import { getDismissalOffers, isCoachDismissed } from '../src/game/coachEmployment';
+import { acceptDismissalOffer } from '../src/game/managerMarketEngine';
 import { createNewGameState } from '../src/game/worldGenerator';
 import { validateGameWorld } from '../src/game/worldValidator';
 
@@ -43,6 +45,16 @@ function runSimulateSeasons(seasonCount: number) {
       if (state.seasonFinished) break;
       const rng = createSeededRng(s * 10000 + guard * 37);
       state = simulateCurrentRound(state, () => rng.next());
+      if (isCoachDismissed(state)) {
+        const offer = getDismissalOffers(state)[0];
+        const hired = offer ? acceptDismissalOffer(state, offer.id) : { state, error: 'Sem ofertas após demissão.' };
+        if (hired.error) {
+          console.error(hired.error);
+          process.exit(1);
+        }
+        console.log(`[simulate:seasons] Técnico demitido; assumiu ${offer.clubName}.`);
+        state = hired.state;
+      }
     }
 
     const report = validateGameWorld(state);
