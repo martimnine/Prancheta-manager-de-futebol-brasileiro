@@ -29,6 +29,7 @@ import {
   resolveClubSetPieceTactics,
 } from '../../game/setPieceTactics';
 import { getNextUserFixture, getUserClub } from '../../game/simulationLoop';
+import { computeTouchRadii } from '../../game/tacticsTouchTargets';
 import type {
   Cm16TeamInstructions,
   CornerAttackRoutine,
@@ -296,6 +297,8 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
     [activeSlots, userClub.formation, userClub.startingIds]
   );
 
+  const touchRadii = useMemo(() => computeTouchRadii(activeSlots), [activeSlots]);
+
   const handleSelectZone = (zoneId: PitchZoneId) => {
     setSelectedZoneId(zoneId);
     const occupant = findPrimaryOccupantForZone(zoneOccupancy, zoneId);
@@ -397,7 +400,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
   };
 
   const handleSvgPointerDown = (
-    e: React.PointerEvent<SVGGElement>,
+    e: React.PointerEvent<SVGElement>,
     slotIndex: number,
     playerId: string
   ) => {
@@ -1257,6 +1260,25 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                 strokeDasharray="6 4"
               />
             )}
+
+            {/* Drawn under every token so an enlarged target never covers a neighbour's circle or label */}
+            {starters.map((player, idx) => {
+              const slot = activeSlots[idx];
+              const radius = touchRadii[idx];
+              if (!slot || !radius) return null;
+              return (
+                <circle
+                  key={`touch-${player.id}`}
+                  className="tactics-touch-target"
+                  data-touch-slot={idx}
+                  cx={slot.x}
+                  cy={slot.y}
+                  r={radius}
+                  fill="transparent"
+                  onPointerDown={(e) => handleSvgPointerDown(e, idx, player.id)}
+                />
+              );
+            })}
 
             {/* 11 Starting Nodes with Duty Run Arrows and Role Labels */}
             {starters.map((player, idx) => {

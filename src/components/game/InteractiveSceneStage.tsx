@@ -641,7 +641,7 @@ export function InteractiveSceneStage({
       role="dialog"
       aria-modal="true"
       aria-label={sceneTitle}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-0 sm:p-4 [@media(max-height:540px)]:p-0"
     >
       <style>{`
         @keyframes pesStageCut {
@@ -685,7 +685,7 @@ export function InteractiveSceneStage({
 
       {/* Edge-to-Edge 16:9 Cinematographic Stage (Zero Dashboard Cards) */}
       <div
-        className="relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9]"
+        className="relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9] sm:max-h-[100dvh]"
       >
         {/* ================= BACKDROP LAYER ================= */}
         {use3DStage ? (
@@ -888,7 +888,7 @@ export function InteractiveSceneStage({
             )}
 
             {/* Clean Broadcast Subtitle Bar (Edge-to-Edge Gradient, Zero Box Clutter) */}
-            <div className="relative z-30 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-5 pt-14 pb-12 sm:px-10 sm:pt-16 sm:pb-11">
+            <div className="scene-lower-third relative z-30 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-5 pt-14 pb-12 sm:px-10 sm:pt-16 sm:pb-11">
               <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2.5">
@@ -1029,7 +1029,7 @@ export function InteractiveSceneStage({
             )}
 
             {/* Ultra-Clean 3 Response Options Overlay (PES 2021 Master League Style) */}
-            <div className="relative z-30 bg-gradient-to-t from-black/92 via-black/70 to-transparent px-4 pt-10 pb-12 sm:px-10 sm:pt-12 sm:pb-11">
+            <div className="scene-lower-third relative z-30 bg-gradient-to-t from-black/92 via-black/70 to-transparent px-4 pt-10 pb-12 sm:px-10 sm:pt-12 sm:pb-11">
               <div className="mx-auto max-w-3xl">
                 {/* Subtle Context Strip + Back to Speaker */}
                 <div className="mb-2.5 flex items-center justify-between gap-3">
@@ -1088,7 +1088,7 @@ export function InteractiveSceneStage({
         )}
 
         {/* ================= DISCREET BOTTOM-LEFT PES 2021 [≡ Pular] CONTROL ================= */}
-        <div className="absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6">
+        <div className="scene-skip-controls absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6">
           <button
             type="button"
             onClick={mode.kind === 'scene' ? onSkipScene : onDismiss}
@@ -1326,7 +1326,7 @@ export function TransferPresentationOverlay({
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
       >
         <div
-          className="w-full max-w-lg overflow-hidden border border-white/15 bg-[#0A111F] text-white shadow-2xl"
+          className="max-h-full w-full max-w-lg overflow-x-hidden overflow-y-auto border border-white/15 bg-[#0A111F] text-white shadow-2xl"
           style={{ borderTop: `3px solid ${clubPrimary}` }}
         >
           <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
@@ -1474,7 +1474,7 @@ export function TransferPresentationOverlay({
             </p>
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/10 px-5 py-3">
+          <div className="sticky bottom-0 z-10 flex items-center justify-between border-t border-white/10 bg-[#0A111F] px-5 py-3">
             <button
               type="button"
               onClick={onComplete}
@@ -1507,7 +1507,7 @@ export function TransferPresentationOverlay({
       role="dialog"
       aria-modal="true"
       aria-label={event.title}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-0 sm:p-4 [@media(max-height:540px)]:p-0"
     >
       <style>{`
         @keyframes pesTransferCut {
@@ -1519,7 +1519,7 @@ export function TransferPresentationOverlay({
         }
       `}</style>
 
-      <div className="pes-transfer-in relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9]">
+      <div className="pes-transfer-in relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9] sm:max-h-[100dvh]">
         {/* ================= 3D STAGE BACKDROP (player_3d.glb IN CLUB COLORS) ================= */}
         {use3DStage ? (
           <>
@@ -1600,7 +1600,7 @@ export function TransferPresentationOverlay({
         </div>
 
         {/* ================= CLEAN BROADCAST LOWER-THIRD OVERLAY ================= */}
-        <div className="relative z-30 bg-gradient-to-t from-black/95 via-black/82 to-transparent px-5 pt-14 pb-12 sm:px-10 sm:pt-16 sm:pb-11">
+        <div className="scene-lower-third relative z-30 bg-gradient-to-t from-black/95 via-black/82 to-transparent px-5 pt-14 pb-12 sm:px-10 sm:pt-16 sm:pb-11">
           <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -1730,7 +1730,7 @@ export function TransferPresentationOverlay({
         </div>
 
         {/* ================= DISCREET BOTTOM-LEFT PES 2021 [≡ Pular] CONTROL ================= */}
-        <div className="absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6">
+        <div className="scene-skip-controls absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6">
           <button
             type="button"
             onClick={onComplete}
@@ -1809,7 +1809,7 @@ export function PlayerFarewellOverlay({
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
       >
         <div
-          className="w-full max-w-lg overflow-hidden border border-white/15 bg-[#0A111F] text-white shadow-2xl"
+          className="max-h-full w-full max-w-lg overflow-x-hidden overflow-y-auto border border-white/15 bg-[#0A111F] text-white shadow-2xl"
           style={{ borderTop: `3px solid ${isIdol ? '#F59E0B' : '#10B981'}` }}
         >
           <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3.5">
@@ -1904,7 +1904,7 @@ export function PlayerFarewellOverlay({
             </p>
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/10 px-5 py-3">
+          <div className="sticky bottom-0 z-10 flex items-center justify-between border-t border-white/10 bg-[#0A111F] px-5 py-3">
             <button
               type="button"
               onClick={onComplete}
@@ -1937,7 +1937,7 @@ export function PlayerFarewellOverlay({
       role="dialog"
       aria-modal="true"
       aria-label={event.title}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-0 sm:p-4 [@media(max-height:540px)]:p-0"
     >
       <style>{`
         @keyframes pesFarewellCut {
@@ -1949,7 +1949,7 @@ export function PlayerFarewellOverlay({
         }
       `}</style>
 
-      <div className="pes-farewell-in relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9]">
+      <div className="pes-farewell-in relative flex min-h-[100dvh] w-full max-w-[1200px] flex-col justify-between overflow-hidden bg-[#060A12] shadow-[0_32px_100px_rgba(0,0,0,0.95)] sm:min-h-0 sm:aspect-[16/9] sm:max-h-[100dvh]">
         {/* ================= 3D STAGE BACKDROP (player_3d.glb IN CLUB COLORS) ================= */}
         {use3DStage ? (
           <>
@@ -2057,7 +2057,7 @@ export function PlayerFarewellOverlay({
         </div>
 
         {/* ================= LOWER-THIRD BROADCAST OVERLAY ================= */}
-        <div className="relative z-30 bg-gradient-to-t from-black/95 via-black/82 to-transparent px-5 pt-16 pb-12 sm:px-10 sm:pt-20 sm:pb-11">
+        <div className="scene-lower-third relative z-30 bg-gradient-to-t from-black/95 via-black/82 to-transparent px-5 pt-16 pb-12 sm:px-10 sm:pt-20 sm:pb-11">
           <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -2115,7 +2115,7 @@ export function PlayerFarewellOverlay({
         </div>
 
         {/* ================= DISCREET BOTTOM-LEFT PES 2021 [≡ Pular] CONTROL ================= */}
-        <div className="absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6">
+        <div className="scene-skip-controls absolute bottom-3 left-4 z-40 flex items-center gap-3 sm:bottom-3.5 sm:left-6">
           <button
             type="button"
             onClick={onComplete}

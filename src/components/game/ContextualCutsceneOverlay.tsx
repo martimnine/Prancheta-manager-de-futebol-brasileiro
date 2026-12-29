@@ -103,9 +103,9 @@ export function ContextualCutsceneOverlay({
       aria-label={cutscene.title}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
     >
-      <div className="relative w-full max-w-xl overflow-hidden rounded-xl border border-[#2C4261] bg-[#0B1220] shadow-2xl">
+      <div className="relative max-h-full w-full max-w-xl overflow-x-hidden overflow-y-auto rounded-xl border border-[#2C4261] bg-[#0B1220] shadow-2xl">
         <div
-          className="relative h-36 w-full overflow-hidden border-b border-white/10"
+          className="relative h-36 w-full [@media(max-height:540px)]:h-16 overflow-hidden border-b border-white/10"
           style={{
             backgroundImage: `linear-gradient(135deg, ${bannerPrimary}44 0%, #0B1220 60%, ${bannerSecondary}44 100%)`,
           }}

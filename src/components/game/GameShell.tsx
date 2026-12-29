@@ -275,7 +275,11 @@ export function GameShell({
           boxShadow: `0 6px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 ${clubAccent}33`,
         }}
       >
-        <div className="mx-auto flex h-full min-h-14 max-w-[1600px] items-center justify-between gap-1.5 px-2 sm:gap-2 sm:px-4">
+        <div
+          className={`mx-auto flex h-full max-w-[1600px] items-center justify-between gap-1.5 px-2 sm:gap-2 sm:px-4 ${
+            isDesktopLayout ? '' : 'min-h-14'
+          }`}
+        >
           {/* Esquerda em Mobile: Saldo compacto visível sem desperdiçar espaço */}
           <div className={`flex min-w-0 items-center gap-1.5 ${isDesktopLayout ? 'lg:flex-1' : ''}`}>
             <div
