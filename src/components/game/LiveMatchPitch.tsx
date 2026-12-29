@@ -109,6 +109,10 @@ export function LiveMatchPitch({
     previousBallRef.current = { x: ballSvgX, y: ballSvgY };
   }, [ballSvgX, ballSvgY]);
   const homeHasBall = snapshot.ballOwnerClubId === snapshot.homeClub.id;
+  const usesCanvas = pitchMode === 'pitch' && !canvasIndisponivel;
+  const possessionClub = (usesCanvas && passo.lance ? passo.lance.clubId === snapshot.homeClub.id : homeHasBall)
+    ? snapshot.homeClub
+    : snapshot.awayClub;
   const visualCue = resolverAvisoDoPasso(eventoDoPasso, passo);
   const isGoalFlash = visualCue?.kind === 'goal';
 
@@ -263,7 +267,7 @@ export function LiveMatchPitch({
     >
       {/* 2D Animated CM16 Tactical Pitch */}
       <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/15 bg-[#0E3422]">
-        {pitchMode === 'pitch' && !canvasIndisponivel ? (
+        {usesCanvas ? (
           <CampoCanvas
             snapshot={snapshot}
             passo={passo}
@@ -894,7 +898,7 @@ export function LiveMatchPitch({
           <div className="pointer-events-none absolute bottom-11 left-2.5 z-10 hidden max-w-[72%] flex-col items-start gap-1 sm:flex">
             {visualSettings.pressureField && (
               <span className="match-presentation__readout">
-                ÍMPETO · {pressureClub.shortName} {currentMomentum > 0 ? '+' : ''}{currentMomentum} · POSSE {homeHasBall ? snapshot.homeClub.shortName : snapshot.awayClub.shortName}
+                ÍMPETO · {pressureClub.shortName} {currentMomentum > 0 ? '+' : ''}{currentMomentum} · POSSE {possessionClub.shortName}
               </span>
             )}
             {visualSettings.eventLabels && visualCue && (
@@ -977,7 +981,7 @@ export function LiveMatchPitch({
           <div className="flex flex-wrap items-center gap-1.5 border-b border-white/10 pb-1.5 sm:hidden">
             {visualSettings.pressureField && (
               <span className="match-presentation__readout">
-                ÍMPETO · {pressureClub.shortName} {currentMomentum > 0 ? '+' : ''}{currentMomentum} · POSSE {homeHasBall ? snapshot.homeClub.shortName : snapshot.awayClub.shortName}
+                ÍMPETO · {pressureClub.shortName} {currentMomentum > 0 ? '+' : ''}{currentMomentum} · POSSE {possessionClub.shortName}
               </span>
             )}
             {visualSettings.eventLabels && visualCue && (

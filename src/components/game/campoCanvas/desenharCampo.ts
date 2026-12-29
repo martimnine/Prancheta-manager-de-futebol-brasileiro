@@ -261,7 +261,7 @@ export function desenharQuadro(
   }
 
   // Em telas estreitas, amplia um pouco bonecos e bola.
-  const zoom = Math.max(1, Math.min(1.3, 0.62 / e.escala));
+  const zoom = Math.max(1, Math.min(1.15, 0.55 / e.escala));
   const recursosZoom = zoom > 1 ? { ...recursos, escala: recursos.escala * zoom } : recursos;
   for (const item of quadro.atletas) {
     const ap = cena.aparencias.get(item.atleta.id);
