@@ -339,12 +339,20 @@ test('hireStaffMember, upgradeClubFacility, and requestBoardFavor enforce rules 
   assert.equal(userAfterHire.budget, startBudget - marketTarget.salaryMonthly * 2);
   assert.ok(userAfterHire.staff!.some((s) => s.id === marketTarget.id));
 
-  // Upgrade stadium facility (check cap at 5 and capacity boost)
+  // Upgrade stadium facility starts a timed work; capacity waits for the deadline
   const startCap = userAfterHire.stadiumCapacity;
   const startSocio = userAfterHire.socioCount ?? 15000;
   const up1 = upgradeClubFacility(state, 'stadiumLevel');
   assert.equal(up1.error, undefined);
   state = up1.state;
+  assert.equal(getUserClub(state).stadiumCapacity, startCap);
+  assert.equal(getUserClub(state).socioCount, startSocio);
+  assert.equal(getUserClub(state).stadiumWork?.remainingDays, 14);
+  assert.equal(state.finances[0]?.category, 'obra');
+  for (let day = 0; day < 14; day++) {
+    state = advanceDay(state);
+  }
+  assert.equal(getUserClub(state).stadiumWork ?? null, null);
   assert.equal(getUserClub(state).stadiumCapacity, startCap + 4500);
   assert.equal(getUserClub(state).socioCount, startSocio + 2800);
 

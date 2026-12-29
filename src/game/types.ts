@@ -425,6 +425,7 @@ export interface Club {
   youthAcademy: Player[];
   staff?: StaffMember[];
   facilities?: FacilityLevels;
+  stadiumWork?: StadiumWorkProject | null;
   sponsor?: SponsorContract;
   socioCount?: number;
   continent?: 'América do Sul' | 'Europa' | 'Mundo';
@@ -562,10 +563,19 @@ export interface FinanceEntry {
     | 'transferencia'
     | 'patrocinio'
     | 'base'
+    | 'obra'
     | 'premiacao'
     | 'transmissao'
     | 'operacional'
     | 'divida';
+}
+
+export interface StadiumWorkProject {
+  startedSeason: number;
+  startedDay: number;
+  remainingDays: number;
+  durationDays: number;
+  cost: number;
 }
 
 export type NewsCategory =

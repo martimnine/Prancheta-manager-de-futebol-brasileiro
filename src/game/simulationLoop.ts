@@ -173,18 +173,27 @@ import {
 import { processLoanCycle, withLoanSnapshot } from './loanCycle';
 import {
   YOUTH_SCOUTING_REGIONS,
+  academyPotentialLabel,
+  academyRangeForReport,
   advanceYouthScoutingDay,
   cancelYouthScoutingMission,
+  formatAcademyPotentialObservation,
   startYouthScoutingMission,
 } from './youthScoutingNetwork';
 
 export {
   YOUTH_SCOUTING_REGIONS,
+  academyPotentialLabel,
+  academyRangeForReport,
   advanceYouthScoutingDay,
   cancelYouthScoutingMission,
+  formatAcademyPotentialObservation,
   scheduleFriendlyMatch,
   startYouthScoutingMission,
 };
+
+export const STADIUM_WORK_DURATION_DAYS = 14;
+export const MAX_SQUAD_SIZE = 35;
 
 export function getUserClub(state: GameState): Club {
   return state.clubs.find((c) => c.id === state.userClubId) ?? state.clubs[0];
@@ -2026,6 +2035,9 @@ export function advanceDay(
   // Advance active regional youth scouting missions (idempotent per day)
   advancedState = advanceYouthScoutingDay(advancedState);
 
+  // Advance stadium construction and deliver the upgrade when the deadline arrives
+  advancedState = advanceStadiumWorkDay(advancedState);
+
   // Process daily CT position retraining, veteran mentoring pairs, and tracked player promises
   advancedState = processDailyClubLife(advancedState);
 
@@ -2768,7 +2780,66 @@ export function renewPlayerContract(
   };
 }
 
-export function sellPlayerFromClub(state: GameState, playerId: string): { state: GameState; error?: string } {
+/** Diferença aceitável entre o OVR do atleta e a média do elenco comprador. */
+const SALE_LEVEL_GAP = { min: -5, max: 10 };
+
+/**
+ * Escolhe quem compra o atleta: clube que paga, a no máximo uma divisão de distância e com elenco
+ * de nível compatível. Sem clube ideal, a venda segue com o mais próximo que possa pagar e, em
+ * último caso, com o mais rico.
+ */
+export function selectSaleBuyerClub(
+  state: GameState,
+  player: Player,
+  saleAmount: number
+): GameState['clubs'][number] | null {
+  const sellerTier = getLeagueTierFromId(getUserClub(state).leagueId);
+  const candidates = state.clubs
+    .filter((club) => club.id !== state.userClubId && club.players.length < MAX_SQUAD_SIZE)
+    .map((club) => {
+      const avgOverall =
+        club.players.reduce((sum, item) => sum + item.overall, 0) / Math.max(1, club.players.length);
+      const gap = player.overall - avgOverall;
+      const tierDistance = Math.abs(getLeagueTierFromId(club.leagueId) - sellerTier);
+      const levelMiss = Math.max(0, SALE_LEVEL_GAP.min - gap, gap - SALE_LEVEL_GAP.max);
+      const samePos = club.players.filter((item) => item.position === player.position).length;
+      return {
+        club,
+        misfit: levelMiss * 3 + Math.max(0, tierDistance - 1) * 12,
+        score:
+          Math.max(0, 3 - samePos) * 8 -
+          Math.abs(gap - 2) * 3 -
+          tierDistance * 6 +
+          Math.min(6, club.budget / 5_000_000),
+      };
+    });
+  if (candidates.length === 0) return null;
+
+  const affordable = candidates.filter((item) => item.club.budget >= saleAmount);
+  const ideal = affordable.filter((item) => item.misfit === 0);
+  if (ideal.length > 0) {
+    const top = ideal
+      .sort((a, b) => b.score - a.score || a.club.id.localeCompare(b.club.id))
+      .slice(0, 4);
+    const rng = createSeededRng(
+      hashDeterministic(`${state.saveId}:${state.seasonYear}:${state.currentDay}:${player.id}:sale-buyer`)
+    );
+    return top[rng.int(0, top.length - 1)].club;
+  }
+  if (affordable.length > 0) {
+    return affordable.sort(
+      (a, b) => a.misfit - b.misfit || b.score - a.score || a.club.id.localeCompare(b.club.id)
+    )[0].club;
+  }
+  return candidates.sort(
+    (a, b) => b.club.budget - a.club.budget || a.club.id.localeCompare(b.club.id)
+  )[0].club;
+}
+
+export function sellPlayerFromClub(
+  state: GameState,
+  playerId: string
+): { state: GameState; error?: string; buyerClubName?: string; buyerClubId?: string } {
   const windowError = transferWindowClosedError(state.currentDay);
   if (windowError) return { state, error: windowError };
   const userClub = getUserClub(state);
@@ -2779,35 +2850,58 @@ export function sellPlayerFromClub(state: GameState, playerId: string): { state:
   if (!target) return { state, error: 'Atleta não encontrado.' };
 
   const saleAmount = Math.round(target.marketValue * 0.9);
+  const buyer = selectSaleBuyerClub(state, target, saleAmount);
+  if (!buyer) {
+    return { state, error: 'Nenhum clube tem vaga no elenco para fechar esta venda agora.' };
+  }
   const fanReaction = evaluateFanSaleReaction(
     target as unknown as SimPlayer,
     state.supporterConfidence
   );
 
   let idolAffected = false;
+  const incoming: Player = {
+    ...target,
+    status: 'active',
+    transferListed: false,
+    loanListed: false,
+  };
   const clubs = state.clubs.map((c) => {
-    if (c.id !== state.userClubId) return c;
-    const remaining = c.players.filter((p) => p.id !== playerId);
-    const idolReaction = applyIdolSaleReaction(remaining, target, c.captainId === playerId);
-    idolAffected = idolReaction.triggered;
-    const startingIds = c.startingIds.includes(playerId)
-      ? pickBestLineup(idolReaction.players, c.formation)
-      : c.startingIds;
-    return {
-      ...c,
-      budget: c.budget + saleAmount,
-      players: idolReaction.players,
-      startingIds,
-      captainId: c.captainId === playerId ? idolReaction.players[0]?.id ?? null : c.captainId,
-      penaltyTakerId: c.penaltyTakerId === playerId ? idolReaction.players[0]?.id ?? null : c.penaltyTakerId,
-    };
+    if (c.id === state.userClubId) {
+      const remaining = c.players.filter((p) => p.id !== playerId);
+      const idolReaction = applyIdolSaleReaction(remaining, target, c.captainId === playerId);
+      idolAffected = idolReaction.triggered;
+      const startingIds = c.startingIds.includes(playerId)
+        ? pickBestLineup(idolReaction.players, c.formation)
+        : c.startingIds;
+      return {
+        ...c,
+        budget: c.budget + saleAmount,
+        players: idolReaction.players,
+        startingIds,
+        captainId: c.captainId === playerId ? idolReaction.players[0]?.id ?? null : c.captainId,
+        penaltyTakerId: c.penaltyTakerId === playerId ? idolReaction.players[0]?.id ?? null : c.penaltyTakerId,
+      };
+    }
+    if (c.id === buyer.id) {
+      const nextPlayers = c.players.some((p) => p.id === incoming.id) ? c.players : [...c.players, incoming];
+      const startingIds =
+        c.startingIds.length === 11 ? c.startingIds : pickBestLineup(nextPlayers, c.formation);
+      return {
+        ...c,
+        budget: c.budget - saleAmount,
+        players: nextPlayers,
+        startingIds,
+      };
+    }
+    return c;
   });
 
-  const transferId = makeTransferSettlementId(state.currentDay, target.id, userClub.id, 'free-agent-market');
+  const transferId = makeTransferSettlementId(state.currentDay, target.id, userClub.id, buyer.id);
   const settlement = settleSellOnTransfer({
     player: target,
     sellerClubId: userClub.id,
-    buyerClubId: 'free-agent-market',
+    buyerClubId: buyer.id,
     transferFee: saleAmount,
     transferId,
     day: state.currentDay,
@@ -2815,11 +2909,26 @@ export function sellPlayerFromClub(state: GameState, playerId: string): { state:
     finances: state.finances,
   });
 
+  const settledBuyerPlayer: Player = {
+    ...settlement.player,
+    status: 'active',
+    transferListed: false,
+    loanListed: false,
+  };
+  const clubsAfterSale = settlement.clubs.map((club) =>
+    club.id === buyer.id
+      ? {
+          ...club,
+          players: club.players.map((player) => (player.id === target.id ? settledBuyerPlayer : player)),
+        }
+      : club
+  );
+
   const finances = [
     {
       id: `fin-sale-${transferId}`,
       day: state.currentDay,
-      label: `Venda de ${target.name}`,
+      label: `Venda de ${target.name} ao ${buyer.shortName}`,
       amount: saleAmount,
       clubId: userClub.id,
       sourceRef: `sale:${transferId}`,
@@ -2828,7 +2937,7 @@ export function sellPlayerFromClub(state: GameState, playerId: string): { state:
     ...settlement.finances,
   ].slice(0, 60);
 
-  const clubAfterSale = settlement.clubs.find((club) => club.id === userClub.id) ?? userClub;
+  const clubAfterSale = clubsAfterSale.find((club) => club.id === userClub.id) ?? userClub;
   const nextNews = prependCareerNews(state.news, [
     buildSaleNews({
       day: state.currentDay,
@@ -2836,6 +2945,7 @@ export function sellPlayerFromClub(state: GameState, playerId: string): { state:
       club: clubAfterSale,
       player: target,
       fee: saleAmount,
+      buyerName: buyer.name,
       fanReason: fanReaction.reasons[0],
     }),
   ]);
@@ -2860,7 +2970,7 @@ export function sellPlayerFromClub(state: GameState, playerId: string): { state:
           kind: 'big_sale',
           clubId: userClub.id,
           playerId: target.id,
-          summary: `${userClub.shortName} negociou ${target.name} por ${formatCurrencyBRL(saleAmount)}.`,
+          summary: `${userClub.shortName} negociou ${target.name} com o ${buyer.shortName} por ${formatCurrencyBRL(saleAmount)}.`,
         })
       : state.worldMemory;
 
@@ -2870,8 +2980,8 @@ export function sellPlayerFromClub(state: GameState, playerId: string): { state:
 
   const nextState: GameState = {
     ...state,
-    clubs: settlement.clubs,
-    freeAgents: [...state.freeAgents, { ...settlement.player, status: 'free_agent' }],
+    clubs: clubsAfterSale,
+    freeAgents: state.freeAgents.filter((player) => player.id !== target.id),
     supporterConfidence: fanReaction.value.confidence,
     finances,
     news: nextNews,
@@ -2880,11 +2990,11 @@ export function sellPlayerFromClub(state: GameState, playerId: string): { state:
         ? prependSocialPosts(state.socialFeed, farewellSocialPosts)
         : state.socialFeed,
     playerHistory: recordPlayerTransferHistory(state.playerHistory, {
-      player: target,
+      player: settledBuyerPlayer,
       season: state.seasonYear,
       day: state.currentDay,
       fromClub: userClub.name,
-      toClub: 'Mercado Livre',
+      toClub: buyer.name,
       fee: saleAmount,
       kind: 'transfer',
     }),
@@ -2898,10 +3008,12 @@ export function sellPlayerFromClub(state: GameState, playerId: string): { state:
       nextState,
       target,
       userClub,
-      'Mercado Livre',
+      buyer.name,
       saleAmount,
       identification,
     ),
+    buyerClubName: buyer.name,
+    buyerClubId: buyer.id,
   };
 }
 
@@ -3128,6 +3240,7 @@ export function promoteYouthPlayer(
   const prospect = userClub.youthAcademy.find((y) => y.id === youthId);
   if (!prospect) return { state, error: 'Jovem da base não encontrado.' };
 
+  const potentialLabel = academyPotentialLabel(prospect, userClub);
   const promoted: Player = {
     ...prospect,
     isYouthProspect: false,
@@ -3164,7 +3277,7 @@ export function promoteYouthPlayer(
       day: state.currentDay,
       category: 'clube' as const,
       title: `Base em alta: ${promoted.name} sobe ao profissional`,
-      body: `Revelação de ${promoted.age} anos (${promoted.position}, OVR ${promoted.overall} · POT ${promoted.potential}) passa a integrar o elenco principal do ${userClub.shortName}.`,
+      body: `Revelação de ${promoted.age} anos (${promoted.position}, OVR ${promoted.overall} · POT ${potentialLabel}) passa a integrar o elenco principal do ${userClub.shortName}.`,
       read: false,
     },
     ...state.news,
@@ -3185,6 +3298,7 @@ export function promoteYouthPlayer(
           club: userClub,
           player: promoted,
           kind: 'base',
+          potentialLabel,
           state: { ...state, clubs },
         })
       ),
@@ -3204,7 +3318,7 @@ export function promoteYouthPlayer(
         kind: 'academy_graduate',
         clubId: userClub.id,
         playerId: promoted.id,
-        summary: `${promoted.name} (${promoted.position}, POT ${promoted.potential}) subiu da base do ${userClub.shortName}.`,
+        summary: `${promoted.name} (${promoted.position}, POT ${potentialLabel}) subiu da base do ${userClub.shortName}.`,
       }),
       updatedAt: new Date().toISOString(),
     }, promoted, 'base', 0, Math.max(1, promoted.contractYears)),
@@ -3500,6 +3614,53 @@ export function getFacilityUpgradeCost(currentLevel: number): number {
   return currentLevel * 1_800_000 + 1_200_000;
 }
 
+/** A obra pertence ao clube que pagou: segue nele mesmo se o técnico trocar de time. */
+export function advanceStadiumWorkDay(state: GameState): GameState {
+  if (!state.clubs.some((club) => club.stadiumWork)) return state;
+
+  let deliveredLevel: number | null = null;
+  const clubs = state.clubs.map((club) => {
+    const work = club.stadiumWork;
+    if (!work) return club;
+    if (work.remainingDays > 1) {
+      return { ...club, stadiumWork: { ...work, remainingDays: work.remainingDays - 1 } };
+    }
+    const fac = club.facilities ?? { stadiumLevel: 2, ctLevel: 2, medicalLevel: 2, youthLevel: 2 };
+    // Soma sobre o nível atual: um favor da diretoria pode ter subido o estádio durante a obra.
+    const stadiumLevel = Math.min(5, fac.stadiumLevel + 1);
+    if (club.id === state.userClubId) deliveredLevel = stadiumLevel;
+    return {
+      ...club,
+      stadiumWork: null,
+      stadiumCapacity: club.stadiumCapacity + 4500,
+      socioCount: (club.socioCount ?? 15000) + 2800,
+      facilities: { ...fac, stadiumLevel },
+    };
+  });
+
+  if (deliveredLevel === null) return { ...state, clubs };
+
+  const news: NewsItem[] = [
+    {
+      id: `news-fac-done-${state.seasonYear}-d${state.currentDay}-stadium-${deliveredLevel}`,
+      day: state.currentDay,
+      category: 'clube' as const,
+      title: `${getUserClub(state).shortName} conclui a obra do estádio`,
+      body: `A ampliação entrega o nível ${deliveredLevel}/5, com +4.500 lugares e +2.800 sócios.`,
+      read: false,
+    },
+    ...state.news,
+  ].slice(0, 40);
+
+  return {
+    ...state,
+    clubs,
+    news,
+    lastAiReasons: [`Obra do estádio concluída: Nível ${deliveredLevel}.`],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function upgradeClubFacility(
   state: GameState,
   facilityKey: 'stadiumLevel' | 'ctLevel' | 'medicalLevel' | 'youthLevel'
@@ -3530,16 +3691,69 @@ export function upgradeClubFacility(
     youthLevel: 'Alojamento da Base',
   } as const;
 
+  if (facilityKey === 'stadiumLevel') {
+    if (userClub.stadiumWork) {
+      return {
+        state,
+        error: `Obra do estádio em andamento. Faltam ${userClub.stadiumWork.remainingDays} dia(s).`,
+      };
+    }
+
+    const clubs = state.clubs.map((c) =>
+      c.id === state.userClubId
+        ? {
+            ...c,
+            budget: c.budget - cost,
+            stadiumWork: {
+              startedSeason: state.seasonYear,
+              startedDay: state.currentDay,
+              remainingDays: STADIUM_WORK_DURATION_DAYS,
+              durationDays: STADIUM_WORK_DURATION_DAYS,
+              cost,
+            },
+          }
+        : c
+    );
+    const finances = [
+      {
+        id: `fin-fac-${state.seasonYear}-d${state.currentDay}-${facilityKey}-${currLevel + 1}-${state.finances.length + 1}`,
+        day: state.currentDay,
+        label: `Obra do estádio: ${labelMap[facilityKey]} (Nível ${currLevel + 1})`,
+        amount: -cost,
+        category: 'obra' as const,
+      },
+      ...state.finances,
+    ].slice(0, 60);
+    const news: NewsItem[] = [
+      {
+        id: `news-fac-${state.seasonYear}-d${state.currentDay}-${facilityKey}-${currLevel + 1}-${state.news.length + 1}`,
+        day: state.currentDay,
+        category: 'clube' as const,
+        title: `${userClub.shortName} inicia obra do estádio`,
+        body: `Investimento de ${formatCurrencyBRL(cost)} abre a obra do nível ${currLevel + 1}/5, com entrega em ${STADIUM_WORK_DURATION_DAYS} dias.`,
+        read: false,
+      },
+      ...state.news,
+    ].slice(0, 40);
+
+    return {
+      state: {
+        ...state,
+        clubs,
+        finances,
+        news,
+        lastAiReasons: [`Obra do estádio iniciada. Entrega em ${STADIUM_WORK_DURATION_DAYS} dias.`],
+        updatedAt: new Date().toISOString(),
+      },
+    };
+  }
+
   const clubs = state.clubs.map((c) => {
     if (c.id !== state.userClubId) return c;
     const nextFac = { ...(c.facilities ?? fac), [facilityKey]: currLevel + 1 };
-    const extraCap = facilityKey === 'stadiumLevel' ? 4500 : 0;
-    const extraSocio = facilityKey === 'stadiumLevel' ? 2800 : 0;
     return {
       ...c,
       budget: c.budget - cost,
-      stadiumCapacity: c.stadiumCapacity + extraCap,
-      socioCount: (c.socioCount ?? 15000) + extraSocio,
       facilities: nextFac,
     };
   });
@@ -4794,7 +5008,7 @@ export function scoutNewYouthProspect(
         },
         ...state.finances,
       ].slice(0, 60),
-      lastAiReasons: [`Novo talento encontrado: ${newProspect.name} (${newProspect.position}, POT ${newProspect.potential}).`],
+      lastAiReasons: [`Novo talento encontrado: ${newProspect.name} (${newProspect.position}, POT ${academyPotentialLabel(newProspect, userClub)}).`],
       updatedAt: new Date().toISOString(),
     },
   };

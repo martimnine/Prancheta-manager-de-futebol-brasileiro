@@ -56,7 +56,8 @@ test('venda permanente liquida a mais-valia uma vez; empréstimo não liquida o 
     seed: 442,
   });
   const userClub = getUserClub(base);
-  const beneficiary = base.clubs.find((club) => club.id !== userClub.id)!;
+  // O clube de menor reputação não compete pela compra, então o saldo dele só muda pela cláusula.
+  const beneficiary = [...base.clubs].sort((a, b) => a.reputation - b.reputation)[0];
   const target = userClub.players[0];
   const baseAmount = Math.round(target.marketValue * 0.5);
   const rateBps = 1500;
@@ -93,11 +94,14 @@ test('venda permanente liquida a mais-valia uma vez; empréstimo não liquida o 
     2
   );
 
-  const transferId = makeTransferSettlementId(base.currentDay, target.id, userClub.id, 'free-agent-market');
+  const buyerAfterSale = sale.state.clubs.find((club) => club.players.some((player) => player.id === target.id));
+  assert.ok(buyerAfterSale);
+  assert.notEqual(buyerAfterSale!.id, beneficiary.id);
+  const transferId = makeTransferSettlementId(base.currentDay, target.id, userClub.id, buyerAfterSale!.id);
   const repeatedSettlement = settleSellOnTransfer({
     player: { ...target, contractClauses: { version: 1, sellOn: { beneficiaryClubId: beneficiary.id, baseAmount, rateBps, trigger: 'permanent_transfer', status: 'pending' } } },
     sellerClubId: userClub.id,
-    buyerClubId: 'free-agent-market',
+    buyerClubId: buyerAfterSale!.id,
     transferFee: salePrice,
     transferId,
     day: base.currentDay,
@@ -124,8 +128,9 @@ test('venda permanente liquida a mais-valia uma vez; empréstimo não liquida o 
   assert.equal(unresolvedSettlement.player.contractClauses?.sellOn?.status, 'pending');
   assert.equal(unresolvedSettlement.finances.length, 0);
 
-  const freeAgent = sale.state.freeAgents.find((player) => player.id === target.id)! as Player & { contractClauses?: { sellOn?: { status: string } } };
-  assert.equal(freeAgent.contractClauses?.sellOn?.status, 'settled');
+  const soldPlayer = buyerAfterSale!.players.find((player) => player.id === target.id)! as Player & { contractClauses?: { sellOn?: { status: string } } };
+  assert.equal(soldPlayer.contractClauses?.sellOn?.status, 'settled');
+  assert.equal(sale.state.freeAgents.some((player) => player.id === target.id), false);
 });
 
 test('cláusula de liberação permite compra direta pelo valor fixado no contrato', () => {

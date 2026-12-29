@@ -23,7 +23,7 @@ import {
   projectPlayerAvailability,
 } from '../../game/playerAvailability';
 import { getTransferWindowStatus } from '../../game/marketDealsEngine';
-import { formatCurrencyShortBRL, getUserClub } from '../../game/simulationLoop';
+import { formatCurrencyShortBRL, getUserClub, selectSaleBuyerClub } from '../../game/simulationLoop';
 import type {
   GameState,
   IndividualTrainingFocus,
@@ -1158,18 +1158,25 @@ export function SquadView({
 
                   {confirmSellId === selectedPlayer.id ? (
                     <div className="space-y-2.5 rounded-[10px] border border-[#EF4444]/35 bg-[#EF4444]/10 p-3">
+                      {(() => {
+                        const saleAmount = Math.round(selectedPlayer.marketValue * 0.9);
+                        const buyer = selectSaleBuyerClub(state, selectedPlayer, saleAmount);
+                        return (
+                      <>
                       <p className="font-semibold text-white">
-                        Vender {selectedPlayer.name} por{' '}
-                        {formatCurrencyShortBRL(Math.round(selectedPlayer.marketValue * 0.9))}? Ele sai do elenco agora.
+                        {buyer
+                          ? `Vender ${selectedPlayer.name} por ${formatCurrencyShortBRL(saleAmount)} ao ${buyer.name}? Ele sai do elenco agora.`
+                          : `Não há clube com vaga no elenco para comprar ${selectedPlayer.name} agora.`}
                       </p>
                       <div className="flex gap-2">
                           <button
                             type="button"
+                            disabled={!buyer}
                             onClick={() => {
                               onSellPlayer(selectedPlayer.id);
                               setConfirmSellId(null);
                             }}
-                            className="btn-danger focus-ring min-h-[44px] flex-1 rounded-[9px] px-3 py-2 font-bold sm:min-h-0"
+                            className="btn-danger focus-ring min-h-[44px] flex-1 rounded-[9px] px-3 py-2 font-bold disabled:opacity-45 sm:min-h-0"
                           >
                             Confirmar venda
                           </button>
@@ -1181,6 +1188,9 @@ export function SquadView({
                             Cancelar
                           </button>
                         </div>
+                      </>
+                        );
+                      })()}
                       </div>
                     ) : (
                       <div className="space-y-3 pt-1">
