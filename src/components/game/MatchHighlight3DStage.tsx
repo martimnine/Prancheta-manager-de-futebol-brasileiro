@@ -1298,8 +1298,8 @@ export function MatchHighlight3DStage({
               className="w-1.5 shrink-0"
               style={{ backgroundColor: highlight.clubPrimary || headline.accent }}
             />
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 px-3 py-2">
-              <div className="min-w-0">
+            <div className="match-replay-caption flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <div className="match-replay-caption-text min-w-0">
                 <div
                   className="truncate font-display text-base font-extrabold uppercase tracking-wide sm:text-lg"
                   style={{ color: headline.accent }}

@@ -191,7 +191,39 @@
   scroll-margin-top: 4rem;
 }
 
+:root[data-ui='mobile'] .live-match-alert {
+  flex-wrap: nowrap;
+  margin-top: 0.375rem;
+  padding-block: 0.1875rem;
+}
+
+:root[data-ui='mobile'] .live-match-alert > button {
+  flex-shrink: 0;
+}
+
+:root[data-ui='mobile'] .match-replay-caption {
+  flex-wrap: nowrap;
+}
+
 @media (orientation: portrait) {
+  /* The alert stands in for the modes and skip rows, at their height: the pitch does not
+     move, and the replay fits above the dock with the alert open or closed. */
+  :root[data-ui='mobile'] .live-match-alert {
+    min-height: 5.875rem;
+  }
+
+  :root[data-ui='mobile'] .live-match-alert + .live-match-controls .live-match-modes,
+  :root[data-ui='mobile'] .live-match-alert + .live-match-controls > button {
+    display: none;
+  }
+
+  :root[data-ui='mobile'] .live-match-replay {
+    bottom: auto;
+    height: calc(100dvh - var(--live-pitch-top, 26.5rem) - 3.75rem - env(safe-area-inset-bottom, 0px));
+    min-height: 11rem;
+    max-height: 100%;
+  }
+
   :root[data-ui='mobile'] .live-match-score {
     position: sticky;
     top: 0;
@@ -228,12 +260,39 @@
 
 /* Mobile landscape optimization (short viewport height <= 540px in landscape) */
 @media (orientation: landscape) and (max-height: 540px) {
-  /* The match waits on this alert, and the view opens scrolled past its place in the flow. */
+  /* A decisive moment already paused the match: the alert takes the pause bar's place,
+     so nothing covers the replay and a late tap on "Pausar" lands on text. */
   :root[data-ui='mobile'] .live-match-alert {
     position: sticky;
-    top: 3.5rem;
+    top: 0;
     z-index: 20;
+    min-height: 3.25rem;
     background-color: #3a1220 !important;
+  }
+
+  :root[data-ui='mobile'] .live-match-alert + .live-match-controls .live-match-playback {
+    display: none;
+  }
+
+  /* Free height between the pause bar and the dock, so the caption and "Pular" both fit. */
+  :root[data-ui='mobile'] .live-match-replay {
+    bottom: auto;
+    height: calc(100dvh - 11.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-height: 100%;
+  }
+
+  :root[data-ui='mobile'] .match-replay-caption {
+    padding-block: 0.125rem;
+  }
+
+  :root[data-ui='mobile'] .match-replay-caption-text {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+
+  :root[data-ui='mobile'] .match-replay-caption-text > :first-child {
+    flex-shrink: 0;
   }
 
   .stadium-header-bar > div {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Calendar,
@@ -202,6 +202,9 @@ function BroadcastStatRing({
   );
 }
 
+/** Longer than a reaction to the goal, shorter than reading the alert. */
+const ALERT_TAP_GUARD_MS = 800;
+
 export function MatchdayView({
   state,
   settings,
@@ -252,6 +255,53 @@ export function MatchdayView({
       pitch?.closest('main')?.scrollTo({ top: 0 });
     }
   }, [isLiveMatchOnPitch]);
+
+  // A goal pauses the match by itself, so a tap already aimed at "Pausar" would land on a resume button.
+  const resumeTapsIgnoredUntilRef = useRef(0);
+  const pendingAlert = liveSim?.pendingAlert ?? null;
+  useLayoutEffect(() => {
+    if (!pendingAlert || document.documentElement.dataset.ui !== 'mobile') return;
+    resumeTapsIgnoredUntilRef.current = Infinity;
+    const frame = window.requestAnimationFrame(() => {
+      resumeTapsIgnoredUntilRef.current = performance.now() + ALERT_TAP_GUARD_MS;
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      resumeTapsIgnoredUntilRef.current = 0;
+    };
+  }, [pendingAlert]);
+  // timeStamp is when the finger touched, even if loading the 3D replay delayed the click.
+  const isStrayResumeTap = (event: React.MouseEvent) => event.timeStamp < resumeTapsIgnoredUntilRef.current;
+
+  // Closing the alert brings speed or "Ir p/ Fim" back under the finger: drop a repeated tap on that same spot.
+  const alertClosingTapRef = useRef<{ button: DOMRect; at: number } | null>(null);
+  const rememberAlertClosingTap = (event: React.MouseEvent) => {
+    if (!pendingAlert || document.documentElement.dataset.ui !== 'mobile') return;
+    alertClosingTapRef.current = { button: event.currentTarget.getBoundingClientRect(), at: event.timeStamp };
+  };
+  const dropRepeatedAlertTap = (event: React.MouseEvent) => {
+    const closing = alertClosingTapRef.current;
+    if (!closing || event.timeStamp - closing.at > ALERT_TAP_GUARD_MS) return;
+    const { left, right, top, bottom } = closing.button;
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) return;
+    closing.at = event.timeStamp;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  // Portrait: the rows above the pitch wrap differently per width and text size, so the replay's
+  // height comes from where the pitch really starts.
+  useLayoutEffect(() => {
+    const pitch = livePitchRef.current;
+    const scroller = pitch?.closest('main');
+    if (!active3DHighlight || !pitch || !scroller || document.documentElement.dataset.ui !== 'mobile') return;
+    if (!window.matchMedia('(orientation: portrait)').matches) return;
+    const top = pitch.getBoundingClientRect().top + scroller.scrollTop;
+    pitch.style.setProperty('--live-pitch-top', `${Math.round(top)}px`);
+    return () => {
+      pitch.style.removeProperty('--live-pitch-top');
+    };
+  }, [active3DHighlight, pendingAlert]);
 
   useEffect(() => {
     if (settings.economyMode) {
@@ -1513,7 +1563,11 @@ export function MatchdayView({
             </div>
           </section>
         ) : (
-        <section className="stadium-panel cut-corner-card p-3.5 sm:p-5" aria-live="polite">
+        <section
+          className="stadium-panel cut-corner-card p-3.5 sm:p-5"
+          aria-live="polite"
+          onClickCapture={dropRepeatedAlertTap}
+        >
           <div className="live-match-hud sticky top-0 z-20 -mx-3.5 mb-3 border-b border-white/10 bg-[rgba(6,13,26,0.96)] px-3.5 pb-3 pt-1 sm:-mx-5 sm:px-5">
           {/* Broadcast Top Scoreboard */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5 text-xs sm:pb-3">
@@ -1645,9 +1699,11 @@ export function MatchdayView({
                   <span>{liveSim.pendingAlert}</span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setLiveSim((prev) => (prev ? { ...prev, paused: false, pendingAlert: null } : null))
-                    }
+                    onClick={(event) => {
+                      if (isStrayResumeTap(event)) return;
+                      rememberAlertClosingTap(event);
+                      setLiveSim((prev) => (prev ? { ...prev, paused: false, pendingAlert: null } : null));
+                    }}
                     className="btn-action min-h-[40px] rounded-[var(--radius-control)] px-3 py-1 text-[11px] font-bold sm:min-h-0"
                   >
                     Ciente · Retomar
@@ -1661,11 +1717,13 @@ export function MatchdayView({
                   <button
                     type="button"
                     aria-pressed={liveSim.paused}
-                    onClick={() =>
+                    onClick={(event) => {
+                      if (isStrayResumeTap(event)) return;
+                      rememberAlertClosingTap(event);
                       setLiveSim((prev) =>
                         prev ? { ...prev, paused: !prev.paused, pendingAlert: null } : null
-                      )
-                    }
+                      );
+                    }}
                     className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center justify-center gap-1 rounded-[var(--radius-control)] px-3 py-1.5 font-bold sm:min-h-0"
                   >
                     {liveSim.paused ? (
@@ -1764,18 +1822,20 @@ export function MatchdayView({
                   }}
                 />
                 {active3DHighlight && (
-                  <React.Suspense
-                    fallback={
-                      <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 text-xs font-semibold text-white">
-                        Carregando replay 3D do lance...
-                      </div>
-                    }
-                  >
-                    <LazyMatchHighlight3DStage
-                      highlight={active3DHighlight}
-                      onFinish={() => setActive3DHighlight(null)}
-                    />
-                  </React.Suspense>
+                  <div className="live-match-replay absolute inset-0">
+                    <React.Suspense
+                      fallback={
+                        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 text-xs font-semibold text-white">
+                          Carregando replay 3D do lance...
+                        </div>
+                      }
+                    >
+                      <LazyMatchHighlight3DStage
+                        highlight={active3DHighlight}
+                        onFinish={() => setActive3DHighlight(null)}
+                      />
+                    </React.Suspense>
+                  </div>
                 )}
               </div>
 
