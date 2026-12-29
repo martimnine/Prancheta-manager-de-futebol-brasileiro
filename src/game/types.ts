@@ -1128,6 +1128,12 @@ export interface OnboardingProgressState {
   proposalOrLoanSent?: boolean;
   contractsOrRotationReviewed?: boolean;
   calendarAdvancedAfterPlan?: boolean;
+  /** Tutorial da estreia. Ausente em saves antigos, que nunca o exibem. */
+  tutorialStatus?: 'active' | 'completed' | 'skipped';
+  tutorialSeason?: number;
+  tutorialLineupDone?: boolean;
+  tutorialLiveSeen?: boolean;
+  tutorialHalftimeSeen?: boolean;
 }
 
 export type CornerAttackRoutine = 'primeiro_pau' | 'segundo_pau' | 'curto' | 'area';

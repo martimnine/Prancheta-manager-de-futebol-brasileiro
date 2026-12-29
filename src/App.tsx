@@ -142,6 +142,8 @@ import { MilestonePresentationOverlay } from './components/game/MilestonePresent
 import { FactualPresentationOverlay } from './components/game/FactualPresentationOverlay';
 import { markOnboardingProgress, type ScreenNavigationIntent } from './game/careerGuidance';
 import { useCareerSession } from './hooks/useCareerSession';
+import { FirstMatchTutorial } from './components/game/FirstMatchTutorial';
+import { startFirstMatchTutorial } from './game/firstMatchTutorial';
 import type {
   AppPhase,
   BoardFavorKind,
@@ -566,7 +568,7 @@ export default function App() {
         includeLowerDivisions: true,
       });
     }
-    commitGameState(created, 'Carreira iniciada');
+    commitGameState(startFirstMatchTutorial(created), 'Carreira iniciada');
     setActiveScreen(careerMode === 'national' ? 'national_team' : 'dashboard');
     setScreenHistory([]);
     setPaused(false);
@@ -1664,6 +1666,15 @@ export default function App() {
           setPhase('title');
         }}
       >
+        <FirstMatchTutorial
+          state={gameState}
+          screen={activeScreen}
+          advancing={Boolean(advancingInfo)}
+          onNavigate={navigateScreen}
+          onAdvanceDay={handleAdvanceDay}
+          onAdvanceToMatchday={handleAdvanceToMatchday}
+          onProgress={handleOnboardingEvent}
+        />
         {activeScreen === 'dashboard' && (
           <DashboardView
             state={gameState}

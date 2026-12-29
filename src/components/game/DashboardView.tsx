@@ -22,6 +22,7 @@ import {
   type PendingDecisionItem,
   type ScreenNavigationIntent,
 } from '../../game/careerGuidance';
+import { isFirstMatchTutorialActive } from '../../game/firstMatchTutorial';
 import { buildDecisionCenterRows, type DecisionCenterRow } from '../../game/decisionCenter';
 import { DataTable, type DataTableColumn } from '../data/DataTable';
 import { computeStandings } from '../../game/matchEngine';
@@ -369,7 +370,7 @@ export function DashboardView({
       <RecentMatchesStrip state={state} />
 
       {/* Primeiros Passos da Carreira (1ª Semana + 1ª Janela) */}
-      {onboardingChecklist.visible && !onboardingDismissed && (
+      {onboardingChecklist.visible && !onboardingDismissed && !isFirstMatchTutorialActive(state) && (
         <section
           aria-label="Primeiros Passos da Carreira"
           className="stadium-panel rounded-[14px] border border-white/[0.08] p-3 sm:p-4"

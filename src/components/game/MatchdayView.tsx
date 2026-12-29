@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useTutorialLiveMatch } from '../../hooks/useTutorialLiveMatch';
 import {
   Award,
   Calendar,
@@ -240,6 +241,7 @@ export function MatchdayView({
   const lastShownHighlightKeyRef = useRef<string>('');
   const lastChance3DMinuteRef = useRef<number>(-99);
 
+  useTutorialLiveMatch(state, liveSim, setLiveSim);
   const livePitchRef = useRef<HTMLDivElement>(null);
   const isLiveMatchOnPitch = liveSim !== null && liveSim.phase !== 'halftime';
   // Each half opens with pause and pitch on screen. A landscape phone has no room for the scoreboard too.
