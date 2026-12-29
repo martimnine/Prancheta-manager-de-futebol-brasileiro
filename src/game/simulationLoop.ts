@@ -1207,6 +1207,7 @@ function applySimulatedRoundResults(
       nextConversations.unshift({
         id: `conv-${reserve.id}-m${totalUserMatchesPlayed}`,
         day: state.currentDay,
+        seasonYear: state.seasonYear,
         playerId: reserve.id,
         playerName: reserve.name,
         topic: reserve.contractYears <= 1 ? 'renovacao' : 'minutos',
@@ -1779,6 +1780,7 @@ export function advanceDay(
       nextConvs.unshift({
         id: `conv-morale-${nextDay}-${trig.playerId}`,
         day: nextDay,
+        seasonYear: state.seasonYear,
         playerId: trig.playerId,
         playerName: trig.playerName,
         topic: trig.topic,

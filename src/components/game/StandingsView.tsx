@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Award, Trophy } from 'lucide-react';
+import { formatCompetitionPhaseCaption } from '../../game/competitionsEngine';
 import { computeStandings } from '../../game/matchEngine';
 import { getUserClub } from '../../game/simulationLoop';
 import type { Club, CompetitionState, GameState } from '../../game/types';
@@ -305,7 +306,7 @@ export function StandingsView({ state }: StandingsViewProps) {
                 <p className="text-xs text-white/50">
                   {activeComp?.status === 'finished'
                     ? `Campeão: ${clubMap.get(activeComp.championClubId ?? '')?.name ?? 'Definido'}`
-                    : `${sanitizeUiText(activeComp?.currentPhase ?? 'Eliminatória')} · Jogo único com prorrogação e pênaltis`}
+                    : `${sanitizeUiText(formatCompetitionPhaseCaption(activeComp, state.fixtures, state.currentDay))} · Jogo único com prorrogação e pênaltis`}
                 </p>
               </div>
             </div>

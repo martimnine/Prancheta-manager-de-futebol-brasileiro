@@ -212,8 +212,9 @@ export function buildUserMatchNews(params: {
         ? 'perde'
         : 'empata';
   const venueWord = params.isUserHome ? 'em casa' : 'fora';
+  const periodLabel = params.fixture.extraTime ? 'na prorrogação' : 'no tempo regulamentar';
   const outcomeSentence = decidedOnPenalties
-    ? `O ${params.userClub.shortName} ${resultWord} ${venueWord} para o ${params.opponent.shortName} nos pênaltis por ${userPens} a ${oppPens}, após ${userGoals} a ${oppGoals} no tempo regulamentar.`
+    ? `O ${params.userClub.shortName} ${resultWord} ${venueWord} para o ${params.opponent.shortName} nos pênaltis por ${userPens} a ${oppPens}, após ${userGoals} a ${oppGoals} ${periodLabel}.`
     : `O ${params.userClub.shortName} ${resultWord} ${venueWord} para o ${params.opponent.shortName} por ${userGoals} a ${oppGoals}.`;
 
   const homeScorers = (params.fixture.events ?? [])

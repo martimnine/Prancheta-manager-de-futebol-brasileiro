@@ -135,10 +135,15 @@ test('computeOnboardingChecklist tracks 2-phase progression, dismissal, mastery,
   assert.equal(checkEarly.week1Total, 9);
   assert.equal(checkEarly.windowTotal, 6);
   assert.equal(checkEarly.steps.find((s) => s.id === 'w1_debut')?.done, false);
+  assert.equal(checkEarly.steps.find((s) => s.id === 'w1_training')?.done, false);
   assert.equal(
     checkEarly.steps.find((s) => s.id === 'w1_training')?.navigationIntent?.clubOpsTab,
     'training_youth'
   );
+  const afterTraining = markOnboardingProgress(early, { trainingPlanned: true });
+  assert.equal(computeOnboardingChecklist(afterTraining).steps.find((s) => s.id === 'w1_training')?.done, true);
+  const laterWithoutPlan: GameState = { ...early, currentDay: 4, trainingIntensity: 'alta' };
+  assert.equal(computeOnboardingChecklist(laterWithoutPlan).steps.find((s) => s.id === 'w1_training')?.done, false);
 
   // Idempotent no-op when value already matches
   const afterTactics = markOnboardingProgress(early, { tacticsReviewed: true });

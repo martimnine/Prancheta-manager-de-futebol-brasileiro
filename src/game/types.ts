@@ -625,6 +625,7 @@ export interface CareerScene {
 export interface PlayerConversation {
   id: string;
   day: number;
+  seasonYear?: number;
   playerId: string;
   playerName: string;
   topic: 'minutos' | 'renovacao' | 'saida';

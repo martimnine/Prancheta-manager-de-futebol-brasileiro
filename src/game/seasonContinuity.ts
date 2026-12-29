@@ -1,6 +1,6 @@
 import { ensureClubDebt } from './clubFinanceCycle';
 import { ensureCareerSocialFeed } from './socialNetwork';
-import type { Club, ClubExtended, GameState, Player, YouthScoutAssignment } from './types';
+import type { Club, ClubExtended, GameState, Player, PlayerConversation, YouthScoutAssignment } from './types';
 
 export type CareerClub = Club & ClubExtended;
 
@@ -48,6 +48,38 @@ export function rebaseYouthScoutAssignmentsForNewSeason(
   });
 }
 
+export function rebaseConversationsForNewSeason(
+  conversations: PlayerConversation[] | undefined,
+  nextSeasonYear: number,
+): PlayerConversation[] {
+  return (conversations ?? []).map((conversation) => {
+    if (conversation.resolved) {
+      return {
+        ...conversation,
+        seasonYear: conversation.seasonYear ?? nextSeasonYear - 1,
+      };
+    }
+    return {
+      ...conversation,
+      day: 1,
+      seasonYear: nextSeasonYear,
+    };
+  });
+}
+
+export function conversationSceneDay(
+  conversation: Pick<PlayerConversation, 'day' | 'seasonYear'>,
+  state: Pick<GameState, 'currentDay' | 'seasonYear'>,
+): number {
+  if (typeof conversation.seasonYear === 'number' && conversation.seasonYear !== state.seasonYear) {
+    return state.currentDay;
+  }
+  if (conversation.day > state.currentDay) {
+    return state.currentDay;
+  }
+  return conversation.day;
+}
+
 export function applySeasonContinuity(params: {
   rolledState: GameState;
   clubs: CareerClub[];
@@ -59,6 +91,10 @@ export function applySeasonContinuity(params: {
     loanOffers: [],
     recentMediaHistory: [],
     youthScoutAssignments: rebaseYouthScoutAssignmentsForNewSeason(params.rolledState.youthScoutAssignments),
+    conversations: rebaseConversationsForNewSeason(
+      params.rolledState.conversations,
+      params.rolledState.seasonYear,
+    ),
     socialFeed: [],
   };
   next.socialFeed = ensureCareerSocialFeed(next);

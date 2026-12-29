@@ -42,6 +42,56 @@ export function getCopaDays(): number[] {
   return CUP_SLOT_INDICES.map((idx) => getNationalSlotDay(idx));
 }
 
+function competitionFixtures(comp: CompetitionState, fixtures: MatchFixture[]): MatchFixture[] {
+  const fromState = fixtures.filter((fixture) => fixture.competitionId === comp.id);
+  return fromState.length > 0 ? fromState : comp.fixtures;
+}
+
+export function competitionHasStarted(
+  comp: CompetitionState,
+  fixtures: MatchFixture[],
+  currentDay: number,
+): boolean {
+  if (comp.status === 'finished') return true;
+  const related = competitionFixtures(comp, fixtures);
+  if (related.some((fixture) => fixture.played)) return true;
+  if (related.length === 0) return false;
+  return currentDay >= Math.min(...related.map((fixture) => fixture.day));
+}
+
+export function formatCompetitionGalleryStatus(params: {
+  competition: CompetitionState;
+  userClubId: string;
+  currentDay: number;
+  fixtures: MatchFixture[];
+  seasonYear: number;
+  championShortName?: string | null;
+}): string {
+  const comp = params.competition;
+  if (comp.status === 'finished') {
+    return `Campeão: ${params.championShortName ?? 'Definido'}`;
+  }
+  const userIn = comp.clubIds.includes(params.userClubId);
+  if (!competitionHasStarted(comp, params.fixtures, params.currentDay)) {
+    return userIn ? `Aguarda início · ${params.seasonYear}` : `Ativa · ${comp.season}`;
+  }
+  if (userIn) {
+    return `Em disputa · ${comp.currentPhase || params.seasonYear}`;
+  }
+  return `Ativa · ${comp.season}`;
+}
+
+export function formatCompetitionPhaseCaption(
+  comp: CompetitionState | undefined,
+  fixtures: MatchFixture[],
+  currentDay: number,
+): string {
+  if (!comp) return 'Eliminatória';
+  if (comp.status === 'finished') return comp.currentPhase ?? 'Encerrada';
+  if (!competitionHasStarted(comp, fixtures, currentDay)) return 'Aguarda início';
+  return comp.currentPhase ?? 'Eliminatória';
+}
+
 // Conflict-free midweek continental days (all 2 mod 4, 2 days away from every 0 mod 4 national/Copa match)
 export const CONTINENTAL_A_DAYS = [62, 118, 178] as const;
 export const CONTINENTAL_B_DAYS = [66, 122, 182] as const;

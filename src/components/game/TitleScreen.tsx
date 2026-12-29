@@ -226,7 +226,7 @@ export function TitleScreen({
                 className="mt-1.5 text-xs font-semibold tracking-wide sm:text-sm"
                 style={{ color: 'var(--color-text-secondary)' }}
               >
-                {GAME_TAGLINE} · Temporada {BRAND_CONFIG.seasonYear}
+                {GAME_TAGLINE} · Temporada {latestSave?.seasonYear ?? BRAND_CONFIG.seasonYear}
               </p>
             </div>
           </div>
