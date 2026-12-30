@@ -1,8 +1,9 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   INDIVIDUAL_TRAINING_LABELS,
   computePlayerStars,
 } from '../../game/cm16Systems';
+import { buildClubNarrativeSnapshot } from '../../game/careerNarrativeEngine';
 import {
   computeDressingRoomHierarchy,
   computePlayerPersonality,
@@ -30,6 +31,11 @@ import {
   getPlayerImportance,
   getPositionGroup,
 } from '../../game/worldGenerator';
+import {
+  DeepAnalysisSection,
+  StatusPill,
+  SubTabStrip,
+} from '../ui/PranchetaUI';
 import { ClubLifePanel } from './ClubLifePanel';
 import { SquadDataCenter } from './SquadDataCenter';
 
@@ -88,10 +94,85 @@ const POS_MAP_COORDS: Record<PlayerPosition, { x: number; y: number }> = {
   ST: { x: 138, y: 45 },
 };
 
-type FilterMode = 'ALL' | PositionGroup | 'AVAILABLE' | 'INJURED' | 'EXPIRING' | 'YOUTH';
+type FilterMode =
+  | 'ALL'
+  | 'STARTERS'
+  | PositionGroup
+  | 'AVAILABLE'
+  | 'INJURED'
+  | 'EXPIRING'
+  | 'YOUTH'
+  | 'NEGOTIABLE';
 type PlayerTab = 'atributos' | 'situacao' | 'desempenho' | 'historico' | 'conversas';
 type SortKey = 'position' | 'overall' | 'age' | 'stamina' | 'morale' | 'goals';
 type SquadTableViewMode = 'resumido' | 'detalhado';
+type DeepSquadTab = 'dressing_room' | 'data_center';
+
+function buildPlayerCareerStory(params: {
+  player: Player;
+  club: ReturnType<typeof getUserClub>;
+  isStarter: boolean;
+  clubAvgOverall: number;
+  openConvCount: number;
+  availability: ReturnType<typeof projectPlayerAvailability> | null;
+}): { tone: 'positive' | 'warning' | 'danger' | 'info' | 'club'; text: string } {
+  const { player, club, isStarter, clubAvgOverall, openConvCount, availability } = params;
+  if (player.injuredDays > 0) {
+    const ret = availability?.injury?.returnDateLabel;
+    return {
+      tone: 'danger',
+      text: ret
+        ? `No departamento médico por mais ${player.injuredDays} dia(s), com retorno previsto para ${ret}.`
+        : `Em recuperação no departamento médico (${player.injuredDays} dia(s) fora).`,
+    };
+  }
+  if (player.suspensionMatches > 0) {
+    return {
+      tone: 'warning',
+      text: `Cumprindo gancho de ${player.suspensionMatches} jogo(s) — opção descansada para a sequência.`,
+    };
+  }
+  if (openConvCount > 0) {
+    return {
+      tone: 'warning',
+      text: 'Pediu conversa no vestiário — vale ouvir agora para proteger a harmonia do grupo.',
+    };
+  }
+  if (player.contractYears <= 1) {
+    return {
+      tone: 'warning',
+      text: isStarter
+        ? 'Titular em último ano de contrato — vale renovar antes que rivais avancem.'
+        : 'Entra no último ano de vínculo — hora de decidir entre renovar ou negociar.',
+    };
+  }
+  if (player.age <= 21 && player.potential >= clubAvgOverall + 4) {
+    return {
+      tone: 'info',
+      text: `Promessa Sub-21 (potencial ${player.potential}) pedindo espaço e minutos para evoluir.`,
+    };
+  }
+  if (player.morale < 58) {
+    return {
+      tone: 'warning',
+      text: 'Insatisfeito no vestiário — uma conversa direta ou sequência em campo pode virar o jogo.',
+    };
+  }
+  if (isStarter && player.morale >= 80) {
+    return {
+      tone: 'positive',
+      text:
+        club.captainId === player.id
+          ? 'Capitão embalado e referência absoluta dentro de campo e no vestiário.'
+          : 'Titular em alta no CT, confiante e totalmente alinhado ao plano de jogo.',
+    };
+  }
+  const roleLabel = isStarter ? 'Titular' : getPlayerImportance(player, club);
+  return {
+    tone: 'club',
+    text: `${roleLabel} com condição em ${player.stamina}% e moral em ${player.morale}% — pronto para ajudar.`,
+  };
+}
 
 const GROUP_ORDER: Record<PositionGroup, number> = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
 
@@ -295,9 +376,29 @@ export function SquadView({
     detectSquadMobileLandscape()
   );
   const [showLandscapePanels, setShowLandscapePanels] = useState(false);
+  const [deepOpen, setDeepOpen] = useState(false);
+  const [deepTab, setDeepTab] = useState<DeepSquadTab>('dressing_room');
+  const deepSectionRef = useRef<HTMLDivElement | null>(null);
   const [confirmSellId, setConfirmSellId] = useState<string | null>(null);
   const [renewYears, setRenewYears] = useState<number>(2);
   const [renewWagePct, setRenewWagePct] = useState<number>(12);
+
+  const narrative = useMemo(() => buildClubNarrativeSnapshot(state), [state]);
+  const avgMorale = useMemo(
+    () =>
+      Math.round(
+        userClub.players.reduce((s, p) => s + p.morale, 0) / Math.max(1, userClub.players.length)
+      ),
+    [userClub.players]
+  );
+
+  const openDeepSquad = (tab: DeepSquadTab) => {
+    setDeepTab(tab);
+    setDeepOpen(true);
+    window.setTimeout(() => {
+      deepSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
 
   useEffect(() => {
     const updateViewport = () => {
@@ -347,7 +448,9 @@ export function SquadView({
     const q = normalizeSearch(search.trim());
     return [...userClub.players]
       .filter((p) => {
-        if (filter === 'GK' || filter === 'DEF' || filter === 'MID' || filter === 'FWD') {
+        if (filter === 'STARTERS') {
+          if (!starterSet.has(p.id)) return false;
+        } else if (filter === 'GK' || filter === 'DEF' || filter === 'MID' || filter === 'FWD') {
           if (getPositionGroup(p.position) !== filter) return false;
         } else if (filter === 'AVAILABLE') {
           if (p.injuredDays > 0 || p.suspensionMatches > 0) return false;
@@ -357,6 +460,8 @@ export function SquadView({
           if (p.contractYears > 1) return false;
         } else if (filter === 'YOUTH') {
           if (p.age > 21) return false;
+        } else if (filter === 'NEGOTIABLE') {
+          if (!p.loanListed && starterSet.has(p.id)) return false;
         }
         if (
           q &&
@@ -415,6 +520,40 @@ export function SquadView({
     [selectedPlayer, state, userClub.id]
   );
 
+  const injuredOrSuspendedCount = useMemo(
+    () => userClub.players.filter((p) => p.injuredDays > 0 || p.suspensionMatches > 0).length,
+    [userClub.players]
+  );
+  const youthCount = useMemo(
+    () => userClub.players.filter((p) => p.age <= 21).length,
+    [userClub.players]
+  );
+  const negotiableCount = useMemo(
+    () => userClub.players.filter((p) => p.loanListed || !starterSet.has(p.id)).length,
+    [userClub.players, starterSet]
+  );
+  const openConvByPlayerId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of state.conversations ?? []) {
+      if (!c.resolved) {
+        map.set(c.playerId, (map.get(c.playerId) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [state.conversations]);
+
+  const selectedPlayerStory = useMemo(() => {
+    if (!selectedPlayer) return null;
+    return buildPlayerCareerStory({
+      player: selectedPlayer,
+      club: userClub,
+      isStarter: starterSet.has(selectedPlayer.id),
+      clubAvgOverall,
+      openConvCount: openConvByPlayerId.get(selectedPlayer.id) ?? 0,
+      availability: selectedAvailability,
+    });
+  }, [selectedPlayer, userClub, starterSet, clubAvgOverall, openConvByPlayerId, selectedAvailability]);
+
   return (
     <div
       className={
@@ -423,43 +562,26 @@ export function SquadView({
           : 'space-y-3 sm:space-y-4'
       }
     >
-      {/* Dressing-Room Hierarchy Strip + ClubLife + DataCenter (visível por padrão no Desktop; sob demanda em mobile paisagem para priorizar o split Lista + Ficha 3D) */}
-      {(!isLandscapeCompact || showLandscapePanels) && (
+      {/* Mobile Paisagem: CT/DataCenter sob demanda quando o usuário clicar em "Vestiário" */}
+      {isLandscapeCompact && showLandscapePanels && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.07] bg-[#0D182A]/95 px-3 py-2 text-[11px] sm:gap-3 sm:px-4 sm:py-2.5 sm:text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.07] bg-[#0B1526]/95 px-3 py-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-              <span className="font-semibold uppercase tracking-[0.08em] text-[#6CC4F5]">
+              <span className="font-semibold text-[#6CC4F5]">
                 Vestiário · Harmonia {hierarchy.harmonyScore}%
               </span>
-              <span className="text-white/55">
+              <span className="text-white/60">
                 Capitão: <strong className="text-white">{hierarchy.captain?.shortName ?? 'A definir'}</strong>
               </span>
-              <span className="hidden text-white/55 sm:inline">
-                Líderes: <strong className="text-white">{hierarchy.leaders.length}</strong> · Estrelas:{' '}
-                <strong className="text-white">{hierarchy.stars.length}</strong> · Sub-21:{' '}
-                <strong className="text-white">{hierarchy.youth.length}</strong>
-              </span>
             </div>
-            <div className="flex items-center gap-2">
-              {hierarchy.warnings.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#FFC53D]">
-                  <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  <span>{sanitizeAmpersand(hierarchy.warnings[0])}</span>
-                </span>
-              )}
-              {isLandscapeCompact && (
-                <button
-                  type="button"
-                  onClick={() => setShowLandscapePanels(false)}
-                  className="focus-ring inline-flex min-h-[36px] shrink-0 items-center rounded-[8px] border border-[#6CC4F5]/45 bg-[#6CC4F5]/15 px-2.5 py-1 text-[11px] font-bold text-[#6CC4F5] active:scale-[0.97]"
-                >
-                  Voltar ao split 3D
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowLandscapePanels(false)}
+              className="focus-ring inline-flex min-h-[36px] shrink-0 items-center rounded-[8px] border border-[#6CC4F5]/45 bg-[#6CC4F5]/15 px-2.5 py-1 text-[11px] font-bold text-[#6CC4F5] active:scale-[0.97]"
+            >
+              Voltar ao split 3D
+            </button>
           </div>
-
-          {/* CT · DM · Vestiário Vivo (Pack 2) */}
           {onSetPositionRetraining &&
             onCreateMentoringPair &&
             onRemoveMentoringPair &&
@@ -477,8 +599,6 @@ export function SquadView({
                 onHoldTeamMeeting={onHoldTeamMeeting}
               />
             )}
-
-          {/* Central de Dados Configurável e Contratos (Prioridades 1 e 3) */}
           <SquadDataCenter
             state={state}
             club={userClub}
@@ -494,7 +614,7 @@ export function SquadView({
         </>
       )}
 
-      {/* Header e Filtros — compacto em 1 faixa no mobile paisagem; completo no Desktop */}
+      {/* Header e Filtros — compacto em 1 faixa no mobile paisagem; Editorial "Meu Grupo de Jogadores" no Desktop */}
       {isLandscapeCompact ? (
         <div className="flex shrink-0 items-center gap-1.5 rounded-[12px] border border-white/[0.08] bg-[#0D182A]/95 px-2.5 py-1.5">
           <div className="relative w-32 shrink-0">
@@ -571,33 +691,74 @@ export function SquadView({
         </div>
       ) : (
         <>
-          <div className="flex flex-col gap-2.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
-            <div className="min-w-0">
-              <h1 className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-wide text-white sm:text-xl">
-                <SquadJerseyIcon className="h-4 w-4 shrink-0 text-[#6CC4F5] sm:h-5 sm:w-5" aria-hidden />
-                <span className="truncate">Elenco · {userClub.shortName} ({userClub.players.length})</span>
-              </h1>
-              <p className="text-[11px] text-white/55 sm:text-xs">
-                <span className="lg:hidden">Toque em um atleta para abrir a ficha completa.</span>
-                <span className="hidden lg:inline">
-                  Selecione um atleta para abrir a ficha completa de 16 atributos, situação e contrato.
-                </span>
-              </p>
+          {/* Camada 1 — Cabeçalho Editorial "Meu Grupo de Jogadores" (Contexto antes de dados) */}
+          <header className="flex flex-col gap-3 border-b border-white/[0.07] pb-3 lg:flex-row lg:items-end lg:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <span
+                aria-hidden="true"
+                className="mt-0.5 h-10 w-[3px] shrink-0 rounded-full"
+                style={{
+                  backgroundColor: 'var(--club-primary, #10B981)',
+                  boxShadow:
+                    '0 0 12px color-mix(in srgb, var(--club-primary, #10B981) 50%, transparent)',
+                }}
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-display text-2xl font-bold leading-none text-white sm:text-[28px]">
+                    Meu Elenco
+                  </h1>
+                  <StatusPill tone={narrative.dressingRoom.tone} size="xs" dot>
+                    {sanitizeAmpersand(narrative.dressingRoom.badge)}
+                  </StatusPill>
+                  <span className="text-xs font-medium tabular-nums text-[#9EB2C9]">
+                    {userClub.players.length} atletas · OVR {clubAvgOverall} · Moral {avgMorale}% · Harmonia{' '}
+                    {hierarchy.harmonyScore}%
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-snug text-[#C6D4E5] sm:text-[13px]">
+                  {sanitizeAmpersand(narrative.dressingRoom.headline)}
+                  {narrative.squad.urgentGapLabel ? (
+                    <span className="text-[#FFC53D]">
+                      {' · '}
+                      {sanitizeAmpersand(narrative.squad.urgentGapLabel)}
+                    </span>
+                  ) : null}
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#8FA4BE]">
+                  <span>
+                    Capitão:{' '}
+                    <strong className="font-semibold text-white">
+                      {hierarchy.captain?.shortName ?? 'A definir'}
+                    </strong>
+                  </span>
+                  <span>
+                    Líderes: <strong className="text-white">{hierarchy.leaders.length}</strong> · Sub-21:{' '}
+                    <strong className="text-white">{youthCount}</strong>
+                  </span>
+                  {hierarchy.warnings.length > 0 && (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#FFC53D]">
+                      <AlertTriangleIcon className="h-3 w-3 shrink-0" aria-hidden />
+                      <span>{sanitizeAmpersand(hierarchy.warnings[0])}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-              <div className="relative">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 sm:flex-none">
                 <ScoutGlassIcon
-                  className="pointer-events-none absolute top-3 left-3 h-3.5 w-3.5 text-white/45 sm:top-2.5"
+                  className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-white/45"
                   aria-hidden
                 />
                 <input
                   type="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar..."
+                  placeholder="Buscar atleta..."
                   aria-label="Buscar jogador no elenco"
-                  className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:min-h-0 sm:w-48"
+                  className="focus-ring min-h-[38px] w-full rounded-[9px] border border-white/[0.09] bg-[#0B1526] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:w-44"
                 />
               </div>
 
@@ -605,36 +766,39 @@ export function SquadView({
                 aria-label="Ordenar elenco"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortKey)}
-                className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-medium text-white sm:min-h-0 sm:w-auto sm:px-3"
+                className="focus-ring min-h-[38px] rounded-[9px] border border-white/[0.09] bg-[#0B1526] px-2.5 py-1.5 text-xs font-medium text-white"
               >
                 <option value="position">Ordenar: Posição</option>
-                <option value="overall">Ordenar: Nota geral (OVR)</option>
-                <option value="stamina">Ordenar: Condição</option>
+                <option value="overall">Ordenar: OVR</option>
                 <option value="morale">Ordenar: Moral</option>
+                <option value="stamina">Ordenar: Condição</option>
                 <option value="age">Ordenar: Idade</option>
                 <option value="goals">Ordenar: Gols</option>
               </select>
-            </div>
-          </div>
 
-          {/* Filter Tabs — deslizáveis por toque horizontal */}
+              <button
+                type="button"
+                onClick={() => openDeepSquad('dressing_room')}
+                className="p-interactive focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-white/[0.09] bg-[#0B1526] px-3 py-1.5 text-xs font-semibold text-[#C6D4E5] hover:text-white"
+              >
+                <SquadJerseyIcon className="h-3.5 w-3.5 text-[#6CC4F5]" aria-hidden />
+                <span>Vestiário e CT</span>
+              </button>
+            </div>
+          </header>
+
+          {/* Camada 2 — Pílulas de Decisão de Carreira + Setores */}
           <nav
-            aria-label="Filtros de posição e situação do elenco"
-            className="no-scrollbar flex flex-nowrap items-center gap-4 overflow-x-auto whitespace-nowrap border-b border-white/[0.08] px-1 sm:gap-5"
+            aria-label="Filtros de carreira e posição do elenco"
+            className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5"
           >
             {([
-              { id: 'ALL', label: 'Todos' },
-              { id: 'GK', label: 'Goleiros' },
-              { id: 'DEF', label: 'Defesa' },
-              { id: 'MID', label: 'Meio' },
-              { id: 'FWD', label: 'Ataque' },
-              { id: 'AVAILABLE', label: 'Disponíveis' },
-              { id: 'INJURED', label: 'DM / Susp.' },
-              {
-                id: 'EXPIRING',
-                label: expiringPlayers.length > 0 ? `Contrato ≤ 1a (${expiringPlayers.length})` : 'Contrato ≤ 1a',
-              },
-              { id: 'YOUTH', label: 'Sub-21' },
+              { id: 'ALL', label: 'Todos', count: userClub.players.length },
+              { id: 'STARTERS', label: 'Titulares', count: starterSet.size },
+              { id: 'YOUTH', label: 'Promessas Sub-21', count: youthCount },
+              { id: 'EXPIRING', label: 'Contratos ≤ 1a', count: expiringPlayers.length },
+              { id: 'INJURED', label: 'Depto. Médico', count: injuredOrSuspendedCount },
+              { id: 'NEGOTIABLE', label: 'Reservas e Emprést.', count: negotiableCount },
             ] as const).map((item) => {
               const active = filter === item.id;
               return (
@@ -642,10 +806,47 @@ export function SquadView({
                   key={item.id}
                   type="button"
                   onClick={() => setFilter(item.id)}
-                  className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-[34px] sm:pb-2 ${
+                  className={`focus-ring inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition-colors ${
                     active
-                      ? 'border-white font-bold text-white'
-                      : 'border-transparent font-medium text-white/45 hover:text-white/80'
+                      ? 'font-bold text-white'
+                      : 'border-white/[0.07] bg-[#0B1526]/80 font-medium text-[#9EB2C9] hover:border-white/[0.16] hover:text-white'
+                  }`}
+                  style={
+                    active
+                      ? {
+                          borderColor: 'color-mix(in srgb, var(--club-primary, #10B981) 60%, rgba(255,255,255,0.2))',
+                          backgroundColor:
+                            'color-mix(in srgb, var(--club-primary, #10B981) 16%, rgba(11,21,38,0.95))',
+                        }
+                      : undefined
+                  }
+                >
+                  <span>{item.label}</span>
+                  <span className="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-white/80">
+                    {item.count}
+                  </span>
+                </button>
+              );
+            })}
+
+            <span className="mx-1 h-4 w-px shrink-0 bg-white/[0.09]" aria-hidden="true" />
+
+            {([
+              { id: 'GK', label: 'GOL' },
+              { id: 'DEF', label: 'DEF' },
+              { id: 'MID', label: 'MEI' },
+              { id: 'FWD', label: 'ATA' },
+            ] as const).map((item) => {
+              const active = filter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setFilter(item.id)}
+                  className={`focus-ring inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    active
+                      ? 'border-white/30 bg-white/[0.12] text-white'
+                      : 'border-transparent bg-transparent text-[#8FA4BE] hover:bg-white/[0.05] hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -1020,70 +1221,69 @@ export function SquadView({
                 </div>
               )}
 
-              <div className="flex items-center gap-3.5 border-b border-white/[0.08] pb-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#10B981] font-display text-2xl font-bold tabular-nums text-[#06130E]">
+              <div className="flex items-center gap-3.5 border-b border-white/[0.07] pb-3">
+                <div
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[10px] border font-display text-2xl font-bold tabular-nums ${getSquadOvrSquareClasses(
+                    selectedPlayer.overall
+                  )}`}
+                >
                   {selectedPlayer.overall}
                 </div>
-                <div className="min-w-0">
-                  <h2 className="truncate font-display text-xl font-bold uppercase text-white">
-                    {selectedPlayer.name}
-                  </h2>
-                  <p className="text-xs text-white/55">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h2 className="truncate font-display text-xl font-bold text-white">
+                      {selectedPlayer.name}
+                    </h2>
+                    {starterSet.has(selectedPlayer.id) && (
+                      <StatusPill tone="club" size="xs">
+                        Titular
+                      </StatusPill>
+                    )}
+                  </div>
+                  <p className="text-xs text-[#9EB2C9]">
                     {POSITION_LABEL_PT[selectedPlayer.position]} · {selectedPlayer.nationality} ·{' '}
                     {selectedPlayer.age} anos · {getPlayerImportance(selectedPlayer, userClub)}
                   </p>
                 </div>
               </div>
 
-              {selectedAvailability && (
+              {/* História Viva do Atleta no Vestiário */}
+              {selectedPlayerStory && (
                 <div
-                  className="mt-3 space-y-2 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3 text-xs"
                   data-testid="player-availability"
+                  className="mt-2.5 rounded-[9px] border border-white/[0.07] bg-black/20 px-3 py-2 text-xs leading-snug text-[#D9E2EA]"
+                  style={{
+                    borderLeftWidth: '2px',
+                    borderLeftColor:
+                      selectedPlayerStory.tone === 'danger'
+                        ? '#EF4444'
+                        : selectedPlayerStory.tone === 'warning'
+                          ? '#F59E0B'
+                          : selectedPlayerStory.tone === 'positive'
+                            ? '#22C55E'
+                            : selectedPlayerStory.tone === 'info'
+                              ? '#6CC4F5'
+                              : 'var(--club-primary, #10B981)',
+                  }}
                 >
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6CC4F5]">
-                    Disponibilidade
-                  </div>
-                  {selectedAvailability.available ? (
-                    <p className="font-semibold text-[#10B981]">
-                      Liberado pelo DM e apto para o próximo jogo.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
+                  <p>{selectedPlayerStory.text}</p>
+                  {selectedAvailability && !selectedAvailability.available && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
                       {selectedAvailability.injury && (
-                        <div className="rounded-[8px] border border-[#EF4444]/25 bg-[#EF4444]/10 px-2.5 py-2">
-                          <div className="inline-flex items-center gap-1.5 font-semibold text-[#EF4444]">
-                            <MedicalCrossIcon className="h-3.5 w-3.5" aria-hidden />
-                            <span>Lesão · {selectedAvailability.injury.type}</span>
-                          </div>
-                          <p className="mt-1 text-white/75">
-                            {selectedAvailability.injury.remainingDays} dia(s) fora
-                            {formatInjurySeverity(selectedAvailability.injury.severity)
-                              ? ` · gravidade ${formatInjurySeverity(selectedAvailability.injury.severity)}`
-                              : ''}
-                          </p>
-                          <p className="mt-0.5 font-semibold tabular-nums text-white">
-                            Retorno previsto: {selectedAvailability.injury.returnDateLabel}
-                          </p>
-                        </div>
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#FCA5A5]">
+                          <MedicalCrossIcon className="h-3 w-3 shrink-0" aria-hidden />
+                          {selectedAvailability.injury.type}
+                          {formatInjurySeverity(selectedAvailability.injury.severity)
+                            ? ` (${formatInjurySeverity(selectedAvailability.injury.severity)})`
+                            : ''}
+                          {' · '}ret. {selectedAvailability.injury.returnDateLabel}
+                        </span>
                       )}
                       {selectedAvailability.suspension && (
-                        <div className="rounded-[8px] border border-[#F59E0B]/25 bg-[#F59E0B]/10 px-2.5 py-2">
-                          <div className="font-semibold text-[#F59E0B]">
-                            Suspensão · {selectedAvailability.suspension.remainingMatches} jogo(s)
-                          </div>
-                          {selectedAvailability.suspension.lastMissedFixtureDay !== null && (
-                            <p className="mt-1 text-white/75">
-                              Cumpre o gancho até{' '}
-                              {formatCareerDate(
-                                selectedAvailability.suspension.lastMissedFixtureDay,
-                                state.seasonYear
-                              )}
-                            </p>
-                          )}
-                          <p className="mt-0.5 font-semibold tabular-nums text-white">
-                            Retorno previsto: {selectedAvailability.suspension.returnDateLabel}
-                          </p>
-                        </div>
+                        <span className="font-semibold text-[#FCD34D]">
+                          Gancho: {selectedAvailability.suspension.remainingMatches} jogo(s) · ret.{' '}
+                          {selectedAvailability.suspension.returnDateLabel}
+                        </span>
                       )}
                     </div>
                   )}
@@ -2027,6 +2227,76 @@ export function SquadView({
           ) : null}
         </aside>
       </div>
+
+      {/* Camada 3 — Análise Detalhada do Vestiário, CT, Mentoria e Central de Dados (1 clique, ZERO profundidade removida) */}
+      {!isLandscapeCompact && (
+        <div ref={deepSectionRef}>
+          <DeepAnalysisSection
+            title="Análise Detalhada do Vestiário, CT e Contratos"
+            summary={`Harmonia ${hierarchy.harmonyScore}% · Reuniões, Mentoria, Retreinamento, DM e Central de Dados`}
+            count={expiringPlayers.length > 0 ? `${expiringPlayers.length} vencendo` : `${userClub.players.length} atletas`}
+            open={deepOpen}
+            onOpenChange={setDeepOpen}
+          >
+            <div className="space-y-3.5">
+              <SubTabStrip<DeepSquadTab>
+                ariaLabel="Abas da análise detalhada do elenco"
+                activeId={deepTab}
+                onChange={setDeepTab}
+                items={[
+                  {
+                    id: 'dressing_room',
+                    label: 'Vestiário, Mentoria e DM',
+                    count: hierarchy.warnings.length > 0 ? hierarchy.warnings.length : undefined,
+                  },
+                  {
+                    id: 'data_center',
+                    label: 'Central de Dados e Contratos',
+                    count: expiringPlayers.length > 0 ? expiringPlayers.length : undefined,
+                  },
+                ]}
+              />
+
+              {deepTab === 'dressing_room' ? (
+                onSetPositionRetraining &&
+                onCreateMentoringPair &&
+                onRemoveMentoringPair &&
+                onMedicalRiskDecision &&
+                onRegisterPromise &&
+                onHoldTeamMeeting ? (
+                  <ClubLifePanel
+                    state={state}
+                    club={userClub}
+                    onSetPositionRetraining={onSetPositionRetraining}
+                    onCreateMentoringPair={onCreateMentoringPair}
+                    onRemoveMentoringPair={onRemoveMentoringPair}
+                    onMedicalRiskDecision={onMedicalRiskDecision}
+                    onRegisterPromise={onRegisterPromise}
+                    onHoldTeamMeeting={onHoldTeamMeeting}
+                  />
+                ) : (
+                  <p className="py-4 text-center text-xs text-[#8FA4BE]">
+                    Dinâmica de vestiário disponível durante a carreira ativa.
+                  </p>
+                )
+              ) : (
+                <SquadDataCenter
+                  state={state}
+                  club={userClub}
+                  selectedPlayerId={selectedId}
+                  onSelectPlayer={(p) => setSelectedId(p.id)}
+                  onRenewContract={(pid) => onRenewContract(pid)}
+                  onSellPlayer={onSellPlayer}
+                  onToggleLoanList={onToggleLoanList}
+                  onStartPlayerConversation={onStartPlayerConversation}
+                  onSetIndividualTraining={onSetIndividualTraining}
+                  initialExpiringOnly={initialIntent?.squadFilter === 'EXPIRING'}
+                />
+              )}
+            </div>
+          </DeepAnalysisSection>
+        </div>
+      )}
     </div>
   );
 }

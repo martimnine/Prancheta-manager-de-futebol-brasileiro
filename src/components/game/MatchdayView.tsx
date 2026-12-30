@@ -4,7 +4,6 @@ import {
   AwardsLaurelIcon,
   CalendarMatchIcon,
   CheckMarkIcon,
-  IntensityBoltIcon,
   MedalRibbonIcon,
   PauseBarsIcon,
   PlayArrowIcon,
@@ -13,6 +12,10 @@ import {
   VolumeMuteIcon,
   VolumeOnIcon,
 } from './PranchetaIcons';
+import {
+  buildClubNarrativeSnapshot,
+  buildPostMatchStory,
+} from '../../game/careerNarrativeEngine';
 import {
   advanceLiveMatchMinutes,
   applyHalftimeLockerRoomChoices,
@@ -86,6 +89,7 @@ import { ClubCrest } from './ClubCrest';
 import { LiveMatchPitch } from './LiveMatchPitch';
 import type { MatchHighlight3DData } from './MatchHighlight3DStage';
 import { PostMatchXRayPanel, PreMatchDossierCard } from './MatchPrepAndXRayPanels';
+import { DeepAnalysisSection, StateButton, StatusPill } from '../ui/PranchetaUI';
 
 const LazyMatchHighlight3DStage = React.lazy(() =>
   import('./MatchHighlight3DStage').then((m) => ({ default: m.MatchHighlight3DStage }))
@@ -321,6 +325,7 @@ export function MatchdayView({
   const [liveSubFeedback, setLiveSubFeedback] = useState<string | null>(null);
 
   const [broadcastTab, setBroadcastTab] = useState<BroadcastTab>('geral');
+  const [preMatchPace, setPreMatchPace] = useState<'1x' | 'highlights' | 'summary' | 'instant'>('1x');
   const [isStartingSim, setIsStartingSim] = useState(false);
   const [calendarFilter, setCalendarFilter] = useState<string>('all');
   const [friendlyOppId, setFriendlyOppId] = useState<string>(
@@ -330,11 +335,18 @@ export function MatchdayView({
   const [counterAppliedMsg, setCounterAppliedMsg] = useState<string | null>(null);
   const [appliedCausalFixtureId, setAppliedCausalFixtureId] = useState<string | null>(null);
 
+  const narrative = useMemo(() => buildClubNarrativeSnapshot(state), [state]);
+
   const compNameMap = useMemo(
     () =>
       new Map(
         (state.competitions ?? []).map((c) => [c.id, c.shortName ?? c.name])
       ),
+    [state.competitions]
+  );
+
+  const fullCompNameMap = useMemo(
+    () => new Map((state.competitions ?? []).map((c) => [c.id, c.name])),
     [state.competitions]
   );
 
@@ -350,6 +362,9 @@ export function MatchdayView({
 
   const getCompLabel = (compId?: string) =>
     (compId ? compNameMap.get(compId) : undefined) ?? state.leagueName;
+
+  const getFullCompLabel = (compId?: string) =>
+    (compId ? fullCompNameMap.get(compId) : undefined) ?? state.leagueName;
 
   const lastUserFix = state.lastMatchId
     ? state.fixtures.find((f) => f.id === state.lastMatchId) ?? null
@@ -963,7 +978,6 @@ export function MatchdayView({
       let outcomeLabel = 'Empate';
       let outcomeColor = '#FFC53D';
       let outcomeBg = 'rgba(255, 197, 61, 0.14)';
-      let outcomeBorder = 'rgba(255, 197, 61, 0.42)';
       let pointsEarned = 1;
 
       if (resultFixture.decidedByPenalties) {
@@ -973,26 +987,22 @@ export function MatchdayView({
           outcomeLabel = 'Classificado nos Pênaltis';
           outcomeColor = '#22C55E';
           outcomeBg = 'rgba(34, 197, 94, 0.15)';
-          outcomeBorder = 'rgba(34, 197, 94, 0.45)';
           pointsEarned = 3;
         } else {
           outcomeLabel = 'Derrota nos Pênaltis';
           outcomeColor = '#F87171';
           outcomeBg = 'rgba(248, 113, 113, 0.15)';
-          outcomeBorder = 'rgba(248, 113, 113, 0.45)';
           pointsEarned = 0;
         }
       } else if (userGoalsVal > oppGoalsVal) {
         outcomeLabel = 'Vitória';
         outcomeColor = '#22C55E';
         outcomeBg = 'rgba(34, 197, 94, 0.15)';
-        outcomeBorder = 'rgba(34, 197, 94, 0.45)';
         pointsEarned = 3;
       } else if (userGoalsVal < oppGoalsVal) {
         outcomeLabel = 'Derrota';
         outcomeColor = '#F87171';
         outcomeBg = 'rgba(248, 113, 113, 0.15)';
-        outcomeBorder = 'rgba(248, 113, 113, 0.45)';
         pointsEarned = 0;
       }
 
@@ -1063,6 +1073,8 @@ export function MatchdayView({
               ? { label: 'Zona de Risco', color: '#F87171' }
               : { label: 'Zona Neutra', color: '#CBD5E1' };
 
+      const postMatchStory = buildPostMatchStory(state, resultFixture);
+
       const handleQuickContinueCareer = () => {
         if (!state.seasonFinished && resultFixture.day === state.currentDay) {
           onCommitSimulatedState(advanceDay(state));
@@ -1070,189 +1082,227 @@ export function MatchdayView({
         onNavigate('dashboard');
       };
 
+      const deepAnalysisSummary = resultFixture.stats
+        ? `Posse ${resultFixture.stats.homePossession}% x ${resultFixture.stats.awayPossession}% · Chutes ${resultFixture.stats.homeShots} x ${resultFixture.stats.awayShots} · ${resultFixture.events.length} lances`
+        : `${resultFixture.events.length} lances registrados`;
+
       return (
-      <section className="stadium-panel cut-corner-card p-3.5 sm:p-6 [@media(max-height:540px)]:p-2.5">
-        {/* Card de Pós-Jogo estilo Transmissão — ultra-direto no topo, 1 clique para continuar */}
+      <section
+        aria-label="Card Pós-Jogo de Transmissão"
+        className="p-surface-hero p-3.5 sm:p-5 [@media(max-height:540px)]:p-2.5"
+        style={{ borderTopColor: outcomeColor }}
+      >
+        {/* Ato 3 · Camada 1: Competição completa + Status + Botão 1-Clique */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.07] pb-2.5 [@media(max-height:540px)]:pb-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <StatusPill tone={postMatchStory.tone} size="xs" dot>
+              {outcomeLabel}
+            </StatusPill>
+            <h2 className="font-display text-sm font-bold uppercase tracking-wide text-white sm:text-base">
+              {getFullCompLabel(resultFixture.competitionId)} · {resultFixture.stageLabel ?? `Rodada ${resultFixture.round}`}
+            </h2>
+            <span className="hidden text-[11px] font-semibold uppercase tabular-nums text-[var(--color-text-secondary)] sm:inline">
+              {resultFixture.decidedByPenalties
+                ? `Pênaltis ${resultFixture.penaltyHome}x${resultFixture.penaltyAway}`
+                : resultFixture.extraTime
+                  ? 'Prorrogação'
+                  : 'Fim de jogo'}
+            </span>
+          </div>
+
+          <StateButton
+            variant="match"
+            size="md"
+            onClick={handleQuickContinueCareer}
+            className="min-h-[42px] w-full px-4 text-xs font-extrabold uppercase tracking-wide shadow-[0_6px_20px_rgba(34,197,94,0.34)] sm:min-h-[38px] sm:w-auto [@media(max-height:540px)]:min-h-[34px] [@media(max-height:540px)]:w-auto [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1"
+          >
+            {state.seasonFinished
+              ? 'Voltar ao Gabinete ›'
+              : 'Voltar ao Gabinete / Próxima Rodada ›'}
+          </StateButton>
+        </div>
+
+        {/* Placar de Transmissão em Barlow Condensed + Escudos */}
+        <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[10px] border border-white/[0.07] bg-black/35 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4 [@media(max-height:540px)]:mt-2 [@media(max-height:540px)]:py-2">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <ClubCrest
+              shortName={resultHome.shortName}
+              colors={resultHome.colors}
+              pattern={resultHome.badgePattern}
+              shape={resultHome.badgeShape}
+              tier={resultHome.tier}
+              reputation={resultHome.reputation}
+              size="md"
+            />
+            <div className="min-w-0">
+              <div className="font-display truncate text-base font-bold uppercase leading-tight tracking-wide text-white sm:text-xl">
+                <span className="sm:hidden">{resultHome.shortName}</span>
+                <span className="hidden sm:inline">{resultHome.name}</span>
+              </div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                {resultHome.id === userClub.id ? 'Seu Clube · Casa' : 'Mandante'}
+              </div>
+            </div>
+          </div>
+
+          <div className="px-1 text-center sm:px-3">
+            <div
+              className="font-display text-4xl font-bold leading-none tracking-tight tabular-nums text-white sm:text-5xl [@media(max-height:540px)]:text-3xl"
+              aria-label={`Placar final ${homeGoalsVal} a ${awayGoalsVal}`}
+            >
+              {homeGoalsVal} <span className="text-white/35">-</span> {awayGoalsVal}
+            </div>
+            {resultFixture.decidedByPenalties ? (
+              <div className="mt-1 text-[11px] font-bold uppercase tabular-nums text-[#FFC53D]">
+                Pênaltis {resultFixture.penaltyHome} x {resultFixture.penaltyAway}
+              </div>
+            ) : (
+              typeof resultFixture.stats?.homeXG === 'number' &&
+              typeof resultFixture.stats?.awayXG === 'number' && (
+                <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider tabular-nums text-[var(--color-text-secondary)]">
+                  xG {resultFixture.stats.homeXG.toFixed(2)} — {resultFixture.stats.awayXG.toFixed(2)}
+                </div>
+              )
+            )}
+          </div>
+
+          <div className="flex min-w-0 items-center justify-end gap-2 text-right sm:gap-3">
+            <div className="min-w-0">
+              <div className="font-display truncate text-base font-bold uppercase leading-tight tracking-wide text-white sm:text-xl">
+                <span className="sm:hidden">{resultAway.shortName}</span>
+                <span className="hidden sm:inline">{resultAway.name}</span>
+              </div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                {resultAway.id === userClub.id ? 'Seu Clube · Fora' : 'Visitante'}
+              </div>
+            </div>
+            <ClubCrest
+              shortName={resultAway.shortName}
+              colors={resultAway.colors}
+              pattern={resultAway.badgePattern}
+              shape={resultAway.badgeShape}
+              tier={resultAway.tier}
+              reputation={resultAway.reputation}
+              size="md"
+            />
+          </div>
+        </div>
+
+        {/* Narrativa Pós-Jogo (Manchete + Consequência imediata logo abaixo do placar) */}
         <div
-          aria-label="Card Pós-Jogo de Transmissão"
-          className="rounded-[12px] border border-white/15 bg-[#071122]/95 p-3 shadow-[0_14px_34px_rgba(2,6,16,0.52)] sm:p-4 [@media(max-height:540px)]:p-2.5"
+          aria-label="Manchete e consequência da partida"
+          className="p-surface-elevated mt-2.5 flex items-start gap-2.5 px-3 py-2.5 sm:px-4 [@media(max-height:540px)]:mt-2 [@media(max-height:540px)]:py-1.5"
           style={{
-            borderTop: `3px solid ${outcomeColor}`,
-            backgroundImage:
-              'radial-gradient(circle at 50% 0%, rgba(108, 196, 245, 0.12), transparent 62%)',
+            borderLeftWidth: '3px',
+            borderLeftColor: outcomeColor,
           }}
         >
-          {/* Faixa superior: Competição + Status + CTA de 1 clique */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5 [@media(max-height:540px)]:pb-1.5">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-base font-bold leading-snug tracking-[0.01em] text-white sm:text-lg">
+              {postMatchStory.headline}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+              {postMatchStory.consequence}
+            </p>
+          </div>
+        </div>
+
+        {/* Camada 2: Craque do Jogo com Nota + Impacto Imediato na Tabela */}
+        <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:540px)]:mt-2 [@media(max-height:540px)]:grid-cols-2">
+          <div className="p-surface-elevated flex items-center justify-between gap-2.5 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <MedalRibbonIcon className="h-4 w-4 shrink-0 text-[#FFC53D]" aria-hidden="true" />
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  Craque do Jogo
+                </div>
+                <div className="truncate text-xs font-bold text-white sm:text-sm">
+                  {motmDisplayName}
+                </div>
+              </div>
+            </div>
+            {motmRating !== null && (
               <span
-                className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                className="font-display shrink-0 rounded-md border px-2 py-0.5 text-lg font-bold leading-none tabular-nums"
                 style={{
-                  color: outcomeColor,
-                  backgroundColor: outcomeBg,
-                  borderColor: outcomeBorder,
+                  color: motmRatingColor,
+                  borderColor: `${motmRatingColor}55`,
+                  backgroundColor: `${motmRatingColor}18`,
                 }}
               >
-                {outcomeLabel}
+                {motmRating.toFixed(1)}
               </span>
-              <h2 className="font-display truncate text-sm font-bold uppercase tracking-wide text-white sm:text-base">
-                {getCompLabel(resultFixture.competitionId)} · {resultFixture.stageLabel ?? `Rodada ${resultFixture.round}`}
-              </h2>
-              <span className="hidden text-[11px] font-semibold uppercase tabular-nums text-[#8399B5] sm:inline">
-                {resultFixture.decidedByPenalties
-                  ? `Pênaltis ${resultFixture.penaltyHome}x${resultFixture.penaltyAway}`
-                  : resultFixture.extraTime
-                    ? 'Prorrogação'
-                    : 'Fim de jogo'}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleQuickContinueCareer}
-              className="btn-confirm focus-ring inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-[9px] px-4 py-2 text-xs font-extrabold uppercase tracking-wide shadow-[0_6px_20px_rgba(34,197,94,0.34)] transition-all hover:brightness-110 active:scale-[0.98] sm:min-h-[38px] sm:w-auto [@media(max-height:540px)]:min-h-[34px] [@media(max-height:540px)]:w-auto [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1"
-            >
-              <span>
-                {state.seasonFinished
-                  ? 'Voltar ao Painel >'
-                  : 'Voltar ao Painel / Próxima Rodada >'}
-              </span>
-            </button>
+            )}
           </div>
 
-          {/* Placar de Transmissão em Barlow Condensed + Escudos */}
-          <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-[10px] border border-white/[0.08] bg-black/35 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4 [@media(max-height:540px)]:mt-2 [@media(max-height:540px)]:py-2">
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <ClubCrest
-                shortName={resultHome.shortName}
-                colors={resultHome.colors}
-                pattern={resultHome.badgePattern}
-                shape={resultHome.badgeShape}
-                tier={resultHome.tier}
-                reputation={resultHome.reputation}
-                size="md"
-              />
+          <div className="p-surface-elevated flex items-center justify-between gap-2.5 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <AwardsLaurelIcon className="h-4 w-4 shrink-0 text-[#6CC4F5]" aria-hidden="true" />
               <div className="min-w-0">
-                <div className="font-display truncate text-base font-bold uppercase leading-tight tracking-wide text-white sm:text-xl">
-                  <span className="sm:hidden">{resultHome.shortName}</span>
-                  <span className="hidden sm:inline">{resultHome.name}</span>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  {isLeagueMatch ? 'Impacto na Tabela' : 'Situação na Liga'}
                 </div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8399B5]">
-                  {resultHome.id === userClub.id ? 'Seu Clube · Casa' : 'Mandante'}
+                <div className="flex flex-wrap items-baseline gap-x-1.5 text-xs font-bold tabular-nums text-white sm:text-sm">
+                  <span className="font-display text-base leading-none">{userRank}º</span>
+                  <span>{userPoints} pts</span>
+                  <span className="text-[11px] font-semibold text-[var(--color-text-secondary)]">
+                    SG {userGoalDiff > 0 ? `+${userGoalDiff}` : userGoalDiff}
+                  </span>
                 </div>
               </div>
             </div>
-
-            <div className="px-1 text-center sm:px-3">
-              <div
-                className="font-display text-4xl font-bold leading-none tracking-tight tabular-nums text-white sm:text-5xl [@media(max-height:540px)]:text-3xl"
-                aria-label={`Placar final ${homeGoalsVal} a ${awayGoalsVal}`}
-              >
-                {homeGoalsVal} <span className="text-white/35">-</span> {awayGoalsVal}
-              </div>
-              {resultFixture.decidedByPenalties ? (
-                <div className="mt-1 text-[11px] font-bold uppercase tabular-nums text-[#FFC53D]">
-                  Pênaltis {resultFixture.penaltyHome} x {resultFixture.penaltyAway}
-                </div>
-              ) : (
-                typeof resultFixture.stats?.homeXG === 'number' &&
-                typeof resultFixture.stats?.awayXG === 'number' && (
-                  <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider tabular-nums text-[#9EB2C9]">
-                    xG {resultFixture.stats.homeXG.toFixed(2)} — {resultFixture.stats.awayXG.toFixed(2)}
-                  </div>
-                )
-              )}
-            </div>
-
-            <div className="flex min-w-0 items-center justify-end gap-2 text-right sm:gap-3">
-              <div className="min-w-0">
-                <div className="font-display truncate text-base font-bold uppercase leading-tight tracking-wide text-white sm:text-xl">
-                  <span className="sm:hidden">{resultAway.shortName}</span>
-                  <span className="hidden sm:inline">{resultAway.name}</span>
-                </div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8399B5]">
-                  {resultAway.id === userClub.id ? 'Seu Clube · Fora' : 'Visitante'}
-                </div>
-              </div>
-              <ClubCrest
-                shortName={resultAway.shortName}
-                colors={resultAway.colors}
-                pattern={resultAway.badgePattern}
-                shape={resultAway.badgeShape}
-                tier={resultAway.tier}
-                reputation={resultAway.reputation}
-                size="md"
-              />
-            </div>
-          </div>
-
-          {/* Faixa Compacta: Craque do Jogo com Nota + Impacto Imediato na Tabela */}
-          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:540px)]:mt-2 [@media(max-height:540px)]:grid-cols-2">
-            <div className="flex items-center justify-between gap-2.5 rounded-[9px] border border-white/10 bg-[#0D1A30]/80 px-3 py-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <MedalRibbonIcon className="h-4 w-4 shrink-0 text-[#FFC53D]" aria-hidden="true" />
-                <div className="min-w-0">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8399B5]">
-                    Craque do Jogo
-                  </div>
-                  <div className="truncate text-xs font-bold text-white sm:text-sm">
-                    {motmDisplayName}
-                  </div>
-                </div>
-              </div>
-              {motmRating !== null && (
+            <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+              {isLeagueMatch && (
                 <span
-                  className="font-display shrink-0 rounded-md border px-2 py-0.5 text-lg font-bold leading-none tabular-nums"
+                  className="rounded px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums"
                   style={{
-                    color: motmRatingColor,
-                    borderColor: `${motmRatingColor}55`,
-                    backgroundColor: `${motmRatingColor}18`,
+                    color: outcomeColor,
+                    backgroundColor: outcomeBg,
                   }}
                 >
-                  {motmRating.toFixed(1)}
+                  {pointsEarned > 0 ? `+${pointsEarned} pt${pointsEarned > 1 ? 's' : ''}` : '0 pts'}
                 </span>
               )}
-            </div>
-
-            <div className="flex items-center justify-between gap-2.5 rounded-[9px] border border-white/10 bg-[#0D1A30]/80 px-3 py-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <AwardsLaurelIcon className="h-4 w-4 shrink-0 text-[#6CC4F5]" aria-hidden="true" />
-                <div className="min-w-0">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8399B5]">
-                    {isLeagueMatch ? 'Impacto na Tabela' : 'Situação na Liga'}
-                  </div>
-                  <div className="flex flex-wrap items-baseline gap-x-1.5 text-xs font-bold tabular-nums text-white sm:text-sm">
-                    <span className="font-display text-base leading-none">{userRank}º</span>
-                    <span>{userPoints} pts</span>
-                    <span className="text-[11px] font-semibold text-[#9EB2C9]">
-                      SG {userGoalDiff > 0 ? `+${userGoalDiff}` : userGoalDiff}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-                {isLeagueMatch && (
-                  <span
-                    className="rounded px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums"
-                    style={{
-                      color: outcomeColor,
-                      backgroundColor: outcomeBg,
-                    }}
-                  >
-                    {pointsEarned > 0 ? `+${pointsEarned} pt${pointsEarned > 1 ? 's' : ''}` : '0 pts'}
-                  </span>
-                )}
-                <span className="text-[10px] font-semibold" style={{ color: tableZone.color }}>
-                  {tableZone.label}
-                </span>
-              </div>
+              <span className="text-[10px] font-semibold" style={{ color: tableZone.color }}>
+                {tableZone.label}
+              </span>
             </div>
           </div>
         </div>
 
+        {/* Ações secundárias imediatas pós-jogo */}
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
+          <StateButton
+            variant="ghost"
+            size="sm"
+            onClick={() => onNavigate('standings')}
+            icon={<AwardsLaurelIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+          >
+            Ver Classificação
+          </StateButton>
+
+          {!state.seasonFinished && (
+            <StateButton
+              variant="action"
+              size="sm"
+              onClick={() => onCommitSimulatedState(advanceDay(state))}
+              icon={<SkipForwardIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+            >
+              Próximo dia
+            </StateButton>
+          )}
+        </div>
+
+        {/* Camada 3 — Análise Detalhada da Partida e Notas (1 clique) */}
+        <DeepAnalysisSection
+          title="Análise Detalhada da Partida e Notas"
+          summary={deepAnalysisSummary}
+          defaultOpen={false}
+          className="mt-3.5"
+        >
         {resultFixture.stats && (
           <>
-            <div className="stadium-panel-alt mt-4 p-4 text-xs">
+            <div className="stadium-panel-alt p-4 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-bold" style={{ color: 'var(--color-info)' }}>
                   Leitura Tática da Partida
@@ -1284,7 +1334,7 @@ export function MatchdayView({
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2.5 text-center text-xs sm:grid-cols-4 sm:gap-3">
+            <div className="mt-3 grid grid-cols-2 gap-2.5 text-center text-xs sm:grid-cols-4 sm:gap-3">
               <div className="stadium-panel-alt p-2.5 sm:p-3">
                 <div style={{ color: 'var(--color-text-secondary)' }}>Posse</div>
                 <div className="mt-1 font-bold tabular-nums">
@@ -1314,7 +1364,7 @@ export function MatchdayView({
             {causalReport && (
               <div
                 aria-label="Diagnóstico causal pós-jogo"
-                className="stadium-panel-alt mt-4 space-y-2.5 p-3.5 text-xs sm:p-4"
+                className="stadium-panel-alt mt-3.5 space-y-2.5 p-3.5 text-xs sm:p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-[#6CC4F5]">O que decidiu a partida</span>
@@ -1434,7 +1484,7 @@ export function MatchdayView({
           </>
         )}
 
-        <div className="mt-4 space-y-1.5 border-t border-white/10 pt-3 text-xs">
+        <div className="mt-4 space-y-1.5 border-t border-white/[0.07] pt-3 text-xs">
           <div className="font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
             Lances da Partida
           </div>
@@ -1465,31 +1515,10 @@ export function MatchdayView({
             userClubId={userClub.id}
           />
         </div>
-
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-          <button
-            type="button"
-            onClick={() => onNavigate('standings')}
-            className="btn-confirm focus-ring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2 text-xs font-bold sm:min-h-0"
-          >
-            <AwardsLaurelIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Ver Classificação</span>
-          </button>
-
-          {!state.seasonFinished && (
-            <button
-              type="button"
-              onClick={() => onCommitSimulatedState(advanceDay(state))}
-              className="btn-action focus-ring inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2 text-xs font-bold sm:min-h-0"
-            >
-              <SkipForwardIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Próximo dia</span>
-            </button>
-          )}
-        </div>
+        </DeepAnalysisSection>
 
         {resultRoundOtherFixtures.length > 0 && (
-          <div className="mt-4 rounded-[5px] border border-white/10 bg-[#0B1220]/80 p-3">
+          <div className="mt-3.5 rounded-[9px] border border-white/[0.07] bg-[#0B1220]/80 p-3">
             <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#FFC53D]">
               <span>
                 Placares da Rodada · {getCompLabel(resultFixture.competitionId)} R{resultFixture.round}
@@ -2779,233 +2808,306 @@ export function MatchdayView({
           </div>
         </section>
         )
-      ) : activeMatch && activeHome && activeAway && !state.seasonFinished ? (
-        <section className="stadium-panel cut-corner-card p-3.5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 pb-2.5 sm:gap-2 sm:pb-3">
-            <h1 className="font-display text-lg font-bold uppercase leading-tight sm:text-xl">
-              {matchToday ? 'Dia de Jogo' : 'Próximo Jogo'} · {getCompLabel(activeMatch.competitionId)} ·{' '}
-              {activeMatch.stageLabel ?? `Rodada ${activeMatch.round}`}
-            </h1>
-            <span className="text-[11px] tabular-nums sm:text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-              {formatCareerDate(activeMatch.day, state.seasonYear)} · Hoje:{' '}
-              {formatCareerDate(state.currentDay, state.seasonYear)}
-            </span>
+      ) : activeMatch && activeHome && activeAway && !state.seasonFinished ? (() => {
+        const briefing = computePreMatchBriefing(state, activeMatch);
+        const oppClub = activeHome.id === userClub.id ? activeAway : activeHome;
+        const standings = computeStandings(
+          state.clubs,
+          state.fixtures,
+          activeMatch.competitionId ?? state.leagueId,
+          state.competitions
+        );
+        const scout = buildOppositionScoutReport(userClub, oppClub, standings);
+        const stadiumName = getDisplayStadiumName(activeHome, state.currentDay);
+
+        return (
+        <section
+          aria-label="Vestíbulo pré-jogo"
+          className="p-surface-hero p-3.5 sm:p-5 [@media(max-height:540px)]:p-3"
+        >
+          {/* Ato 1 · Camada 1: Competição completa sem truncar + Pílulas de Clima e Importância */}
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/[0.07] pb-2.5 sm:pb-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <StatusPill tone={matchToday ? 'positive' : 'club'} size="xs" dot>
+                  {matchToday ? 'Dia de Jogo' : 'Próximo Confronto'}
+                </StatusPill>
+                <StatusPill tone="club" size="xs">
+                  {narrative.nextMatch.stakesLabel}
+                </StatusPill>
+                <StatusPill tone="info" size="xs" dot>
+                  {briefing.weatherLabel} · {briefing.pitchLabel}
+                </StatusPill>
+              </div>
+              <h1 className="mt-1.5 font-display text-lg font-bold uppercase leading-tight tracking-[0.02em] text-white sm:text-2xl">
+                {getFullCompLabel(activeMatch.competitionId)} ·{' '}
+                {activeMatch.stageLabel ?? `Rodada ${activeMatch.round}`}
+              </h1>
+            </div>
+
+            <div className="flex shrink-0 flex-col items-start text-[11px] tabular-nums text-[var(--color-text-secondary)] sm:items-end sm:text-xs">
+              <span className="font-semibold text-white">
+                {formatCareerDate(activeMatch.day, state.seasonYear)}
+              </span>
+              {!matchToday && (
+                <span>Hoje: {formatCareerDate(state.currentDay, state.seasonYear)}</span>
+              )}
+            </div>
           </div>
 
-          <div className="stadium-panel-alt mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 sm:mt-4 sm:grid-cols-3 sm:gap-4 sm:p-5">
+          {/* Escudos frente a frente + Estádio com Naming Rights */}
+          <div className="p-surface-elevated mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 p-3 sm:mt-3.5 sm:grid-cols-3 sm:gap-4 sm:p-4">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <ClubCrest
-                shortName={activeHome.shortName}
-                colors={activeHome.colors}
-                pattern={activeHome.badgePattern}
-                tier={activeHome.tier}
-                size="md"
-              />
+              <div className="hero-crest-slot shrink-0">
+                <ClubCrest
+                  shortName={activeHome.shortName}
+                  colors={activeHome.colors}
+                  pattern={activeHome.badgePattern}
+                  shape={activeHome.badgeShape}
+                  tier={activeHome.tier}
+                  reputation={activeHome.reputation}
+                  size="md"
+                />
+              </div>
               <div className="min-w-0">
-                <div className="text-[10px] sm:text-xs" style={{ color: 'var(--color-text-secondary)' }}>Mandante</div>
-                <div className="font-display text-base font-bold uppercase leading-tight sm:text-xl">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  {activeHome.id === userClub.id ? 'Seu Clube · Casa' : 'Mandante'}
+                </div>
+                <div className="font-display text-base font-bold uppercase leading-tight text-white sm:text-xl">
                   {activeHome.name}
                 </div>
-                <div className="text-[11px] tabular-nums sm:text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+                <div className="text-[11px] font-semibold tabular-nums text-[var(--color-text-secondary)] sm:text-xs">
                   {activeHome.formation}
                 </div>
               </div>
             </div>
 
-            <div className="px-1 text-center text-[11px] sm:px-0 sm:text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-              <div className="font-display text-lg font-bold sm:text-xl" style={{ color: 'var(--color-text-primary)' }}>VS</div>
-              <div className="mt-0.5 max-w-[90px] truncate sm:mt-1 sm:max-w-none">{getDisplayStadiumName(activeHome, state.currentDay)}</div>
+            <div className="px-1 text-center text-[11px] sm:px-2 sm:text-xs">
+              <div className="font-display text-xl font-bold tracking-wider text-white sm:text-2xl">
+                VS
+              </div>
+              <div className="mt-0.5 font-medium text-[var(--color-text-secondary)]">
+                {stadiumName}
+              </div>
             </div>
 
             <div className="flex min-w-0 items-center justify-end gap-2 text-right sm:gap-3">
               <div className="min-w-0">
-                <div className="text-[10px] sm:text-xs" style={{ color: 'var(--color-text-secondary)' }}>Visitante</div>
-                <div className="font-display text-base font-bold uppercase leading-tight sm:text-xl">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  {activeAway.id === userClub.id ? 'Seu Clube · Fora' : 'Visitante'}
+                </div>
+                <div className="font-display text-base font-bold uppercase leading-tight text-white sm:text-xl">
                   {activeAway.name}
                 </div>
-                <div className="text-[11px] tabular-nums sm:text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+                <div className="text-[11px] font-semibold tabular-nums text-[var(--color-text-secondary)] sm:text-xs">
                   {activeAway.formation}
                 </div>
               </div>
-              <ClubCrest
-                shortName={activeAway.shortName}
-                colors={activeAway.colors}
-                pattern={activeAway.badgePattern}
-                tier={activeAway.tier}
-                size="md"
-              />
+              <div className="hero-crest-slot shrink-0">
+                <ClubCrest
+                  shortName={activeAway.shortName}
+                  colors={activeAway.colors}
+                  pattern={activeAway.badgePattern}
+                  shape={activeAway.badgeShape}
+                  tier={activeAway.tier}
+                  reputation={activeAway.reputation}
+                  size="md"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-col">
-            {/* Primary Actions stay above the briefing so kickoff is reachable without scrolling */}
-            <div className="order-1 mt-3 flex flex-wrap items-center gap-2 sm:mt-4 sm:gap-2.5">
-              {matchToday ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => startLiveMatch('1x')}
-                    className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:flex-initial sm:px-4 sm:py-2.5"
+          {/* História do Confronto */}
+          <div
+            aria-label="História do confronto"
+            className="mt-3 flex items-start gap-2.5 rounded-[10px] border border-white/[0.07] bg-black/25 px-3 py-2.5 sm:px-3.5"
+            style={{ borderLeftWidth: '3px', borderLeftColor: 'var(--club-primary)' }}
+          >
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold leading-snug text-white sm:text-sm">
+                {narrative.nextMatch.headline}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-[var(--color-text-secondary)] sm:text-xs">
+                {narrative.nextMatch.opponentSummary}
+              </p>
+            </div>
+          </div>
+
+          {/* Ato 1 · Camada 2: Seletor limpo de ritmo + CTA protagonista imediatamente acima da dobra */}
+          <div className="mt-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            {matchToday ? (
+              <>
+                <div
+                  role="group"
+                  aria-label="Ritmo da transmissão"
+                  className="p-surface-elevated grid w-full grid-cols-4 gap-1 p-1 sm:inline-flex sm:w-auto"
+                >
+                  {(
+                    [
+                      { id: '1x', label: 'Ao Vivo' },
+                      { id: 'highlights', label: 'Destaques' },
+                      { id: 'summary', label: 'Resumo' },
+                      { id: 'instant', label: 'Instantâneo' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = preMatchPace === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setPreMatchPace(opt.id)}
+                        className={`p-interactive focus-ring min-h-[38px] rounded-[7px] border px-2 py-1.5 text-[11px] font-bold transition-colors sm:min-h-[34px] sm:px-3 sm:text-xs ${
+                          active
+                            ? 'p-selected text-white'
+                            : 'border-transparent text-[var(--color-text-secondary)] hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <StateButton
+                  variant="match"
+                  size="md"
+                  disabled={isStartingSim}
+                  onClick={() => startLiveMatch(preMatchPace)}
+                  icon={<PlayArrowIcon className="h-4 w-4" filled aria-hidden="true" />}
+                  className="min-h-[44px] w-full px-5 font-display text-base font-bold uppercase tracking-[0.06em] shadow-[0_8px_24px_rgba(34,197,94,0.34)] sm:min-h-[42px] sm:w-auto"
+                >
+                  ENTRAR EM CAMPO ›
+                </StateButton>
+              </>
+            ) : (
+              <div className="flex w-full flex-wrap items-center gap-2 sm:gap-2.5">
+                <StateButton
+                  variant="action"
+                  size="md"
+                  onClick={onAdvanceDay}
+                  className="min-h-[42px] sm:min-h-[38px]"
+                >
+                  +1 dia
+                </StateButton>
+                {onAdvanceToNextEvent && (
+                  <StateButton
+                    variant="ghost"
+                    size="md"
+                    onClick={onAdvanceToNextEvent}
+                    className="min-h-[42px] text-[#6CC4F5] sm:min-h-[38px]"
                   >
-                    <PlayArrowIcon className="h-3.5 w-3.5" filled aria-hidden="true" />
-                    <span>Acompanhar ao vivo</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startLiveMatch('4x')}
-                    className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs font-bold hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
-                  >
-                    <IntensityBoltIcon className="h-3.5 w-3.5" style={{ color: '#6CC4F5' }} aria-hidden="true" />
-                    <span>Acelerado (4x/8x)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startLiveMatch('highlights')}
-                    className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs font-semibold hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
-                  >
-                    <span>Assistir destaques</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startLiveMatch('summary')}
-                    className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] px-3 py-2 text-xs font-semibold hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
-                  >
-                    <span>Resumo Rápido</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startLiveMatch('instant')}
-                    className="btn-action focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:px-4 sm:py-2.5"
-                  >
-                    <AdvancePlayIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Simular partida</span>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={onAdvanceDay}
-                    className="btn-action focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:px-4 sm:py-2.5"
-                  >
-                    <span>+1 dia</span>
-                  </button>
-                  {onAdvanceToNextEvent && (
+                    Próximo evento
+                  </StateButton>
+                )}
+                <StateButton
+                  variant="match"
+                  size="md"
+                  onClick={onAdvanceToMatchday}
+                  icon={<CalendarMatchIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+                  className="min-h-[42px] flex-1 sm:ml-auto sm:min-h-[38px] sm:flex-initial"
+                >
+                  Até o jogo ({formatCareerDate(activeMatch.day, state.seasonYear)}) ›
+                </StateButton>
+              </div>
+            )}
+          </div>
+
+          {/* Ato 1 · Camada 3: Análise Pré-Jogo e Marcação Individual (1 clique) */}
+          <DeepAnalysisSection
+            title="Análise Pré-Jogo e Marcação Individual"
+            summary={`${scout.opponentShort} (${scout.opponentFormation}) · Sugestão: ${scout.counterRecommendation.headline.replace(/\s*&\s*/g, ' e ')}`}
+            defaultOpen={false}
+            className="mt-3.5"
+          >
+            <div className="space-y-2.5 text-xs sm:space-y-3">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
+                <div className="stadium-panel-alt p-2.5 sm:p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#6CC4F5]">
+                    Clima e Importância
+                  </div>
+                  <div className="mt-1 font-semibold">{briefing.importanceLabel}</div>
+                  <div className="mt-0.5 text-[11px] text-[#9EB2C9]">
+                    {briefing.weatherLabel} · {briefing.pitchLabel}
+                  </div>
+                </div>
+                <div className="stadium-panel-alt p-2.5 sm:p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider tabular-nums text-[#FFC53D]">
+                    Dossiê do Olheiro · {scout.opponentShort} ({scout.opponentRank}º · {scout.opponentFormation})
+                  </div>
+                  <div className="mt-1 font-semibold">{scout.strengths[0]}</div>
+                  <div className="mt-0.5 text-[11px] text-[#9EB2C9]">
+                    Ponto fraco: {scout.weaknesses[0]}
+                  </div>
+                </div>
+                <div className="stadium-panel-alt p-2.5 sm:p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80]">
+                    Contramedida Tática Sugerida
+                  </div>
+                  <div className="mt-1 font-semibold">
+                    {scout.counterRecommendation.headline.replace(/\s*&\s*/g, ' e ')}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#9EB2C9]">
+                    {scout.counterRecommendation.detail.replace(/\s*&\s*/g, ' e ')}
+                  </div>
+                  {onApplyCounterTactic && (
                     <button
                       type="button"
-                      onClick={onAdvanceToNextEvent}
-                      className="stadium-panel-alt focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-semibold text-[#6CC4F5] hover:brightness-110 sm:min-h-0 sm:px-3.5 sm:py-2.5"
+                      onClick={() => {
+                        onApplyCounterTactic({
+                          tacticalStyle: scout.counterRecommendation.suggestedStyle,
+                          mentality: scout.counterRecommendation.suggestedMentality,
+                          pressing: scout.counterRecommendation.suggestedPressing,
+                          width: scout.counterRecommendation.suggestedWidth,
+                        });
+                        setCounterAppliedMsg(
+                          `Plano "${scout.counterRecommendation.headline.replace(/\s*&\s*/g, ' e ')}" aplicado!`
+                        );
+                      }}
+                      className="mt-1.5 inline-flex min-h-[36px] items-center font-bold text-[#6CC4F5] hover:underline sm:mt-2 sm:min-h-0"
                     >
-                      <span>Próximo evento</span>
+                      Aplicar contramedida agora →
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={onAdvanceToMatchday}
-                    className="btn-confirm focus-ring inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[var(--radius-control)] px-3.5 py-2 text-xs font-bold sm:min-h-0 sm:flex-initial sm:px-4 sm:py-2.5"
-                  >
-                    <CalendarMatchIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Até o jogo ({formatCareerDate(activeMatch.day, state.seasonYear)})</span>
-                  </button>
-                </>
-              )}
-            </div>
-
-            {/* Pre-Match CM16 Opposition Scout Report & Briefing */}
-            {(() => {
-              const briefing = computePreMatchBriefing(state, activeMatch);
-              const oppClub = activeHome.id === userClub.id ? activeAway : activeHome;
-              const standings = computeStandings(
-                state.clubs,
-                state.fixtures,
-                activeMatch.competitionId ?? state.leagueId,
-                state.competitions
-              );
-              const scout = buildOppositionScoutReport(userClub, oppClub, standings);
-              return (
-                <div className="order-2 mt-3 space-y-2.5 text-xs sm:mt-4 sm:space-y-3">
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
-                    <div className="stadium-panel-alt p-2.5 sm:p-3">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#6CC4F5]">
-                        Clima e Importância
-                      </div>
-                      <div className="mt-1 font-semibold">{briefing.importanceLabel}</div>
-                      <div className="mt-0.5 text-[11px] text-[#9EB2C9]">
-                        {briefing.weatherLabel} · {briefing.pitchLabel}
-                      </div>
+                  {counterAppliedMsg && (
+                    <div className="mt-1 text-[10px] font-semibold text-[#4ADE80]">
+                      {counterAppliedMsg}
                     </div>
-                    <div className="stadium-panel-alt p-2.5 sm:p-3">
-                      <div className="text-[10px] font-bold uppercase tracking-wider tabular-nums text-[#FFC53D]">
-                        Dossiê do Olheiro · {scout.opponentShort} ({scout.opponentRank}º · {scout.opponentFormation})
-                      </div>
-                      <div className="mt-1 font-semibold">{scout.strengths[0]}</div>
-                      <div className="mt-0.5 text-[11px] text-[#9EB2C9]">
-                        Ponto fraco: {scout.weaknesses[0]}
-                      </div>
-                    </div>
-                    <div className="stadium-panel-alt p-2.5 sm:p-3">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80]">
-                        Contramedida Tática Sugerida
-                      </div>
-                      <div className="mt-1 font-semibold">{scout.counterRecommendation.headline}</div>
-                      <div className="mt-0.5 text-[11px] text-[#9EB2C9]">
-                        {scout.counterRecommendation.detail}
-                      </div>
-                      {onApplyCounterTactic && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onApplyCounterTactic({
-                              tacticalStyle: scout.counterRecommendation.suggestedStyle,
-                              mentality: scout.counterRecommendation.suggestedMentality,
-                              pressing: scout.counterRecommendation.suggestedPressing,
-                              width: scout.counterRecommendation.suggestedWidth,
-                            });
-                            setCounterAppliedMsg(`Plano "${scout.counterRecommendation.headline}" aplicado!`);
-                          }}
-                          className="mt-1.5 inline-flex min-h-[36px] items-center font-bold text-[#6CC4F5] hover:underline sm:mt-2 sm:min-h-0"
-                        >
-                          Aplicar contramedida agora →
-                        </button>
-                      )}
-                      {counterAppliedMsg && (
-                        <div className="mt-1 text-[10px] font-semibold text-[#4ADE80]">{counterAppliedMsg}</div>
-                      )}
-                    </div>
-                  </div>
-
-                  {onUpdateOpponentInstruction && (
-                    <PreMatchDossierCard
-                      userClub={userClub}
-                      opponent={oppClub}
-                      fixture={activeMatch}
-                      allFixtures={state.fixtures}
-                      instruction={state.opponentInstruction}
-                      onUpdateInstruction={onUpdateOpponentInstruction}
-                      onApplyCounterTactic={(patch) => {
-                        onApplyCounterTactic?.({
-                          mentality: patch.mentality,
-                          pressing: patch.pressing,
-                          defensiveLine: patch.defensiveLine,
-                          tempo: patch.tempo,
-                        });
-                        onUpdateOpponentInstruction(patch.instruction);
-                      }}
-                    />
                   )}
                 </div>
-              );
-            })()}
-          </div>
+              </div>
+
+              {onUpdateOpponentInstruction && (
+                <PreMatchDossierCard
+                  userClub={userClub}
+                  opponent={oppClub}
+                  fixture={activeMatch}
+                  allFixtures={state.fixtures}
+                  instruction={state.opponentInstruction}
+                  onUpdateInstruction={onUpdateOpponentInstruction}
+                  onApplyCounterTactic={(patch) => {
+                    onApplyCounterTactic?.({
+                      mentality: patch.mentality,
+                      pressing: patch.pressing,
+                      defensiveLine: patch.defensiveLine,
+                      tempo: patch.tempo,
+                    });
+                    onUpdateOpponentInstruction(patch.instruction);
+                  }}
+                />
+              )}
+            </div>
+          </DeepAnalysisSection>
         </section>
-      ) : null}
+        );
+      })() : null}
 
       {!showResultFirst && resultCard}
 
       {/* Unified Multi-Competition Calendar & Friendly Scheduler */}
       {!liveSim && (
-      <section className="stadium-panel p-3.5 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10 pb-3 sm:gap-3">
+      <section className="p-surface p-3.5 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.07] pb-3 sm:gap-3">
           <div>
             <h2 className="font-display text-base font-bold uppercase sm:text-lg">
               Calendário Unificado · {userClub.shortName} ({userCalendar.length} jogos)
@@ -3098,18 +3200,40 @@ export function MatchdayView({
               return (
                 <div
                   key={fix.id}
-                  className="stadium-panel-alt flex items-center justify-between px-3 py-2"
+                  className="p-surface-elevated flex items-center justify-between gap-2 px-3 py-2"
                   style={isNext ? { borderColor: 'var(--color-info)' } : undefined}
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="truncate text-[11px] font-semibold tabular-nums" style={{ color: 'var(--color-info)' }}>
                       {getCompLabel(fix.competitionId)} · {fix.stageLabel ?? `R${fix.round}`}
                     </div>
                     <div className="text-[11px] tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
                       {formatCareerDate(fix.day, state.seasonYear)}
                     </div>
-                    <div className="truncate font-semibold">
-                      {h?.shortName} x {a?.shortName}
+                    <div className="mt-1 flex min-w-0 items-center gap-1.5 font-semibold text-white">
+                      {h && (
+                        <ClubCrest
+                          shortName={h.shortName}
+                          colors={h.colors}
+                          pattern={h.badgePattern}
+                          shape={h.badgeShape}
+                          tier={h.tier}
+                          size="xs"
+                        />
+                      )}
+                      <span className="truncate">{h?.shortName}</span>
+                      <span className="text-[10px] text-[var(--color-text-secondary)]">x</span>
+                      {a && (
+                        <ClubCrest
+                          shortName={a.shortName}
+                          colors={a.colors}
+                          pattern={a.badgePattern}
+                          shape={a.badgeShape}
+                          tier={a.tier}
+                          size="xs"
+                        />
+                      )}
+                      <span className="truncate">{a?.shortName}</span>
                     </div>
                   </div>
                   <div className="shrink-0 text-right text-xs font-bold tabular-nums">

@@ -51,6 +51,37 @@ interface TitleScreenProps {
 
 type TitleModal = null | 'saves' | 'quick_match' | 'challenges' | 'settings' | 'credits';
 
+type SaveSlotWithOptionalClubId = SaveSlotSummary & { clubId?: string };
+
+function deriveFallbackShortName(clubName: string): string {
+  const words = clubName
+    .replace(/[^A-Za-zÀ-ÿ0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0] ?? ''}${words[1][0] ?? ''}${words[2]?.[0] ?? words[1][1] ?? ''}`
+      .slice(0, 3)
+      .toUpperCase();
+  }
+  return (words[0] ?? 'CLB').slice(0, 3).toUpperCase();
+}
+
+function resolveClubTemplateForSave(save: SaveSlotSummary | null) {
+  if (!save) return null;
+  const candidateId = (save as SaveSlotWithOptionalClubId).clubId;
+  if (candidateId) {
+    const byId = CLUB_TEMPLATES.find((club) => club.id === candidateId);
+    if (byId) return byId;
+  }
+  const normalizedName = save.clubName.trim().toLowerCase();
+  return (
+    CLUB_TEMPLATES.find((club) => club.name.trim().toLowerCase() === normalizedName) ??
+    CLUB_TEMPLATES.find((club) => club.shortName.trim().toLowerCase() === normalizedName) ??
+    null
+  );
+}
+
 export function TitleScreen({
   saves,
   savesHydrated = true,
@@ -74,6 +105,7 @@ export function TitleScreen({
     fixture: MatchFixture;
   } | null>(null);
   const latestSave = saves[0] ?? null;
+  const latestSaveClub = resolveClubTemplateForSave(latestSave);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -250,17 +282,46 @@ export function TitleScreen({
               }}
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center sm:h-11 sm:w-11"
-                  style={{
-                    borderRadius: 'var(--radius-control)',
-                    backgroundColor: 'rgba(108, 196, 245, 0.16)',
-                    color: 'var(--color-info)',
-                    boxShadow: 'inset 0 0 0 1px rgba(108, 196, 245, 0.35)',
-                  }}
-                >
-                  <ResumeCycleIcon className="h-4 w-4" aria-hidden />
-                </span>
+                {latestSave && savesHydrated ? (
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center sm:h-11 sm:w-11"
+                    style={{
+                      borderRadius: 'var(--radius-control)',
+                      backgroundColor: 'rgba(11, 21, 38, 0.72)',
+                      boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.12)',
+                    }}
+                  >
+                    <ClubCrest
+                      shortName={
+                        latestSaveClub?.shortName ??
+                        deriveFallbackShortName(latestSave.clubName)
+                      }
+                      colors={
+                        latestSaveClub?.colors ?? {
+                          primary: '#157A3A',
+                          secondary: '#0B1526',
+                          accent: '#6CC4F5',
+                        }
+                      }
+                      pattern={latestSaveClub?.badgePattern ?? 'vertical'}
+                      tier={latestSaveClub?.tier ?? 'medio'}
+                      size="sm"
+                      clubName={latestSave.clubName}
+                    />
+                  </span>
+                ) : (
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center sm:h-11 sm:w-11"
+                    style={{
+                      borderRadius: 'var(--radius-control)',
+                      backgroundColor: 'rgba(108, 196, 245, 0.16)',
+                      color: 'var(--color-info)',
+                      boxShadow: 'inset 0 0 0 1px rgba(108, 196, 245, 0.35)',
+                    }}
+                  >
+                    <ResumeCycleIcon className="h-4 w-4" aria-hidden />
+                  </span>
+                )}
                 <div className="min-w-0">
                   <div className="font-display text-lg font-bold uppercase tracking-wide text-white leading-tight">
                     Continuar
@@ -269,7 +330,7 @@ export function TitleScreen({
                     {!savesHydrated
                       ? 'Recuperando carreira salva...'
                       : latestSave
-                        ? `${latestSave.clubName} · R${latestSave.round}/${latestSave.totalRounds} · ${latestSave.seasonYear}`
+                        ? `${latestSave.clubName} · Rodada ${latestSave.round}/${latestSave.totalRounds} · Temporada ${latestSave.seasonYear ?? BRAND_CONFIG.seasonYear}`
                         : 'Nenhuma carreira salva ainda'}
                   </div>
                 </div>

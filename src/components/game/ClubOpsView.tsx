@@ -13,6 +13,7 @@ import {
   searchGlobalTransferMarket,
 } from '../../game/cm16Systems';
 import type { ScreenNavigationIntent } from '../../game/careerGuidance';
+import { buildClubNarrativeSnapshot } from '../../game/careerNarrativeEngine';
 import {
   TRAINING_INTENSITY_EFFECTS,
   TRAINING_MICROCYCLE_CATALOG,
@@ -48,6 +49,13 @@ import {
   STAFF_ROLE_LABELS,
   formatCareerDate,
 } from '../../game/worldGenerator';
+import {
+  DeepAnalysisSection,
+  NarrativeBanner,
+  StatusPill,
+  SubTabStrip,
+  type SubTabItem,
+} from '../ui/PranchetaUI';
 import { ClubCrest } from './ClubCrest';
 import { ClubEditorModal } from './ClubEditorModal';
 import {
@@ -87,6 +95,7 @@ import {
 
 interface ClubOpsViewProps {
   state: GameState;
+  surfaceMode?: 'all' | 'market' | 'club';
   initialIntent?: (ScreenNavigationIntent & { nonce: number }) | null;
   onSetTrainingFocus: (focus: TrainingFocus) => void;
   onSetTrainingIntensity?: (intensity: 'leve' | 'media' | 'alta') => void;
@@ -149,6 +158,52 @@ interface ClubOpsViewProps {
 function sanitizeUiText(value?: string | null): string {
   if (!value) return '';
   return value.replace(/\s*&\s*/g, ' e ');
+}
+
+type ClubOpsSectionTab =
+  | 'news'
+  | 'transfers'
+  | 'training_youth'
+  | 'staff'
+  | 'finance'
+  | 'board_press';
+
+type ClubSurfaceTab = 'finance' | 'board_press' | 'training_youth' | 'staff';
+type MarketSurfaceTab = 'global' | 'shortlist' | 'scouting' | 'free' | 'clubs';
+
+function resolveClubModeTab(intent?: ScreenNavigationIntent | null): ClubSurfaceTab {
+  const opsTab = intent?.clubOpsTab;
+  if (
+    opsTab === 'finance' ||
+    opsTab === 'board_press' ||
+    opsTab === 'training_youth' ||
+    opsTab === 'staff'
+  ) {
+    return opsTab;
+  }
+  const clubTab = intent?.clubTab;
+  if (clubTab === 'training_youth') return 'training_youth';
+  if (clubTab === 'infrastructure') return 'staff';
+  return 'finance';
+}
+
+function mapGapSectorToPosition(sector: string | null): PlayerPosition | 'ALL' {
+  switch (sector) {
+    case 'GOL':
+      return 'GK';
+    case 'LAT':
+      return 'LB';
+    case 'ZAG':
+      return 'CB';
+    case 'MEI':
+      return 'CM';
+    case 'PON':
+      return 'LW';
+    case 'ATA':
+      return 'ST';
+    default:
+      return 'ALL';
+  }
 }
 
 interface NamingRightsOfferPreview {
@@ -273,6 +328,7 @@ function buildNamingRightsProposals(
 
 export function ClubOpsView({
   state,
+  surfaceMode = 'all',
   initialIntent,
   onSetTrainingFocus,
   onSetTrainingIntensity,
@@ -310,11 +366,17 @@ export function ClubOpsView({
   economyMode = false,
 }: ClubOpsViewProps) {
   const userClub = getUserClub(state);
-  const [sectionTab, setSectionTab] = useState<
-    'news' | 'transfers' | 'training_youth' | 'staff' | 'finance' | 'board_press'
-  >('news');
+  const [sectionTab, setSectionTab] = useState<ClubOpsSectionTab>(() => {
+    if (surfaceMode === 'market') return 'transfers';
+    if (surfaceMode === 'club') return resolveClubModeTab(initialIntent);
+    if (initialIntent?.clubOpsTab) return initialIntent.clubOpsTab;
+    if (initialIntent?.clubTab) return resolveClubModeTab(initialIntent);
+    return 'news';
+  });
   const [newsFilter, setNewsFilter] = useState<'ALL' | NewsCategory>('ALL');
-  const [marketTab, setMarketTab] = useState<'global' | 'shortlist' | 'scouting' | 'free' | 'clubs'>('global');
+  const [marketTab, setMarketTab] = useState<MarketSurfaceTab>(
+    initialIntent?.clubOpsMarketTab ?? 'global'
+  );
   const [rivalClubId, setRivalClubId] = useState<string>(
     state.clubs.find((c) => c.id !== userClub.id)?.id ?? ''
   );
@@ -332,6 +394,7 @@ export function ClubOpsView({
     () => getTransferWindowStatus(state.currentDay),
     [state.currentDay]
   );
+  const narrative = useMemo(() => buildClubNarrativeSnapshot(state), [state]);
   const marketOpen = transferWindow.isOpen;
   const closedMarketTitle = 'Janela de transferências fechada';
   const openNegotiation = (clubId: string, player: Player) => {
@@ -345,14 +408,40 @@ export function ClubOpsView({
   const shortlistCount = (state.shortlistPlayerIds ?? []).length;
 
   useEffect(() => {
+    if (surfaceMode === 'market') {
+      setSectionTab('transfers');
+      if (initialIntent?.clubOpsMarketTab) {
+        setMarketTab(initialIntent.clubOpsMarketTab);
+      }
+      return;
+    }
+    if (surfaceMode === 'club') {
+      if (initialIntent) {
+        setSectionTab(resolveClubModeTab(initialIntent));
+      } else {
+        setSectionTab((prev) =>
+          prev === 'news' || prev === 'transfers' ? 'finance' : prev
+        );
+      }
+      return;
+    }
     if (!initialIntent) return;
     if (initialIntent.clubOpsTab) {
       setSectionTab(initialIntent.clubOpsTab);
+    } else if (initialIntent.clubTab) {
+      setSectionTab(resolveClubModeTab(initialIntent));
     }
     if (initialIntent.clubOpsMarketTab) {
       setMarketTab(initialIntent.clubOpsMarketTab);
     }
-  }, [initialIntent?.nonce]);
+  }, [surfaceMode, initialIntent?.nonce]);
+
+  const effectiveSectionTab: ClubOpsSectionTab =
+    surfaceMode === 'market'
+      ? 'transfers'
+      : surfaceMode === 'club' && (sectionTab === 'news' || sectionTab === 'transfers')
+        ? 'finance'
+        : sectionTab;
 
   useEffect(() => {
     if (!negTarget) return;
@@ -475,64 +564,332 @@ export function ClubOpsView({
     (p) => p.id === activeNeg?.playerId
   );
 
-  return (
-    <div className="space-y-3.5 sm:space-y-5">
-      {/* Sub-navigation tabs — EA FC / Console Clean */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.08] px-1 pb-1 sm:gap-4 sm:pb-0">
-        <nav
-          role="tablist"
-          aria-label="Áreas de gestão do clube"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:flex-nowrap sm:gap-6 sm:overflow-x-auto"
-        >
+  const unreadNewsCount = useMemo(
+    () => state.news.filter((n) => !n.read).length,
+    [state.news]
+  );
+
+  const activeOptionLoansCount = useMemo(
+    () =>
+      (state.loans ?? []).filter(
+        (l) => l.toClubId === state.userClubId && (l.buyOptionFee ?? 0) > 0 && !l.buyOptionExercised
+      ).length,
+    [state.loans, state.userClubId]
+  );
+
+  const gapFilterPosition = mapGapSectorToPosition(narrative.squad.urgentGapPosition);
+  const isGapFilterActive =
+    gapFilterPosition !== 'ALL' && posFilter === gapFilterPosition && marketTab === 'global';
+
+  const handleToggleUrgentGapFilter = () => {
+    setMarketTab('global');
+    if (gapFilterPosition === 'ALL') return;
+    setPosFilter((prev) => (prev === gapFilterPosition ? 'ALL' : gapFilterPosition));
+    onOnboardingEvent?.({ marketNeedIdentified: true, marketSearched: true });
+  };
+
+  const marketSubTabItems: ReadonlyArray<SubTabItem<MarketSurfaceTab>> = [
+    { id: 'global', label: 'Explorar Mercado' },
+    { id: 'shortlist', label: 'Lista de Alvos', count: shortlistCount },
+    { id: 'scouting', label: 'Olheiros' },
+    { id: 'free', label: 'Agentes Livres', count: state.freeAgents.length },
+    { id: 'clubs', label: 'Clubes Rivais' },
+  ];
+
+  const boardAlertIndicator = state.sackedAlert
+    ? 'Urgente'
+    : state.ultimatumRemaining !== null && state.ultimatumRemaining !== undefined
+      ? 'Ultimato'
+      : state.boardAlertActive
+        ? 'Alerta'
+        : undefined;
+
+  const clubSubTabItems: ReadonlyArray<SubTabItem<ClubSurfaceTab>> = [
+    { id: 'finance', label: 'Finanças e Naming Rights' },
+    {
+      id: 'board_press',
+      label: 'Diretoria e Carreira',
+      count: boardAlertIndicator,
+    },
+    { id: 'training_youth', label: 'Treino e Base' },
+    { id: 'staff', label: 'Comissão e Obras' },
+  ];
+
+  const allSubTabItems: ReadonlyArray<SubTabItem<ClubOpsSectionTab>> = [
+    { id: 'news', label: 'Notícias', count: unreadNewsCount },
+    { id: 'transfers', label: 'Transferências' },
+    { id: 'training_youth', label: 'Treino e Base' },
+    { id: 'staff', label: 'Comissão Técnica' },
+    { id: 'finance', label: 'Finanças e Obras' },
+    { id: 'board_press', label: 'Diretoria e Imprensa', count: boardAlertIndicator },
+  ];
+
+  const clubHeaderStatus = (() => {
+    if (effectiveSectionTab === 'finance') {
+      return {
+        tone: narrative.finance.tone,
+        label: narrative.finance.badge,
+        headline: narrative.finance.headline,
+        detail: narrative.finance.detail,
+      };
+    }
+    if (effectiveSectionTab === 'board_press') {
+      return {
+        tone: narrative.boardAndFans.tone,
+        label: narrative.boardAndFans.badge,
+        headline: narrative.boardAndFans.headline,
+        detail: null as string | null,
+      };
+    }
+    if (effectiveSectionTab === 'training_youth') {
+      return {
+        tone: narrative.squad.tone,
+        label:
+          narrative.squad.tone === 'positive'
+            ? 'Elenco equilibrado'
+            : narrative.squad.tone === 'warning'
+              ? 'Ajustes no elenco'
+              : 'Alerta no elenco',
+        headline: narrative.squad.headline,
+        detail: null as string | null,
+      };
+    }
+    return {
+      tone: 'club' as const,
+      label: `Comissão ${(userClub.staff ?? []).length}/5`,
+      headline: `Estádio: ${sanitizeUiText(displayStadiumName)} · Estrutura e comissão sustentam a evolução do projeto.`,
+      detail: null as string | null,
+    };
+  })();
+
+  const editorButton = onApplyEditorState ? (
+    <button
+      type="button"
+      onClick={() => setEditorOpen(true)}
+      className="focus-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/35 bg-[#FFC53D]/10 px-2.5 py-1 text-xs font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/20"
+    >
+      <EditPencilIcon className="h-3.5 w-3.5" aria-hidden />
+      <span>Editor Prancheta</span>
+    </button>
+  ) : null;
+
+  const renderFacilityUpgrades = () => {
+    if (!onUpgradeFacility) return null;
+    return (
+      <div className="space-y-2.5">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-white/55">
+          <ClubOfficeIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
+          <span>Infraestrutura e Ampliação do Clube</span>
+        </div>
+        <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
           {([
-            { id: 'news', label: `Notícias (${state.news.filter((n) => !n.read).length})` },
-            { id: 'transfers', label: 'Transferências' },
-            { id: 'training_youth', label: 'Treino e Base' },
-            { id: 'staff', label: 'Comissão Técnica' },
-            { id: 'finance', label: 'Finanças e Obras' },
-            { id: 'board_press', label: 'Diretoria e Imprensa' },
-          ] as const).map((t) => {
-            const active = sectionTab === t.id;
+            { key: 'stadiumLevel', label: 'Estádio e Sócio', desc: '+4.500 lugares e bilheteria' },
+            { key: 'ctLevel', label: 'Centro de Treino', desc: 'Acelera evolução física/tática' },
+            { key: 'medicalLevel', label: 'Depto. Médico', desc: 'Reduz tempo de recuperação no DM' },
+            { key: 'youthLevel', label: 'Alojamento Base', desc: 'Melhora potencial de revelações' },
+          ] as const).map((item) => {
+            const fac = userClub.facilities ?? {
+              stadiumLevel: 2,
+              ctLevel: 2,
+              medicalLevel: 2,
+              youthLevel: 2,
+            };
+            const lvl = fac[item.key];
+            const maxed = lvl >= 5;
+            const cost = getFacilityUpgradeCost(lvl);
+            const stadiumBusy =
+              item.key === 'stadiumLevel' &&
+              Boolean(userClub.stadiumWork);
+            const remaining = userClub.stadiumWork?.remainingDays ?? 0;
             return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSectionTab(t.id)}
-                className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-[36px] sm:pb-2 sm:text-sm ${
-                  active
-                    ? 'border-white font-bold text-white'
-                    : 'border-transparent font-medium text-white/45 hover:text-white/80'
-                }`}
+              <div
+                key={item.key}
+                className="flex flex-col justify-between gap-2.5 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5"
               >
-                {t.label}
-              </button>
+                <div>
+                  <div className="flex items-center justify-between font-bold text-white">
+                    <span>{item.label}</span>
+                    <span className="tabular-nums text-[#6CC4F5]">
+                      Nível {lvl}/5
+                    </span>
+                  </div>
+                  <div className="mt-1 text-[11px] text-white/55">
+                    {stadiumBusy
+                      ? `Obra em andamento · ${remaining} dia(s) restante(s)`
+                      : item.key === 'stadiumLevel'
+                        ? `${item.desc} · prazo de 14 dias`
+                        : item.desc}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={maxed || stadiumBusy || userClub.budget < cost}
+                  onClick={() => onUpgradeFacility(item.key)}
+                  className="btn-action focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45 sm:min-h-0"
+                >
+                  {maxed
+                    ? 'Nível Máximo'
+                    : stadiumBusy
+                      ? `Obra · ${remaining}d`
+                      : `Ampliar (${formatCurrencyShortBRL(cost)})`}
+                </button>
+              </div>
             );
           })}
-        </nav>
-
-        <div className="flex shrink-0 items-center gap-3 pb-1.5 sm:pb-2">
-          {onApplyEditorState && (
-            <button
-              type="button"
-              onClick={() => setEditorOpen(true)}
-              className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/35 bg-[#FFC53D]/10 px-2.5 py-1 text-xs font-bold text-[#FFC53D] hover:bg-[#FFC53D]/20 sm:min-h-[32px]"
-            >
-              <EditPencilIcon className="h-3.5 w-3.5" aria-hidden />
-              <span>Editor Prancheta</span>
-            </button>
-          )}
-          <div className="hidden text-xs tabular-nums text-white/55 sm:block">
-            Saldo:{' '}
-            <strong className="font-display text-base font-bold text-white">
-              {formatCurrencyShortBRL(userClub.budget)}
-            </strong>
-          </div>
         </div>
       </div>
+    );
+  };
 
-      {state.sackedAlert && sectionTab !== 'board_press' && (
+  return (
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Camada 1 + Camada 2: Separação Editorial por Pilar */}
+      {surfaceMode === 'market' ? (
+        <div className="space-y-3">
+          {/* Camada 1 — Cabeçalho Editorial de Mercado */}
+          <header className="p-surface px-4 py-3.5 sm:px-5 sm:py-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-stretch gap-3">
+                <span
+                  aria-hidden="true"
+                  className="w-[3px] shrink-0 rounded-full"
+                  style={{ backgroundColor: 'var(--club-primary, #10B981)' }}
+                />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="font-display text-2xl font-bold uppercase leading-none tracking-wide text-white sm:text-[28px]">
+                      Mercado de Transferências
+                    </h1>
+                    <StatusPill tone={narrative.market.isOpen ? 'positive' : 'neutral'} size="sm" dot>
+                      {narrative.market.windowBadge}
+                    </StatusPill>
+                  </div>
+                  <p className="text-xs leading-relaxed text-[var(--color-text-secondary)] sm:text-[13px]">
+                    {narrative.market.headline}
+                  </p>
+                  {narrative.squad.urgentGapLabel && (
+                    <div className="pt-0.5">
+                      <button
+                        type="button"
+                        onClick={handleToggleUrgentGapFilter}
+                        aria-pressed={isGapFilterActive}
+                        className={`p-interactive focus-ring inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          isGapFilterActive
+                            ? 'border-[#FFC53D]/70 bg-[#FFC53D]/22 text-[#FFE08A]'
+                            : 'border-[#FFC53D]/40 bg-[#FFC53D]/12 text-[#FFC53D] hover:bg-[#FFC53D]/18'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFC53D]"
+                        />
+                        <span>Prioridade tática: {narrative.squad.urgentGapLabel}</span>
+                        {gapFilterPosition !== 'ALL' && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider opacity-90">
+                            {isGapFilterActive ? '· Limpar filtro' : `· Filtrar ${POSITION_LABEL_PT[gapFilterPosition]}`}
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-col items-end justify-center text-right tabular-nums">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--color-text-secondary)]">
+                  Saldo disponível
+                </span>
+                <span className="font-display text-2xl font-bold leading-tight text-white sm:text-[26px]">
+                  {formatCurrencyShortBRL(userClub.budget)}
+                </span>
+                <span className="text-[11px] text-[var(--color-text-secondary)]">
+                  Elenco {userClub.players.length}/35 · {shortlistCount} alvo(s)
+                </span>
+              </div>
+            </div>
+          </header>
+
+          {/* Camada 2 — Sub-abas limpas só de Mercado */}
+          <SubTabStrip
+            items={marketSubTabItems}
+            activeId={marketTab}
+            onChange={setMarketTab}
+            ariaLabel="Áreas do mercado de transferências"
+          />
+        </div>
+      ) : surfaceMode === 'club' ? (
+        <div className="space-y-3">
+          {/* Camada 1 — Cabeçalho Editorial do Clube */}
+          <header className="p-surface px-4 py-3.5 sm:px-5 sm:py-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-stretch gap-3">
+                <span
+                  aria-hidden="true"
+                  className="w-[3px] shrink-0 rounded-full"
+                  style={{ backgroundColor: 'var(--club-primary, #10B981)' }}
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="font-display text-2xl font-bold uppercase leading-none tracking-wide text-white sm:text-[28px]">
+                      {sanitizeUiText(userClub.name)} · Gestão e Futuro
+                    </h1>
+                    <StatusPill tone={clubHeaderStatus.tone} size="sm" dot>
+                      {clubHeaderStatus.label}
+                    </StatusPill>
+                  </div>
+                  <p className="text-xs font-medium leading-relaxed text-[var(--color-text-primary)]/90 sm:text-[13px]">
+                    {clubHeaderStatus.headline}
+                  </p>
+                  {clubHeaderStatus.detail && (
+                    <p className="text-[11px] leading-relaxed text-[var(--color-text-secondary)] sm:text-xs">
+                      {clubHeaderStatus.detail}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-col items-end justify-center text-right tabular-nums">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--color-text-secondary)]">
+                  Caixa do clube
+                </span>
+                <span className="font-display text-2xl font-bold leading-tight text-white sm:text-[26px]">
+                  {formatCurrencyShortBRL(userClub.budget)}
+                </span>
+              </div>
+            </div>
+          </header>
+
+          {/* Camada 2 — Sub-abas limpas do Clube */}
+          <SubTabStrip
+            items={clubSubTabItems}
+            activeId={effectiveSectionTab as ClubSurfaceTab}
+            onChange={(nextTab) => setSectionTab(nextTab)}
+            ariaLabel="Áreas de gestão do clube"
+            rightSlot={editorButton}
+          />
+        </div>
+      ) : (
+        /* Fallback legado ('all') */
+        <SubTabStrip
+          items={allSubTabItems}
+          activeId={effectiveSectionTab}
+          onChange={(nextTab) => setSectionTab(nextTab)}
+          ariaLabel="Áreas de gestão do clube"
+          rightSlot={
+            <div className="flex items-center gap-3">
+              {editorButton}
+              <div className="hidden text-xs tabular-nums text-white/55 sm:block">
+                Saldo:{' '}
+                <strong className="font-display text-base font-bold text-white">
+                  {formatCurrencyShortBRL(userClub.budget)}
+                </strong>
+              </div>
+            </div>
+          }
+        />
+      )}
+
+      {state.sackedAlert && effectiveSectionTab !== 'board_press' && (
         <div
           role="alert"
           className="flex flex-col gap-2.5 rounded-[12px] border border-[#EF4444]/55 bg-[#2A0E16]/85 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
@@ -546,13 +903,15 @@ export function ClubOpsView({
               <p className="mt-0.5 text-[#FECACA]">{sanitizeUiText(state.sackedAlert.reason)}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setSectionTab('board_press')}
-            className="focus-ring inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-[9px] bg-[#EF4444] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#DC2626] active:scale-[0.97]"
-          >
-            Abrir Mercado de Técnicos
-          </button>
+          {surfaceMode !== 'market' && (
+            <button
+              type="button"
+              onClick={() => setSectionTab('board_press')}
+              className="focus-ring inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-[9px] bg-[#EF4444] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#DC2626] active:scale-[0.97]"
+            >
+              Abrir Mercado de Técnicos
+            </button>
+          )}
         </div>
       )}
 
@@ -566,7 +925,7 @@ export function ClubOpsView({
       )}
 
       {/* 1. News Inbox */}
-      {sectionTab === 'news' && (
+      {effectiveSectionTab === 'news' && (
         <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center gap-2">
@@ -641,15 +1000,25 @@ export function ClubOpsView({
       )}
 
       {/* 2. Global Transfer Market, Shortlist and Scouting Network */}
-      {sectionTab === 'transfers' && (
+      {effectiveSectionTab === 'transfers' && (
+        <div className="space-y-3.5 sm:space-y-4">
         <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 sm:gap-3 sm:pb-3">
-            <div className="flex items-center gap-2">
-              <TransferArrowsIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
-              <h2 className="font-display text-base font-bold uppercase tracking-wide text-white sm:text-lg">
-                Mercado Global e Olheiros
-              </h2>
-            </div>
+            {surfaceMode === 'market' ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-white/60">
+                <span>Carências do elenco:</span>
+                <strong className="text-white">
+                  {sanitizeUiText(squadNeeds.reasons[0] ?? 'Elenco equilibrado em todos os setores.')}
+                </strong>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <TransferArrowsIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
+                <h2 className="font-display text-base font-bold uppercase tracking-wide text-white sm:text-lg">
+                  Mercado Global e Olheiros
+                </h2>
+              </div>
+            )}
 
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               {marketTab === 'clubs' && (
@@ -697,52 +1066,30 @@ export function ClubOpsView({
             </div>
           </div>
 
-          {/* Sub-abas do Mercado — EA FC / Console Clean */}
-          <div
-            role="tablist"
-            aria-label="Modo do mercado"
-            className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/[0.08] pb-1 sm:flex-nowrap sm:gap-5 sm:overflow-x-auto sm:pb-0"
-          >
-            {([
-              { id: 'global', label: 'Busca Global' },
-              { id: 'shortlist', label: `Observados (${shortlistCount})` },
-              { id: 'scouting', label: 'Rede de Olheiros' },
-              { id: 'free', label: `Livres (${state.freeAgents.length})` },
-              { id: 'clubs', label: 'Por Clube' },
-            ] as const).map((tab) => {
-              const active = marketTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setMarketTab(tab.id)}
-                  className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center border-b-2 whitespace-nowrap pb-1.5 text-xs transition-colors sm:min-h-[32px] sm:pb-2 ${
-                    active
-                      ? 'border-white font-bold text-white'
-                      : 'border-transparent font-medium text-white/45 hover:text-white/80'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          {/* Sub-abas do Mercado quando em modo legado ('all') */}
+          {surfaceMode !== 'market' && (
+            <>
+              <SubTabStrip
+                items={marketSubTabItems}
+                activeId={marketTab}
+                onChange={setMarketTab}
+                ariaLabel="Modo do mercado"
+              />
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:mt-3">
+                <div className="text-white/55">
+                  Carências:{' '}
+                  <strong className="text-white">
+                    {sanitizeUiText(squadNeeds.reasons[0] ?? 'Elenco equilibrado em todos os setores.')}
+                  </strong>
+                </div>
+                <div className="tabular-nums text-white/55">
+                  Elenco: {userClub.players.length}/35 · Obs: {shortlistCount}
+                </div>
+              </div>
+            </>
+          )}
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:mt-3">
-            <div className="text-white/55">
-              Carências:{' '}
-              <strong className="text-white">
-                {sanitizeUiText(squadNeeds.reasons[0] ?? 'Elenco equilibrado em todos os setores.')}
-              </strong>
-            </div>
-            <div className="tabular-nums text-white/55">
-              Elenco: {userClub.players.length}/35 · Obs: {shortlistCount}
-            </div>
-          </div>
-
-          {/* Transfer Window & Deadline Day Strip */}
+          {/* Transfer Window and Deadline Day Strip */}
           <div
             className={`mt-2.5 rounded-[10px] border p-3 text-xs ${
               transferWindow.isDeadlineDay
@@ -827,31 +1174,6 @@ export function ClubOpsView({
               </div>
             )}
           </div>
-
-          {/* Central de Comparação do Mercado com Compatibilidade com o Projeto (Prioridade 2) */}
-          <div className="mt-3">
-            <MarketComparisonCenter
-              state={state}
-              userClub={userClub}
-              onNegotiate={(clubId, player) => openNegotiation(clubId, player)}
-              onSignFreeAgent={onSignFreeAgent}
-              onSignBosman={onSignBosman}
-              onToggleShortlist={onToggleShortlist}
-              onBuyDirect={onBuyPlayer}
-            />
-          </div>
-
-          {/* Mercado Raiz: Lei Bosman & Opções de Compra */}
-          {onSignBosman && onExerciseLoanOption && (
-            <div className="mt-3">
-              <MercadoRaizSection
-                state={state}
-                onSignBosman={onSignBosman}
-                onExerciseLoanOption={onExerciseLoanOption}
-                onRenewOwnPlayer={onRenewOwnPlayer}
-              />
-            </div>
-          )}
 
           {/* Multi-Criteria Global Filter Bar */}
           {(marketTab === 'global' || marketTab === 'shortlist') && (
@@ -1526,70 +1848,105 @@ export function ClubOpsView({
             </div>
           )}
 
-          {(state.aiTransferLedger ?? []).length > 0 && (
-            <div className="mt-4 rounded-[10px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
-                <span className="font-display text-sm font-bold uppercase tracking-wide text-[#6CC4F5]">
-                  Movimentações dos clubes
-                </span>
-                <span className="text-[11px] text-white/50">
-                  Últimas compras, empréstimos e recusas no mercado
-                </span>
-              </div>
-              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {(state.aiTransferLedger ?? []).slice(0, 6).map((entry) => {
-                  const badgeStyle =
-                    entry.decision === 'accepted'
-                      ? 'bg-[#10B981]/15 text-[#36D399]'
-                      : entry.decision === 'loan'
-                        ? 'bg-[#6CC4F5]/15 text-[#6CC4F5]'
-                        : 'bg-[#F87171]/15 text-[#F87171]';
-                  const badgeLabel =
-                    entry.decision === 'accepted'
-                      ? 'Aceito'
-                      : entry.decision === 'loan'
-                        ? 'Empréstimo'
-                        : 'Recusado';
-                  return (
-                    <div
-                      key={entry.id}
-                      className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-white">
-                          {entry.playerName}{' '}
-                          <span className="text-[11px] font-normal text-white/55">
-                            ({POSITION_LABEL_PT[entry.position]} · {entry.overall})
-                          </span>
-                        </span>
-                        <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${badgeStyle}`}>
-                          {badgeLabel}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex items-center justify-between text-[11px] tabular-nums text-white/65">
-                        <span>
-                          {entry.sellerShortName} → {entry.buyerShortName}
-                        </span>
-                        <span className="font-semibold text-white">
-                          {formatCurrencyShortBRL(entry.fee)}
-                        </span>
-                      </div>
-                      {entry.reasons[0] && (
-                        <p className="mt-1 text-[11px] text-white/50">
-                          {sanitizeUiText(entry.reasons[0])}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </section>
+
+        {/* Camada 3 — Profundidade em 1 clique: Comparador Avançado, Mercado Raiz (Bosman e Empréstimos) e Movimentações */}
+        <DeepAnalysisSection
+          title="Comparador Avançado e Mercado Raiz (Bosman e Empréstimos)"
+          summary="Compare alvos lado a lado, feche pré-contratos sem passe e gerencie opções de compra"
+          count={narrative.market.bosmanCandidatesCount + activeOptionLoansCount}
+          badge={
+            activeOptionLoansCount > 0 ? (
+              <StatusPill tone="warning" size="xs">
+                {activeOptionLoansCount} opção(ões) ativa(s)
+              </StatusPill>
+            ) : undefined
+          }
+          defaultOpen={false}
+        >
+          <div className="space-y-4">
+            {onSignBosman && onExerciseLoanOption && (
+              <MercadoRaizSection
+                state={state}
+                onSignBosman={onSignBosman}
+                onExerciseLoanOption={onExerciseLoanOption}
+                onRenewOwnPlayer={onRenewOwnPlayer}
+              />
+            )}
+
+            <MarketComparisonCenter
+              state={state}
+              userClub={userClub}
+              onNegotiate={(clubId, player) => openNegotiation(clubId, player)}
+              onSignFreeAgent={onSignFreeAgent}
+              onSignBosman={onSignBosman}
+              onToggleShortlist={onToggleShortlist}
+              onBuyDirect={onBuyPlayer}
+            />
+          </div>
+        </DeepAnalysisSection>
+
+        {(state.aiTransferLedger ?? []).length > 0 && (
+          <DeepAnalysisSection
+            title="Movimentações dos Clubes no Mercado"
+            summary="Últimas compras, empréstimos e recusas registradas na temporada"
+            count={(state.aiTransferLedger ?? []).length}
+            defaultOpen={false}
+          >
+            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+              {(state.aiTransferLedger ?? []).slice(0, 6).map((entry) => {
+                const badgeStyle =
+                  entry.decision === 'accepted'
+                    ? 'bg-[#10B981]/15 text-[#36D399]'
+                    : entry.decision === 'loan'
+                      ? 'bg-[#6CC4F5]/15 text-[#6CC4F5]'
+                      : 'bg-[#F87171]/15 text-[#F87171]';
+                const badgeLabel =
+                  entry.decision === 'accepted'
+                    ? 'Aceito'
+                    : entry.decision === 'loan'
+                      ? 'Empréstimo'
+                      : 'Recusado';
+                return (
+                  <div
+                    key={entry.id}
+                    className="rounded-[9px] border border-white/[0.07] bg-white/[0.025] p-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-white">
+                        {entry.playerName}{' '}
+                        <span className="text-[11px] font-normal text-white/55">
+                          ({POSITION_LABEL_PT[entry.position]} · {entry.overall})
+                        </span>
+                      </span>
+                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${badgeStyle}`}>
+                        {badgeLabel}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between text-[11px] tabular-nums text-white/65">
+                      <span>
+                        {entry.sellerShortName} → {entry.buyerShortName}
+                      </span>
+                      <span className="font-semibold text-white">
+                        {formatCurrencyShortBRL(entry.fee)}
+                      </span>
+                    </div>
+                    {entry.reasons[0] && (
+                      <p className="mt-1 text-[11px] text-white/50">
+                        {sanitizeUiText(entry.reasons[0])}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </DeepAnalysisSection>
+        )}
+        </div>
       )}
 
       {/* 3. Training and Youth Academy */}
-      {sectionTab === 'training_youth' && (
+      {effectiveSectionTab === 'training_youth' && (
         <div className="space-y-4">
           <TrainingDataTable
             state={state}
@@ -1949,8 +2306,9 @@ export function ClubOpsView({
         </div>
       )}
 
-      {/* 3b. Comissão Técnica */}
-      {sectionTab === 'staff' && (
+      {/* 3b. Comissão Técnica e Obras */}
+      {effectiveSectionTab === 'staff' && (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
           <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3.5">
@@ -2031,109 +2389,146 @@ export function ClubOpsView({
             </div>
           </section>
         </div>
+
+        {onUpgradeFacility && (
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+            {renderFacilityUpgrades()}
+          </section>
+        )}
+        </div>
       )}
 
       {/* 4. Finances */}
-      {sectionTab === 'finance' && (
+      {effectiveSectionTab === 'finance' && (
         <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
-            <div className="flex items-center gap-2">
-              <FinanceVaultIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden />
-              <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
-                Finanças e Projeção
-              </h2>
+          {/* Camada 1 — Faixa Hero de Saúde Financeira Narrativa */}
+          <div className="p-surface-hero space-y-3.5 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+              <div className="flex items-center gap-2">
+                <FinanceVaultIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden />
+                <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
+                  Saúde Financeira e Futuro
+                </h2>
+                <StatusPill tone={narrative.finance.tone} size="sm" dot>
+                  {narrative.finance.badge}
+                </StatusPill>
+              </div>
+              <div className="text-xs tabular-nums text-white/60">
+                Folha semanal:{' '}
+                <strong className="text-white">
+                  {formatCurrencyShortBRL(weeklyWages)} / {formatCurrencyShortBRL(userClub.weeklyWageBudget)}
+                </strong>
+              </div>
             </div>
-            <div className="text-xs tabular-nums text-white/55">
-              Orçamento Salarial Semanal:{' '}
-              <strong className="text-white">
-                {formatCurrencyShortBRL(weeklyWages)} / {formatCurrencyShortBRL(userClub.weeklyWageBudget)}
-              </strong>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="text-white/55">Caixa</div>
-              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-white">
-                {formatCurrencyShortBRL(financeBooks.cash)}
-              </div>
-            </div>
-            <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="text-white/55">Dívida</div>
-              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-[#EF4444]">
-                {formatCurrencyShortBRL(financeBooks.debt)}
-              </div>
-            </div>
-            <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="text-white/55">Receita mensal do clube</div>
-              <div className="mt-1 font-display text-2xl font-bold tabular-nums text-[#10B981]">
-                +{formatCurrencyShortBRL(financeBooks.monthlyRevenue)}
-              </div>
-            </div>
-            <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="text-white/55">Situação financeira</div>
-              <div
-                className="mt-1 font-display text-2xl font-bold tabular-nums"
-                style={{
-                  color:
-                    financeBooks.situation === 'saudavel' || financeBooks.situation === 'estavel'
-                      ? '#10B981'
-                      : financeBooks.situation === 'apertado'
-                        ? '#FFC53D'
-                        : '#EF4444',
-                }}
-              >
-                {financeBooks.situationLabel}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="font-bold text-white">Receitas ligadas ao clube</div>
-              <div className="mt-2 space-y-1 text-white/70">
-                <div>Patrocínio: {formatCurrencyShortBRL(financeBooks.sponsorMonthly)}</div>
-                <div>TV: {formatCurrencyShortBRL(financeBooks.tvMonthly)}</div>
-                <div>
-                  Sócios ({(userClub.socioCount ?? 0).toLocaleString('pt-BR')}):{' '}
-                  {formatCurrencyShortBRL(financeBooks.socioMonthly)}
+            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.03] p-3.5">
+                <div className="text-[11px] text-white/55">Caixa Atual</div>
+                <div className="mt-1 font-display text-2xl font-bold tabular-nums text-white">
+                  {formatCurrencyShortBRL(userClub.budget)}
                 </div>
-                <div>
-                  Bilheteria esperada em 2 jogos em casa ({displayStadiumName}, {financeBooks.stadiumCapacity.toLocaleString('pt-BR')} lugares,{' '}
-                  {financeBooks.expectedHomeAttendance.toLocaleString('pt-BR')} pagantes por jogo):{' '}
-                  {formatCurrencyShortBRL(financeBooks.expectedGateMonthly)}
+                <div className="mt-1 text-[11px] tabular-nums text-white/55">
+                  Dívida:{' '}
+                  <span style={{ color: financeBooks.debt > 0 ? '#F87171' : '#10B981' }}>
+                    {formatCurrencyShortBRL(financeBooks.debt)}
+                  </span>
                 </div>
               </div>
-            </div>
-            <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="font-bold text-white">Custos do elenco e da estrutura</div>
-              <div className="mt-2 space-y-1 text-white/70">
-                <div>
-                  Folha do elenco ({userClub.players.length} atletas):{' '}
-                  {formatCurrencyShortBRL(financeBooks.monthlyWageBill)}
-                </div>
-                <div>Comissão técnica: {formatCurrencyShortBRL(financeBooks.staffMonthly)}</div>
-                <div>Estádio e estrutura: {formatCurrencyShortBRL(financeBooks.stadiumOpsMonthly)}</div>
-                <div>Juros da dívida: {formatCurrencyShortBRL(financeBooks.debtServiceMonthly)}</div>
-              </div>
-            </div>
-            <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
-              <div className="font-bold text-white">Resultado operacional mensal</div>
-              <div
-                className="mt-2 font-display text-2xl font-bold tabular-nums"
-                style={{ color: financeBooks.operatingResult >= 0 ? '#10B981' : '#EF4444' }}
-              >
-                {financeBooks.operatingResult >= 0 ? '+' : ''}
-                {formatCurrencyShortBRL(financeBooks.operatingResult)}
-              </div>
-              <div className="mt-2 text-white/55">
-                Folha semanal real {formatCurrencyShortBRL(weeklyWages)} · teto{' '}
-                {formatCurrencyShortBRL(userClub.weeklyWageBudget)}
-              </div>
-            </div>
-          </div>
 
-          <FinanceDataPanel state={state} userClub={userClub} />
+              <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.03] p-3.5">
+                <div className="text-[11px] text-white/55">Balanço Mensal Projetado</div>
+                <div
+                  className="mt-1 font-display text-2xl font-bold tabular-nums"
+                  style={{ color: narrative.finance.monthlyNetBrl >= 0 ? '#10B981' : '#F87171' }}
+                >
+                  {narrative.finance.monthlyNetBrl >= 0 ? '+' : ''}
+                  {formatCurrencyShortBRL(narrative.finance.monthlyNetBrl)}
+                </div>
+                <div className="mt-1 text-[11px] tabular-nums text-white/55">
+                  Receita mensal: +{formatCurrencyShortBRL(financeBooks.monthlyRevenue)}
+                </div>
+              </div>
+
+              <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.03] p-3.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] text-white/55">
+                  <span>Termômetro da Folha</span>
+                  <strong
+                    className="tabular-nums"
+                    style={{
+                      color:
+                        narrative.finance.wageRatioPct >= 75
+                          ? '#F87171'
+                          : narrative.finance.wageRatioPct >= 60
+                            ? '#FFC53D'
+                            : '#10B981',
+                    }}
+                  >
+                    {narrative.finance.wageRatioPct}% da receita
+                  </strong>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${Math.min(100, Math.max(4, narrative.finance.wageRatioPct))}%`,
+                      backgroundColor:
+                        narrative.finance.wageRatioPct >= 75
+                          ? '#EF4444'
+                          : narrative.finance.wageRatioPct >= 60
+                            ? '#FFC53D'
+                            : '#10B981',
+                    }}
+                  />
+                </div>
+                <div className="mt-1.5 text-[11px] text-white/55">
+                  Situação: <strong className="text-white">{financeBooks.situationLabel}</strong>
+                </div>
+              </div>
+
+              <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.03] p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-white/55">Naming Rights</span>
+                  <StatusPill tone={activeNamingRights ? 'positive' : 'info'} size="xs" dot>
+                    {activeNamingRights ? 'Ativo' : 'Disponível'}
+                  </StatusPill>
+                </div>
+                {activeNamingRights ? (
+                  <>
+                    <div className="mt-1 truncate font-display text-lg font-bold text-white">
+                      {sanitizeUiText(activeNamingRights.commercialName)}
+                    </div>
+                    <div className="mt-0.5 text-[11px] tabular-nums text-[#10B981]">
+                      +{formatCurrencyShortBRL(activeNamingRights.monthlyValueBrl)}/mês ·{' '}
+                      {Math.max(0, activeNamingRights.endDay - state.currentDay)}d
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="mt-1 font-display text-lg font-bold text-[#6CC4F5]">
+                      Naming Rights disponível
+                    </div>
+                    <a
+                      href="#club-naming-rights-section"
+                      className="mt-0.5 inline-block text-[11px] font-semibold text-white/75 underline decoration-white/30 underline-offset-2 hover:text-white"
+                    >
+                      Ver 3 propostas abaixo
+                    </a>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <NarrativeBanner
+              tone={narrative.finance.tone}
+              eyebrow="Leitura da tesouraria"
+              headline={narrative.finance.headline}
+              detail={
+                narrative.finance.lastBigEventNote
+                  ? `${narrative.finance.lastBigEventNote} ${narrative.finance.detail}`
+                  : narrative.finance.detail
+              }
+            />
+          </div>
 
           {userClub.sponsor && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5 text-xs">
@@ -2187,70 +2582,7 @@ export function ClubOpsView({
           )}
 
           {/* Facility Upgrades */}
-          {onUpgradeFacility && (
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-white/55">
-                <ClubOfficeIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
-                <span>Infraestrutura e Ampliação do Clube</span>
-              </div>
-              <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                {([
-                  { key: 'stadiumLevel', label: 'Estádio e Sócio', desc: '+4.500 lugares e bilheteria' },
-                  { key: 'ctLevel', label: 'Centro de Treino', desc: 'Acelera evolução física/tática' },
-                  { key: 'medicalLevel', label: 'Depto. Médico', desc: 'Reduz tempo de recuperação no DM' },
-                  { key: 'youthLevel', label: 'Alojamento Base', desc: 'Melhora potencial de revelações' },
-                ] as const).map((item) => {
-                  const fac = userClub.facilities ?? {
-                    stadiumLevel: 2,
-                    ctLevel: 2,
-                    medicalLevel: 2,
-                    youthLevel: 2,
-                  };
-                  const lvl = fac[item.key];
-                  const maxed = lvl >= 5;
-                  const cost = getFacilityUpgradeCost(lvl);
-                  const stadiumBusy =
-                    item.key === 'stadiumLevel' &&
-                    Boolean(userClub.stadiumWork);
-                  const remaining = userClub.stadiumWork?.remainingDays ?? 0;
-                  return (
-                    <div
-                      key={item.key}
-                      className="flex flex-col justify-between gap-2.5 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5"
-                    >
-                      <div>
-                        <div className="flex items-center justify-between font-bold text-white">
-                          <span>{item.label}</span>
-                          <span className="tabular-nums text-[#6CC4F5]">
-                            Nível {lvl}/5
-                          </span>
-                        </div>
-                        <div className="mt-1 text-[11px] text-white/55">
-                          {stadiumBusy
-                            ? `Obra em andamento · ${remaining} dia(s) restante(s)`
-                            : item.key === 'stadiumLevel'
-                              ? `${item.desc} · prazo de 14 dias`
-                              : item.desc}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={maxed || stadiumBusy || userClub.budget < cost}
-                        onClick={() => onUpgradeFacility(item.key)}
-                        className="btn-action focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45 sm:min-h-0"
-                      >
-                        {maxed
-                          ? 'Nível Máximo'
-                          : stadiumBusy
-                            ? `Obra · ${remaining}d`
-                            : `Ampliar (${formatCurrencyShortBRL(cost)})`}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {renderFacilityUpgrades()}
 
           {onSetTicketPrice && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5 text-xs">
@@ -2357,7 +2689,10 @@ export function ClubOpsView({
           )}
 
           {/* Bloco 1: Naming Rights do Estádio */}
-          <div className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs sm:p-4">
+          <div
+            id="club-naming-rights-section"
+            className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs sm:p-4"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
               <div className="flex items-center gap-2">
                 <ContractPenIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
@@ -2795,48 +3130,105 @@ export function ClubOpsView({
             )}
           </div>
 
-          <div className="max-h-72 divide-y divide-white/[0.06] overflow-y-auto text-xs">
-            {state.finances.map((fin) => {
-              const catLabel: Record<string, string> = {
-                bilheteria: 'Bilheteria',
-                salarios: 'Salários',
-                transferencia: 'Mercado',
-                patrocinio: 'Patrocínio',
-                base: 'Base',
-                obra: 'Obra',
-                premiacao: 'Premiação',
-                transmissao: 'TV',
-                operacional: 'Operacional',
-                divida: 'Dívida',
-              };
-              return (
-                <div key={fin.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] tabular-nums text-white/45">
-                      {formatCareerDate(fin.day, state.seasonYear)}
-                    </span>
-                    <span className="rounded-[4px] border border-[#6CC4F5]/25 bg-[#6CC4F5]/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6CC4F5]">
-                      {catLabel[fin.category] ?? fin.category}
-                    </span>
-                    <span className="text-white/85">{sanitizeUiText(fin.label)}</span>
+          {/* Camada 3 — Extrato Contábil e Projeção Detalhada em 1 clique */}
+          <DeepAnalysisSection
+            title="Extrato Contábil e Projeção Detalhada"
+            summary="Receitas, custos detalhados, projeção contábil e lançamentos"
+            count={state.finances.length}
+            defaultOpen={false}
+          >
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
+                  <div className="font-bold text-white">Receitas ligadas ao clube</div>
+                  <div className="mt-2 space-y-1 text-white/70">
+                    <div>Patrocínio: {formatCurrencyShortBRL(financeBooks.sponsorMonthly)}</div>
+                    <div>TV: {formatCurrencyShortBRL(financeBooks.tvMonthly)}</div>
+                    <div>
+                      Sócios ({(userClub.socioCount ?? 0).toLocaleString('pt-BR')}):{' '}
+                      {formatCurrencyShortBRL(financeBooks.socioMonthly)}
+                    </div>
+                    <div>
+                      Bilheteria esperada em 2 jogos em casa ({displayStadiumName}, {financeBooks.stadiumCapacity.toLocaleString('pt-BR')} lugares,{' '}
+                      {financeBooks.expectedHomeAttendance.toLocaleString('pt-BR')} pagantes por jogo):{' '}
+                      {formatCurrencyShortBRL(financeBooks.expectedGateMonthly)}
+                    </div>
                   </div>
-                  <span
-                    className="shrink-0 font-bold tabular-nums"
-                    style={{ color: fin.amount >= 0 ? '#10B981' : '#EF4444' }}
-                  >
-                    {fin.amount >= 0
-                      ? `+${formatCurrencyShortBRL(fin.amount)}`
-                      : formatCurrencyShortBRL(fin.amount)}
-                  </span>
                 </div>
-              );
-            })}
-          </div>
+                <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
+                  <div className="font-bold text-white">Custos do elenco e da estrutura</div>
+                  <div className="mt-2 space-y-1 text-white/70">
+                    <div>
+                      Folha do elenco ({userClub.players.length} atletas):{' '}
+                      {formatCurrencyShortBRL(financeBooks.monthlyWageBill)}
+                    </div>
+                    <div>Comissão técnica: {formatCurrencyShortBRL(financeBooks.staffMonthly)}</div>
+                    <div>Estádio e estrutura: {formatCurrencyShortBRL(financeBooks.stadiumOpsMonthly)}</div>
+                    <div>Juros da dívida: {formatCurrencyShortBRL(financeBooks.debtServiceMonthly)}</div>
+                  </div>
+                </div>
+                <div className="rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5">
+                  <div className="font-bold text-white">Resultado operacional mensal</div>
+                  <div
+                    className="mt-2 font-display text-2xl font-bold tabular-nums"
+                    style={{ color: financeBooks.operatingResult >= 0 ? '#10B981' : '#EF4444' }}
+                  >
+                    {financeBooks.operatingResult >= 0 ? '+' : ''}
+                    {formatCurrencyShortBRL(financeBooks.operatingResult)}
+                  </div>
+                  <div className="mt-2 text-white/55">
+                    Folha semanal real {formatCurrencyShortBRL(weeklyWages)} · teto{' '}
+                    {formatCurrencyShortBRL(userClub.weeklyWageBudget)}
+                  </div>
+                </div>
+              </div>
+
+              <FinanceDataPanel state={state} userClub={userClub} />
+
+              <div className="max-h-72 divide-y divide-white/[0.06] overflow-y-auto text-xs">
+                {state.finances.map((fin) => {
+                  const catLabel: Record<string, string> = {
+                    bilheteria: 'Bilheteria',
+                    salarios: 'Salários',
+                    transferencia: 'Mercado',
+                    patrocinio: 'Patrocínio',
+                    base: 'Base',
+                    obra: 'Obra',
+                    premiacao: 'Premiação',
+                    transmissao: 'TV',
+                    operacional: 'Operacional',
+                    divida: 'Dívida',
+                  };
+                  return (
+                    <div key={fin.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] tabular-nums text-white/45">
+                          {formatCareerDate(fin.day, state.seasonYear)}
+                        </span>
+                        <span className="rounded-[4px] border border-[#6CC4F5]/25 bg-[#6CC4F5]/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6CC4F5]">
+                          {catLabel[fin.category] ?? fin.category}
+                        </span>
+                        <span className="text-white/85">{sanitizeUiText(fin.label)}</span>
+                      </div>
+                      <span
+                        className="shrink-0 font-bold tabular-nums"
+                        style={{ color: fin.amount >= 0 ? '#10B981' : '#EF4444' }}
+                      >
+                        {fin.amount >= 0
+                          ? `+${formatCurrencyShortBRL(fin.amount)}`
+                          : formatCurrencyShortBRL(fin.amount)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </DeepAnalysisSection>
         </section>
       )}
 
       {/* 5. Board, Supporters and Press */}
-      {sectionTab === 'board_press' && (
+      {effectiveSectionTab === 'board_press' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
           <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-4 sm:p-5 lg:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">

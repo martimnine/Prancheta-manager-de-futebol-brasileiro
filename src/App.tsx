@@ -1,5 +1,4 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AwardsRankingsView } from './components/game/AwardsRankingsView';
 import { ClubOpsView } from './components/game/ClubOpsView';
 import { ContextualCutsceneOverlay } from './components/game/ContextualCutsceneOverlay';
 import { DashboardView } from './components/game/DashboardView';
@@ -24,16 +23,15 @@ const LazyTransferPresentationOverlay = lazy(() =>
     default: m.TransferPresentationOverlay,
   }))
 );
-import { LeaguesTrophiesView } from './components/game/LeaguesTrophiesView';
 import { MatchdayView } from './components/game/MatchdayView';
-import { NationalTeamView } from './components/game/NationalTeamView';
+import { PressHubView } from './components/game/PressHubView';
+import { WorldHubView, type WorldTabId } from './components/game/WorldHubView';
 import {
   DEFAULT_COACH_APPEARANCE,
   NewGameWizard,
   type WizardStepId,
 } from './components/game/NewGameWizard';
 import { SquadView } from './components/game/SquadView';
-import { StandingsView } from './components/game/StandingsView';
 import { TacticsView } from './components/game/TacticsView';
 import { TitleScreen } from './components/game/TitleScreen';
 import { createGameStateFromDataPack } from './data/packs/loader';
@@ -292,27 +290,50 @@ export default function App() {
     (next: ScreenId, intent?: ScreenNavigationIntent) => {
       setClubOpsFeedback(null);
       setSquadFeedback(null);
+      let resolvedScreen: ScreenId = next;
       let resolvedIntent = intent;
-      if (next === 'club' && !intent?.clubOpsTab) {
-        const mappedTab =
-          intent?.clubTab === 'finance'
+
+      // Redireciona deep links legados de club_ops para os pilares dedicados (Clube / Imprensa)
+      if (next === 'club_ops' && intent?.clubOpsTab === 'news') {
+        resolvedScreen = 'press';
+        resolvedIntent = { ...intent, pressTab: intent.pressTab ?? 'news' };
+      } else if (
+        next === 'club_ops' &&
+        (intent?.clubOpsTab === 'finance' ||
+          intent?.clubOpsTab === 'training_youth' ||
+          intent?.clubOpsTab === 'staff' ||
+          intent?.clubOpsTab === 'board_press')
+      ) {
+        resolvedScreen = 'club';
+        const mappedClubTab =
+          intent.clubOpsTab === 'finance'
             ? 'finance'
+            : intent.clubOpsTab === 'training_youth'
+              ? 'training_youth'
+              : intent.clubOpsTab === 'staff'
+                ? 'infrastructure'
+                : 'overview';
+        resolvedIntent = { ...intent, clubTab: intent.clubTab ?? mappedClubTab };
+      } else if (resolvedScreen === 'club' && !intent?.clubOpsTab) {
+        const mappedTab =
+          intent?.clubTab === 'overview'
+            ? 'board_press'
             : intent?.clubTab === 'training_youth'
               ? 'training_youth'
               : intent?.clubTab === 'infrastructure'
                 ? 'staff'
-                : 'board_press';
+                : 'finance';
         resolvedIntent = { ...intent, clubOpsTab: mappedTab };
-      } else if (next === 'press' && !intent?.clubOpsTab) {
+      } else if (resolvedScreen === 'press' && !intent?.pressTab) {
         resolvedIntent = {
           ...intent,
-          clubOpsTab: intent?.pressTab === 'press_room' ? 'board_press' : 'news',
+          pressTab: intent?.clubOpsTab === 'board_press' ? 'press_room' : 'news',
         };
       }
       if (resolvedIntent) {
         setNavIntent({ ...resolvedIntent, nonce: Date.now() });
       }
-      sessionNavigateScreen(next);
+      sessionNavigateScreen(resolvedScreen);
     },
     [sessionNavigateScreen]
   );
@@ -1814,13 +1835,25 @@ export default function App() {
           />
         )}
 
-        {(activeScreen === 'standings' || activeScreen === 'world') && (
-          <StandingsView state={gameState} />
-        )}
-
-        {activeScreen === 'national_team' && (
-          <NationalTeamView
+        {(activeScreen === 'world' ||
+          activeScreen === 'standings' ||
+          activeScreen === 'awards' ||
+          activeScreen === 'leagues' ||
+          activeScreen === 'national_team') && (
+          <WorldHubView
             state={gameState}
+            initialTab={
+              (activeScreen === 'awards'
+                ? 'awards'
+                : activeScreen === 'leagues'
+                  ? 'trophies'
+                  : activeScreen === 'national_team'
+                    ? 'national_team'
+                    : 'standings') as WorldTabId
+            }
+            initialIntent={navIntent}
+            onNavigate={navigateScreen}
+            onTriggerAwardsCeremony={handleTriggerAwardsCeremony}
             onToggleCallUp={handleToggleNationalCallUp}
             onAutoPickSquad={handleAutoPickNationalSquad}
             onSetNaturalizationRule={handleSetNationalNaturalization}
@@ -1828,22 +1861,30 @@ export default function App() {
             onAssumeNationalTeam={handleAssumeNationalTeam}
             onAcceptNationalTeamInvite={handleAcceptNationalTeamInvite}
             onDeclineNationalTeamInvite={handleDeclineNationalTeamInvite}
-            feedback={nationalTeamFeedback}
+            nationalTeamFeedback={nationalTeamFeedback}
           />
         )}
 
-        {activeScreen === 'awards' && (
-          <AwardsRankingsView
+        {activeScreen === 'press' && (
+          <PressHubView
             state={gameState}
-            onTriggerAwardsCeremony={handleTriggerAwardsCeremony}
+            initialIntent={navIntent}
+            onNavigate={navigateScreen}
+            onMarkNewsRead={handleMarkNewsRead}
+            onAnswerPress={handleAnswerPress}
+            onOpenImmersivePress={() => {
+              if (gameState.pendingPress) {
+                setManualStageMode({ kind: 'press', press: gameState.pendingPress });
+              }
+            }}
+            onInteractSocialPost={handleInteractSocialPost}
           />
         )}
 
-        {activeScreen === 'leagues' && <LeaguesTrophiesView state={gameState} />}
-
-        {(activeScreen === 'club_ops' || activeScreen === 'club' || activeScreen === 'press') && (
+        {(activeScreen === 'club_ops' || activeScreen === 'club') && (
           <ClubOpsView
             state={gameState}
+            surfaceMode={activeScreen === 'club' ? 'club' : 'market'}
             initialIntent={navIntent}
             onSetTrainingFocus={handleSetTraining}
             onSetTrainingIntensity={handleSetTrainingIntensity}

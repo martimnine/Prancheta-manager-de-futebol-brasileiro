@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_CM16_INSTRUCTIONS,
   PLAYER_ROLES_BY_POSITION,
+  buildOppositionScoutReport,
   computeCm16TacticalOverview,
   computeRoleSuitability,
   getDefaultRoleForPosition,
   getRoleDefById,
 } from '../../game/cm16Systems';
-import { evaluateClubTacticalStrength } from '../../game/matchEngine';
+import { buildTacticsIdentityStory } from '../../game/careerNarrativeEngine';
+import { computeStandings, evaluateClubTacticalStrength } from '../../game/matchEngine';
 import { computeClubPitchPartnerships } from '../../game/pranchetaProEngine';
 import {
   CORNER_ATTACK_OPTIONS,
@@ -64,6 +66,7 @@ import {
 } from './PranchetaIcons';
 import { TacticalPitchSideTable } from './TacticalPitchSideTable';
 import { TacticalZoneOverlay, TacticalZoneReadout } from './TacticalZoneBoard';
+import { StateButton, StatusPill } from '../ui/PranchetaUI';
 
 interface TacticsViewProps {
   state: GameState;
@@ -324,6 +327,25 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
   );
   const strength = evaluateClubTacticalStrength(effectiveClub, true);
   const cm16Overview = useMemo(() => computeCm16TacticalOverview(effectiveClub), [effectiveClub]);
+  const tacticsStory = useMemo(() => buildTacticsIdentityStory(effectiveClub), [effectiveClub]);
+  const nextOpponentScout = useMemo(() => {
+    if (!nextFix || !oppClub) return null;
+    const standings = computeStandings(
+      state.clubs,
+      state.fixtures,
+      nextFix.competitionId ?? state.leagueId,
+      state.competitions
+    );
+    return buildOppositionScoutReport(effectiveClub, oppClub, standings);
+  }, [
+    nextFix,
+    oppClub,
+    state.clubs,
+    state.fixtures,
+    state.leagueId,
+    state.competitions,
+    effectiveClub,
+  ]);
   const instructions: Cm16TeamInstructions = useMemo(
     () => ({ ...DEFAULT_CM16_INSTRUCTIONS, ...(userClub.teamInstructions ?? {}) }),
     [userClub.teamInstructions]
@@ -1640,13 +1662,87 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
     } as const;
 
     return (
-      <div className="grid h-[calc(100dvh-112px)] min-h-[500px] grid-cols-[240px_minmax(0,1fr)_390px] gap-3 overflow-hidden 2xl:grid-cols-[256px_minmax(0,1fr)_450px]">
+      <div className="flex h-[calc(100dvh-112px)] min-h-[500px] flex-col gap-2.5 overflow-hidden">
+        {/* CAMADA 1 — Faixa Compacta Editorial "Minha Ideia de Jogo" (1 linha, ~40px, zero scroll) */}
+        <section
+          aria-label="Minha ideia de jogo"
+          className="p-surface flex min-h-[40px] shrink-0 items-center justify-between gap-3 overflow-hidden px-3 py-1.5"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="h-5 w-[3px] shrink-0 rounded-full"
+              style={{ backgroundColor: 'var(--club-primary)' }}
+            />
+            <span className="font-display shrink-0 whitespace-nowrap text-[15px] font-bold uppercase tracking-[0.03em] text-white">
+              {tacticsStory.title}
+            </span>
+            <span className="shrink-0 text-white/25" aria-hidden="true">
+              ·
+            </span>
+            <p
+              title={tacticsStory.summary}
+              className="min-w-0 flex-1 truncate text-[11px] text-[var(--color-text-secondary)]"
+            >
+              {tacticsStory.summary}
+            </p>
+            <StatusPill
+              tone="warning"
+              size="xs"
+              dot
+              title={`Ponto de atenção: ${tacticsStory.vulnerability}`}
+              className="hidden max-w-[190px] shrink-0 xl:inline-flex 2xl:max-w-[260px]"
+            >
+              <span className="truncate">Atenção: {tacticsStory.vulnerability}</span>
+            </StatusPill>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {blockedStarters.length > 0 && (
+              <>
+                <StatusPill tone="danger" size="xs" dot>
+                  {blockedStarters.length}{' '}
+                  {blockedStarters.length === 1 ? 'titular impedido' : 'titulares impedidos'}
+                </StatusPill>
+                <StateButton
+                  variant="danger"
+                  size="sm"
+                  className="!min-h-[28px] !px-2.5 !py-1 !text-[11px]"
+                  icon={<AutoPickIcon className="h-3 w-3" aria-hidden />}
+                  onClick={() => {
+                    onUpdateTactics({ autoPick: true });
+                    setConfirmNotice('Titulares impedidos corrigidos automaticamente pelo Melhor XI.');
+                  }}
+                >
+                  Corrigir com Melhor XI
+                </StateButton>
+              </>
+            )}
+
+            {nextOpponentScout && (
+              <StatusPill
+                tone="info"
+                size="xs"
+                title={`${nextOpponentScout.opponentName} (${nextOpponentScout.opponentFormation}) — ${nextOpponentScout.counterRecommendation.detail.replace(/\s*&\s*/g, ' e ')}`}
+                className="max-w-[270px] 2xl:max-w-[360px]"
+              >
+                <span className="truncate">
+                  Próximo: <strong className="text-white">{nextOpponentScout.opponentShort}</strong> (
+                  {nextOpponentScout.opponentFormation}) · Olheiro:{' '}
+                  {nextOpponentScout.counterRecommendation.headline.replace(/\s*&\s*/g, ' e ')}
+                </span>
+              </StatusPill>
+            )}
+          </div>
+        </section>
+
+        <div className="grid min-h-0 flex-1 grid-cols-[240px_minmax(0,1fr)_390px] gap-3 overflow-hidden 2xl:grid-cols-[256px_minmax(0,1fr)_450px]">
         {/* COLUNA 1 (ESQUERDA, COMPACTA): Formação, Mentalidade, Ritmo, Pressão/Largura e Bolas Paradas */}
         <aside
           aria-label="Controles táticos do time"
-          className="flex min-h-0 flex-col overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95"
+          className="p-surface flex min-h-0 flex-col overflow-hidden"
         >
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#091324]/90 px-3 py-2">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#091324]/90 px-3 py-2">
             <div className="flex min-w-0 items-center gap-1.5">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -1896,14 +1992,14 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                   ATQ {spMod.attackBonus >= 0 ? `+${spMod.attackBonus.toFixed(1)}` : spMod.attackBonus.toFixed(1)}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <label className="block">
-                  <span className="text-[9px] font-semibold uppercase text-white/50">Capitão</span>
+              <div className="space-y-1">
+                <label className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-1.5">
+                  <span className="truncate text-[9px] font-semibold uppercase text-white/50">Capitão</span>
                   <select
                     aria-label="Capitão da equipe"
                     value={userClub.captainId ?? ''}
                     onChange={(e) => onUpdateTactics({ captainId: e.target.value })}
-                    className="focus-ring mt-0.5 h-7 w-full rounded-[6px] border border-white/[0.1] bg-[#0D182A] px-1.5 text-[11px] font-semibold text-white"
+                    className="focus-ring h-7 min-w-0 w-full truncate rounded-[6px] border border-white/[0.1] bg-[#0D182A] px-1.5 text-[11px] font-semibold text-white"
                   >
                     {starters.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1913,13 +2009,13 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                   </select>
                 </label>
 
-                <label className="block">
-                  <span className="text-[9px] font-semibold uppercase text-white/50">Pênaltis</span>
+                <label className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-1.5">
+                  <span className="truncate text-[9px] font-semibold uppercase text-white/50">Pênaltis</span>
                   <select
                     aria-label="Cobrador de pênaltis"
                     value={userClub.penaltyTakerId ?? ''}
                     onChange={(e) => onUpdateTactics({ penaltyTakerId: e.target.value })}
-                    className="focus-ring mt-0.5 h-7 w-full rounded-[6px] border border-white/[0.1] bg-[#0D182A] px-1.5 text-[11px] font-semibold text-white"
+                    className="focus-ring h-7 min-w-0 w-full truncate rounded-[6px] border border-white/[0.1] bg-[#0D182A] px-1.5 text-[11px] font-semibold text-white"
                   >
                     {starters.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1929,13 +2025,13 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                   </select>
                 </label>
 
-                <label className="block">
-                  <span className="text-[9px] font-semibold uppercase text-white/50">Faltas</span>
+                <label className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-1.5">
+                  <span className="truncate text-[9px] font-semibold uppercase text-white/50">Faltas</span>
                   <select
                     aria-label="Cobrador de faltas"
                     value={userClub.freeKickTakerId ?? userClub.penaltyTakerId ?? ''}
                     onChange={(e) => onUpdateTactics({ freeKickTakerId: e.target.value })}
-                    className="focus-ring mt-0.5 h-7 w-full rounded-[6px] border border-white/[0.1] bg-[#0D182A] px-1.5 text-[11px] font-semibold text-white"
+                    className="focus-ring h-7 min-w-0 w-full truncate rounded-[6px] border border-white/[0.1] bg-[#0D182A] px-1.5 text-[11px] font-semibold text-white"
                   >
                     {starters.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1945,8 +2041,8 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                   </select>
                 </label>
 
-                <label className="block">
-                  <span className="text-[9px] font-semibold uppercase text-white/50">Escanteios</span>
+                <label className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-1.5">
+                  <span className="truncate text-[9px] font-semibold uppercase text-white/50">Escanteios</span>
                   <select
                     aria-label="Cobrador de escanteios"
                     value={
@@ -1956,7 +2052,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                       ''
                     }
                     onChange={(e) => onUpdateTactics({ cornerTakerId: e.target.value })}
-                    className="focus-ring mt-0.5 h-7 w-full rounded-[6px] border border-white/[0.1] bg-[#0D182A] px-1.5 text-[11px] font-semibold text-white"
+                    className="focus-ring h-7 min-w-0 w-full truncate rounded-[6px] border border-white/[0.1] bg-[#0D182A] px-1.5 text-[11px] font-semibold text-white"
                   >
                     {starters.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -2155,9 +2251,9 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
         {/* COLUNA 2 (CENTRO, ROLAGEM INTERNA INDEPENDENTE): Tabela Unificada 11 Titulares + Reservas */}
         <section
           aria-label="Lista de titulares e reservas"
-          className="flex min-h-0 flex-col overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95"
+          className="p-surface flex min-h-0 flex-col overflow-hidden"
         >
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-[#091324]/90 px-3 py-2">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#091324]/90 px-3 py-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="font-display text-sm font-bold uppercase tracking-wider text-white">
                 Escalação
@@ -2541,10 +2637,10 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
         {/* COLUNA 3 (DIREITA): Campo Tático Limpo + Anéis de Familiaridade + Setor/Entrosamento + Botões Rápidos */}
         <section
           aria-label="Campo Tático e Função Individual"
-          className="tactical-grid-overlay flex min-h-0 flex-col overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-2.5"
+          className="p-surface tactical-grid-overlay flex min-h-0 flex-col overflow-hidden p-2.5"
         >
           {/* Botões rápidos: Trocar / Livre / Zonas / Melhor XI / Confirmar */}
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-white/[0.08] pb-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-white/[0.07] pb-2">
             <div className="inline-flex rounded-[8px] border border-white/[0.08] bg-[#081120] p-0.5 text-[11px]">
               <button
                 type="button"
@@ -2639,8 +2735,29 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             {renderPitchSvg(false, true)}
           </div>
 
-          {/* Inspetor Compacto da Função Individual + Duplas/Zonas */}
-          <div className="mt-2 shrink-0 space-y-1.5 border-t border-white/[0.08] pt-2">
+          {/* Inspetor Compacto da Função Individual + Força vs Atenção + Duplas/Zonas */}
+          <div className="mt-2 shrink-0 space-y-1.5 border-t border-white/[0.07] pt-2">
+            {/* Leitura ao vivo da Ideia de Jogo: Força vs. Atenção */}
+            <div
+              aria-label="Força e atenção da ideia de jogo"
+              className="grid grid-cols-2 gap-2 rounded-[8px] border border-white/[0.07] bg-[#081120]/75 px-2 py-1.5 text-[10px] leading-snug"
+            >
+              <div className="min-w-0" title={tacticsStory.strength}>
+                <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.08em] text-[#4ADE80]">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#22C55E]" aria-hidden="true" />
+                  Força
+                </span>
+                <p className="mt-0.5 line-clamp-2 text-white/80">{tacticsStory.strength}</p>
+              </div>
+              <div className="min-w-0 border-l border-white/[0.07] pl-2" title={tacticsStory.vulnerability}>
+                <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.08em] text-[#FFC53D]">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFC53D]" aria-hidden="true" />
+                  Atenção
+                </span>
+                <p className="mt-0.5 line-clamp-2 text-white/75">{tacticsStory.vulnerability}</p>
+              </div>
+            </div>
+
             {inspectedStarter && (
               <div className="rounded-[9px] border border-white/[0.07] bg-[#081120]/80 p-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -2722,7 +2839,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2 rounded-[8px] border border-white/[0.06] bg-[#081120]/65 px-2.5 py-1.5 text-[10px] tabular-nums">
+            <div className="flex items-center justify-between gap-2 rounded-[8px] border border-white/[0.07] bg-[#081120]/65 px-2.5 py-1.5 text-[10px] tabular-nums">
               <span className="truncate font-semibold text-[#6CC4F5]">
                 {zoneOccupancy.summary}
               </span>
@@ -2736,14 +2853,70 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             </div>
           </div>
         </section>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-3 sm:space-y-3.5">
+      {/* Faixa Editorial "Minha Ideia de Jogo" (Tablet / Desktop Compacto / Mobile Retrato) */}
+      <section
+        aria-label="Minha ideia de jogo"
+        className="p-surface flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-5 w-[3px] shrink-0 rounded-full"
+            style={{ backgroundColor: 'var(--club-primary)' }}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-sm font-bold uppercase tracking-[0.03em] text-white sm:text-base">
+                {tacticsStory.title}
+              </span>
+              {nextOpponentScout && (
+                <StatusPill
+                  tone="info"
+                  size="xs"
+                  title={nextOpponentScout.counterRecommendation.detail.replace(/\s*&\s*/g, ' e ')}
+                >
+                  Próximo: {nextOpponentScout.opponentShort} ({nextOpponentScout.opponentFormation}) ·{' '}
+                  {nextOpponentScout.counterRecommendation.headline.replace(/\s*&\s*/g, ' e ')}
+                </StatusPill>
+              )}
+            </div>
+            <p className="mt-0.5 line-clamp-1 text-[11px] text-[var(--color-text-secondary)]">
+              {tacticsStory.summary}
+            </p>
+          </div>
+        </div>
+
+        {blockedStarters.length > 0 && (
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            <StatusPill tone="danger" size="xs" dot>
+              {blockedStarters.length}{' '}
+              {blockedStarters.length === 1 ? 'titular impedido' : 'titulares impedidos'}
+            </StatusPill>
+            <StateButton
+              variant="danger"
+              size="sm"
+              className="!min-h-[30px] !px-2.5 !py-1 !text-[11px]"
+              icon={<AutoPickIcon className="h-3 w-3" aria-hidden />}
+              onClick={() => {
+                onUpdateTactics({ autoPick: true });
+                setConfirmNotice('Titulares impedidos corrigidos automaticamente pelo Melhor XI.');
+              }}
+            >
+              Corrigir com Melhor XI
+            </StateButton>
+          </div>
+        )}
+      </section>
+
       {/* Top Controls Bar */}
-      <div className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:p-3.5">
+      <div className="p-surface p-3 sm:p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
           <div className="min-w-0">
             <h1 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-2xl">
@@ -3427,7 +3600,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
 
       {/* Horizontal Pitch + Bench / Out-of-squad */}
       <div className="grid grid-cols-1 gap-3.5 sm:gap-4 lg:grid-cols-12">
-        <div className="tactical-grid-overlay rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3 sm:p-4 lg:col-span-8">
+        <div className="p-surface tactical-grid-overlay p-3 sm:p-4 lg:col-span-8">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px] sm:mb-3 sm:gap-2 sm:text-xs">
             <span className="font-semibold tabular-nums text-white">
               {formatPitchSectorHeader(zoneOccupancy)} · Entr.{' '}
@@ -3443,6 +3616,27 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
           </div>
 
           {renderPitchSvg(false)}
+
+          {/* Força vs. Atenção da ideia de jogo atual */}
+          <div
+            aria-label="Força e atenção da ideia de jogo"
+            className="mt-2.5 grid grid-cols-1 gap-2 rounded-[8px] border border-white/[0.07] bg-[#081120]/75 p-2.5 text-[11px] leading-snug sm:grid-cols-2"
+          >
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#4ADE80]">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#22C55E]" aria-hidden="true" />
+                Força da ideia
+              </span>
+              <p className="mt-0.5 text-white/85">{tacticsStory.strength}</p>
+            </div>
+            <div className="min-w-0 border-t border-white/[0.07] pt-2 sm:border-l sm:border-t-0 sm:pl-2.5 sm:pt-0">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#FFC53D]">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFC53D]" aria-hidden="true" />
+                Ponto de atenção
+              </span>
+              <p className="mt-0.5 text-white/75">{tacticsStory.vulnerability}</p>
+            </div>
+          </div>
 
           {showZones && (
             <TacticalZoneReadout
@@ -3502,10 +3696,10 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
         <div className="space-y-4 lg:col-span-4">
           {inspectedStarter && (
             <section
-              className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4"
+              className="p-surface p-4"
               aria-label="Função e tarefa individual do atleta"
             >
-              <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+              <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
                 <div className="min-w-0">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6CC4F5]">
                     Função Individual · {POSITION_LABEL_PT[inspectedSlotPos]}
@@ -3593,15 +3787,15 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
             </section>
           )}
 
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4">
-            <h2 className="border-b border-white/[0.08] pb-2 font-display text-base font-bold uppercase text-white">
+          <section className="p-surface p-4">
+            <h2 className="border-b border-white/[0.07] pb-2 font-display text-base font-bold uppercase text-white">
               11 Titulares · toque para função ou troca
             </h2>
             {renderStartersRows(false)}
           </section>
 
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-4">
-            <h2 className="border-b border-white/[0.08] pb-2 font-display text-base font-bold uppercase text-white">
+          <section className="p-surface p-4">
+            <h2 className="border-b border-white/[0.07] pb-2 font-display text-base font-bold uppercase text-white">
               Banco de Reservas ({bench.length})
             </h2>
             {renderBenchRows(false)}
