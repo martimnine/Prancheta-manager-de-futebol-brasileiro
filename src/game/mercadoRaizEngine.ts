@@ -9,6 +9,12 @@ import type {
   PreContractDeal,
 } from './types';
 import { appendWorldMemory, recordPlayerTransferHistory } from './historyEngine';
+import {
+  computeRealisticMarketValue,
+  computeRealisticWeeklyWage,
+  evaluateInternationalSigningRealism,
+  evaluateRivalryTransferFriction,
+} from './marketDealsEngine';
 import { pickBestLineup } from './worldGenerator';
 
 export interface BosmanTarget {
@@ -77,12 +83,19 @@ export function listBosmanTargets(state: GameState, limit = 18): BosmanTarget[] 
       if (p.contractYears > 1) continue;
       if (p.age < 21) continue;
       if (loanedIds.has(p.id)) continue;
+      const realisticWage = computeRealisticWeeklyWage({
+        overall: p.overall,
+        age: p.age,
+        marketValue: p.marketValue,
+        isYouth: p.isYouthProspect,
+      });
+      const baseWage = Math.max(p.weeklyWage, realisticWage);
       targets.push({
         clubId: club.id,
         clubName: club.name,
         clubShort: club.shortName,
         player: p,
-        minWeeklyWage: Math.round(p.weeklyWage * 1.12),
+        minWeeklyWage: Math.round(baseWage * 1.12),
         alreadySignedByUser: signedIds.has(p.id),
       });
     }
@@ -237,7 +250,42 @@ export function signBosmanPreContract(
     return { state, message: '', error: `${player.shortName} já tem pré-contrato assinado.` };
   }
 
-  const minWage = Math.round(player.weeklyWage * 1.12);
+  const realismCheck = evaluateInternationalSigningRealism({
+    buyerClub: userClub,
+    targetPlayer: player,
+    sellerClub: fromClub,
+    trophies: state.trophies,
+  });
+  if (!realismCheck.allowed) {
+    return {
+      state,
+      message: '',
+      error: realismCheck.reason ?? `${player.shortName} exige clube de maior projeção para assinar pré-contrato.`,
+    };
+  }
+
+  const rivalryCheck = evaluateRivalryTransferFriction({
+    buyerClub: userClub,
+    sellerClub: fromClub,
+    player,
+    dealKind: 'bosman',
+  });
+  if (!rivalryCheck.allowed) {
+    return {
+      state,
+      message: '',
+      error: rivalryCheck.reason ?? `${player.shortName} recusou trocar diretamente para o arquirrival.`,
+    };
+  }
+
+  const realisticWage = computeRealisticWeeklyWage({
+    overall: player.overall,
+    age: player.age,
+    marketValue: player.marketValue,
+    isYouth: player.isYouthProspect,
+  });
+  const baseWage = Math.max(player.weeklyWage, realisticWage);
+  const minWage = Math.round(baseWage * 1.12 * rivalryCheck.wageMultiplier);
   const agreedWage = Math.max(minWage, Math.round(offeredWeeklyWage ?? minWage));
   if (agreedWage > userClub.weeklyWageBudget * 0.25) {
     return { state, message: '', error: 'Salário exigido ultrapassa o teto individual da folha.' };
@@ -405,15 +453,26 @@ export function evaluateBiddingWarEntry(
   // ~55% chance on coveted targets for lively CM16/Brasfoot bidding drama
   if (roll > 0.55) return null;
 
-  const rivalCandidates = state.clubs
-    .filter(
-      (c) =>
-        c.id !== state.userClubId &&
-        c.id !== sellerClubId &&
-        c.budget >= userOfferAmount * 1.08 &&
-        c.reputation >= 66
-    )
-    .sort((a, b) => b.budget - a.budget || a.id.localeCompare(b.id));
+  const minRepForTarget = Math.max(66, target.overall - 10);
+  const cashRivals = state.clubs.filter(
+    (c) =>
+      c.id !== state.userClubId &&
+      c.id !== sellerClubId &&
+      c.budget >= userOfferAmount * 1.08 &&
+      c.reputation >= minRepForTarget
+  );
+  // Top-tier rivals can compete via structured financing (entrada + parcelas) when cash covers >= 55%
+  const rivalCandidates = (
+    cashRivals.length > 0
+      ? cashRivals
+      : state.clubs.filter(
+          (c) =>
+            c.id !== state.userClubId &&
+            c.id !== sellerClubId &&
+            c.reputation >= Math.max(76, minRepForTarget) &&
+            c.budget >= userOfferAmount * 0.55
+        )
+  ).sort((a, b) => b.budget - a.budget || a.id.localeCompare(b.id));
 
   if (rivalCandidates.length === 0) return null;
   const pickIdx = deterministicHash(`rival-${target.id}-${state.seasonYear}`) % Math.min(3, rivalCandidates.length);
@@ -437,7 +496,8 @@ export function evaluateBiddingWarEntry(
 export function evaluateLoanWithBuyOptionProposal(
   fromClub: Club,
   player: Player,
-  terms: { loanFee: number; buyOptionFee: number; weeks: number }
+  terms: { loanFee: number; buyOptionFee: number; weeks: number },
+  buyerClub?: Club
 ): LoanOptionEvaluation {
   const avgOverall =
     fromClub.players.reduce((sum, p) => sum + p.overall, 0) / Math.max(1, fromClub.players.length);
@@ -447,17 +507,48 @@ export function evaluateLoanWithBuyOptionProposal(
     !isListed &&
     (player.importance === 'Pilar' || player.overall >= avgOverall + 3);
 
+  const rivalry = buyerClub
+    ? evaluateRivalryTransferFriction({
+        buyerClub,
+        sellerClub: fromClub,
+        player,
+        dealKind: 'loan',
+      })
+    : null;
+
+  const effectiveMarketValue = Math.max(
+    player.marketValue,
+    computeRealisticMarketValue({
+      overall: player.overall,
+      age: player.age,
+      potential: player.potential,
+      isYouth: player.isYouthProspect,
+    })
+  );
+  const rivalryMult = rivalry ? rivalry.askingMultiplier : 1;
+
   const loanFactor = isKeyStarter ? 0.18 : isListed ? 0.06 : 0.10;
   const buyFactor = isKeyStarter ? 1.25 : player.transferListed ? 0.85 : 1.0;
 
   const minLoanFee = Math.max(
     100_000,
-    Math.round((player.marketValue * loanFactor) / 25_000) * 25_000
+    Math.round((effectiveMarketValue * loanFactor * rivalryMult) / 25_000) * 25_000
   );
   const minBuyOptionFee = Math.max(
     250_000,
-    Math.round((player.marketValue * buyFactor) / 50_000) * 50_000
+    Math.round((effectiveMarketValue * buyFactor * rivalryMult) / 50_000) * 50_000
   );
+
+  if (rivalry && !rivalry.allowed) {
+    return {
+      accepted: false,
+      minLoanFee,
+      minBuyOptionFee,
+      reason:
+        rivalry.reason ??
+        `${fromClub.shortName} recusou emprestar ${player.shortName} ao rival direto.`,
+    };
+  }
 
   if (terms.weeks < 8 || terms.weeks > 44) {
     return {
@@ -527,21 +618,49 @@ export function signLoanWithBuyOption(
     return { state, message: '', error: 'Seu elenco atingiu o limite máximo de 35 atletas.' };
   }
 
+  const realismCheck = evaluateInternationalSigningRealism({
+    buyerClub: userClub,
+    targetPlayer: player,
+    sellerClub: fromClub,
+    trophies: state.trophies,
+  });
+  if (!realismCheck.allowed) {
+    return {
+      state,
+      message: '',
+      error: realismCheck.reason ?? `${player.shortName} exige clube de maior projeção para aceitar o empréstimo.`,
+    };
+  }
+
+  const effectiveMarketValue = Math.max(
+    player.marketValue,
+    computeRealisticMarketValue({
+      overall: player.overall,
+      age: player.age,
+      potential: player.potential,
+      isYouth: player.isYouthProspect,
+    })
+  );
   const loanFee =
     options?.loanFee !== undefined
       ? Math.max(0, Math.round(options.loanFee))
-      : Math.max(100_000, Math.round((player.marketValue * 0.14) / 25_000) * 25_000);
+      : Math.max(100_000, Math.round((effectiveMarketValue * 0.14) / 25_000) * 25_000);
   const buyOptionFee =
     options?.buyOptionFee !== undefined
       ? Math.max(0, Math.round(options.buyOptionFee))
-      : Math.max(250_000, Math.round((player.marketValue * 1.15) / 50_000) * 50_000);
+      : Math.max(250_000, Math.round((effectiveMarketValue * 1.15) / 50_000) * 50_000);
   const weeks = Math.round(options?.weeks ?? 26);
 
-  const evaluation = evaluateLoanWithBuyOptionProposal(fromClub, player, {
-    loanFee,
-    buyOptionFee,
-    weeks,
-  });
+  const evaluation = evaluateLoanWithBuyOptionProposal(
+    fromClub,
+    player,
+    {
+      loanFee,
+      buyOptionFee,
+      weeks,
+    },
+    userClub
+  );
   if (!evaluation.accepted) {
     return { state, message: '', error: evaluation.reason };
   }

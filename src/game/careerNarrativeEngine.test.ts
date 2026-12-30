@@ -8,6 +8,12 @@ import {
   buildPostMatchStory,
   buildTacticsIdentityStory,
 } from './careerNarrativeEngine';
+import {
+  DYNAMIC_EVENT_GLOBAL_COOLDOWN_DAYS,
+  evaluateDailyDynamicClubEvent,
+  processDailyClubLife,
+} from './clubLifeEngine';
+import { computeFanMoodSnapshot, evaluatePostMatchClimate } from './fanAndBoardCausality';
 import { getNextUserFixture, getUserClub } from './simulationLoop';
 import { createNewGameState } from './worldGenerator';
 import type { Club, GameState, MatchFixture } from './types';
@@ -495,6 +501,162 @@ test('careerNarrativeEngine: auditoria estática de pureza de domínio (zero Rea
       check.regex.test(source),
       false,
       `Violação de pureza encontrada (${check.label}) em careerNarrativeEngine.ts`
+    );
+  }
+});
+
+test('fanAndBoardCausality: clima pós-jogo e termômetro da torcida reagem a clássico, goleada, zebra, jejum e ultimato', () => {
+  const base = createBaseState(8181);
+  const { state: withDrought, playedFixtures } = applyRecentUserResults(base, [
+    { userGoals: 1, oppGoals: 1 },
+    { userGoals: 0, oppGoals: 0 },
+    { userGoals: 1, oppGoals: 1 },
+    { userGoals: 0, oppGoals: 1 },
+  ]);
+  const userClub = getUserClub(withDrought);
+  const lastFixture = playedFixtures[playedFixtures.length - 1];
+  const oppId =
+    lastFixture.homeClubId === userClub.id ? lastFixture.awayClubId : lastFixture.homeClubId;
+  const oppClub = withDrought.clubs.find((c) => c.id === oppId)!;
+
+  // Ultimato ativo + derrota em clássico
+  const derbyLossState: GameState = {
+    ...withDrought,
+    boardConfidence: 42,
+    supporterConfidence: 48,
+    ultimatumRemaining: 2,
+    clubs: withDrought.clubs.map((c) =>
+      c.id === userClub.id ? { ...c, rivalries: [...(c.rivalries ?? []), oppId] } : c,
+    ),
+  };
+  const snap = computeFanMoodSnapshot(derbyLossState);
+  assert.equal(snap.boardPressureLevel, 'critica');
+  assert.ok(snap.factors.some((f) => /clássico/i.test(f)), 'Fatores devem registrar derrota no clássico');
+  assert.ok(snap.factors.some((f) => /jejum/i.test(f)), 'Fatores devem registrar jejum sem vencer');
+  assert.ok(snap.factors.some((f) => /ultimato/i.test(f)), 'Fatores devem registrar ultimato ativo');
+
+  // Zebra positiva fora de casa
+  const upsetClimate = evaluatePostMatchClimate({
+    fixture: {
+      ...lastFixture,
+      homeClubId: oppClub.id,
+      awayClubId: userClub.id,
+      homeGoals: 0,
+      awayGoals: 2,
+    },
+    userClub: { ...userClub, reputation: 62 },
+    opponent: { ...oppClub, reputation: 78 },
+    isUserHome: false,
+    recentForm: ['E', 'V'],
+  });
+  assert.equal(upsetClimate.upsetKind, 'zebra_positiva');
+  assert.equal(upsetClimate.climateTag, 'zebra_positiva');
+});
+
+test('clubLifeEngine: eventos dinâmicos cadenciados com cooldowns, variedade real e 100% PT-BR sem "&"', () => {
+  const base = createBaseState(6161);
+  const { state: withStreak } = applyRecentUserResults(base, [
+    { userGoals: 2, oppGoals: 0 },
+    { userGoals: 3, oppGoals: 1 },
+    { userGoals: 1, oppGoals: 0 },
+    { userGoals: 2, oppGoals: 1 },
+  ]);
+
+  // 1. Lesão muscular em treino correlacionada a cansaço + intensidade alta (e nula sob foco descanso)
+  const tiredHighIntensityState: GameState = {
+    ...withStreak,
+    currentDay: 20,
+    trainingIntensity: 'alta',
+    trainingFocus: 'fisico',
+    clubs: withStreak.clubs.map((c) =>
+      c.id === withStreak.userClubId
+        ? {
+            ...c,
+            players: c.players.map((p, idx) =>
+              idx < 4 ? { ...p, stamina: 58, injuredDays: 0, status: 'active' as const } : p,
+            ),
+          }
+        : c,
+    ),
+  };
+
+  let sawTrainingInjury = false;
+  for (let d = 20; d <= 55 && !sawTrainingInjury; d += 1) {
+    const res = evaluateDailyDynamicClubEvent({ ...tiredHighIntensityState, currentDay: d });
+    if (res.triggered && res.kind === 'training_injury') {
+      sawTrainingInjury = true;
+      assert.ok(res.newsItem && res.newsItem.category === 'lesoes');
+      assert.match(res.newsItem.body, /fôlego|carga alta|desgaste/i);
+    }
+  }
+  assert.equal(sawTrainingInjury, true, 'Treino em carga alta com elenco cansado deve poder gerar lesão muscular');
+
+  // Sob foco descanso não dispara lesão muscular de treino
+  for (let d = 20; d <= 45; d += 1) {
+    const restRes = evaluateDailyDynamicClubEvent({
+      ...tiredHighIntensityState,
+      trainingFocus: 'descanso',
+      currentDay: d,
+    });
+    assert.notEqual(restRes.kind, 'training_injury');
+  }
+
+  // 2. Cadência ao longo de 130 dias de carreira (variedade de eventos + respeito absoluto ao cooldown global)
+  let simState: GameState = {
+    ...withStreak,
+    currentDay: 12,
+    trainingIntensity: 'alta',
+    trainingFocus: 'base',
+    clubs: withStreak.clubs.map((c) =>
+      c.id === withStreak.userClubId
+        ? {
+            ...c,
+            consecutiveWins: 4,
+            players: c.players.map((p, idx) => ({
+              ...p,
+              form: idx === 0 ? 84 : p.form,
+              goals: idx === 0 ? 5 : p.goals,
+              stamina: idx === 1 ? 66 : p.stamina,
+            })),
+          }
+        : c,
+    ),
+  };
+
+  const firedEvents: Array<{ day: number; id: string; title: string; body: string }> = [];
+  for (let step = 0; step < 130; step += 1) {
+    simState = processDailyClubLife({ ...simState, currentDay: simState.currentDay + 1 });
+    const todayDynamic = simState.news.filter(
+      (n) => n.day === simState.currentDay && n.id.startsWith('news-clublife-'),
+    );
+    assert.ok(todayDynamic.length <= 1, 'Nunca pode disparar mais de 1 evento dinâmico no mesmo dia');
+    for (const item of todayDynamic) {
+      firedEvents.push({ day: item.day, id: item.id, title: item.title, body: item.body });
+    }
+  }
+
+  assert.ok(firedEvents.length >= 4, `Esperado ao menos 4 eventos dinâmicos em 130 dias, obtido ${firedEvents.length}`);
+  assert.ok(firedEvents.length <= 18, `Frequência excessiva de eventos dinâmicos: ${firedEvents.length}`);
+
+  const categoriesSeen = new Set(
+    firedEvents.map((ev) => ev.id.split('-')[2]), // inj | room | bid | youth
+  );
+  assert.ok(categoriesSeen.size >= 3, `Esperada variedade de pelo menos 3 tipos de evento, obtido: ${[...categoriesSeen].join(', ')}`);
+
+  for (let i = 1; i < firedEvents.length; i += 1) {
+    const gap = firedEvents[i].day - firedEvents[i - 1].day;
+    assert.ok(
+      gap >= DYNAMIC_EVENT_GLOBAL_COOLDOWN_DAYS,
+      `Cooldown global violado: intervalo de ${gap}d entre ${firedEvents[i - 1].id} e ${firedEvents[i].id}`,
+    );
+  }
+
+  for (const ev of firedEvents) {
+    assert.equal(`${ev.title} ${ev.body}`.includes('&'), false, `Caractere & em ${ev.title}`);
+    assert.equal(
+      /\b(scouting|shortlist|hat-trick|matchday)\b/i.test(`${ev.title} ${ev.body}`),
+      false,
+      `Inglês indevido em ${ev.title}`,
     );
   }
 });

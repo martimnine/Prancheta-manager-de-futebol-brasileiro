@@ -39,13 +39,13 @@ export function TableToolbar({
   children,
 }: TableToolbarProps) {
   return (
-    <div className="space-y-2 rounded-lg border border-white/10 bg-[#0A1628]/90 p-2.5 sm:p-3">
+    <div className="space-y-2 rounded-[4px] border border-white/[0.08] bg-[#191C1A]/95 p-2.5 sm:p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1">
           {onSearchChange !== undefined && (
             <label className="relative w-full basis-full sm:max-w-xs sm:basis-auto sm:min-w-[180px] sm:flex-1">
               <ScoutGlassIcon
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9EB2C9]"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A6ACA7]"
                 aria-hidden="true"
               />
               <input
@@ -54,12 +54,12 @@ export function TableToolbar({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
                 aria-label={searchPlaceholder}
-                className="focus-ring min-h-[44px] w-full rounded-md border border-white/15 bg-[#07111F] pl-8 pr-2.5 text-xs text-white placeholder:text-[#7A90A8] sm:min-h-[36px]"
+                className="focus-ring min-h-[44px] w-full rounded-[3px] border border-white/[0.12] bg-[#151816] pl-8 pr-2.5 text-xs text-white placeholder:text-[#878D88] sm:min-h-[36px]"
               />
             </label>
           )}
 
-          <span className="text-[11px] text-[#9EB2C9] tabular-nums whitespace-nowrap">
+          <span className="text-[11px] text-[#A6ACA7] tabular-nums whitespace-nowrap">
             {filteredCount === totalCount
               ? `${totalCount} registro(s)`
               : `${filteredCount} de ${totalCount}`}
@@ -82,17 +82,17 @@ export function TableToolbar({
             <div
               role="group"
               aria-label="Modo de visualização da tabela"
-              className="inline-flex rounded-md border border-white/12 bg-[#07111F] p-0.5"
+              className="inline-flex rounded-[3px] border border-white/[0.10] bg-[#151816] p-0.5"
             >
               {(['essencial', 'completo'] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   onClick={() => onDensityChange(mode)}
-                  className={`min-h-[44px] rounded px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-[30px] ${
+                  className={`min-h-[44px] rounded-[2px] px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-[30px] ${
                     densityMode === mode
-                      ? 'bg-[#2E7CF6] text-white'
-                      : 'text-[#9EB2C9] hover:text-white'
+                      ? 'bg-[var(--club-primary,#2E6F40)] text-white'
+                      : 'text-[#A6ACA7] hover:text-white'
                   }`}
                 >
                   {mode === 'essencial' ? 'Essencial' : 'Completo'}

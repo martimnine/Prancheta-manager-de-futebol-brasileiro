@@ -166,36 +166,87 @@ function buildDefaultCompetitionsFromLegacy(
   }
 
   const leagueId = rawSave.leagueId || 'br-serie-a-2026';
-  const leagueFixtures = fixtures.filter((f) => (f.competitionId ?? leagueId) === leagueId);
-  const leagueClubIds = clubs
-    .filter((c) => !c.leagueId || c.leagueId === leagueId)
-    .map((c) => c.id);
-  const finalClubIds = leagueClubIds.length > 0 ? leagueClubIds : clubs.map((c) => c.id);
-  const isSerieA = leagueId.includes('serie-a');
+  const distinctCompIds = new Set<string>([leagueId]);
+  for (const f of fixtures) {
+    if (f.competitionId) distinctCompIds.add(f.competitionId);
+  }
 
-  return [
-    {
-      id: leagueId,
-      name: rawSave.leagueName || (isSerieA ? 'Liga Nacional Série A 2026' : 'Liga Nacional Série B 2026'),
-      shortName: isSerieA ? 'Série A' : 'Série B',
-      type: 'league',
-      tier: isSerieA ? 1 : 2,
+  const reconstructed: CompetitionState[] = [];
+  for (const compId of distinctCompIds) {
+    const compFixtures = fixtures.filter((f) => (f.competitionId ?? leagueId) === compId);
+    const fixtureClubIds = Array.from(
+      new Set(compFixtures.flatMap((f) => [f.homeClubId, f.awayClubId]))
+    );
+    const byLeague = clubs.filter((c) => c.leagueId === compId).map((c) => c.id);
+    const finalClubIds =
+      byLeague.length > 0
+        ? byLeague
+        : fixtureClubIds.length > 0
+          ? fixtureClubIds
+          : clubs.map((c) => c.id);
+    const lower = compId.toLowerCase();
+    const isCup = lower.includes('copa');
+    const isState = lower.startsWith('est-');
+    const isContinental = lower.includes('continental') || lower.includes('-sul-');
+    const isFriendly = lower.includes('amistoso');
+    const isSerieA = lower.includes('serie-a');
+    const isSerieB = lower.includes('serie-b');
+    const isSerieC = lower.includes('serie-c');
+    const isSerieD = lower.includes('serie-d');
+    const tier: 1 | 2 | 3 | 4 = isSerieD ? 4 : isSerieC ? 3 : isSerieB ? 2 : 1;
+    const type: CompetitionState['type'] = isFriendly
+      ? 'friendly'
+      : isContinental
+        ? 'continental'
+        : isCup
+          ? 'cup'
+          : isState
+            ? 'state'
+            : 'league';
+    const allPlayed = compFixtures.length > 0 && compFixtures.every((f) => f.played);
+
+    reconstructed.push({
+      id: compId,
+      name:
+        compId === leagueId && rawSave.leagueName
+          ? rawSave.leagueName
+          : isCup
+            ? `Copa Nacional ${rawSave.seasonYear}`
+            : isState
+              ? `Campeonato Estadual ${rawSave.seasonYear}`
+              : isContinental
+                ? `Copa Continental ${rawSave.seasonYear}`
+                : isSerieA
+                  ? `Liga Nacional Série A ${rawSave.seasonYear}`
+                  : isSerieB
+                    ? `Liga Nacional Série B ${rawSave.seasonYear}`
+                    : `Competição ${compId}`,
+      shortName: isCup ? 'Copa' : isState ? 'Estadual' : isSerieA ? 'Série A' : isSerieB ? 'Série B' : compId,
+      type,
+      tier,
       season: rawSave.seasonYear,
       clubIds: finalClubIds,
-      fixtures: leagueFixtures,
-      rules: {
-        rounds: rawSave.totalRounds,
-        homeAndAway: true,
-        promotedCount: isSerieA ? 0 : 4,
-        relegatedCount: isSerieA ? 4 : 0,
-        tiebreakers: ['points', 'won', 'goalDiff', 'goalsFor', 'h2h'],
-      },
-      prizeTable: isSerieA
-        ? { '1': 18_000_000, '2': 14_500_000, '3': 12_000_000, '4': 10_000_000 }
-        : { '1': 7_500_000, '2': 6_000_000, '3': 5_000_000, '4': 4_200_000 },
-      status: rawSave.seasonFinished ? 'finished' : 'active',
-    },
-  ];
+      fixtures: compFixtures,
+      rules:
+        type === 'league'
+          ? {
+              rounds: compId === leagueId ? rawSave.totalRounds : Math.max(1, (finalClubIds.length - 1) * 2),
+              homeAndAway: true,
+              promotedCount: tier > 1 ? 4 : 0,
+              relegatedCount: tier < 4 ? 4 : 0,
+              tiebreakers: ['points', 'won', 'goalDiff', 'goalsFor', 'h2h'],
+            }
+          : { extraTimeOnDraw: true, penaltiesOnDraw: true },
+      prizeTable:
+        type === 'league'
+          ? isSerieA
+            ? { '1': 18_000_000, '2': 14_500_000, '3': 12_000_000, '4': 10_000_000 }
+            : { '1': 7_500_000, '2': 6_000_000, '3': 5_000_000, '4': 4_200_000 }
+          : {},
+      status: rawSave.seasonFinished || allPlayed ? 'finished' : 'active',
+    });
+  }
+  return reconstructed;
 }
 
 function buildInitialClubHistory(
@@ -443,9 +494,37 @@ export function migrateGameState(rawSave: GameState): GameState {
     };
   };
 
+  const finiteOr = (val: unknown, fallback: number, min?: number, max?: number): number => {
+    const num = typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+    const lo = min !== undefined ? Math.max(min, num) : num;
+    return max !== undefined ? Math.min(max, lo) : lo;
+  };
+
+  const sanitizePlayer = (rawP: Player): Player => {
+    const p = sanitizePlayerName(rawP);
+    return {
+      ...p,
+      age: Math.round(finiteOr(p.age, 24, 15, 50)),
+      overall: Math.round(finiteOr(p.overall, 68, 1, 99)),
+      potential: Math.round(finiteOr(p.potential, Math.max(68, finiteOr(p.overall, 68, 1, 99)), 1, 99)),
+      stamina: Math.round(finiteOr(p.stamina, 85, 0, 100)),
+      morale: Math.round(finiteOr(p.morale, 75, 0, 100)),
+      form: Math.round(finiteOr(p.form, 70, 0, 100)),
+      weeklyWage: Math.max(0, Math.round(finiteOr(p.weeklyWage, 15_000, 0))),
+      marketValue: Math.max(0, Math.round(finiteOr(p.marketValue, 500_000, 0))),
+      contractYears: Math.max(0, Math.round(finiteOr(p.contractYears, 2, 0))),
+      injuredDays: Math.max(0, Math.round(finiteOr(p.injuredDays, 0, 0))),
+      suspensionMatches: Math.max(0, Math.round(finiteOr(p.suspensionMatches, 0, 0))),
+      goals: Math.max(0, Math.round(finiteOr(p.goals, 0, 0))),
+      assists: Math.max(0, Math.round(finiteOr(p.assists, 0, 0))),
+      appearances: Math.max(0, Math.round(finiteOr(p.appearances, 0, 0))),
+      averageRating: Number(finiteOr(p.averageRating, 6.7, 3.0, 10.0).toFixed(1)),
+    };
+  };
+
   const normalizedClubs = dedupeClubs(rawSave.clubs ?? []).map((c) => {
-    const cleanPlayers = dedupePlayers(c.players ?? []).map(sanitizePlayerName);
-    const cleanYouth = dedupePlayers(c.youthAcademy ?? []).map(sanitizePlayerName);
+    const cleanPlayers = dedupePlayers(c.players ?? []).map(sanitizePlayer);
+    const cleanYouth = dedupePlayers(c.youthAcademy ?? []).map(sanitizePlayer);
     const validIds = new Set(cleanPlayers.map((p) => p.id));
     const cleanStarters = Array.from(new Set(c.startingIds ?? [])).filter((id) => validIds.has(id));
     const cleanStaff = (c.staff ?? []).map((st) =>
@@ -453,15 +532,32 @@ export function migrateGameState(rawSave: GameState): GameState {
         ? { ...st, name: repairPlaceholderName(st.name, st.id, usedPersonNames) }
         : st
     );
+    const safeRep = Math.round(finiteOr(c.reputation, 70, 1, 100));
+    const safeCohesion = Math.round(finiteOr(c.cohesion, 78, 0, 100));
+    const safeFanBase = Math.round(finiteOr(c.fanBase, 70, 1, 100));
+    const safeTicket = Math.round(finiteOr(c.ticketPrice, 55, 10, 300));
+    const safeWageBudget = Math.max(
+      0,
+      Math.round(
+        finiteOr(
+          c.weeklyWageBudget,
+          Math.round(cleanPlayers.reduce((sum, pl) => sum + pl.weeklyWage, 0) * 1.18),
+          0
+        )
+      )
+    );
     return {
       ...c,
       leagueId: c.leagueId || fallbackLeagueId,
-      cohesion: c.cohesion ?? 78,
+      reputation: safeRep,
+      fanBase: safeFanBase,
+      cohesion: safeCohesion,
+      weeklyWageBudget: safeWageBudget,
       width: c.width ?? 'normal',
-      ticketPrice: c.ticketPrice ?? 55,
+      ticketPrice: safeTicket,
       badgePattern: c.badgePattern ?? 'vertical',
       badgeShape: c.badgeShape ?? 'cut_corner',
-      tier: c.tier ?? (c.reputation >= 78 ? 'grande' : c.reputation >= 71 ? 'medio' : 'pequeno'),
+      tier: c.tier ?? (safeRep >= 78 ? 'grande' : safeRep >= 71 ? 'medio' : 'pequeno'),
       rivalries: c.rivalries ?? [],
       customSlots: c.customSlots ?? null,
       startingIds: repairClubStartingIds(cleanPlayers, cleanStarters, c.formation, c.customSlots),
@@ -508,7 +604,7 @@ export function migrateGameState(rawSave: GameState): GameState {
   });
 
   const cleanFixtures = dedupeFixtures(rawSave.fixtures ?? [], fallbackLeagueId);
-  const cleanFreeAgents = dedupePlayers(rawSave.freeAgents ?? []).map(sanitizePlayerName);
+  const cleanFreeAgents = dedupePlayers(rawSave.freeAgents ?? []).map(sanitizePlayer);
   const cleanStaffMarket = (rawSave.staffMarket ?? []).map((st) =>
     isPlaceholderPersonName(st.name)
       ? { ...st, name: repairPlaceholderName(st.name, st.id, usedPersonNames) }
@@ -572,6 +668,11 @@ export function migrateGameState(rawSave: GameState): GameState {
     fixtures: cleanFixtures,
     competitions,
     freeAgents: cleanFreeAgents,
+    finances: Array.isArray(rawSave.finances) ? rawSave.finances : [],
+    news: Array.isArray(rawSave.news) ? rawSave.news : [],
+    objectives: Array.isArray(rawSave.objectives) ? rawSave.objectives : [],
+    boardConfidence: Math.round(finiteOr(rawSave.boardConfidence, 70, 0, 100)),
+    supporterConfidence: Math.round(finiteOr(rawSave.supporterConfidence, 70, 0, 100)),
     conversations: rawSave.conversations ?? [],
     trophies: rawSave.trophies ?? [],
     historicalRecords: rawSave.historicalRecords ?? [],

@@ -354,7 +354,7 @@ export function NationalTeamView({
 
     return (
       <div className="mx-auto max-w-[1160px] space-y-3.5 sm:space-y-5">
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
             <div className="flex items-center gap-3 sm:gap-3.5">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-[#FFC53D]/40 bg-white/[0.04] text-[#FFC53D] sm:h-12 sm:w-12">
@@ -370,7 +370,7 @@ export function NationalTeamView({
               </div>
             </div>
 
-            <div className="rounded-full border border-[#6CC4F5]/30 bg-[#6CC4F5]/10 px-3 py-1.5 text-xs font-semibold tabular-nums text-[#6CC4F5] sm:px-3.5">
+            <div className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#60A5FA] bg-[#60A5FA]/[0.09] px-3 py-1.5 text-xs font-semibold tabular-nums text-[#93C5FD] sm:px-3.5">
               Reputação Internacional: {coachMerit.reputation}
             </div>
           </div>
@@ -386,7 +386,7 @@ export function NationalTeamView({
         </section>
 
         {pendingInvites.length > 0 ? (
-          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-4 sm:p-5">
+          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:space-y-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2">
                 <InboxEnvelopeIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
@@ -417,9 +417,9 @@ export function NationalTeamView({
                             style={{
                               background: nt
                                 ? `linear-gradient(135deg, ${nt.colors[0]}, ${nt.colors[1]})`
-                                : 'linear-gradient(135deg, #1E3A5F, #0F1E33)',
+                                : 'linear-gradient(135deg, #282B28, #151816)',
                               borderColor: '#FFC53D',
-                              color: nt ? '#0B1220' : '#FFFFFF',
+                              color: nt ? '#111412' : '#FFFFFF',
                             }}
                           >
                             {invite.shortName}
@@ -437,10 +437,10 @@ export function NationalTeamView({
                         </div>
 
                         <span
-                          className="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+                          className="shrink-0 rounded-[2px] border border-white/[0.08] border-l-[3px] px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider"
                           style={{
                             backgroundColor: tierMeta.bg,
-                            border: `1px solid ${tierMeta.border}`,
+                            borderLeftColor: tierMeta.color,
                             color: tierMeta.color,
                           }}
                         >
@@ -493,7 +493,7 @@ export function NationalTeamView({
             </div>
           </section>
         ) : (
-          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-5 sm:p-5">
+          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:space-y-5 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2">
                 <MedalRibbonIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
@@ -537,11 +537,11 @@ export function NationalTeamView({
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-[#6CC4F5]">Seleções Emergentes</span>
                   <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+                    className="rounded-[2px] border border-white/[0.08] border-l-[3px] px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider"
                     style={
                       emergingUnlocked
-                        ? { backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#10B981' }
-                        : { backgroundColor: 'rgba(255, 255, 255, 0.06)', color: 'rgba(255, 255, 255, 0.55)' }
+                        ? { backgroundColor: 'rgba(16, 185, 129, 0.14)', borderLeftColor: '#22C55E', color: '#4ADE80' }
+                        : { backgroundColor: 'rgba(255, 255, 255, 0.05)', borderLeftColor: '#64748B', color: '#A6ACA7' }
                     }
                   >
                     {emergingUnlocked ? 'No radar' : 'Em progresso'}
@@ -556,11 +556,11 @@ export function NationalTeamView({
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-[#FFC53D]">Seleções Intermediárias</span>
                   <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+                    className="rounded-[2px] border border-white/[0.08] border-l-[3px] px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider"
                     style={
                       intermediateUnlocked
-                        ? { backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#10B981' }
-                        : { backgroundColor: 'rgba(255, 255, 255, 0.06)', color: 'rgba(255, 255, 255, 0.55)' }
+                        ? { backgroundColor: 'rgba(16, 185, 129, 0.14)', borderLeftColor: '#22C55E', color: '#4ADE80' }
+                        : { backgroundColor: 'rgba(255, 255, 255, 0.05)', borderLeftColor: '#64748B', color: '#A6ACA7' }
                     }
                   >
                     {intermediateUnlocked ? 'No radar' : 'Bloqueado'}
@@ -575,11 +575,11 @@ export function NationalTeamView({
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-[#10B981]">Seleções de Elite</span>
                   <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+                    className="rounded-[2px] border border-white/[0.08] border-l-[3px] px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider"
                     style={
                       eliteUnlocked
-                        ? { backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#10B981' }
-                        : { backgroundColor: 'rgba(255, 255, 255, 0.06)', color: 'rgba(255, 255, 255, 0.55)' }
+                        ? { backgroundColor: 'rgba(16, 185, 129, 0.14)', borderLeftColor: '#22C55E', color: '#4ADE80' }
+                        : { backgroundColor: 'rgba(255, 255, 255, 0.05)', borderLeftColor: '#64748B', color: '#A6ACA7' }
                     }
                   >
                     {eliteUnlocked ? 'No radar' : 'Bloqueado'}
@@ -594,7 +594,7 @@ export function NationalTeamView({
         )}
 
         {nationalTeams.length > 0 && (
-          <section className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95">
+          <section className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95">
             <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-3.5 py-3 sm:px-6 sm:py-4">
               <h3 className="font-display text-lg font-bold uppercase tracking-wide text-white">
                 Ranking FIFA Mundial
@@ -646,7 +646,7 @@ export function NationalTeamView({
 
   if (!activeTeam) {
     return (
-      <div className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-6 text-center text-sm text-white/70">
+      <div className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-6 text-center text-sm text-white/70">
         Nenhuma seleção carregada nesta temporada.
       </div>
     );
@@ -655,7 +655,7 @@ export function NationalTeamView({
   return (
     <div className="mx-auto max-w-[1200px] space-y-3.5 sm:space-y-5">
       {/* Hero Header Card */}
-      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+      <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3 sm:gap-4">
             <div
@@ -663,7 +663,7 @@ export function NationalTeamView({
               style={{
                 background: `linear-gradient(135deg, ${activeTeam.colors[0]}, ${activeTeam.colors[1]})`,
                 borderColor: '#FFC53D',
-                color: '#0B1220',
+                color: '#111412',
               }}
             >
               {activeTeam.shortName}
@@ -673,11 +673,11 @@ export function NationalTeamView({
                 <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white sm:text-2xl">
                   {activeTeam.name}
                 </h2>
-                <span className="rounded-full border border-white/[0.12] bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#6CC4F5] sm:px-2.5 sm:text-[11px]">
+                <span className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#60A5FA] bg-[#60A5FA]/[0.09] px-2 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-[#93C5FD] sm:px-2.5 sm:text-[11px]">
                   {activeTeam.confederation} · FIFA #{activeTeam.fifaRank}
                 </span>
                 {isUserTeam && (
-                  <span className="rounded-full border border-[#10B981]/40 bg-[#10B981]/15 px-2 py-0.5 text-[10px] font-semibold text-[#10B981] sm:px-2.5 sm:text-[11px]">
+                  <span className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#22C55E] bg-[#22C55E]/[0.10] px-2 py-0.5 text-[10px] font-semibold leading-none text-[#4ADE80] sm:px-2.5 sm:text-[11px]">
                     Sua Seleção
                   </span>
                 )}
@@ -695,7 +695,7 @@ export function NationalTeamView({
               aria-label="Selecionar seleção para visualizar"
               value={activeTeam.id}
               onChange={(e) => setViewingTeamId(e.target.value)}
-              className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-3 py-2 text-xs font-semibold text-white sm:min-h-0 sm:w-auto"
+              className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-3 py-2 text-xs font-semibold text-white sm:min-h-0 sm:w-auto"
             >
               {nationalTeams.map((nt) => (
                 <option key={nt.id} value={nt.id}>
@@ -800,7 +800,7 @@ export function NationalTeamView({
       {tab === 'callup' && (
         <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-12">
           {/* Left: Current 23-Man Called-Up Squad */}
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-4 lg:col-span-5">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-4 lg:col-span-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <h3 className="flex items-center gap-1.5 font-display text-base font-bold uppercase tracking-wide text-white">
                 <PlayerCallupIcon className="h-4 w-4 text-[#10B981]" />
@@ -824,7 +824,7 @@ export function NationalTeamView({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-[#6CC4F5]/15 px-2 py-0.5 text-[10px] font-semibold text-[#6CC4F5]">
+                      <span className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#60A5FA] bg-[#60A5FA]/[0.09] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[#93C5FD]">
                         {POSITION_LABEL_PT[entry.player.position]}
                       </span>
                       <span className="truncate font-semibold text-white">{entry.player.name}</span>
@@ -853,7 +853,7 @@ export function NationalTeamView({
           </section>
 
           {/* Right: Eligible Player Pool Browser */}
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-4 lg:col-span-7">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-4 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
               <h3 className="flex items-center gap-1.5 font-display text-base font-bold uppercase tracking-wide text-white">
                 <NationalCrestIcon className="h-4 w-4 text-[#6CC4F5]" />
@@ -867,7 +867,7 @@ export function NationalTeamView({
                     onChange={(e) =>
                       onSetNaturalizationRule(activeTeam.id, e.target.value as 'padrao' | 'flexivel')
                     }
-                    className="min-h-[38px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs text-white sm:min-h-0"
+                    className="min-h-[38px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs text-white sm:min-h-0"
                   >
                     <option value="padrao">Padrão (Nacionalidade)</option>
                     <option value="flexivel">Flexível (Atua no País)</option>
@@ -884,13 +884,13 @@ export function NationalTeamView({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Buscar jogador ou clube..."
-                  className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-2 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:min-h-0"
+                  className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#191C1A] py-2 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:min-h-0"
                 />
               </label>
               <select
                 value={posFilter}
                 onChange={(e) => setPosFilter(e.target.value)}
-                className="focus-ring min-h-[44px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-3 py-2 text-xs text-white sm:min-h-0"
+                className="focus-ring min-h-[44px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-3 py-2 text-xs text-white sm:min-h-0"
               >
                 <option value="ALL">Todas posições</option>
                 {(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as PlayerPosition[]).map((pos) => (
@@ -939,7 +939,7 @@ export function NationalTeamView({
       )}
 
       {tab === 'calendar' && (
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
           <div className="flex items-center justify-between gap-4 border-b border-white/[0.08] pb-3 sm:pb-3.5">
             <h3 className="font-display text-base font-bold uppercase tracking-wide text-white sm:text-lg">
               Agenda Internacional — {activeTeam.name}
@@ -974,10 +974,10 @@ export function NationalTeamView({
                     )}
                   </div>
                   <span
-                    className={`rounded-full px-3 py-1 text-[11px] font-semibold tabular-nums ${
+                    className={`rounded-[2px] border border-white/[0.08] border-l-[3px] px-2.5 py-1 text-[11px] font-semibold leading-none tabular-nums ${
                       fix.played
-                        ? 'bg-[#10B981]/20 text-[#10B981]'
-                        : 'border border-white/[0.1] bg-white/[0.04] text-[#FFC53D]'
+                        ? 'border-l-[#22C55E] bg-[#22C55E]/[0.10] text-[#4ADE80]'
+                        : 'border-l-[#F59E0B] bg-[#F59E0B]/[0.10] text-[#FBBF24]'
                     }`}
                   >
                     {fix.played ? 'Encerrado' : `Dia ${fix.day}`}
@@ -990,7 +990,7 @@ export function NationalTeamView({
       )}
 
       {tab === 'ranking' && (
-        <section className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95">
+        <section className="overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95">
           <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-3.5 py-3 sm:px-6 sm:py-4">
             <h3 className="font-display text-lg font-bold uppercase tracking-wide text-white">
               Ranking FIFA Mundial

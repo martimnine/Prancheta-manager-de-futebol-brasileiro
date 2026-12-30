@@ -199,7 +199,7 @@ export function NegotiationModal({
         <div className="flex-1 overflow-y-auto px-3.5 py-2.5 sm:px-5 sm:py-3">
         {/* FIFA-style 3D Executive Negotiation Room */}
         {show3DRoom && (
-          <div className="relative mt-2 overflow-hidden rounded-[10px] border border-white/10 bg-[#0B101A] [@media(max-height:540px)]:max-h-[120px]">
+          <div className="relative mt-2 overflow-hidden rounded-[10px] border border-white/10 bg-[#111412] [@media(max-height:540px)]:max-h-[120px]">
             <Suspense
               fallback={
                 <div className="flex h-[150px] items-center justify-center text-xs text-[#9EB2C9] [@media(max-height:540px)]:h-[110px]">
@@ -272,8 +272,8 @@ export function NegotiationModal({
               onClick={() => setDealMode('buy')}
               className={`min-h-[38px] flex-1 rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
                 dealMode === 'buy'
-                  ? 'bg-[#2E7CF6] text-white'
-                  : 'text-[#9EB2C9] hover:text-white'
+                  ? 'p-selected text-white'
+                  : 'text-[#A8ACA8] hover:text-white'
               }`}
             >
               Compra Definitiva
@@ -334,7 +334,7 @@ export function NegotiationModal({
 
         {/* Loan with Buy Option Summary Box */}
         {dealMode === 'loan_option' && (
-          <div className="mt-3 rounded-lg border border-[#36D399]/35 bg-[#0A221B] p-3 text-xs space-y-2">
+          <div className="mt-3 rounded-lg border border-[#36D399]/35 bg-[#16231C] p-3 text-xs space-y-2">
             <div className="font-bold text-[#36D399]">
               Proposta de Empréstimo com Opção de Compra Fixada (26 semanas)
             </div>
@@ -391,6 +391,151 @@ export function NegotiationModal({
             </div>
           </div>
         </div>
+
+        {/* Leitura da Mesa (Clube Vendedor · Empresário · Jogador) + Termômetro da Operação */}
+        {(() => {
+          const activeSquad = userClub.players.filter((p) => p.status === 'active');
+          const avgOvr = activeSquad.length
+            ? activeSquad.reduce((acc, p) => acc + p.overall, 0) / activeSquad.length
+            : 70;
+          const topWage = activeSquad.length
+            ? Math.max(...activeSquad.map((p) => p.weeklyWage))
+            : 40_000;
+          const budgetPct =
+            userClub.budget > 0
+              ? Math.min(100, Math.max(0, Math.round((cashOutlay / userClub.budget) * 100)))
+              : 100;
+          const wagePressure = player.weeklyWage > topWage * 1.15 ? 24 : player.weeklyWage > topWage * 0.9 ? 12 : 4;
+          const riskPct = Math.min(
+            100,
+            Math.max(
+              8,
+              Math.round(budgetPct * 0.65 + wagePressure + (player.age >= 31 ? 14 : 0))
+            )
+          );
+          const ovrDelta = Math.round(player.overall - avgOvr);
+          const lockerImpactPct = Math.min(
+            96,
+            Math.max(24, 56 + ovrDelta * 4 - (player.weeklyWage > topWage * 1.2 ? 16 : 0))
+          );
+          const lockerImpactText =
+            player.weeklyWage > topWage * 1.2
+              ? 'Atenção ao teto salarial do elenco'
+              : ovrDelta >= 4
+                ? `+${Math.min(18, ovrDelta * 2)}% Moral · Reforço de peso`
+                : ovrDelta >= 0
+                  ? 'Encaixe equilibrado no grupo'
+                  : 'Composição de elenco e rotação';
+          const riskLabel =
+            riskPct >= 75 ? 'Crítico' : riskPct >= 50 ? 'Elevado' : 'Controlado';
+          const playerInterest =
+            userClub.reputation >= sellerClub.reputation + 5
+              ? 'Forte interesse em vestir a camisa e brigar por títulos.'
+              : userClub.reputation + 8 >= sellerClub.reputation
+                ? 'Aberto ao projeto esportivo se houver espaço no time.'
+                : 'Exige proposta convincente para deixar o clube atual.';
+
+          return (
+            <div className="mt-3 space-y-2.5 text-xs">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="rounded-[6px] border border-white/[0.08] bg-[#191C1A] p-2.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#E6B84C]">
+                    Clube Vendedor
+                  </div>
+                  <p className="mt-1 text-[11px] leading-snug text-[#E1E3DF]">
+                    Pede <strong className="tabular-nums">{formatCurrencyShortBRL(baseAsking)}</strong>{' '}
+                    {sellOnRateBps > 0 ? `com ${(sellOnRateBps / 100).toFixed(0)}% de mais-valia.` : 'pela liberação.'}
+                  </p>
+                </div>
+                <div className="rounded-[6px] border border-white/[0.08] bg-[#191C1A] p-2.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#F87171]">
+                    Empresário
+                  </div>
+                  <p className="mt-1 text-[11px] leading-snug text-[#E1E3DF]">
+                    Salário <strong className="tabular-nums">{formatCurrencyShortBRL(player.weeklyWage)}/sem</strong>
+                    {player.weeklyWage > topWage ? ' acima do teto atual.' : ' dentro da folha.'}
+                  </p>
+                </div>
+                <div className="rounded-[6px] border border-white/[0.08] bg-[#191C1A] p-2.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#4ADE80]">
+                    Jogador
+                  </div>
+                  <p className="mt-1 text-[11px] leading-snug text-[#E1E3DF]">{playerInterest}</p>
+                </div>
+              </div>
+
+              <div className="rounded-[6px] border border-white/[0.08] bg-[#191C1A] p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#A8ACA8]">
+                    Termômetro da Operação
+                  </span>
+                  <span className="text-[10px] font-semibold tabular-nums text-[#A8ACA8]">
+                    Caixa restante: {formatCurrencyShortBRL(Math.max(0, remainingBudget))}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <div>
+                    <div className="flex items-center justify-between text-[10px] tabular-nums">
+                      <span className="text-[#A8ACA8]">Orçamento</span>
+                      <span
+                        className="font-bold"
+                        style={{ color: budgetPct > 85 ? '#F87171' : budgetPct > 60 ? '#E6B84C' : '#4ADE80' }}
+                      >
+                        {budgetPct}%
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-sm bg-[#111412]">
+                      <div
+                        className="h-full transition-all"
+                        style={{
+                          width: `${budgetPct}%`,
+                          backgroundColor: budgetPct > 85 ? '#B91C1C' : budgetPct > 60 ? '#D97706' : '#2E6F40',
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between text-[10px] tabular-nums">
+                      <span className="text-[#A8ACA8]">Risco Financeiro</span>
+                      <span
+                        className="font-bold"
+                        style={{ color: riskPct >= 75 ? '#F87171' : riskPct >= 50 ? '#E6B84C' : '#4ADE80' }}
+                      >
+                        {riskPct}% · {riskLabel}
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-sm bg-[#111412]">
+                      <div
+                        className="h-full transition-all"
+                        style={{
+                          width: `${riskPct}%`,
+                          backgroundColor: riskPct >= 75 ? '#B91C1C' : riskPct >= 50 ? '#D97706' : '#2E6F40',
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between text-[10px] tabular-nums">
+                      <span className="text-[#A8ACA8]">Vestiário</span>
+                      <span className="truncate pl-1 font-bold text-[#4ADE80]">
+                        {ovrDelta >= 0 ? `+${ovrDelta} OVR` : `${ovrDelta} OVR`}
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-sm bg-[#111412]">
+                      <div
+                        className="h-full bg-[#2E6F40] transition-all"
+                        style={{ width: `${lockerImpactPct}%` }}
+                      />
+                    </div>
+                    <p className="mt-0.5 truncate text-[10px] text-[#A8ACA8]">{lockerImpactText}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Director Patience Bar */}
         <div className="mt-3 text-xs">
@@ -600,7 +745,7 @@ export function NegotiationModal({
         </div>
         </div>
 
-        <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#081222]/95 px-3.5 py-2.5 sm:px-5 sm:py-3">
+        <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#151816]/95 px-3.5 py-2.5 sm:px-5 sm:py-3">
           {dealMode === 'loan_option' && onSignLoanWithOption ? (
             (() => {
               const loanFee = Math.max(

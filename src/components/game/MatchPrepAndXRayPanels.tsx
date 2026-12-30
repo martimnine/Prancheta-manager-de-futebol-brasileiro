@@ -182,7 +182,7 @@ export function PreMatchDossierCard({
             Revisar Contra-Tática
           </button>
         ) : (
-          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#FFC53D]/40 bg-[#07111F] px-2.5 py-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-[#FFC53D]/40 bg-[#151816] px-2.5 py-1.5 text-xs">
             <span className="text-[#FFC53D] font-semibold">
               Alterar tática para {dossier.counterPreset.label}?
             </span>
@@ -205,7 +205,7 @@ export function PreMatchDossierCard({
       </div>
 
       {/* Evidência de dados e recomendação */}
-      <div className="rounded-lg border border-white/10 bg-[#07111F]/90 px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+      <div className="rounded-lg border border-white/10 bg-[#151816]/90 px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="font-bold text-[#6CC4F5]">Recomendação com evidência: </span>
           <span className="text-white font-semibold">{comparison.evidenceRecommendation.label}</span>
@@ -274,7 +274,7 @@ export function PreMatchDossierCard({
       {/* Provável XI e Banco do Adversário */}
       {comparison.probableOpponentXI.length > 0 && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 border-t border-white/10 pt-2.5 text-[11px]">
-          <div className="rounded-lg border border-white/10 bg-[#07111F]/70 p-2.5">
+          <div className="rounded-lg border border-white/10 bg-[#151816]/70 p-2.5">
             <div className="font-bold uppercase tracking-wide text-[#6CC4F5] mb-1">
               Provável XI de {opponent.shortName}
             </div>
@@ -286,7 +286,7 @@ export function PreMatchDossierCard({
               ))}
             </div>
           </div>
-          <div className="rounded-lg border border-white/10 bg-[#07111F]/70 p-2.5">
+          <div className="rounded-lg border border-white/10 bg-[#151816]/70 p-2.5">
             <div className="font-bold uppercase tracking-wide text-[#9EB2C9] mb-1">
               Banco Provável
             </div>
@@ -425,7 +425,7 @@ export function PostMatchXRayPanel({
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 items-start">
         {/* SVG Broadcast Shot Map Pitch */}
         <div className="lg:col-span-7 space-y-1.5">
-          <div className="rounded-lg border border-white/10 bg-[#07131F] p-2">
+          <div className="rounded-lg border border-white/10 bg-[#151816] p-2">
             <svg
               viewBox="0 0 400 220"
               className="w-full h-auto block"
@@ -518,7 +518,7 @@ export function PostMatchXRayPanel({
 
         {/* Ratings & Man of the Match */}
         <div className="lg:col-span-5 space-y-2.5 text-xs">
-          <div className="rounded-lg border border-white/10 bg-[#0B1526]/80 p-3">
+          <div className="rounded-lg border border-white/10 bg-[#191C1A]/80 p-3">
             <div className="text-[11px] text-[#9EB2C9]">Craque do Jogo</div>
             <div className="flex items-baseline justify-between gap-2 mt-0.5">
               <span className="font-display text-sm font-bold text-[#FFC53D] truncate">
@@ -530,7 +530,7 @@ export function PostMatchXRayPanel({
             </div>
           </div>
 
-          <div className="rounded-lg border border-white/10 bg-[#0B1526]/80 p-3 space-y-1.5">
+          <div className="rounded-lg border border-white/10 bg-[#191C1A]/80 p-3 space-y-1.5">
             <div className="text-[11px] text-[#9EB2C9]">Melhores Notas do Seu Time</div>
             {xray.userTopPerformers.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-2">
@@ -544,7 +544,7 @@ export function PostMatchXRayPanel({
             ))}
           </div>
 
-          <div className="rounded-lg border border-white/10 bg-[#0B1526]/80 p-3 space-y-1">
+          <div className="rounded-lg border border-white/10 bg-[#191C1A]/80 p-3 space-y-1">
             <div className="text-[11px] text-[#9EB2C9]">Abaixo da Média e Banco</div>
             {xray.userLowPerformers.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-2">

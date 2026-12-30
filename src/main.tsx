@@ -79,7 +79,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
           alignItems: 'center',
           justifyContent: 'center',
           padding: '24px',
-          fontFamily: "'Source Sans 3', system-ui, sans-serif",
+          fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif",
         }}
       >
         <div

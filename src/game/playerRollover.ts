@@ -163,6 +163,7 @@ export function rolloverCareerPlayers(params: {
   nextYear: number;
   seed: number;
   pendingPreContractPlayerIds?: ReadonlySet<string>;
+  activeLoanPlayerIds?: ReadonlySet<string>;
 }): CareerPlayerRolloverResult {
   const rng = createSeededRng(params.seed);
   const usedNames = collectUsedNames(params.clubs, params.freeAgents);
@@ -170,6 +171,7 @@ export function rolloverCareerPlayers(params: {
   const expiredContractPlayerIds: string[] = [];
   const expiredDepartures: ExpiredContractDeparture[] = [];
   const protectedBosmanIds = params.pendingPreContractPlayerIds;
+  const protectedLoanIds = params.activeLoanPlayerIds;
 
   const existingFreeAgents: Player[] = [];
   const newlyReleasedFreeAgents: Player[] = [];
@@ -202,8 +204,12 @@ export function rolloverCareerPlayers(params: {
         retiredPlayerIds.push(player.id);
         continue;
       }
-      // Contract already reached 0 and was neither renewed nor bound by a Bosman pre-contract -> free exit
-      if (player.contractYears <= 0 && !protectedBosmanIds?.has(player.id)) {
+      // Contract already reached 0 and was neither renewed nor bound by a Bosman pre-contract / active loan -> free exit
+      if (
+        player.contractYears <= 0 &&
+        !protectedBosmanIds?.has(player.id) &&
+        !protectedLoanIds?.has(player.id)
+      ) {
         const aged = ageSeniorPlayer(player);
         newlyReleasedFreeAgents.push({
           ...aged,

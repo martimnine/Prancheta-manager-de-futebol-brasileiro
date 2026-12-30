@@ -32,11 +32,11 @@ import {
   SENIOR_SQUAD_SIZE,
   YOUTH_SQUAD_SIZE,
   buildPositionAttributes,
-  marketValueFor,
   missingSeniorPositions,
   nextYouthPosition,
   type ClubSquadIdentity,
 } from '../../game/squadPopulation';
+import { ensureRealisticPlayerEconomics } from '../../game/marketDealsEngine';
 import { reserveAllPrivateRealCatalogNames } from './privateRealCatalog';
 import type { DataPack, PlayerSeed, StaffSeed } from './types';
 import { validateDataPack } from './validator';
@@ -89,9 +89,16 @@ function hydrateNamedPlayer(seed: PlayerSeed, rng: () => number): Player {
   const ldr = clamp(seed.attributes?.ldr ?? generated.ldr, 30, 96);
   const gk = clamp(seed.attributes?.gk ?? generated.gk, 15, 97);
 
-  const marketValue = seed.marketValue ?? marketValueFor(overall, seed.age);
-  const weeklyWage =
-    seed.weeklyWage ?? Math.round(marketValue * 0.0052 + (isYouth ? 1800 : 4800));
+  const economics = ensureRealisticPlayerEconomics({
+    overall,
+    age: seed.age,
+    potential,
+    marketValue: seed.marketValue,
+    weeklyWage: seed.weeklyWage,
+    isYouthProspect: isYouth,
+  });
+  const marketValue = economics.marketValue;
+  const weeklyWage = economics.weeklyWage;
 
   const lastSeason = seed.seasonHistory?.[seed.seasonHistory.length - 1];
 
@@ -359,6 +366,23 @@ export function createGameStateFromDataPack(
       [...starters].sort((a, b) => (b.attributes.crossing ?? b.attributes.pas) - (a.attributes.crossing ?? a.attributes.pas))[0] ??
       freeKickTaker;
 
+    // Assign realistic Day-1 squad importance (so Pilar/Titular pricing & rivalry resistance apply immediately)
+    const starterIdSet = new Set(startingIds);
+    for (const p of seniorPlayers) {
+      if (p.importance) continue;
+      if (p.id === captain?.id || p.overall >= seedClub.reputation - 2) {
+        p.importance = 'Pilar';
+      } else if (starterIdSet.has(p.id)) {
+        p.importance = 'Titular';
+      } else if (p.age <= 20) {
+        p.importance = 'Promessa';
+      } else if (p.transferListed) {
+        p.importance = 'Fora dos planos';
+      } else {
+        p.importance = 'Rodízio';
+      }
+    }
+
     const totalWages = seniorPlayers.reduce((sum, p) => sum + p.weeklyWage, 0);
     const tier =
       seedClub.tier ??
@@ -444,8 +468,9 @@ export function createGameStateFromDataPack(
     };
   });
 
+  // Defense-in-depth: never leak legacy foreign international call-up seeds (`real-intl-*`) into Day-1 free agents
   const freeAgents: Player[] = pack.players
-    .filter((p) => p.clubId === null)
+    .filter((p) => p.clubId === null && !p.id.startsWith('real-intl-'))
     .map((fa) => hydrateNamedPlayer(fa, rng));
 
   const staffMarket: StaffMember[] = pack.staff

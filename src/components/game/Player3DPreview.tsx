@@ -337,7 +337,7 @@ export function Player3DPreview({
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(4.0, 48),
       new THREE.MeshStandardMaterial({
-        color: '#091324',
+        color: '#151816',
         roughness: 0.78,
         metalness: 0.14,
       }),

@@ -209,11 +209,11 @@ export function StandingsView({ state }: StandingsViewProps) {
 
   return (
     <div className="mx-auto max-w-[1120px] space-y-3.5 sm:space-y-5">
-      {/* Sub-navegação horizontal limpa estilo EA FC / Console Clean */}
+      {/* Sub-navegação horizontal limpa sem barra cinza de scroll */}
       {orderedCompetitions.length > 1 && (
         <nav
           aria-label="Seletor de competições"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-white/[0.08] px-1 pb-1 sm:flex-nowrap sm:gap-6 sm:overflow-x-auto sm:pb-0"
+          className="no-scrollbar flex flex-nowrap items-center gap-x-4 overflow-x-auto border-b border-white/[0.08] px-1 sm:gap-6"
         >
           {orderedCompetitions.map((comp) => {
             const active = comp.id === compId;
@@ -244,29 +244,38 @@ export function StandingsView({ state }: StandingsViewProps) {
         </nav>
       )}
 
-      {/* Modo de Visualização: Clássica / Analítica (xG e Valor) / Calendário */}
+      {/* Modo de Visualização: Clássica / Analítica (xG e Valor) / Rodízio */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-white/10 bg-[#07111F] p-1">
+        <div
+          role="tablist"
+          aria-label="Modo de exibição da classificação"
+          className="inline-flex rounded-[4px] border border-white/[0.08] bg-[#151816] p-1"
+        >
           {(
             [
               ['classic', 'Classificação'],
               ['analytics', 'Análise xG e Valor'],
-              ['calendar', 'Calendário e Rodízio'],
+              ['calendar', 'Congestionamento e Rodízio'],
             ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setViewMode(id)}
-              className={`min-h-[34px] rounded-md px-3 py-1 text-xs font-bold transition-colors ${
-                viewMode === id
-                  ? 'bg-[#2E7CF6] text-white'
-                  : 'text-[#9EB2C9] hover:text-white'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          ).map(([id, label]) => {
+            const active = viewMode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setViewMode(id)}
+                className={`focus-ring min-h-[34px] rounded-md border px-3 py-1 text-xs font-bold transition-colors ${
+                  active
+                    ? 'p-selected text-white'
+                    : 'border-transparent text-[#9EB2C9] hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -291,7 +300,7 @@ export function StandingsView({ state }: StandingsViewProps) {
 
       {/* Painel Central */}
       {viewMode === 'classic' && (isCup ? (
-        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/95">
+        <section className="p-surface overflow-hidden">
           <header className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-3.5 py-3 sm:gap-4 sm:px-6 sm:py-4">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.1] bg-white/[0.04]">
@@ -416,7 +425,7 @@ export function StandingsView({ state }: StandingsViewProps) {
           </div>
         </section>
       ) : (
-        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/95">
+        <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#1D201E]/95">
           {/* Cabeçalho Limpo: Ícone + Título em Negrito à Esquerda, Ano em Fonte Leve à Direita */}
           <header className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-3.5 py-3 sm:gap-4 sm:px-6 sm:py-4">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
@@ -660,7 +669,7 @@ export function StandingsView({ state }: StandingsViewProps) {
       ))}
 
       {/* Artilharia da Competição no mesmo padrão Console Clean */}
-      <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D182A]/95">
+      <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#1D201E]/95">
         <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] px-3.5 py-3 sm:px-6 sm:py-4">
           <h2 className="text-base font-bold tracking-tight text-white">
             Artilharia · {competitionShort}

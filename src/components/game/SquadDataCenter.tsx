@@ -216,7 +216,7 @@ export function SquadDataCenter({
         render: (r) => (
           <div className="flex items-center gap-2">
             <span
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#12243F] text-[10px] font-bold tabular-nums text-[#6CC4F5]"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#1D201E] text-[10px] font-bold tabular-nums text-[#6CC4F5]"
               aria-hidden="true"
             >
               {r.player.shirtNumber ?? r.positionLabel.slice(0, 2)}
@@ -410,7 +410,7 @@ export function SquadDataCenter({
               onChange={(e) =>
                 onSetIndividualTraining(r.id, e.target.value as IndividualTrainingFocus)
               }
-              className="rounded border border-white/15 bg-[#0A1628] px-1.5 py-1 text-[11px] text-[#D6E2F0]"
+              className="rounded border border-white/15 bg-[#151816] px-1.5 py-1 text-[11px] text-[#D6E2F0]"
             >
               {(Object.keys(INDIVIDUAL_TRAINING_LABELS) as IndividualTrainingFocus[]).map((k) => (
                 <option key={k} value={k}>
@@ -590,7 +590,7 @@ export function SquadDataCenter({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#07111F] p-1">
+        <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#151816] p-1">
           <button
             type="button"
             onClick={() => setViewMode('elenco')}
@@ -636,7 +636,7 @@ export function SquadDataCenter({
                 <button
                   type="button"
                   onClick={() => setCompareIds(new Set())}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#36D399]/50 bg-[#0D2B22] px-2.5 py-1 text-[11px] font-bold text-[#A7F3D0]"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#36D399]/50 bg-[#16231C] px-2.5 py-1 text-[11px] font-bold text-[#A7F3D0]"
                 >
                   <TransferArrowsIcon className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Limpar comparação ({compareIds.size})</span>
@@ -648,7 +648,7 @@ export function SquadDataCenter({
               aria-label="Filtrar elenco por posição"
               value={posFilter}
               onChange={(e) => setPosFilter(e.target.value as PlayerPosition | 'ALL')}
-              className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+              className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
             >
               <option value="ALL">Posição: Todas</option>
               {ALL_POSITIONS.map((pos) => (
@@ -662,7 +662,7 @@ export function SquadDataCenter({
               aria-label="Filtrar elenco por status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as SquadStatusLabel | 'ALL')}
-              className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+              className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
             >
               <option value="ALL">Status: Todos</option>
               {(['Titular', 'Banco', 'Lesionado', 'Suspenso', 'List. Venda', 'List. Empréstimo', 'Base'] as const).map(
@@ -678,7 +678,7 @@ export function SquadDataCenter({
               aria-label="Filtrar por idade máxima"
               value={maxAge}
               onChange={(e) => setMaxAge(Number(e.target.value))}
-              className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+              className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
             >
               <option value={0}>Idade: Todas</option>
               <option value={21}>Sub-21</option>
@@ -690,7 +690,7 @@ export function SquadDataCenter({
               aria-label="Filtrar por overall mínimo"
               value={minOvr}
               onChange={(e) => setMinOvr(Number(e.target.value))}
-              className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+              className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
             >
               <option value={0}>OVR mín.: Todos</option>
               <option value={65}>OVR 65+</option>
@@ -702,7 +702,7 @@ export function SquadDataCenter({
               aria-label="Filtrar por potencial mínimo"
               value={minPot}
               onChange={(e) => setMinPot(Number(e.target.value))}
-              className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+              className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
             >
               <option value={0}>POT mín.: Todos</option>
               <option value={75}>POT 75+</option>
@@ -713,7 +713,7 @@ export function SquadDataCenter({
               aria-label="Filtrar por condição física mínima"
               value={minStamina}
               onChange={(e) => setMinStamina(Number(e.target.value))}
-              className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+              className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
             >
               <option value={0}>Fôlego: Todos</option>
               <option value={85}>Prontos (85%+)</option>
@@ -724,7 +724,7 @@ export function SquadDataCenter({
               aria-label="Filtrar por salário máximo"
               value={maxWage}
               onChange={(e) => setMaxWage(Number(e.target.value))}
-              className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+              className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
             >
               <option value={0}>Salário: Todos</option>
               <option value={25_000}>Até R$ 25k/s</option>
@@ -744,7 +744,7 @@ export function SquadDataCenter({
           {comparedPlayers.length >= 2 && (
             <div
               aria-label="Comparação lado a lado de atletas"
-              className="rounded-lg border border-[#36D399]/35 bg-[#081F1A]/90 p-3 space-y-2"
+              className="rounded-lg border border-[#36D399]/35 bg-[#16231C]/90 p-3 space-y-2"
             >
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-bold uppercase tracking-wide text-[#36D399]">
@@ -817,7 +817,7 @@ export function SquadDataCenter({
             const sel = allRows.find((r) => r.id === selectedPlayerId);
             if (!sel) return null;
             return (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0A172B] px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#191C1A] px-3 py-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
                   <StarCrestIcon className="h-3.5 w-3.5 shrink-0 text-[#FFC53D]" filled aria-hidden="true" />
                   <span className="truncate font-bold text-white">
@@ -836,7 +836,7 @@ export function SquadDataCenter({
                     <button
                       type="button"
                       onClick={() => onToggleLoanList(sel.id)}
-                      className="min-h-[34px] rounded-md border border-white/15 bg-[#122038] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1C3258]"
+                      className="min-h-[34px] rounded-md border border-white/15 bg-[#1D201E] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#282B28]"
                     >
                       {sel.player.loanListed ? 'Tirar de Empréstimo' : 'Emprestar'}
                     </button>
@@ -851,7 +851,7 @@ export function SquadDataCenter({
                   <button
                     type="button"
                     onClick={() => toggleCompare(sel.id)}
-                    className="min-h-[34px] rounded-md border border-[#6CC4F5]/40 bg-[#0D243C] px-2.5 py-1 text-[11px] font-semibold text-[#BAE6FD]"
+                    className="min-h-[34px] rounded-md border border-[#6CC4F5]/40 bg-[#1D201E] px-2.5 py-1 text-[11px] font-semibold text-[#C8DCFF] hover:bg-[#282B28]"
                   >
                     {compareIds.has(sel.id) ? 'Na Comparação' : '+ Comparar'}
                   </button>

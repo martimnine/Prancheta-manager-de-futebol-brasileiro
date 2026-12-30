@@ -29,9 +29,9 @@ export function TableColumnPicker({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-white/15 bg-[#0B182C] px-2.5 py-1.5 text-[11px] font-semibold text-[#C6D4E5] hover:border-white/30 hover:text-white whitespace-nowrap"
+        className="focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-[3px] border border-white/[0.12] bg-[#151816] px-2.5 py-1.5 text-[11px] font-semibold text-[#D8DDD9] hover:border-white/25 hover:text-white whitespace-nowrap"
       >
-        <ColumnsGridIcon className="h-3.5 w-3.5 text-[#6CC4F5]" aria-hidden="true" />
+        <ColumnsGridIcon className="h-3.5 w-3.5 shrink-0 text-[#A9C7FF]" aria-hidden="true" />
         <span>Colunas ({visibleColumnIds.length})</span>
       </button>
 
@@ -39,7 +39,7 @@ export function TableColumnPicker({
         <div
           role="dialog"
           aria-label="Selecionar colunas visíveis"
-          className="absolute right-0 z-40 mt-1.5 w-64 rounded-lg border border-white/15 bg-[#091527] p-3 shadow-2xl"
+          className="absolute right-0 z-40 mt-1.5 w-64 rounded-[4px] border border-white/[0.12] bg-[#191C1A] p-3 shadow-2xl"
         >
           <div className="mb-2 flex items-center justify-between gap-2 border-b border-white/10 pb-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-white">
@@ -51,7 +51,7 @@ export function TableColumnPicker({
                   type="button"
                   onClick={onReset}
                   title="Restaurar padrão"
-                  className="rounded p-1 text-[#9EB2C9] hover:bg-white/10 hover:text-white"
+                  className="rounded-[3px] p-1 text-[#A6ACA7] hover:bg-white/10 hover:text-white"
                 >
                   <ResumeCycleIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -60,7 +60,7 @@ export function TableColumnPicker({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Fechar seletor de colunas"
-                className="rounded p-1 text-[#9EB2C9] hover:bg-white/10 hover:text-white"
+                className="rounded-[3px] p-1 text-[#A6ACA7] hover:bg-white/10 hover:text-white"
               >
                 <CloseCrossIcon className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -73,7 +73,7 @@ export function TableColumnPicker({
               return (
                 <label
                   key={col.id}
-                  className="flex cursor-pointer items-center justify-between gap-2 rounded px-1.5 py-1 text-xs text-[#D6E2F0] hover:bg-white/5"
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-[3px] px-1.5 py-1 text-xs text-[#E1E3DF] hover:bg-white/5"
                 >
                   <span className="truncate">{col.label}</span>
                   <input
@@ -81,7 +81,7 @@ export function TableColumnPicker({
                     checked={checked}
                     disabled={col.locked}
                     onChange={() => onToggleColumn(col.id)}
-                    className="h-3.5 w-3.5 rounded accent-[#2E7CF6]"
+                    className="h-3.5 w-3.5 rounded accent-[#2E6F40]"
                   />
                 </label>
               );

@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircleIcon,
-  CloseCrossIcon,
   ExportFileIcon,
   FolderOpenIcon,
-  ImportFileIcon,
   SaveDiskIcon,
-  SaveSlotsIcon,
   TrashBinIcon,
 } from './PranchetaIcons';
 import {
@@ -117,36 +114,43 @@ export function SaveLoadSlotsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="slots-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[3px] sm:p-5"
       onClick={onClose}
     >
       <div
-        className="stadium-panel game-scrollbar max-h-[92dvh] w-full max-w-2xl overflow-y-auto p-4 sm:p-5"
-        style={{ boxShadow: 'var(--shadow-float)' }}
+        className="newsprint-frontpage game-scrollbar max-h-[92dvh] w-full max-w-[660px] overflow-y-auto border-2 border-[#1A1A1A] px-5 py-5 text-[#1A1A1A] sm:px-7 sm:py-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <SaveSlotsIcon className="h-4 w-4" style={{ color: 'var(--color-info)' }} aria-hidden="true" />
-            <h2 id="slots-modal-title" className="font-display text-lg font-bold uppercase tracking-wide">
-              Salvar e Carregar Carreira
+        {/* Cabeçalho do Arquivo de Carreira + Filete Duplo */}
+        <header className="newsprint-double-rule mb-5 flex items-start justify-between gap-3 pb-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C0392B]">
+              ARQUIVO DE CARREIRA
+            </p>
+            <h2
+              id="slots-modal-title"
+              className="font-display mt-0.5 text-2xl font-extrabold uppercase leading-none tracking-[-0.02em] text-[#1A1A1A] sm:text-[28px]"
+            >
+              SALVAR E CARREGAR CARREIRA
             </h2>
           </div>
+
           <button
             type="button"
             aria-label="Fechar gerenciador de gravações"
             onClick={onClose}
-            className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
+            className="focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center border border-[#1A1A1A] bg-transparent text-sm font-bold text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
           >
-            <CloseCrossIcon className="h-4 w-4" />
+            <span aria-hidden="true">×</span>
           </button>
-        </div>
+        </header>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3 text-xs">
-          <span style={{ color: 'var(--color-text-secondary)' }}>
+        {/* Subtítulo + Botão Importar Arquivo */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 text-xs">
+          <p className="max-w-md leading-relaxed text-[#1A1A1A]/75">
             4 gravações manuais e salvamento automático local, com cópia em arquivo.
-          </span>
-          <div>
+          </p>
+          <div className="shrink-0">
             <input
               ref={fileRef}
               type="file"
@@ -157,60 +161,79 @@ export function SaveLoadSlotsModal({
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="stadium-panel-alt focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] px-3 py-1.5 font-semibold hover:brightness-110"
+              className="focus-ring inline-flex min-h-[36px] items-center gap-1.5 border border-[#1A1A1A] bg-transparent px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-widest text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
             >
-              <ImportFileIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Importar arquivo</span>
+              <span aria-hidden="true">↑</span>
+              <span>IMPORTAR ARQUIVO</span>
             </button>
           </div>
         </div>
 
+        {/* Faixa de Aviso de Estado Editorial (#E0D5C1) */}
         {feedback && (
           <div
             role="status"
-            className="mt-3 flex items-center gap-2 rounded-[9px] border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300"
+            className="mb-4 flex items-center gap-2 border border-[#1A1A1A] bg-[#E0D5C1] px-3.5 py-2.5 text-xs font-medium text-[#1A1A1A]"
           >
-            <CheckCircleIcon className="h-3.5 w-3.5 shrink-0" />
+            <CheckCircleIcon className="h-4 w-4 shrink-0 text-[#1A1A1A]" aria-hidden="true" />
             <span>{feedback}</span>
           </div>
         )}
 
-        <div className="mt-4 space-y-2.5 pr-1">
+        {/* Lista de 5 Slots separados por filetes finos 1px */}
+        <div className="divide-y divide-[#1A1A1A]/20 border-t border-b border-[#1A1A1A]/25">
           {SLOT_DEFS.map((slot) => {
             const st = slotMap[slot.key];
             const club = st?.clubs.find((c) => c.id === st.userClubId);
             const isOverwriting = confirmOverwrite === slot.key;
             const isDeleting = confirmDelete === slot.key;
+            const hasAlert = isOverwriting || isDeleting;
 
             return (
-              <div key={slot.key} className="stadium-panel-alt p-3.5 text-xs">
+              <div
+                key={slot.key}
+                className={`border-l-[3px] px-3 py-3.5 text-xs transition-colors sm:px-3.5 ${
+                  hasAlert
+                    ? 'border-l-[#C0392B] bg-[#DFD3C0]/80'
+                    : st
+                      ? 'border-l-transparent hover:border-l-[#C0392B] hover:bg-[#DFD3C0]/55'
+                      : 'border-l-transparent hover:border-l-[#1A1A1A] hover:bg-[#1A1A1A]/[0.03]'
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-display text-sm font-bold uppercase tracking-wide">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-sm font-extrabold uppercase tracking-[0.02em] text-[#1A1A1A]">
                         {slot.label}
                       </span>
                       <span
-                        className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tabular-nums"
-                        style={{
-                          backgroundColor: st ? 'rgba(21, 122, 58, 0.25)' : 'rgba(255,255,255,0.08)',
-                          color: st ? '#6EE7B7' : 'var(--color-text-secondary)',
-                        }}
+                        className="border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest tabular-nums"
+                        style={
+                          st
+                            ? {
+                                borderColor: '#C0392B',
+                                backgroundColor: 'rgba(192, 57, 43, 0.08)',
+                                color: '#C0392B',
+                              }
+                            : {
+                                borderColor: 'rgba(26, 26, 26, 0.45)',
+                                color: 'rgba(26, 26, 26, 0.72)',
+                              }
+                        }
                       >
-                        {st ? `v${st.version ?? '1.4'} · Íntegro` : 'Vazio'}
+                        {st ? `R${st.currentRound}/${st.totalRounds} · ${formatCareerDate(st.currentDay, st.seasonYear)}` : 'VAZIO'}
                       </span>
                     </div>
 
                     {st ? (
-                      <div className="mt-1 text-[11px] tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
-                        <strong style={{ color: 'var(--color-text-primary)' }}>
+                      <div className="mt-1 text-[12px] tabular-nums text-[#1A1A1A]/75">
+                        <strong className="font-bold text-[#1A1A1A]">
                           {club?.name ?? 'Clube'}
                         </strong>{' '}
-                        · Téc. {st.coach.name} · R{st.currentRound}/{st.totalRounds} ·{' '}
-                        {formatCareerDate(st.currentDay, st.seasonYear)}
+                        · Téc. {st.coach.name} · v{st.version ?? '1.4'}
                       </div>
                     ) : (
-                      <div className="mt-1 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
+                      <div className="mt-1 text-[12px] text-[#1A1A1A]/70">
                         {slot.desc}
                       </div>
                     )}
@@ -224,7 +247,7 @@ export function SaveLoadSlotsModal({
                           if (st) setConfirmOverwrite(slot.key);
                           else handleSaveInto(slot.key);
                         }}
-                        className="btn-action focus-ring inline-flex min-h-[38px] items-center gap-1 rounded-[9px] px-3 py-1.5 font-bold sm:min-h-0"
+                        className="focus-ring inline-flex min-h-[34px] items-center gap-1.5 border border-[#1A1A1A] bg-transparent px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
                       >
                         <SaveDiskIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{st ? 'Sobrescrever' : 'Salvar aqui'}</span>
@@ -239,7 +262,7 @@ export function SaveLoadSlotsModal({
                             onLoadedState(st);
                             onClose();
                           }}
-                          className="btn-confirm focus-ring inline-flex min-h-[38px] items-center gap-1 rounded-[9px] px-3 py-1.5 font-bold sm:min-h-0"
+                          className="focus-ring inline-flex min-h-[34px] items-center gap-1.5 bg-[#1A1A1A] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#E8DFCE] transition-colors hover:bg-[#C0392B]"
                         >
                           <FolderOpenIcon className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Carregar</span>
@@ -247,19 +270,20 @@ export function SaveLoadSlotsModal({
                         <button
                           type="button"
                           aria-label={`Exportar ${slot.label}`}
+                          title={`Exportar ${slot.label}`}
                           onClick={() => handleExport(st)}
-                          className="focus-ring inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-[9px] p-1.5 hover:bg-white/10 sm:min-h-0 sm:min-w-0"
+                          className="focus-ring inline-flex h-[34px] w-[34px] items-center justify-center border border-[#1A1A1A]/35 text-[#1A1A1A] transition-colors hover:border-[#1A1A1A] hover:bg-[#1A1A1A]/10"
                         >
-                          <ExportFileIcon className="h-4 w-4" />
+                          <ExportFileIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           aria-label={`Limpar ${slot.label}`}
+                          title={`Remover ${slot.label}`}
                           onClick={() => setConfirmDelete(slot.key)}
-                          className="focus-ring inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-[9px] p-1.5 hover:bg-white/10 sm:min-h-0 sm:min-w-0"
-                          style={{ color: 'var(--color-danger)' }}
+                          className="focus-ring inline-flex h-[34px] w-[34px] items-center justify-center border border-[#C0392B]/45 text-[#C0392B] transition-colors hover:bg-[#C0392B] hover:text-[#E8DFCE]"
                         >
-                          <TrashBinIcon className="h-4 w-4" />
+                          <TrashBinIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       </>
                     )}
@@ -267,22 +291,22 @@ export function SaveLoadSlotsModal({
                 </div>
 
                 {isOverwriting && (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-amber-400/40 bg-amber-500/10 p-2.5">
-                    <span className="font-semibold text-amber-200">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-[#1A1A1A] bg-[#E0D5C1] p-2.5">
+                    <span className="font-semibold text-[#1A1A1A]">
                       Sobrescrever {slot.label}? Os dados salvos anteriormente serão substituídos.
                     </span>
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => handleSaveInto(slot.key)}
-                        className="btn-action min-h-[36px] rounded-[9px] px-3 py-1 font-bold"
+                        className="focus-ring bg-[#1A1A1A] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#E8DFCE] hover:bg-[#C0392B]"
                       >
                         Confirmar
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmOverwrite(null)}
-                        className="stadium-panel min-h-[36px] rounded-[9px] px-3 py-1 font-semibold"
+                        className="focus-ring border border-[#1A1A1A] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A] hover:bg-[#1A1A1A]/10"
                       >
                         Cancelar
                       </button>
@@ -291,8 +315,8 @@ export function SaveLoadSlotsModal({
                 )}
 
                 {isDeleting && (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-red-400/40 bg-red-500/10 p-2.5">
-                    <span className="font-semibold text-red-200">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-[#C0392B] bg-[#C0392B]/10 p-2.5">
+                    <span className="font-semibold text-[#1A1A1A]">
                       Apagar permanentemente os dados de {slot.label}?
                     </span>
                     <div className="flex gap-2">
@@ -304,14 +328,14 @@ export function SaveLoadSlotsModal({
                           setFeedback(`${slot.label} removido.`);
                           void refreshSlots();
                         }}
-                        className="btn-danger rounded px-3 py-1 font-bold"
+                        className="focus-ring bg-[#C0392B] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#E8DFCE] hover:bg-[#1A1A1A]"
                       >
                         Apagar
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(null)}
-                        className="stadium-panel rounded px-3 py-1 font-semibold"
+                        className="focus-ring border border-[#1A1A1A] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A] hover:bg-[#1A1A1A]/10"
                       >
                         Cancelar
                       </button>

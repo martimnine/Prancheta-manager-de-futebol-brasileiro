@@ -13,6 +13,10 @@ import {
   youthOverallBand,
   type ClubSquadIdentity,
 } from '../../game/squadPopulation';
+import {
+  computeRealisticMarketValue,
+  computeRealisticWeeklyWage,
+} from '../../game/marketDealsEngine';
 import { computeDerivedRating } from './derivedRatings';
 import type { ClubSeed, CompetitionSeed, DataPack, NationalTeamSeed, PlayerSeed } from './types';
 
@@ -3172,12 +3176,25 @@ export function buildPrivateRealBlueprintPack(
       potential: seed.potential,
       club,
     });
+    const resolvedPotential = seed.potential ?? stats.potential;
+    const marketValue = computeRealisticMarketValue({
+      overall: seed.overall,
+      age: seed.age,
+      potential: resolvedPotential,
+      isYouth,
+    });
+    const weeklyWage = computeRealisticWeeklyWage({
+      overall: seed.overall,
+      age: seed.age,
+      marketValue,
+      isYouth,
+    });
     return {
       ...seed,
-      potential: seed.potential ?? stats.potential,
+      potential: resolvedPotential,
       attributes: stats.attributes,
-      weeklyWage: stats.weeklyWage,
-      marketValue: stats.marketValue,
+      weeklyWage,
+      marketValue,
       contractYears: stats.contractYears,
       preferredFoot: stats.preferredFoot,
       secondaryPositions: stats.secondaryPositions,
@@ -3343,64 +3360,75 @@ export function buildPrivateRealBlueprintPack(
     }
   }
 
-  // Add extra international stars as free pool / international call-up candidates when not already in a club
-  const existingNames = new Set(players.map((p) => p.name.toLowerCase()));
-  EXTRA_INTERNATIONAL_STARS.forEach(([name, position, age, nationality, openBase, formBase]) => {
-    if (existingNames.has(name.toLowerCase())) return;
-    usedNames.add(name);
-    const id = `real-intl-${slugifyId(name)}`;
-    const provenance = computeDerivedRating({
-      sources: [
-        {
-          sourceId: 'openfootball-cc0',
-          sourceName: 'OpenFootball CC0 (Seleções)',
-          rawRating: openBase,
-          weight: 0.45,
-          license: 'open-cc0',
-        },
-        {
-          sourceId: 'prancheta-performance-model',
-          sourceName: 'Modelo de Desempenho Internacional Prancheta',
-          rawRating: formBase,
-          weight: 0.35,
-          license: 'derived-model',
-        },
-      ],
-      age,
-      position,
-      seasonAppearances: 28,
-      averageMatchRating: 6.9 + (formBase - 78) * 0.03,
-      leagueStrength: 88,
-      origin: 'private-local',
-    });
+  // Realistic regional free agents (squad depth & experienced domestic/regional veterans).
+  // Foreign club stars from unloaded leagues (EXTRA_INTERNATIONAL_STARS) are NEVER injected as
+  // Day-1 free agents; their names remain reserved via listAllPrivateRealCatalogFullNames().
+  const faRng = createSeededRng(hashStringToUint32(`real-fa:${region}:${season}`));
+  const faPositions: PlayerPosition[] = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
+  const faCountriesByRegion: Record<RegionId, string[]> = {
+    brasil: ['Brasil', 'Brasil', 'Brasil', 'Brasil', 'Argentina', 'Uruguai', 'Colômbia', 'Paraguai'],
+    america_sul: ['Brasil', 'Argentina', 'Uruguai', 'Colômbia', 'Paraguai', 'Equador', 'Chile'],
+    europa: ['Espanha', 'Inglaterra', 'Itália', 'Alemanha', 'França', 'Portugal', 'Holanda', 'Brasil'],
+    mundo: ['Brasil', 'Argentina', 'Uruguai', 'Espanha', 'França', 'Itália', 'Portugal', 'Inglaterra'],
+  };
+  const faBandByRegion: Record<RegionId, { min: number; max: number }> = {
+    brasil: { min: 59, max: 73 },
+    america_sul: { min: 62, max: 74 },
+    europa: { min: 66, max: 76 },
+    mundo: { min: 62, max: 75 },
+  };
+  const faCountries = faCountriesByRegion[region];
+  const faBand = faBandByRegion[region];
 
-    const overall = provenance.finalRating;
+  for (let i = 0; i < 20; i++) {
+    const position = faPositions[i % faPositions.length];
+    const country = faCountries[Math.floor(faRng() * faCountries.length)];
+    const name = pickClubPlayerName(
+      faRng,
+      usedNames,
+      `real-fa-${region}-${season}-${i + 1}`,
+      { country, state: country === 'Brasil' ? 'SP' : undefined },
+      position,
+      false
+    );
+    const id = `real-fa-${region}-${i + 1}-${slugifyId(name)}`;
+    if (usedIds.has(id)) continue;
+    usedIds.add(id);
+
+    const overall =
+      faBand.min + Math.floor(faRng() * (faBand.max - faBand.min + 1));
+    const age = 22 + Math.floor(faRng() * 14); // 22..35 realistic mix of veterans & rotation players
+    const potential = Math.min(
+      79,
+      Math.max(overall, overall + (age <= 24 ? 3 + Math.floor(faRng() * 3) : 1))
+    );
     const stats = buildPlayableSeedStats({
       id,
       position,
       overall,
       age,
-      potential: Math.min(96, Math.max(overall, overall + (age <= 23 ? 5 : 1))),
+      potential,
     });
+    const marketValue = computeRealisticMarketValue({ overall, age, potential, isYouth: false });
+    const weeklyWage = computeRealisticWeeklyWage({ overall, age, marketValue, isYouth: false });
     players.push({
       id,
       name,
       age,
-      nationality,
+      nationality: country,
       position,
       overall,
-      potential: Math.min(96, Math.max(overall, overall + (age <= 23 ? 5 : 1))),
+      potential,
       attributes: stats.attributes,
-      weeklyWage: stats.weeklyWage,
-      marketValue: stats.marketValue,
-      contractYears: stats.contractYears,
+      weeklyWage,
+      marketValue,
+      contractYears: 1,
       preferredFoot: stats.preferredFoot,
       secondaryPositions: stats.secondaryPositions,
       clubId: null,
       status: 'free_agent',
-      ratingProvenance: provenance,
     });
-  });
+  }
 
   const competitions: CompetitionSeed[] = [];
   const leagueSpecs: Array<{

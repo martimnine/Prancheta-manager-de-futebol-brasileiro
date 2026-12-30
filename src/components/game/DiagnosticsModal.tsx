@@ -180,11 +180,11 @@ export function DiagnosticsModal({
                 key={s}
                 type="button"
                 onClick={() => setSevFilter(s)}
-                className="min-h-[34px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold uppercase tabular-nums sm:min-h-0"
+                className="min-h-[34px] rounded-[3px] border border-white/[0.08] px-2.5 py-1 text-[11px] font-bold uppercase tabular-nums sm:min-h-0"
                 style={
                   sevFilter === s
-                    ? { backgroundColor: '#6CC4F5', color: '#0B1220' }
-                    : { backgroundColor: 'rgba(11,18,32,0.6)', color: '#D9E2EA' }
+                    ? { backgroundColor: '#A9C7FF', color: '#111412', borderColor: '#A9C7FF' }
+                    : { backgroundColor: '#151816', color: '#D8DDD9' }
                 }
               >
                 {s === 'all' ? `Todos (${report.errors.length})` : `${SEVERITY_LABELS[s]} (${report.counts[s]})`}

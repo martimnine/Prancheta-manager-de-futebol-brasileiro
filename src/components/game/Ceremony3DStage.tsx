@@ -1001,8 +1001,8 @@ export function Ceremony3DStage({
           </div>
 
           {mode === 'gala' && isUserClub && (
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/50 bg-[#0D182A]/85 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-[#10B981] backdrop-blur-md">
-              <AutoSparkIcon className="h-3.5 w-3.5 text-[#FFC53D]" aria-hidden="true" />
+            <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/[0.10] border-l-[3px] border-l-[#22C55E] bg-[#191C1A]/90 px-3 py-1.5 text-[11px] font-bold uppercase leading-none tracking-[0.12em] text-[#4ADE80] backdrop-blur-md">
+              <AutoSparkIcon className="h-3.5 w-3.5 shrink-0 text-[#FFC53D]" aria-hidden="true" />
               <span>Destaque do Seu Clube</span>
             </div>
           )}
@@ -1011,7 +1011,7 @@ export function Ceremony3DStage({
         {/* Loading indicator */}
         {isLoading && !use2DFallback && !webglFailed && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="rounded-full border border-white/10 bg-[#0D182A]/80 px-4 py-1.5 text-xs font-semibold text-white/75 backdrop-blur-md">
+            <div className="rounded-[2px] border border-white/10 border-l-[3px] border-l-[#A9C7FF] bg-[#191C1A]/85 px-4 py-1.5 text-xs font-semibold text-white/80 backdrop-blur-md">
               Preparando palco 3D...
             </div>
           </div>
@@ -1023,7 +1023,7 @@ export function Ceremony3DStage({
             <button
               type="button"
               onClick={onClose}
-              className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-white/15 bg-[#0D182A]/75 px-3 py-2 text-xs font-semibold text-white/75 backdrop-blur-md transition-colors hover:border-white/30 hover:text-white"
+              className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-white/15 bg-[#1D201E]/75 px-3 py-2 text-xs font-semibold text-white/75 backdrop-blur-md transition-colors hover:border-white/30 hover:text-white"
             >
               <SkipForwardIcon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Pular</span>

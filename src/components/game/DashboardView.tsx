@@ -8,6 +8,7 @@ import {
   type ScreenNavigationIntent,
 } from '../../game/careerGuidance';
 import { buildDecisionCenterRows, type DecisionCenterRow } from '../../game/decisionCenter';
+import { sanitizeDisplayText } from '../../game/displayText';
 import { DataTable, type DataTableColumn } from '../data/DataTable';
 import { computeStandings } from '../../game/matchEngine';
 import { listRecentUserMatches, RECENT_MATCH_HISTORY_LIMIT } from '../../game/recentMatchHistory';
@@ -31,7 +32,6 @@ import type {
 import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import {
   DeepAnalysisSection,
-  NarrativeBanner,
   StateButton,
   StatusPill,
   SubTabStrip,
@@ -48,21 +48,21 @@ import {
   ChevronRightIcon,
   CloseCrossIcon,
   ClubOfficeIcon,
+  EditPencilIcon,
   ExpandViewIcon,
+  FinanceVaultIcon,
   HeartLikeIcon,
   InboxEnvelopeIcon,
   MatchWhistleIcon,
-  MedicalCrossIcon,
   PressMicIcon,
   ReplyBubbleIcon,
   RepostArrowsIcon,
-  ScoutGlassIcon,
   SendPaperIcon,
   SocialFeedIcon,
-  SquadJerseyIcon,
   StandingsTableIcon,
   StepCircleIcon,
   TacticsBoardIcon,
+  TransferArrowsIcon,
   VerifiedCrestIcon,
 } from './PranchetaIcons';
 
@@ -89,15 +89,64 @@ interface DashboardViewProps {
 
 type DeepAnalysisTabId = 'decisions' | 'calendar' | 'social' | 'club_details';
 
+type ClipboardStampTone = 'blue' | 'green' | 'amber' | 'crimson';
+
+interface ClipboardDecisionOption {
+  label: string;
+  hint?: string;
+  onClick: () => void;
+}
+
+interface ClipboardDecisionCard {
+  id: string;
+  stampLabel: string;
+  tone: ClipboardStampTone;
+  title: string;
+  detail: string;
+  options: [ClipboardDecisionOption, ClipboardDecisionOption];
+}
+
 const FORM_STYLE: Record<FormResult, { bar: string; text: string; label: string }> = {
-  V: { bar: '#22C55E', text: '#4ADE80', label: 'Vitória' },
-  E: { bar: '#94A3B8', text: '#CBD5E1', label: 'Empate' },
-  D: { bar: '#EF4444', text: '#F87171', label: 'Derrota' },
+  V: { bar: '#2E6F40', text: '#4ADE80', label: 'Vitória' },
+  E: { bar: '#7D8781', text: '#CBD5E1', label: 'Empate' },
+  D: { bar: '#B91C1C', text: '#F87171', label: 'Derrota' },
 };
 
-function sanitizeUiText(value?: string | null): string {
+const PAPER_STAMP_STYLES: Record<
+  ClipboardStampTone,
+  { bg: string; border: string; text: string }
+> = {
+  blue: {
+    bg: 'rgba(43, 76, 126, 0.11)',
+    border: 'rgba(43, 76, 126, 0.34)',
+    text: '#2B4C7E',
+  },
+  green: {
+    bg: 'rgba(46, 111, 64, 0.12)',
+    border: 'rgba(46, 111, 64, 0.36)',
+    text: '#1F5C32',
+  },
+  amber: {
+    bg: 'rgba(217, 119, 6, 0.12)',
+    border: 'rgba(180, 83, 9, 0.36)',
+    text: '#92400E',
+  },
+  crimson: {
+    bg: 'rgba(185, 28, 28, 0.11)',
+    border: 'rgba(185, 28, 28, 0.36)',
+    text: '#991B1B',
+  },
+};
+
+function lowerFirst(value: string): string {
   if (!value) return '';
-  return value.replace(/\s*&\s*/g, ' e ');
+  return value.charAt(0).toLowerCase() + value.slice(1);
+}
+
+function pressureBarColor(value: number): string {
+  if (value >= 65) return '#34A853';
+  if (value >= 40) return '#D97706';
+  return '#DC2626';
 }
 
 function toPortraitHairStyle(hairStyle: string): PortraitAppearance['hairStyle'] {
@@ -156,8 +205,8 @@ function playerPortraitAppearance(player: {
 
 function decisionPriorityColor(priority: DecisionCenterRow['priority']): string {
   if (priority === 'Alta') return 'text-[#F87171]';
-  if (priority === 'Média') return 'text-[#FFC53D]';
-  return 'text-[#6CC4F5]';
+  if (priority === 'Média') return 'text-[#FBBF24]';
+  return 'text-[#93C5FD]';
 }
 
 export function DashboardView({
@@ -285,10 +334,21 @@ export function DashboardView({
     userClub.players.reduce((sum, p) => sum + p.morale, 0) / Math.max(1, userClub.players.length)
   );
   const weeklyWages = userClub.players.reduce((s, p) => s + p.weeklyWage, 0);
-  const blockedStarters = userClub.startingIds.filter((id) => {
-    const p = userClub.players.find((pl) => pl.id === id);
-    return p ? p.injuredDays > 0 || p.suspensionMatches > 0 : false;
-  });
+
+  const blockedStarters = useMemo(
+    () =>
+      userClub.startingIds
+        .map((id) => userClub.players.find((pl) => pl.id === id))
+        .filter((p): p is NonNullable<typeof p> =>
+          Boolean(p && (p.injuredDays > 0 || p.suspensionMatches > 0))
+        ),
+    [userClub.players, userClub.startingIds]
+  );
+
+  const expiringContracts = useMemo(
+    () => userClub.players.filter((p) => p.contractYears <= 1),
+    [userClub.players]
+  );
 
   const openConversations = (state.conversations ?? []).filter((c) => !c.resolved);
   const pendingScene = state.pendingScene;
@@ -308,7 +368,7 @@ export function DashboardView({
   const unreadCount = state.news.filter((n) => !n.read).length;
 
   const socialFeed: SocialPost[] = state.socialFeed ?? [];
-  const hotSocialPosts = socialFeed.slice(0, 2);
+  const featuredSocialPost = socialFeed[0] ?? null;
   const visibleSocialPosts = socialFeed.filter((post) => {
     if (socialFilter === 'salvos') return Boolean(post.savedByUser);
     if (socialFilter === 'criticos') return post.sentiment === 'critico';
@@ -320,43 +380,304 @@ export function DashboardView({
     playedMatches > 0 ? Math.round(((userRow?.points ?? 0) / (playedMatches * 3)) * 100) : null;
   const goalDiff = userRow?.goalDiff ?? 0;
 
-  const hasUrgentBannerAlerts = Boolean(
+  const isCrisisMode = Boolean(
     state.sackedAlert ||
-      blockedStarters.length > 0 ||
-      state.pendingPress ||
-      openConversations.length > 0
+      typeof state.ultimatumRemaining === 'number' ||
+      state.boardConfidence < 35
   );
 
-  const urgentHeadline = useMemo(() => {
-    if (state.sackedAlert) {
-      return `Diretoria rompeu confiança em ${sanitizeUiText(state.sackedAlert.clubName)}: ${sanitizeUiText(state.sackedAlert.reason)}`;
-    }
-    const items: string[] = [];
-    if (blockedStarters.length > 0) {
-      items.push(
-        blockedStarters.length === 1
-          ? '1 titular impedido na escalação'
-          : `${blockedStarters.length} titulares impedidos na escalação`
-      );
-    }
-    if (state.pendingPress) {
-      items.push('coletiva de imprensa aguardando resposta');
-    }
-    if (openConversations.length > 0) {
-      items.push(
-        openConversations.length === 1
-          ? `${sanitizeUiText(openConversations[0].playerName)} pediu conversa`
-          : `${openConversations.length} atletas aguardam conversa`
-      );
-    }
-    if (items.length === 0) return '';
-    const joined = items.join(' · ');
-    return joined.charAt(0).toUpperCase() + joined.slice(1) + '.';
-  }, [state.sackedAlert, blockedStarters.length, state.pendingPress, openConversations]);
+  const lowestPressure = Math.min(state.boardConfidence, state.supporterConfidence, avgMorale);
+  const pressureStatus = isCrisisMode || lowestPressure < 35
+    ? {
+        label: 'Alerta Crítico',
+        bg: 'rgba(185, 28, 28, 0.24)',
+        border: 'rgba(248, 113, 113, 0.45)',
+        text: '#FCA5A5',
+      }
+    : lowestPressure < 58 || state.boardConfidence < 55
+      ? {
+          label: 'Atenção',
+          bg: 'rgba(217, 119, 6, 0.22)',
+          border: 'rgba(251, 191, 36, 0.45)',
+          text: '#FCD34D',
+        }
+      : {
+          label: 'Estável',
+          bg: 'rgba(46, 111, 64, 0.24)',
+          border: 'rgba(74, 222, 128, 0.38)',
+          text: '#86EFAC',
+        };
 
   const showOnboardingInDeep = !onboardingDismissed && onboardingChecklist.visible;
   const daysToNextMatch = nextFix ? Math.max(1, nextFix.day - state.currentDay) : null;
   const emptyRecentSlots = Math.max(0, RECENT_MATCH_HISTORY_LIMIT - recentUserMatches.length);
+
+  const nextMatchCompetitionTitle = useMemo(() => {
+    if (state.seasonFinished) {
+      return `Temporada ${state.seasonYear} · Encerramento`;
+    }
+    if (!nextFix) {
+      return sanitizeDisplayText(state.leagueName);
+    }
+    const compLabel = sanitizeDisplayText(
+      nextFixComp?.name ?? nextFixComp?.shortName ?? state.leagueName
+    );
+    const stageLabel = sanitizeDisplayText(nextFix.stageLabel ?? `Rodada ${nextFix.round}`);
+    const hasRoundToken = /\bR\d+\b|Rodada\s+\d+/i.test(stageLabel);
+    if (hasRoundToken) {
+      return `${compLabel} · ${stageLabel}`;
+    }
+    return `${compLabel} · ${stageLabel} · R${nextFix.round}`;
+  }, [state.seasonFinished, state.seasonYear, state.leagueName, nextFix, nextFixComp]);
+
+  const assistantCoachNote = useMemo(() => {
+    if (oppClub && oppScoutReport) {
+      const counterLine = lowerFirst(
+        sanitizeDisplayText(oppScoutReport.counterRecommendation.headline).replace(/\.$/, '')
+      );
+      const keyMan = oppScoutReport.keyPlayer;
+      const keyWarning = keyMan
+        ? ` e atenção redobrada em ${sanitizeDisplayText(keyMan.name)} (${POSITION_LABEL_PT[keyMan.position]} ${keyMan.overall})`
+        : '';
+      return `Chefe, analisei o ${sanitizeDisplayText(oppClub.name)}: eles jogam no ${oppScoutReport.opponentFormation}. Sugiro ${counterLine}${keyWarning}.`;
+    }
+    if (narrative.squad.urgentGapLabel) {
+      return `Chefe, com o calendário livre, sugiro atacar a prioridade do elenco: ${lowerFirst(
+        sanitizeDisplayText(narrative.squad.urgentGapLabel)
+      )} e ajustar a carga dos treinos no CT.`;
+    }
+    return `Chefe, o grupo está respondendo bem no CT (moral em ${avgMorale}%). Boa hora para lapidar o ${userClub.formation}, testar bolas paradas e observar jovens da base.`;
+  }, [oppClub, oppScoutReport, narrative.squad.urgentGapLabel, avgMorale, userClub.formation]);
+
+  // 3 decisões reais e acionáveis na folha da prancheta
+  const actionCards = useMemo<ClipboardDecisionCard[]>(() => {
+    const cards: ClipboardDecisionCard[] = [];
+
+    // 1. Escalação, Vestiário ou Elenco
+    if (blockedStarters.length > 0) {
+      const blockedNames = blockedStarters
+        .slice(0, 2)
+        .map((p) => sanitizeDisplayText(p.name))
+        .join(', ');
+      cards.push({
+        id: 'decision-lineup',
+        stampLabel: 'ESCALAÇÃO · PRIORIDADE ALTA',
+        tone: 'crimson',
+        title:
+          blockedStarters.length === 1
+            ? `1 titular impedido na escalação (${blockedNames})`
+            : `${blockedStarters.length} titulares impedidos antes da partida`,
+        detail: `${blockedNames}${blockedStarters.length > 2 ? ' e outros' : ''} estão no DM ou suspensos. Defina o substituto antes de entrar em campo.`,
+        options: [
+          {
+            label: 'Ajustar Escalação na Tática',
+            hint: `Formação ${userClub.formation}`,
+            onClick: () => onNavigate('tactics'),
+          },
+          {
+            label: 'Ver Elenco e DM',
+            hint: 'Lesionados e suspensos',
+            onClick: () => onNavigate('squad', { squadFilter: 'INJURED' }),
+          },
+        ],
+      });
+    } else if (openConversations.length > 0) {
+      const leadConv = openConversations[0];
+      cards.push({
+        id: 'decision-locker',
+        stampLabel: 'VESTIÁRIO · CONVERSA ABERTA',
+        tone: 'amber',
+        title:
+          openConversations.length === 1
+            ? `${sanitizeDisplayText(leadConv.playerName)} pediu conversa`
+            : `${openConversations.length} atletas aguardam conversa no vestiário`,
+        detail: `O moral do elenco está em ${avgMorale}%. Responder diretamente evita desgaste no vestiário antes do próximo jogo.`,
+        options: [
+          {
+            label: `Conversar com ${sanitizeDisplayText(leadConv.playerName)}`,
+            hint: 'Atendimento direto',
+            onClick: () =>
+              onOpenImmersiveConversation
+                ? onOpenImmersiveConversation(leadConv)
+                : onNavigate('squad', { squadTab: 'conversas' }),
+          },
+          {
+            label: 'Abrir Elenco e Vestiário',
+            hint: `OVR ${avgOverall} · Moral ${avgMorale}%`,
+            onClick: () => onNavigate('squad', { squadTab: 'conversas' }),
+          },
+        ],
+      });
+    } else if (narrative.squad.urgentGapLabel) {
+      cards.push({
+        id: 'decision-squad-gap',
+        stampLabel: 'ELENCO · PRIORIDADE TÁTICA',
+        tone: 'blue',
+        title: `Ajuste no plantel: ${sanitizeDisplayText(narrative.squad.urgentGapLabel)}`,
+        detail: `${sanitizeDisplayText(narrative.squad.headline)} OVR médio ${avgOverall} e moral do grupo em ${avgMorale}%.`,
+        options: [
+          {
+            label: 'Ajustar Escalação na Tática',
+            hint: `Esquema ${userClub.formation}`,
+            onClick: () => onNavigate('tactics'),
+          },
+          {
+            label: 'Ver Elenco e Base',
+            hint: 'Peças e alternativas',
+            onClick: () => onNavigate('squad'),
+          },
+        ],
+      });
+    } else {
+      cards.push({
+        id: 'decision-prep',
+        stampLabel: 'ESCALAÇÃO · PREPARAÇÃO',
+        tone: 'blue',
+        title: `11 titulares prontos no ${userClub.formation}`,
+        detail: `Plantel equilibrado (OVR médio ${avgOverall}, moral ${avgMorale}%). Ajuste instruções de jogo ou carga de treino para o próximo duelo.`,
+        options: [
+          {
+            label: 'Ajustar Escalação na Tática',
+            hint: 'Prancheta e funções',
+            onClick: () => onNavigate('tactics'),
+          },
+          {
+            label: 'Ver Elenco e DM',
+            hint: 'Condição física e ritmo',
+            onClick: () => onNavigate('squad'),
+          },
+        ],
+      });
+    }
+
+    // 2. Imprensa, Contratos ou Meta da Diretoria
+    if (state.pendingPress) {
+      cards.push({
+        id: 'decision-press',
+        stampLabel: 'IMPRENSA · COLETIVA ABERTA',
+        tone: 'crimson',
+        title: 'Coletiva de imprensa aguardando resposta',
+        detail: `Suas declarações mexem diretamente no apoio da torcida (${state.supporterConfidence}%) e na leitura da diretoria (${state.boardConfidence}%).`,
+        options: [
+          {
+            label: 'Responder Coletiva 3D',
+            hint: 'Microfone aberto agora',
+            onClick: () =>
+              onOpenImmersivePress
+                ? onOpenImmersivePress()
+                : onNavigate('press', { pressTab: 'press_room', clubOpsTab: 'board_press' }),
+          },
+          {
+            label: 'Abrir Imprensa',
+            hint: 'Notícias e bastidores',
+            onClick: () => onNavigate('press', { pressTab: 'news', clubOpsTab: 'news' }),
+          },
+        ],
+      });
+    } else if (expiringContracts.length > 0) {
+      cards.push({
+        id: 'decision-contracts',
+        stampLabel: 'CONTRATOS · RENOVAÇÃO',
+        tone: 'amber',
+        title:
+          expiringContracts.length === 1
+            ? `1 contrato entra no último ano (${sanitizeDisplayText(expiringContracts[0].name)})`
+            : `${expiringContracts.length} contratos entram no último ano`,
+        detail:
+          'Antecipar renovações protege o patrimônio esportivo do clube e evita saída sem compensação na próxima janela.',
+        options: [
+          {
+            label: 'Ver Contratos a Vencer',
+            hint: 'Lista de renovações',
+            onClick: () =>
+              onNavigate('squad', { squadFilter: 'EXPIRING', squadTab: 'situacao' }),
+          },
+          {
+            label: 'Abrir Diretoria e Carreira',
+            hint: `Confiança ${state.boardConfidence}%`,
+            onClick: () =>
+              onNavigate('club', { clubTab: 'overview', clubOpsTab: 'board_press' }),
+          },
+        ],
+      });
+    } else {
+      const boardTone: ClipboardStampTone =
+        state.boardConfidence < 40 ? 'crimson' : state.boardConfidence < 58 ? 'amber' : 'green';
+      cards.push({
+        id: 'decision-board',
+        stampLabel: 'DIRETORIA · META',
+        tone: boardTone,
+        title: mainObjective
+          ? sanitizeDisplayText(mainObjective.title)
+          : 'Consolidar campanha estável na temporada',
+        detail: `${sanitizeDisplayText(narrative.boardAndFans.headline)} Diretoria em ${state.boardConfidence}% · ${sanitizeDisplayText(narrative.boardAndFans.pressureLabel)}.`,
+        options: [
+          {
+            label: 'Abrir Diretoria e Carreira',
+            hint: 'Metas e avaliação',
+            onClick: () =>
+              onNavigate('club', { clubTab: 'overview', clubOpsTab: 'board_press' }),
+          },
+          {
+            label: 'Ver Classificação',
+            hint: sanitizeDisplayText(narrative.standings.zoneLabel),
+            onClick: () => onNavigate('standings'),
+          },
+        ],
+      });
+    }
+
+    // 3. Mercado e Caixa
+    const financeTone: ClipboardStampTone =
+      userClub.budget < 0 || narrative.finance.tone === 'danger'
+        ? 'crimson'
+        : narrative.finance.tone === 'warning'
+          ? 'amber'
+          : 'green';
+
+    cards.push({
+      id: 'decision-finance-market',
+      stampLabel: narrative.market.isOpen
+        ? 'MERCADO E CAIXA · JANELA ABERTA'
+        : 'MERCADO E CAIXA',
+      tone: financeTone,
+      title: `${sanitizeDisplayText(narrative.finance.headline)}`,
+      detail: `Caixa em ${formatCurrencyShortBRL(userClub.budget)} · Folha ${formatCurrencyShortBRL(weeklyWages)}/sem (${narrative.finance.wageRatioPct}%). ${sanitizeDisplayText(narrative.market.windowBadge)}.`,
+      options: [
+        {
+          label: 'Abrir Finanças e Naming Rights',
+          hint: sanitizeDisplayText(narrative.finance.badge),
+          onClick: () => onNavigate('club', { clubTab: 'finance', clubOpsTab: 'finance' }),
+        },
+        {
+          label: 'Explorar Mercado',
+          hint: narrative.market.isOpen ? 'Janela aberta' : 'Monitorar alvos',
+          onClick: () => onNavigate('club_ops', { clubOpsTab: 'transfers' }),
+        },
+      ],
+    });
+
+    return cards;
+  }, [
+    blockedStarters,
+    openConversations,
+    narrative,
+    avgOverall,
+    avgMorale,
+    userClub.formation,
+    userClub.budget,
+    state.pendingPress,
+    state.supporterConfidence,
+    state.boardConfidence,
+    expiringContracts,
+    mainObjective,
+    weeklyWages,
+    onNavigate,
+    onOpenImmersiveConversation,
+    onOpenImmersivePress,
+  ]);
+
+  const totalClipboardPoints = actionCards.length + (pendingScene ? 1 : 0);
 
   const handleDecisionAction = (item: PendingDecisionItem) => {
     if (item.actionKind === 'open_season_end' && onOpenSeasonEnd) {
@@ -406,9 +727,9 @@ export function DashboardView({
           navigationIntent: r.navigationIntent,
         });
       }}
-      className="focus-ring min-h-[40px] rounded-md bg-[#2E7CF6] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#3B88FF] sm:min-h-[32px]"
+      className="focus-ring min-h-[40px] rounded-md bg-[#2B4C7E] px-2.5 py-1 text-[11px] font-bold text-white transition-colors hover:bg-[#37609E] sm:min-h-[32px]"
     >
-      {sanitizeUiText(r.actionLabel)}
+      {sanitizeDisplayText(r.actionLabel)}
     </button>
   );
 
@@ -471,7 +792,7 @@ export function DashboardView({
         key={post.id}
         className={`flex flex-col justify-between text-xs ${
           compactMode
-            ? 'py-3 first:pt-0 last:pb-0'
+            ? 'py-1'
             : 'stadium-subcard p-3.5 transition-colors hover:border-white/20'
         }`}
       >
@@ -499,7 +820,7 @@ export function DashboardView({
                 />
               ) : post.authorType === 'midia' ? (
                 <div
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] text-[#CBD5E1]"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.05] text-[#C6CEC8]"
                   aria-hidden="true"
                 >
                   <PressMicIcon className="h-4 w-4" />
@@ -515,7 +836,7 @@ export function DashboardView({
               <div className="min-w-0">
                 <div className="flex items-center gap-1">
                   <span className="truncate font-semibold text-white">
-                    {sanitizeUiText(post.authorName)}
+                    {sanitizeDisplayText(post.authorName)}
                   </span>
                   {post.verified && (
                     <VerifiedCrestIcon
@@ -524,7 +845,7 @@ export function DashboardView({
                     />
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 text-[10px] text-[#8FA4BE]">
+                <div className="flex items-center gap-1.5 text-[10px] text-[#9EA6A0]">
                   <span className="truncate">{formattedHandle}</span>
                   <span>·</span>
                   <span className="shrink-0 font-medium">{authorLabel}</span>
@@ -532,31 +853,39 @@ export function DashboardView({
               </div>
             </div>
 
-            <StatusPill tone={sentimentTone} size="xs">
+            <span
+              className={`inline-flex shrink-0 items-center rounded-[2px] border-l-2 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-[0.08em] ${
+                sentimentTone === 'positive'
+                  ? 'border-[#2EA043] bg-[#2EA043]/15 text-[#4ADE80]'
+                  : sentimentTone === 'danger'
+                    ? 'border-[#C95A5A] bg-[#C95A5A]/15 text-[#FCA5A5]'
+                    : 'border-[#9EA6A0] bg-white/[0.06] text-[#CBD5E1]'
+              }`}
+            >
               {sentimentLabel}
-            </StatusPill>
+            </span>
           </div>
 
-          <p className="mt-2 text-xs leading-relaxed text-[#D9E2EA]">
-            {sanitizeUiText(post.text)}
+          <p className="mt-2 text-xs leading-relaxed text-[#E2E6E3]">
+            {sanitizeDisplayText(post.text)}
           </p>
           {post.contextLine && (
-            <p className="mt-1 text-[10px] font-medium text-[#8FA4BE]">
-              {sanitizeUiText(post.contextLine)}
+            <p className="mt-1 text-[10px] font-medium text-[#9EA6A0]">
+              {sanitizeDisplayText(post.contextLine)}
             </p>
           )}
 
-          {post.mediaCard && (
+          {post.mediaCard && !compactMode && (
             <div
-              className="relative mt-2.5 overflow-hidden rounded-[10px] border border-white/15 p-2.5 shadow-md"
+              className="relative mt-2.5 overflow-hidden rounded-[8px] border border-white/15 p-2.5 shadow-md"
               style={{
-                background: `linear-gradient(135deg, ${post.mediaCard.primaryColor || userClub.colors.primary} 0%, ${post.mediaCard.secondaryColor || '#0B1220'} 68%, #060A12 100%)`,
+                background: `linear-gradient(135deg, ${post.mediaCard.primaryColor || userClub.colors.primary} 0%, ${post.mediaCard.secondaryColor || '#151917'} 68%, #0C0F0D 100%)`,
               }}
             >
               <div className="relative z-10 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 rounded bg-black/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-white">
-                  <BroadcastScreenIcon className="h-2.5 w-2.5 text-[#10B981]" aria-hidden />
-                  {sanitizeUiText(post.mediaCard.channel)}
+                  <BroadcastScreenIcon className="h-2.5 w-2.5 text-[#4ADE80]" aria-hidden />
+                  {sanitizeDisplayText(post.mediaCard.channel)}
                 </span>
                 <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/75">
                   {post.mediaCard.kind === 'match'
@@ -569,7 +898,7 @@ export function DashboardView({
 
               {post.mediaCard.kind === 'match' &&
               (homeCardClub || awayCardClub || post.mediaCard.score) ? (
-                <div className="relative z-10 mt-2 flex items-center justify-between gap-2 rounded-[9px] border border-white/15 bg-black/65 px-3 py-1.5">
+                <div className="relative z-10 mt-2 flex items-center justify-between gap-2 rounded-[7px] border border-white/15 bg-black/65 px-3 py-1.5">
                   <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white">
                     {homeCardClub && (
                       <ClubCrest
@@ -614,21 +943,21 @@ export function DashboardView({
                   <div className="min-w-0">
                     {post.mediaCard.badgeLeft && (
                       <span className="mb-1 inline-block rounded border border-white/25 bg-black/35 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/90">
-                        {sanitizeUiText(post.mediaCard.badgeLeft)}
+                        {sanitizeDisplayText(post.mediaCard.badgeLeft)}
                       </span>
                     )}
                     <div className="font-display text-base font-bold uppercase leading-tight tracking-wide text-white drop-shadow">
-                      {sanitizeUiText(post.mediaCard.headline)}
+                      {sanitizeDisplayText(post.mediaCard.headline)}
                     </div>
                   </div>
                 </div>
               )}
 
               <div className="relative z-10 mt-1.5 flex items-center justify-between gap-2 text-[11px] font-medium text-white/85">
-                <span className="truncate">{sanitizeUiText(post.mediaCard.subline)}</span>
+                <span className="truncate">{sanitizeDisplayText(post.mediaCard.subline)}</span>
                 {post.mediaCard.score && (
                   <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-white/90">
-                    {sanitizeUiText(post.mediaCard.headline)}
+                    {sanitizeDisplayText(post.mediaCard.headline)}
                   </span>
                 )}
               </div>
@@ -641,7 +970,7 @@ export function DashboardView({
                       ? `Gols: ${post.mediaCard.scorers.join(', ')}`
                       : null,
                     post.mediaCard.motmName ? `Destaque: ${post.mediaCard.motmName}` : null,
-                    post.mediaCard.factLine ? sanitizeUiText(post.mediaCard.factLine) : null,
+                    post.mediaCard.factLine ? sanitizeDisplayText(post.mediaCard.factLine) : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -652,24 +981,26 @@ export function DashboardView({
 
           {post.userReply && (
             <div
-              className="mt-2 rounded-[9px] border border-white/[0.08] bg-black/35 px-3 py-2"
+              className="mt-2 rounded-[7px] border border-white/[0.08] bg-black/35 px-3 py-2"
               style={{ borderLeft: `2px solid ${userClub.colors.primary}` }}
             >
               <div className="flex items-center gap-1.5 text-[10px]">
-                <span className="font-semibold text-white">{sanitizeUiText(state.coach.name)}</span>
-                <span className="text-[#10B981]">{post.userReplyHandle ?? coachHandle}</span>
+                <span className="font-semibold text-white">
+                  {sanitizeDisplayText(state.coach.name)}
+                </span>
+                <span className="text-[#4ADE80]">{post.userReplyHandle ?? coachHandle}</span>
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-[#E2E8F0]">
-                {sanitizeUiText(post.userReply)}
+              <p className="mt-1 text-[11px] leading-relaxed text-[#E2E6E3]">
+                {sanitizeDisplayText(post.userReply)}
               </p>
             </div>
           )}
 
           {isReplying && (
-            <div className="mt-2 space-y-2 rounded-[9px] border border-white/12 bg-black/45 p-2.5">
-              <div className="flex items-center justify-between gap-2 text-[10px] text-[#8FA4BE]">
+            <div className="mt-2 space-y-2 rounded-[7px] border border-white/12 bg-black/45 p-2.5">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-[#9EA6A0]">
                 <span>
-                  Respondendo como <strong className="text-[#10B981]">{coachHandle}</strong>
+                  Respondendo como <strong className="text-[#4ADE80]">{coachHandle}</strong>
                 </span>
                 <button
                   type="button"
@@ -677,7 +1008,7 @@ export function DashboardView({
                     setReplyingPostId(null);
                     setReplyDraft('');
                   }}
-                  className="text-[#8FA4BE] hover:text-white"
+                  className="text-[#9EA6A0] hover:text-white"
                   aria-label="Fechar resposta"
                 >
                   <CloseCrossIcon className="h-3.5 w-3.5" aria-hidden />
@@ -689,9 +1020,9 @@ export function DashboardView({
                     key={qr}
                     type="button"
                     onClick={() => submitReply(qr)}
-                    className="focus-ring rounded-md border border-white/12 bg-white/[0.05] px-2 py-1 text-left text-[10px] text-[#CBD5E1] transition-colors hover:border-[#10B981]/50 hover:bg-[#10B981]/15 hover:text-white"
+                    className="focus-ring rounded-md border border-white/12 bg-white/[0.05] px-2 py-1 text-left text-[10px] text-[#D8DDD9] transition-colors hover:border-[#2E6F40] hover:bg-[#2E6F40]/20 hover:text-white"
                   >
-                    {sanitizeUiText(qr)}
+                    {sanitizeDisplayText(qr)}
                   </button>
                 ))}
               </div>
@@ -708,12 +1039,12 @@ export function DashboardView({
                   onChange={(e) => setReplyDraft(e.target.value)}
                   placeholder={`Escreva como ${coachHandle}...`}
                   maxLength={180}
-                  className="flex-1 rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 text-[11px] text-white placeholder-[#64748B] focus:border-[#10B981]/60 focus:outline-none"
+                  className="flex-1 rounded-md border border-white/15 bg-black/50 px-2.5 py-1.5 text-[11px] text-white placeholder-[#7A827C] focus:border-[#4ADE80]/60 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!replyDraft.trim()}
-                  className="focus-ring inline-flex items-center gap-1 rounded-lg bg-[#10B981] px-2.5 py-1.5 text-[11px] font-bold text-[#04120B] transition-opacity disabled:opacity-40"
+                  className="focus-ring inline-flex items-center gap-1 rounded-md bg-[#2E6F40] px-2.5 py-1.5 text-[11px] font-bold text-white transition-opacity hover:bg-[#38844D] disabled:opacity-40"
                 >
                   <SendPaperIcon className="h-3 w-3" aria-hidden />
                   <span>Enviar</span>
@@ -723,31 +1054,33 @@ export function DashboardView({
           )}
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[10px] text-[#8FA4BE]">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2 text-[10px] text-[#9EA6A0]">
           <div className="flex items-center gap-1 tabular-nums">
             <button
               type="button"
               onClick={() => onInteractSocialPost?.(post.id, 'like')}
               aria-pressed={Boolean(post.likedByUser)}
               className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-white/[0.06]"
-              style={{ color: post.likedByUser ? '#EF4444' : '#8FA4BE' }}
+              style={{ color: post.likedByUser ? '#EF4444' : '#9EA6A0' }}
               title="Curtir"
             >
               <HeartLikeIcon className="h-3.5 w-3.5" filled={Boolean(post.likedByUser)} aria-hidden />
               <span>{post.likes.toLocaleString('pt-BR')}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => onInteractSocialPost?.(post.id, 'repost')}
-              aria-pressed={Boolean(post.repostedByUser)}
-              className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-white/[0.06]"
-              style={{ color: post.repostedByUser ? '#10B981' : '#8FA4BE' }}
-              title="Repostar"
-            >
-              <RepostArrowsIcon className="h-3.5 w-3.5" aria-hidden />
-              <span>{post.repostedByUser ? 'Repostado' : 'Repostar'}</span>
-            </button>
+            {!compactMode && (
+              <button
+                type="button"
+                onClick={() => onInteractSocialPost?.(post.id, 'repost')}
+                aria-pressed={Boolean(post.repostedByUser)}
+                className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-white/[0.06]"
+                style={{ color: post.repostedByUser ? '#4ADE80' : '#9EA6A0' }}
+                title="Repostar"
+              >
+                <RepostArrowsIcon className="h-3.5 w-3.5" aria-hidden />
+                <span>{post.repostedByUser ? 'Repostado' : 'Repostar'}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -756,11 +1089,11 @@ export function DashboardView({
                 setReplyDraft('');
               }}
               className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-white/[0.06]"
-              style={{ color: isReplying || post.userReply ? '#38BDF8' : '#8FA4BE' }}
+              style={{ color: isReplying || post.userReply ? '#93C5FD' : '#9EA6A0' }}
               title={`Responder como ${coachHandle}`}
             >
               <ReplyBubbleIcon className="h-3.5 w-3.5" aria-hidden />
-              <span>{post.replies.toLocaleString('pt-BR')}</span>
+              <span>{compactMode ? 'Responder' : post.replies.toLocaleString('pt-BR')}</span>
             </button>
 
             <button
@@ -768,7 +1101,7 @@ export function DashboardView({
               onClick={() => onInteractSocialPost?.(post.id, 'save')}
               aria-pressed={Boolean(post.savedByUser)}
               className="focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-white/[0.06]"
-              style={{ color: post.savedByUser ? '#F59E0B' : '#8FA4BE' }}
+              style={{ color: post.savedByUser ? '#F59E0B' : '#9EA6A0' }}
               title="Salvar"
             >
               <BookmarkTagIcon
@@ -776,12 +1109,13 @@ export function DashboardView({
                 filled={Boolean(post.savedByUser)}
                 aria-hidden
               />
+              {compactMode && <span>{post.savedByUser ? 'Salvo' : 'Salvar'}</span>}
             </button>
           </div>
 
           <div className="flex items-center gap-2">
-            {post.tag && (
-              <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#CBD5E1]">
+            {post.tag && !compactMode && (
+              <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#D8DDD9]">
                 {post.tag.startsWith('#') ? post.tag : `#${post.tag}`}
               </span>
             )}
@@ -793,302 +1127,240 @@ export function DashboardView({
   };
 
   return (
-    <div className="space-y-3.5 sm:space-y-4 [@media(orientation:landscape)_and_(max-height:540px)]:space-y-2">
+    <div className="min-w-0 space-y-3.5 sm:space-y-4 [@media(orientation:landscape)_and_(max-height:540px)]:space-y-2.5">
       {/* ======================================================================
-          1. TOPO EDITORIAL DO CLUBE ("Quem sou?") — Sem caixa pesada
+          1. FAIXA SUPERIOR DA MESA DE COMANDO (Identidade + Termômetro | Próximo Jogo)
           ====================================================================== */}
-      <header
-        aria-label="Identidade do clube"
-        className="flex flex-col gap-2 border-b border-white/[0.07] pb-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 [@media(orientation:landscape)_and_(max-height:540px)]:flex-row [@media(orientation:landscape)_and_(max-height:540px)]:items-center [@media(orientation:landscape)_and_(max-height:540px)]:justify-between [@media(orientation:landscape)_and_(max-height:540px)]:py-1"
+      <section
+        aria-label="Mesa de comando e próximo jogo"
+        className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 [@media(orientation:landscape)_and_(max-height:540px)]:grid-cols-12 [@media(orientation:landscape)_and_(max-height:540px)]:gap-2.5"
       >
-        <div className="flex min-w-0 items-center gap-3 [@media(orientation:landscape)_and_(max-height:540px)]:gap-2">
-          <span
-            aria-hidden="true"
-            className="hidden h-9 w-[3px] shrink-0 rounded-full lg:block [@media(orientation:landscape)_and_(max-height:540px)]:hidden"
-            style={{
-              backgroundColor: 'var(--club-primary, #10B981)',
-              boxShadow: '0 0 12px color-mix(in srgb, var(--club-primary, #10B981) 55%, transparent)',
-            }}
-          />
-          <span
-            className="relative inline-flex shrink-0 items-center justify-center rounded-full p-1 lg:hidden [@media(orientation:landscape)_and_(max-height:540px)]:inline-flex [@media(orientation:landscape)_and_(max-height:540px)]:p-0.5"
-            style={{
-              background: `radial-gradient(circle, color-mix(in srgb, ${userClub.colors.primary} 30%, transparent) 0%, transparent 72%)`,
-            }}
-          >
-            <ClubCrest
-              shortName={userClub.shortName}
-              colors={userClub.colors}
-              pattern={userClub.badgePattern}
-              shape={userClub.badgeShape}
-              tier={userClub.tier}
-              reputation={userClub.reputation}
-              clubName={userClub.name}
-              size="sm"
-            />
-          </span>
+        {/* ESQUERDA (7/12 desktop, 5/12 landscape mobile) — Identidade do Clube + Termômetro de Pressão */}
+        <article className="p-surface flex min-w-0 flex-col justify-between gap-3 p-4 sm:flex-row sm:items-stretch sm:justify-between lg:col-span-7 [@media(orientation:landscape)_and_(max-height:540px)]:col-span-5 [@media(orientation:landscape)_and_(max-height:540px)]:flex-col [@media(orientation:landscape)_and_(max-height:540px)]:gap-2 [@media(orientation:landscape)_and_(max-height:540px)]:p-2.5">
+          {/* Identidade do Clube */}
+          <div className="flex min-w-0 flex-1 items-start gap-3 [@media(orientation:landscape)_and_(max-height:540px)]:items-center [@media(orientation:landscape)_and_(max-height:540px)]:gap-2">
+            <span
+              className="relative mt-0.5 inline-flex shrink-0 items-center justify-center rounded-full p-1 [@media(orientation:landscape)_and_(max-height:540px)]:mt-0 [@media(orientation:landscape)_and_(max-height:540px)]:p-0.5"
+              style={{
+                background: `radial-gradient(circle, color-mix(in srgb, ${userClub.colors.primary} 34%, transparent) 0%, transparent 72%)`,
+              }}
+            >
+              <ClubCrest
+                shortName={userClub.shortName}
+                colors={userClub.colors}
+                pattern={userClub.badgePattern}
+                shape={userClub.badgeShape}
+                tier={userClub.tier}
+                reputation={userClub.reputation}
+                clubName={userClub.name}
+                size="md"
+              />
+            </span>
 
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <h1 className="font-display text-2xl font-bold leading-none text-white sm:text-[30px] [@media(orientation:landscape)_and_(max-height:540px)]:text-base">
-                {sanitizeUiText(userClub.name)}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#9EA6A0]">
+                <span className="tabular-nums">
+                  Temporada {state.seasonYear} ·{' '}
+                  {playedMatches > 0 ? `Rodada ${state.currentRound}` : 'Pré-temporada'}
+                </span>
+                <span className="p-stamp border border-white/15 bg-white/[0.06] text-[#DCE1DD]">
+                  {sanitizeDisplayText(state.leagueName)}
+                </span>
+              </div>
+
+              <h1 className="mt-1 font-display text-2xl font-bold leading-none tracking-wide text-white sm:text-[30px] [@media(orientation:landscape)_and_(max-height:540px)]:text-lg">
+                {sanitizeDisplayText(userClub.name)}
               </h1>
-              <p className="text-xs font-medium tabular-nums text-[#9EB2C9] [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]">
+
+              <p className="mt-1 text-xs font-medium tabular-nums text-[#C2CAC4] [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]">
                 {playedMatches > 0 ? (
                   <>
-                    <strong className="font-semibold text-white">{rank}º</strong>
-                    {' · '}
-                    <span>{sanitizeUiText(state.leagueName)}</span>
+                    <strong className="font-bold text-white">{rank}º lugar</strong>
                     {' · '}
                     <span>{userRow?.points ?? 0} pts</span>
+                    {' · '}
+                    <span className="text-[#9EA6A0]">
+                      {sanitizeDisplayText(narrative.standings.zoneLabel)}
+                    </span>
                   </>
                 ) : (
                   <>
-                    <strong className="font-semibold text-white">Pré-temporada</strong>
+                    <strong className="font-bold text-white">Pré-temporada</strong>
                     {' · '}
-                    <span>{sanitizeUiText(state.leagueName)}</span>
+                    <span>{sanitizeDisplayText(userStadiumName)}</span>
                   </>
                 )}
-                <span className="hidden sm:inline [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-                  {' · '}
-                  {sanitizeUiText(userStadiumName)}
+              </p>
+
+              <p className="mt-1.5 line-clamp-2 text-xs leading-snug text-[#AEB6B0] sm:text-[13px] [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
+                {sanitizeDisplayText(narrative.clubPulseSummary)}
+              </p>
+
+              <div className="mt-2 hidden flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#8E9791] sm:flex [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
+                <span>
+                  Comandante{' '}
+                  <strong className="font-semibold text-[#D6DCD8]">
+                    {sanitizeDisplayText(state.coach.name)}
+                  </strong>
                 </span>
-              </p>
-            </div>
-            <p className="mt-1 text-xs leading-snug text-[#C6D4E5] sm:text-[13px] [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-              {sanitizeUiText(narrative.clubPulseSummary)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 flex-col items-start text-left sm:items-end sm:text-right [@media(orientation:landscape)_and_(max-height:540px)]:items-end [@media(orientation:landscape)_and_(max-height:540px)]:text-right">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-white sm:text-[13px] [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]">
-            <span className="text-[#8FA4BE] font-normal hidden sm:inline [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-              Meta:
-            </span>
-            <span className="truncate max-w-[260px] sm:max-w-[300px]">
-              {mainObjective
-                ? sanitizeUiText(mainObjective.title)
-                : 'Consolidar campanha e manter estabilidade'}
-            </span>
-          </div>
-          <div className="mt-0.5 text-[11px] text-[#8FA4BE] [@media(orientation:landscape)_and_(max-height:540px)]:text-[10px]">
-            Comandante <span className="text-[#CBD5E1]">{sanitizeUiText(state.coach.name)}</span>
-            {' · '}
-            <span className="text-[#6CC4F5]">{coachHandle}</span>
-          </div>
-        </div>
-      </header>
-
-      {/* ======================================================================
-          2. FAIXA VIVA DE ATENÇÃO HOJE (Condicional — apenas pendências vivas)
-          ====================================================================== */}
-      {pendingScene && (
-        <section
-          aria-label="Cena pendente da carreira"
-          className="p-surface flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 sm:px-4"
-          style={{
-            borderLeftWidth: '2px',
-            borderLeftColor: 'var(--club-primary, #10B981)',
-          }}
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <PortraitAvatar
-              seed={pendingScene.portraitSeed}
-              name={pendingScene.speakerName}
-              accentColor={userClub.colors.primary}
-              size={38}
-            />
-            <div className="min-w-0">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.11em] text-[#8FA4BE]">
-                {sanitizeUiText(pendingScene.speakerName)} ·{' '}
-                {sanitizeUiText(pendingScene.speakerRole)}
+                <span>·</span>
+                <span className="truncate max-w-[260px]">
+                  Meta:{' '}
+                  <span className="text-[#D6DCD8]">
+                    {mainObjective
+                      ? sanitizeDisplayText(mainObjective.title)
+                      : 'Estabilidade na temporada'}
+                  </span>
+                </span>
               </div>
-              <p className="truncate text-xs font-semibold text-white sm:text-[13px]">
-                {sanitizeUiText(pendingScene.title)} — &ldquo;
-                {sanitizeUiText(pendingScene.dialogue)}&rdquo;
-              </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {onOpenImmersiveScene && (
-              <StateButton variant="match" size="sm" onClick={onOpenImmersiveScene}>
-                Abrir cena
-              </StateButton>
-            )}
-            {pendingScene.choices.map((ch) => (
-              <StateButton
-                key={ch.id}
-                variant="ghost"
-                size="sm"
-                title={sanitizeUiText(ch.effectHint)}
-                onClick={() => onResolveScene?.(ch.id)}
-              >
-                {sanitizeUiText(ch.label)}
-              </StateButton>
-            ))}
-            {onSkipScene && (
-              <button
-                type="button"
-                onClick={onSkipScene}
-                className="focus-ring rounded-md px-2 py-1 text-[11px] font-medium text-[#8FA4BE] transition-colors hover:text-white"
-              >
-                Pular
-              </button>
-            )}
-          </div>
-        </section>
-      )}
 
-      {hasUrgentBannerAlerts && (
-        <NarrativeBanner
-          tone={state.sackedAlert || blockedStarters.length > 0 ? 'danger' : 'warning'}
-          eyebrow={state.sackedAlert ? 'Urgência na diretoria' : 'Atenção hoje'}
-          headline={urgentHeadline}
-          detail={
-            state.sackedAlert
-              ? 'Avalie convites diretos e vagas abertas no Mercado de Técnicos para assumir um novo clube.'
-              : undefined
-          }
-          action={
-            <div className="flex flex-wrap items-center gap-1.5">
-              {state.sackedAlert && (
-                <StateButton
-                  variant="danger"
-                  size="sm"
-                  icon={<AlertTriangleIcon className="h-3.5 w-3.5" />}
-                  onClick={() => onNavigate('club_ops', { clubOpsTab: 'board_press' })}
-                >
-                  Abrir Mercado de Técnicos
-                </StateButton>
-              )}
-              {blockedStarters.length > 0 && (
-                <StateButton
-                  variant="danger"
-                  size="sm"
-                  icon={<MedicalCrossIcon className="h-3.5 w-3.5" />}
-                  onClick={() => onNavigate('tactics')}
-                >
-                  {blockedStarters.length === 1
-                    ? 'Corrigir 1 titular impedido'
-                    : `Corrigir ${blockedStarters.length} titulares impedidos`}
-                </StateButton>
-              )}
-              {state.pendingPress && (
-                <StateButton
-                  variant="primary"
-                  size="sm"
-                  icon={<PressMicIcon className="h-3.5 w-3.5" />}
-                  onClick={() =>
-                    onOpenImmersivePress
-                      ? onOpenImmersivePress()
-                      : onNavigate('club_ops', { clubOpsTab: 'board_press' })
-                  }
-                >
-                  Responder Coletiva 3D
-                </StateButton>
-              )}
-              {openConversations.length > 0 && (
-                <StateButton
-                  variant="ghost"
-                  size="sm"
-                  icon={<SquadJerseyIcon className="h-3.5 w-3.5" />}
-                  onClick={() =>
-                    onOpenImmersiveConversation
-                      ? onOpenImmersiveConversation(openConversations[0])
-                      : onNavigate('squad', { squadTab: 'conversas' })
-                  }
-                >
-                  Conversar com {sanitizeUiText(openConversations[0].playerName)}
-                </StateButton>
-              )}
-            </div>
-          }
-        />
-      )}
-
-      {/* ======================================================================
-          3. PALCO CENTRAL — 2 COLUNAS ASSIMÉTRICAS (7:5 acima da dobra)
-          ====================================================================== */}
-      <section
-        aria-label="Palco principal do clube"
-        className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 lg:gap-4 [@media(orientation:landscape)_and_(max-height:540px)]:grid-cols-12 [@media(orientation:landscape)_and_(max-height:540px)]:gap-2.5"
-      >
-        {/* COLUNA ESQUERDA (7/12) — PROTAGONISTA: O PRÓXIMO DESAFIO */}
-        <article className="p-surface-hero flex h-full flex-col justify-between overflow-hidden lg:col-span-7 [@media(orientation:landscape)_and_(max-height:540px)]:col-span-7">
-          {/* Cabeçalho limpo da competição (NUNCA truncar o nome) */}
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5 sm:px-5 sm:py-3 [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5">
-            <div className="flex min-w-0 items-center gap-2">
-              <MatchWhistleIcon
-                className="h-4 w-4 shrink-0"
-                style={{ color: 'var(--club-primary, #10B981)' }}
-              />
-              <span className="whitespace-normal break-words text-xs font-semibold leading-snug text-[#E2E8F0] sm:text-[13px]">
-                {state.seasonFinished
-                  ? `Temporada ${state.seasonYear} · Encerramento`
-                  : nextFix
-                    ? `${sanitizeUiText(nextFixComp?.name ?? nextFixComp?.shortName ?? state.leagueName)} · ${sanitizeUiText(nextFix.stageLabel ?? `Rodada ${nextFix.round}`)}`
-                    : sanitizeUiText(state.leagueName)}
+          {/* Termômetro de Pressão (3 barras limpas) */}
+          <div
+            aria-label="Termômetro de pressão do clube"
+            className="flex shrink-0 flex-col justify-between border-t border-white/[0.08] pt-3 sm:w-[220px] sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0 lg:w-[236px] [@media(orientation:landscape)_and_(max-height:540px)]:w-full [@media(orientation:landscape)_and_(max-height:540px)]:border-l-0 [@media(orientation:landscape)_and_(max-height:540px)]:border-t [@media(orientation:landscape)_and_(max-height:540px)]:pl-0 [@media(orientation:landscape)_and_(max-height:540px)]:pt-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#9EA6A0]">
+                Termômetro
+              </span>
+              <span
+                className="p-stamp border"
+                style={{
+                  backgroundColor: pressureStatus.bg,
+                  borderColor: pressureStatus.border,
+                  color: pressureStatus.text,
+                }}
+              >
+                {pressureStatus.label}
               </span>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              {nextFix && !state.seasonFinished && (
-                <span className="text-[11px] font-medium tabular-nums text-[#8FA4BE]">
-                  {formatCareerDate(nextFix.day, state.seasonYear)}
-                </span>
-              )}
+            <div className="mt-2.5 space-y-2 [@media(orientation:landscape)_and_(max-height:540px)]:mt-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:grid [@media(orientation:landscape)_and_(max-height:540px)]:grid-cols-3 [@media(orientation:landscape)_and_(max-height:540px)]:gap-2 [@media(orientation:landscape)_and_(max-height:540px)]:space-y-0">
+              {(
+                [
+                  {
+                    id: 'board',
+                    label: 'Diretoria',
+                    value: state.boardConfidence,
+                    onClick: () =>
+                      onNavigate('club', { clubTab: 'overview', clubOpsTab: 'board_press' }),
+                  },
+                  {
+                    id: 'fans',
+                    label: 'Torcida',
+                    value: state.supporterConfidence,
+                    onClick: () =>
+                      onNavigate('press', { pressTab: 'social', clubOpsTab: 'board_press' }),
+                  },
+                  {
+                    id: 'squad',
+                    label: 'Elenco',
+                    value: avgMorale,
+                    onClick: () => onNavigate('squad'),
+                  },
+                ] as const
+              ).map((meter) => {
+                const clamped = Math.max(0, Math.min(100, Math.round(meter.value)));
+                const barColor = pressureBarColor(clamped);
+                return (
+                  <button
+                    key={meter.id}
+                    type="button"
+                    onClick={meter.onClick}
+                    className="focus-ring group block w-full rounded-md px-1.5 py-1 text-left transition-colors hover:bg-white/[0.05] [@media(orientation:landscape)_and_(max-height:540px)]:px-1 [@media(orientation:landscape)_and_(max-height:540px)]:py-0.5"
+                  >
+                    <div className="flex items-center justify-between gap-1 text-[11px] leading-none">
+                      <span className="font-medium text-[#C2CAC4] group-hover:text-white [@media(orientation:landscape)_and_(max-height:540px)]:text-[10px]">
+                        {meter.label}
+                      </span>
+                      <span className="font-display text-sm font-bold tabular-nums text-white [@media(orientation:landscape)_and_(max-height:540px)]:text-xs">
+                        {clamped}%
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.09]">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${clamped}%`,
+                          backgroundColor: barColor,
+                        }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </article>
+
+        {/* DIREITA (5/12 desktop, 7/12 landscape mobile) — Próximo Jogo em Destaque */}
+        <article className="p-surface-hero flex min-w-0 flex-col justify-between overflow-hidden lg:col-span-5 [@media(orientation:landscape)_and_(max-height:540px)]:col-span-7">
+          {/* Cabeçalho da Competição (sem corte) */}
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <MatchWhistleIcon
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: 'var(--club-primary, #2E6F40)' }}
+              />
+              <span className="whitespace-normal break-words text-[11px] font-semibold leading-snug text-[#E4E8E5] sm:text-xs">
+                {nextMatchCompetitionTitle}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
               {state.seasonFinished ? (
-                <StatusPill tone="neutral" size="xs">
+                <span className="p-stamp border border-white/15 bg-white/[0.07] text-[#D4DBD6]">
                   Fim de Temporada
-                </StatusPill>
+                </span>
               ) : nextFix ? (
                 matchToday ? (
-                  <StatusPill tone="positive" size="xs" dot>
+                  <span className="p-stamp border border-[#4ADE80]/35 bg-[#2E6F40] text-white">
                     Dia de Jogo
-                  </StatusPill>
+                  </span>
                 ) : (
-                  <StatusPill tone="info" size="xs">
+                  <span className="p-stamp border border-white/15 bg-white/[0.08] tabular-nums text-[#E4E8E5]">
                     {daysToNextMatch === 1 ? 'Em 1 dia' : `Em ${daysToNextMatch} dias`}
-                  </StatusPill>
+                  </span>
                 )
               ) : (
-                <StatusPill tone="neutral" size="xs">
+                <span className="p-stamp border border-white/15 bg-white/[0.07] text-[#D4DBD6]">
                   Agenda Livre
-                </StatusPill>
+                </span>
               )}
             </div>
           </header>
 
-          {/* Corpo do Confronto */}
-          <div className="flex flex-1 flex-col justify-between px-4 py-3.5 sm:px-5 sm:py-4 [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-2">
+          {/* Corpo do Confronto + Ações Diretas */}
+          <div className="flex flex-1 flex-col justify-between px-4 py-3 [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-2">
             {state.seasonFinished ? (
-              <div className="my-auto space-y-3 py-2">
-                <div className="font-display text-2xl font-bold tracking-wide text-white sm:text-3xl">
+              <div className="my-auto space-y-2.5">
+                <div className="font-display text-2xl font-bold leading-none tracking-wide text-white">
                   Temporada {state.seasonYear} Encerrada
                 </div>
-                <p className="text-xs leading-relaxed text-[#C6D4E5] sm:text-sm">
+                <p className="text-xs leading-relaxed text-[#C2CAC4]">
                   Posição final:{' '}
-                  <strong className="font-display text-lg tabular-nums text-white">{rank}º</strong>{' '}
-                  <span className="tabular-nums text-[#9EB2C9]">({userRow?.points ?? 0} pts)</span>.
-                  Confira o balanço da diretoria, a premiação e prepare {state.seasonYear + 1}.
+                  <strong className="font-display text-base tabular-nums text-white">{rank}º</strong>{' '}
+                  <span className="tabular-nums text-[#9EA6A0]">({userRow?.points ?? 0} pts)</span>.
+                  Confira o balanço e a premiação da temporada.
                 </p>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
                   {onOpenSeasonEnd && (
                     <StateButton
                       variant="primary"
-                      size="md"
+                      size="sm"
                       onClick={onOpenSeasonEnd}
-                      rightIcon={<ChevronRightIcon className="h-4 w-4" />}
+                      rightIcon={<ChevronRightIcon className="h-3.5 w-3.5" />}
                     >
                       Balanço {state.seasonYear}
                     </StateButton>
                   )}
                   <StateButton
                     variant="match"
-                    size="md"
+                    size="sm"
                     onClick={() => onNavigate('awards')}
-                    rightIcon={<ChevronRightIcon className="h-4 w-4" />}
+                    rightIcon={<ChevronRightIcon className="h-3.5 w-3.5" />}
                   >
                     Gala de Premiação
                   </StateButton>
@@ -1097,255 +1369,164 @@ export function DashboardView({
             ) : nextFix && homeClub && awayClub ? (
               <>
                 <div>
-                  {/* Confronto Frente a Frente com presença de estádio */}
+                  {/* Confronto com os 2 escudos e nome completo do adversário */}
                   <div
-                    className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-xl border border-white/[0.06] px-3 py-3 sm:gap-4 sm:px-4 sm:py-3.5 [@media(orientation:landscape)_and_(max-height:540px)]:px-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
+                    className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-lg border border-white/[0.08] px-2.5 py-2 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
                     style={{
-                      backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${homeClub.colors.primary} 14%, rgba(5,10,19,0.55)) 0%, rgba(5,10,19,0.48) 50%, color-mix(in srgb, ${awayClub.colors.primary} 14%, rgba(5,10,19,0.55)) 100%)`,
+                      backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${homeClub.colors.primary} 14%, rgba(17,20,18,0.6)) 0%, rgba(17,20,18,0.52) 50%, color-mix(in srgb, ${awayClub.colors.primary} 14%, rgba(17,20,18,0.6)) 100%)`,
                     }}
                   >
                     {/* Mandante */}
-                    <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-                      <span
-                        className="relative inline-flex shrink-0 items-center justify-center rounded-full p-1 drop-shadow-[0_6px_14px_rgba(0,0,0,0.55)]"
-                        style={{
-                          background: `radial-gradient(circle, color-mix(in srgb, ${homeClub.colors.primary} 34%, transparent) 0%, transparent 72%)`,
-                        }}
-                      >
-                        <span className="hidden sm:inline-flex [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-                          <ClubCrest
-                            shortName={homeClub.shortName}
-                            colors={homeClub.colors}
-                            pattern={homeClub.badgePattern}
-                            shape={homeClub.badgeShape}
-                            tier={homeClub.tier}
-                            reputation={homeClub.reputation}
-                            clubName={homeClub.name}
-                            size="lg"
-                          />
-                        </span>
-                        <span className="inline-flex sm:hidden [@media(orientation:landscape)_and_(max-height:540px)]:inline-flex">
-                          <ClubCrest
-                            shortName={homeClub.shortName}
-                            colors={homeClub.colors}
-                            pattern={homeClub.badgePattern}
-                            shape={homeClub.badgeShape}
-                            tier={homeClub.tier}
-                            reputation={homeClub.reputation}
-                            clubName={homeClub.name}
-                            size="md"
-                          />
-                        </span>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="hero-crest-slot shrink-0">
+                        <ClubCrest
+                          shortName={homeClub.shortName}
+                          colors={homeClub.colors}
+                          pattern={homeClub.badgePattern}
+                          shape={homeClub.badgeShape}
+                          tier={homeClub.tier}
+                          reputation={homeClub.reputation}
+                          clubName={homeClub.name}
+                          size="md"
+                        />
                       </span>
                       <div className="min-w-0">
-                        <div className="font-display line-clamp-2 text-lg font-bold leading-tight text-white sm:text-[22px] [@media(orientation:landscape)_and_(max-height:540px)]:text-base">
-                          {sanitizeUiText(homeClub.name)}
+                        <div className="font-display line-clamp-2 text-base font-bold leading-tight text-white sm:text-lg [@media(orientation:landscape)_and_(max-height:540px)]:text-sm">
+                          {sanitizeDisplayText(homeClub.name)}
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#8FA4BE]">
-                          <span>Casa</span>
-                          {homeClub.id === userClub.id && (
-                            <span
-                              className="h-1.5 w-1.5 rounded-full"
-                              style={{ backgroundColor: 'var(--club-primary, #10B981)' }}
-                              aria-hidden="true"
-                            />
-                          )}
+                        <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#9EA6A0]">
+                          Casa
                         </div>
                       </div>
                     </div>
 
-                    {/* Centro Editorial VS */}
+                    {/* Centro VS + Estádio */}
                     <div className="flex flex-col items-center justify-center px-1 text-center">
-                      <span className="font-display text-xl font-bold leading-none tracking-[0.18em] text-[#9EB2C9] sm:text-2xl [@media(orientation:landscape)_and_(max-height:540px)]:text-base">
+                      <span className="font-display text-base font-bold leading-none tracking-[0.16em] text-[#B8C0BA] sm:text-lg">
                         VS
                       </span>
-                      <span className="mt-1 max-w-[110px] truncate text-[10px] font-medium text-[#8FA4BE] sm:max-w-[140px]">
-                        {sanitizeUiText(matchStadiumName)}
+                      <span className="mt-0.5 max-w-[96px] truncate text-[10px] font-medium text-[#9EA6A0] sm:max-w-[118px]">
+                        {sanitizeDisplayText(matchStadiumName)}
+                      </span>
+                      <span className="text-[9px] tabular-nums text-[#7F8882] [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
+                        {formatCareerDate(nextFix.day, state.seasonYear)}
                       </span>
                     </div>
 
                     {/* Visitante */}
-                    <div className="flex min-w-0 items-center justify-end gap-2.5 text-right sm:gap-3">
+                    <div className="flex min-w-0 items-center justify-end gap-2 text-right">
                       <div className="min-w-0">
-                        <div className="font-display line-clamp-2 text-lg font-bold leading-tight text-white sm:text-[22px] [@media(orientation:landscape)_and_(max-height:540px)]:text-base">
-                          {sanitizeUiText(awayClub.name)}
+                        <div className="font-display line-clamp-2 text-base font-bold leading-tight text-white sm:text-lg [@media(orientation:landscape)_and_(max-height:540px)]:text-sm">
+                          {sanitizeDisplayText(awayClub.name)}
                         </div>
-                        <div className="mt-0.5 flex items-center justify-end gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#8FA4BE]">
-                          {awayClub.id === userClub.id && (
-                            <span
-                              className="h-1.5 w-1.5 rounded-full"
-                              style={{ backgroundColor: 'var(--club-primary, #10B981)' }}
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span>Fora</span>
+                        <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#9EA6A0]">
+                          Fora
                         </div>
                       </div>
-                      <span
-                        className="relative inline-flex shrink-0 items-center justify-center rounded-full p-1 drop-shadow-[0_6px_14px_rgba(0,0,0,0.55)]"
-                        style={{
-                          background: `radial-gradient(circle, color-mix(in srgb, ${awayClub.colors.primary} 34%, transparent) 0%, transparent 72%)`,
-                        }}
-                      >
-                        <span className="hidden sm:inline-flex [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-                          <ClubCrest
-                            shortName={awayClub.shortName}
-                            colors={awayClub.colors}
-                            pattern={awayClub.badgePattern}
-                            shape={awayClub.badgeShape}
-                            tier={awayClub.tier}
-                            reputation={awayClub.reputation}
-                            clubName={awayClub.name}
-                            size="lg"
-                          />
-                        </span>
-                        <span className="inline-flex sm:hidden [@media(orientation:landscape)_and_(max-height:540px)]:inline-flex">
-                          <ClubCrest
-                            shortName={awayClub.shortName}
-                            colors={awayClub.colors}
-                            pattern={awayClub.badgePattern}
-                            shape={awayClub.badgeShape}
-                            tier={awayClub.tier}
-                            reputation={awayClub.reputation}
-                            clubName={awayClub.name}
-                            size="md"
-                          />
-                        </span>
+                      <span className="hero-crest-slot shrink-0">
+                        <ClubCrest
+                          shortName={awayClub.shortName}
+                          colors={awayClub.colors}
+                          pattern={awayClub.badgePattern}
+                          shape={awayClub.badgeShape}
+                          tier={awayClub.tier}
+                          reputation={awayClub.reputation}
+                          clubName={awayClub.name}
+                          size="md"
+                        />
                       </span>
                     </div>
                   </div>
 
-                  {/* História do Confronto + O que está em jogo + Leitura do Rival */}
-                  <div className="mt-3 space-y-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:mt-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusPill tone="club" size="xs">
-                        {sanitizeUiText(narrative.nextMatch.stakesLabel)}
-                      </StatusPill>
-                      <h2 className="font-sans text-xs font-semibold leading-snug text-white sm:text-[13px] [@media(orientation:landscape)_and_(max-height:540px)]:line-clamp-1 [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]">
-                        {sanitizeUiText(narrative.nextMatch.headline)}
-                      </h2>
-                    </div>
-
-                    <p className="text-xs leading-relaxed text-[#A8BBD1] [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-                      {sanitizeUiText(narrative.nextMatch.opponentSummary)}
-                    </p>
-
-                    {oppScoutReport && (
-                      <div className="flex items-center gap-1.5 pt-0.5 text-[11px] leading-snug text-[#9EB2C9] [@media(orientation:landscape)_and_(max-height:540px)]:pt-0 [@media(orientation:landscape)_and_(max-height:540px)]:text-[10px]">
-                        <ScoutGlassIcon className="h-3.5 w-3.5 shrink-0 text-[#6CC4F5]" />
-                        <p className="min-w-0 truncate">
-                          <span className="font-semibold text-[#6CC4F5]">
-                            Olheiro ({oppScoutReport.opponentFormation}):
-                          </span>{' '}
-                          <span className="text-[#E2E8F0]">
-                            {sanitizeUiText(oppScoutReport.counterRecommendation.headline)}
-                          </span>
-                          {oppScoutReport.keyPlayer && (
-                            <span className="tabular-nums text-[#9EB2C9]">
-                              {' · '}Alerta: <strong className="text-white">{sanitizeUiText(oppScoutReport.keyPlayer.name)}</strong>{' '}
-                              ({POSITION_LABEL_PT[oppScoutReport.keyPlayer.position]}{' '}
-                              {oppScoutReport.keyPlayer.overall})
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                  {/* Frase viva do confronto */}
+                  <p className="mt-2 line-clamp-2 text-xs leading-snug text-[#CBD3CD] [@media(orientation:landscape)_and_(max-height:540px)]:mt-1 [@media(orientation:landscape)_and_(max-height:540px)]:line-clamp-1 [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]">
+                    {sanitizeDisplayText(narrative.nextMatch.headline)}
+                  </p>
                 </div>
 
-                {/* Camada 2 — Ações Principais do Confronto (sem duplicação com HUD) */}
-                <div className="mt-3.5 flex flex-wrap items-center gap-2 [@media(orientation:landscape)_and_(max-height:540px)]:mt-2">
+                {/* Ações diretas */}
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 [@media(orientation:landscape)_and_(max-height:540px)]:mt-1.5">
                   {matchToday ? (
-                    <>
-                      <StateButton
-                        variant="match"
-                        size="md"
-                        onClick={() => onNavigate('matchday')}
-                        rightIcon={<ChevronRightIcon className="h-4 w-4" />}
-                        className="px-4 uppercase tracking-[0.06em]"
-                      >
-                        IR PARA O JOGO
-                      </StateButton>
-                      <StateButton
-                        variant="ghost"
-                        size="md"
-                        icon={<TacticsBoardIcon className="h-3.5 w-3.5" />}
-                        onClick={() => onNavigate('tactics')}
-                      >
-                        Ajustar Escalação
-                      </StateButton>
-                    </>
+                    <StateButton
+                      variant="match"
+                      size="md"
+                      onClick={() => onNavigate('matchday')}
+                      rightIcon={<ChevronRightIcon className="h-4 w-4" />}
+                      className="flex-1 px-3.5 uppercase tracking-[0.06em] [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[34px] [@media(orientation:landscape)_and_(max-height:540px)]:py-1"
+                    >
+                      IR PARA O JOGO
+                    </StateButton>
                   ) : (
-                    <>
-                      <StateButton
-                        variant="action"
-                        size="md"
-                        onClick={onAdvanceToMatchday ?? onAdvanceDay}
-                        rightIcon={<ChevronRightIcon className="h-4 w-4" />}
-                        className="px-4 uppercase tracking-[0.06em]"
-                      >
-                        AVANÇAR ATÉ O JOGO
-                      </StateButton>
-                      <StateButton
-                        variant="ghost"
-                        size="md"
-                        icon={<TacticsBoardIcon className="h-3.5 w-3.5" />}
-                        onClick={() => onNavigate('tactics')}
-                      >
-                        Preparar Tática
-                      </StateButton>
-                      {onAdvanceToNextEvent && (
-                        <StateButton
-                          variant="ghost"
-                          size="sm"
-                          onClick={onAdvanceToNextEvent}
-                          className="ml-auto text-[#9EB2C9]"
-                        >
-                          Próx. evento
-                        </StateButton>
-                      )}
-                    </>
+                    <StateButton
+                      variant="action"
+                      size="md"
+                      onClick={onAdvanceToMatchday ?? onAdvanceDay}
+                      rightIcon={<ChevronRightIcon className="h-4 w-4" />}
+                      className="flex-1 px-3.5 uppercase tracking-[0.06em] [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[34px] [@media(orientation:landscape)_and_(max-height:540px)]:py-1"
+                    >
+                      AVANÇAR ATÉ O JOGO
+                    </StateButton>
+                  )}
+
+                  <StateButton
+                    variant="ghost"
+                    size="md"
+                    icon={<TacticsBoardIcon className="h-3.5 w-3.5" />}
+                    onClick={() => onNavigate('tactics')}
+                    className="[@media(orientation:landscape)_and_(max-height:540px)]:min-h-[34px] [@media(orientation:landscape)_and_(max-height:540px)]:py-1"
+                  >
+                    Tática
+                  </StateButton>
+
+                  {!matchToday && onAdvanceToNextEvent && (
+                    <button
+                      type="button"
+                      onClick={onAdvanceToNextEvent}
+                      className="focus-ring rounded-md px-2 py-1 text-[11px] font-semibold text-[#A8B0AA] transition-colors hover:bg-white/[0.06] hover:text-white [@media(orientation:landscape)_and_(max-height:540px)]:hidden"
+                    >
+                      Próx. evento
+                    </button>
                   )}
                 </div>
               </>
             ) : (
-              <div className="my-auto space-y-2.5 py-2">
-                <p className="text-sm font-semibold text-white">
-                  {sanitizeUiText(narrative.nextMatch.headline)}
+              <div className="my-auto space-y-2">
+                <p className="text-xs font-semibold text-white">
+                  {sanitizeDisplayText(narrative.nextMatch.headline)}
                 </p>
-                <p className="text-xs leading-relaxed text-[#9EB2C9]">
-                  {sanitizeUiText(narrative.nextMatch.opponentSummary)}
+                <p className="text-xs leading-relaxed text-[#9EA6A0]">
+                  {sanitizeDisplayText(narrative.nextMatch.opponentSummary)}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <StateButton
                     variant="action"
-                    size="md"
+                    size="sm"
                     onClick={onAdvanceDay}
-                    rightIcon={<ChevronRightIcon className="h-4 w-4" />}
+                    rightIcon={<ChevronRightIcon className="h-3.5 w-3.5" />}
                   >
                     Avançar calendário
                   </StateButton>
                   <StateButton
                     variant="ghost"
-                    size="md"
+                    size="sm"
+                    icon={<TacticsBoardIcon className="h-3.5 w-3.5" />}
                     onClick={() => onNavigate('tactics')}
                   >
-                    Preparar Tática
+                    Tática
                   </StateButton>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Rodapé Integrado do Protagonista: Últimos 5 jogos + Próximos 3 compromissos */}
-          <footer className="flex flex-col gap-2.5 border-t border-white/[0.06] bg-black/15 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 [@media(orientation:landscape)_and_(max-height:540px)]:flex-row [@media(orientation:landscape)_and_(max-height:540px)]:items-center [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5">
-            {/* Esquerda: Momento (Últimos 5 jogos) */}
+          {/* Mini-faixa inferior: Momento (5 jogos) + A seguir (3 escudos) + Calendário */}
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] bg-black/20 px-4 py-2 [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5">
             <div
               data-testid="recent-matches-strip"
               aria-label="Últimos cinco jogos"
-              className="flex min-w-0 items-center gap-2"
+              className="flex min-w-0 items-center gap-1.5"
             >
-              <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.11em] text-[#8FA4BE]">
+              <span className="shrink-0 text-[9px] font-bold uppercase tracking-[0.11em] text-[#8E9791]">
                 Momento
               </span>
               <ol className="flex items-center gap-1">
@@ -1354,14 +1535,14 @@ export function DashboardView({
                   return (
                     <li
                       key={item.fixtureId}
-                      title={`${style.label} ${item.scoreLabel} contra ${sanitizeUiText(item.opponentName)} (${item.venue === 'casa' ? 'Casa' : 'Fora'})`}
-                      className="flex min-w-[44px] flex-col items-center rounded-[7px] border border-white/[0.07] bg-[#071122]/85 px-1.5 py-1 text-center"
+                      title={`${style.label} ${item.scoreLabel} contra ${sanitizeDisplayText(item.opponentName)} (${item.venue === 'casa' ? 'Casa' : 'Fora'})`}
+                      className="flex min-w-[34px] flex-col items-center rounded border border-white/[0.08] bg-[#141715] px-1 py-0.5 text-center"
                       style={{ borderBottom: `2px solid ${style.bar}` }}
                     >
-                      <span className="max-w-[42px] truncate text-[8px] font-semibold uppercase tracking-wider text-[#9EB2C9]">
+                      <span className="max-w-[32px] truncate text-[8px] font-semibold uppercase text-[#9EA6A0]">
                         {item.opponentShortName}
                       </span>
-                      <span className="font-display text-xs font-bold leading-none tabular-nums text-white">
+                      <span className="font-display text-[11px] font-bold leading-none tabular-nums text-white">
                         {item.userGoals}–{item.opponentGoals}
                       </span>
                     </li>
@@ -1371,12 +1552,12 @@ export function DashboardView({
                   <li
                     key={`empty-form-${idx}`}
                     aria-hidden="true"
-                    className="flex min-w-[34px] flex-col items-center justify-center rounded-[7px] border border-white/[0.05] bg-[#071122]/45 px-1.5 py-1 text-center"
+                    className="flex min-w-[26px] flex-col items-center justify-center rounded border border-white/[0.05] bg-[#141715]/60 px-1 py-0.5 text-center"
                   >
-                    <span className="text-[8px] font-semibold text-[#5B6E87]">
+                    <span className="text-[8px] font-semibold text-[#66706A]">
                       J{recentUserMatches.length + idx + 1}
                     </span>
-                    <span className="font-display text-xs font-bold leading-none text-[#475569]">
+                    <span className="font-display text-[11px] font-bold leading-none text-[#4C544F]">
                       —
                     </span>
                   </li>
@@ -1384,11 +1565,10 @@ export function DashboardView({
               </ol>
             </div>
 
-            {/* Direita: Próximos 3 compromissos + link Calendário */}
-            <div className="flex min-w-0 items-center justify-between gap-2 sm:justify-end">
+            <div className="flex items-center gap-1.5">
               {upcomingUserFixtures.length > 0 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                  <span className="hidden shrink-0 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#8FA4BE] xl:inline">
+                <div className="flex items-center gap-1">
+                  <span className="hidden text-[9px] font-bold uppercase tracking-[0.1em] text-[#8E9791] xl:inline">
                     A seguir
                   </span>
                   {upcomingUserFixtures.map((fix) => {
@@ -1398,8 +1578,8 @@ export function DashboardView({
                     return (
                       <span
                         key={fix.id}
-                        title={`${sanitizeUiText(rival.name)} (${isHome ? 'Casa' : 'Fora'}) · ${formatCareerDate(fix.day, state.seasonYear)}`}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-[7px] border border-white/[0.07] bg-white/[0.03] px-1.5 py-1 text-[10px] font-semibold text-[#CBD5E1]"
+                        title={`${sanitizeDisplayText(rival.name)} (${isHome ? 'Casa' : 'Fora'}) · ${formatCareerDate(fix.day, state.seasonYear)}`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded border border-white/[0.08] bg-white/[0.03] px-1 py-0.5"
                       >
                         <ClubCrest
                           shortName={rival.shortName}
@@ -1408,8 +1588,6 @@ export function DashboardView({
                           shape={rival.badgeShape}
                           size="xs"
                         />
-                        <span>{rival.shortName}</span>
-                        <span className="text-[9px] text-[#8FA4BE]">{isHome ? 'C' : 'F'}</span>
                       </span>
                     );
                   })}
@@ -1419,367 +1597,607 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => openDeepAnalysis('calendar')}
-                className="focus-ring inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-[11px] font-semibold text-[#6CC4F5] transition-colors hover:bg-white/[0.06] hover:text-white"
+                className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.07] hover:text-white"
               >
                 <span>Calendário</span>
-                <ChevronRightIcon className="h-3.5 w-3.5" />
+                <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
               </button>
             </div>
           </footer>
         </article>
-
-        {/* COLUNA DIREITA (5/12) — "COMO ESTOU?": PULSO VIVO DO CLUBE */}
-        <aside
-          aria-label="Pulso vivo do clube"
-          className="p-surface flex h-full flex-col overflow-hidden lg:col-span-5 [@media(orientation:landscape)_and_(max-height:540px)]:col-span-5"
-        >
-          <header className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8FA4BE]">
-              Pulso do Clube
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('standings')}
-              className="focus-ring inline-flex items-center gap-1 text-[11px] font-semibold text-[#CBD5E1] transition-colors hover:text-white"
-            >
-              <span>{sanitizeUiText(narrative.standings.zoneLabel)}</span>
-              <ChevronRightIcon className="h-3.5 w-3.5 text-[#8FA4BE]" />
-            </button>
-          </header>
-
-          <div className="flex flex-1 flex-col divide-y divide-white/[0.06]">
-            {/* 1. Vestiário e Elenco */}
-            <button
-              type="button"
-              onClick={() => onNavigate('squad')}
-              className="focus-ring group flex w-full flex-1 items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-white/[0.03] [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-[#8FA4BE]">
-                    Vestiário e Elenco
-                  </span>
-                  <StatusPill tone={narrative.dressingRoom.tone} size="xs">
-                    {sanitizeUiText(narrative.dressingRoom.badge)}
-                  </StatusPill>
-                </div>
-                <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-display text-lg font-bold leading-tight tabular-nums text-white [@media(orientation:landscape)_and_(max-height:540px)]:text-base">
-                    OVR {avgOverall} · Moral {avgMorale}%
-                  </span>
-                  <span className="truncate text-[11px] text-[#8FA4BE] [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-                    {narrative.squad.urgentGapLabel
-                      ? sanitizeUiText(narrative.squad.urgentGapLabel)
-                      : blockedStarters.length > 0
-                        ? `${blockedStarters.length} titular(es) impedido(s)`
-                        : '11 titulares prontos'}
-                  </span>
-                </div>
-                <p className="mt-0.5 line-clamp-1 text-xs leading-snug text-[#C6D4E5] [@media(orientation:landscape)_and_(max-height:540px)]:text-[10px]">
-                  {sanitizeUiText(narrative.dressingRoom.headline)}
-                </p>
-              </div>
-              <ChevronRightIcon className="h-4 w-4 shrink-0 text-[#6F85A3] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-white" />
-            </button>
-
-            {/* 2. Diretoria e Torcida */}
-            <button
-              type="button"
-              onClick={() =>
-                onNavigate('club', { clubTab: 'overview', clubOpsTab: 'board_press' })
-              }
-              className="focus-ring group flex w-full flex-1 items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-white/[0.03] [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-[#8FA4BE]">
-                    Diretoria e Torcida
-                  </span>
-                  <StatusPill tone={narrative.boardAndFans.tone} size="xs">
-                    {sanitizeUiText(narrative.boardAndFans.badge)}
-                  </StatusPill>
-                </div>
-                <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-display text-lg font-bold leading-tight tabular-nums text-white [@media(orientation:landscape)_and_(max-height:540px)]:text-base">
-                    Dir. {state.boardConfidence}% · Torc. {state.supporterConfidence}%
-                  </span>
-                  <span className="truncate text-[11px] text-[#8FA4BE] [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-                    {sanitizeUiText(narrative.boardAndFans.pressureLabel)}
-                  </span>
-                </div>
-                <p className="mt-0.5 line-clamp-1 text-xs leading-snug text-[#C6D4E5] [@media(orientation:landscape)_and_(max-height:540px)]:text-[10px]">
-                  {sanitizeUiText(narrative.boardAndFans.headline)}
-                </p>
-              </div>
-              <ChevronRightIcon className="h-4 w-4 shrink-0 text-[#6F85A3] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-white" />
-            </button>
-
-            {/* 3. Saúde do Caixa */}
-            <button
-              type="button"
-              onClick={() => onNavigate('club', { clubTab: 'finance', clubOpsTab: 'finance' })}
-              className="focus-ring group flex w-full flex-1 items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-white/[0.03] [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-[#8FA4BE]">
-                    Saúde do Caixa
-                  </span>
-                  <StatusPill tone={narrative.finance.tone} size="xs">
-                    {sanitizeUiText(narrative.finance.badge)}
-                  </StatusPill>
-                </div>
-                <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                  <span
-                    className="font-display text-lg font-bold leading-tight tabular-nums [@media(orientation:landscape)_and_(max-height:540px)]:text-base"
-                    style={{ color: userClub.budget < 0 ? '#F87171' : '#FFFFFF' }}
-                  >
-                    {formatCurrencyShortBRL(userClub.budget)}
-                  </span>
-                  <span className="truncate text-[11px] tabular-nums text-[#8FA4BE] [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-                    Folha {formatCurrencyShortBRL(weeklyWages)}/sem ({narrative.finance.wageRatioPct}%)
-                  </span>
-                </div>
-                <p className="mt-0.5 line-clamp-1 text-xs leading-snug text-[#C6D4E5] [@media(orientation:landscape)_and_(max-height:540px)]:text-[10px]">
-                  {sanitizeUiText(narrative.finance.headline)}
-                </p>
-              </div>
-              <ChevronRightIcon className="h-4 w-4 shrink-0 text-[#6F85A3] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-white" />
-            </button>
-
-            {/* 4. Mercado e Janela */}
-            <button
-              type="button"
-              onClick={() => onNavigate('club_ops', { clubOpsTab: 'transfers' })}
-              className="focus-ring group flex w-full flex-1 items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-white/[0.03] [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-[#8FA4BE]">
-                    Mercado e Janela
-                  </span>
-                  <StatusPill tone={narrative.market.isOpen ? 'positive' : 'neutral'} size="xs">
-                    {narrative.market.isOpen ? 'Aberta' : 'Fechada'}
-                  </StatusPill>
-                </div>
-                <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-display text-lg font-bold leading-tight text-white [@media(orientation:landscape)_and_(max-height:540px)]:text-base">
-                    {sanitizeUiText(narrative.market.windowBadge)}
-                  </span>
-                  <span className="truncate text-[11px] tabular-nums text-[#8FA4BE] [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
-                    {narrative.market.bosmanCandidatesCount} pré-contratos · {narrative.market.freeAgentsCount} livres
-                  </span>
-                </div>
-                <p className="mt-0.5 line-clamp-1 text-xs leading-snug text-[#C6D4E5] [@media(orientation:landscape)_and_(max-height:540px)]:text-[10px]">
-                  {sanitizeUiText(narrative.market.headline)}
-                </p>
-              </div>
-              <ChevronRightIcon className="h-4 w-4 shrink-0 text-[#6F85A3] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-white" />
-            </button>
-          </div>
-        </aside>
       </section>
 
       {/* ======================================================================
-          4. FAIXA EDITORIAL DO DIA (Mundo Vivo abaixo da 1ª dobra)
+          2. MODO GABINETE DE CRISE CONTEXTUAL (Condicional)
+          ====================================================================== */}
+      {isCrisisMode && (
+        <section
+          aria-label="Gabinete de crise da diretoria"
+          className="p-crisis-surface flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4 [@media(orientation:landscape)_and_(max-height:540px)]:flex-row [@media(orientation:landscape)_and_(max-height:540px)]:p-2.5"
+        >
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="p-stamp bg-[#B91C1C] text-white">
+                <AlertTriangleIcon className="h-3 w-3" />
+                <span>ESTADO DE ALERTA</span>
+              </span>
+              {typeof state.ultimatumRemaining === 'number' && !state.sackedAlert && (
+                <span className="text-[11px] font-bold tabular-nums text-[#FCA5A5]">
+                  Ultimato ativo · {state.ultimatumRemaining}{' '}
+                  {state.ultimatumRemaining === 1 ? 'jogo restante' : 'jogos restantes'}
+                </span>
+              )}
+              <span className="text-[11px] tabular-nums text-[#D8B4B4]">
+                Diretoria {state.boardConfidence}% · Torcida {state.supporterConfidence}% ·
+                Vestiário {avgMorale}%
+              </span>
+            </div>
+
+            <p className="text-xs font-semibold leading-snug text-[#F4EFE6] sm:text-sm">
+              {state.sackedAlert
+                ? `Diretoria encerrou o vínculo em ${sanitizeDisplayText(state.sackedAlert.clubName)}: ${sanitizeDisplayText(state.sackedAlert.reason)}`
+                : typeof state.ultimatumRemaining === 'number'
+                  ? `A diretoria impôs prazo curto para reação imediata em campo. Cada ponto nas próximas rodadas decide sua permanência no cargo.`
+                  : `Confiança da diretoria caiu para ${state.boardConfidence}%. Reúna o vestiário e ajuste a rota antes de receber um ultimato.`}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {state.sackedAlert ? (
+              <StateButton
+                variant="danger"
+                size="sm"
+                icon={<AlertTriangleIcon className="h-3.5 w-3.5" />}
+                onClick={() => onNavigate('club_ops', { clubOpsTab: 'board_press' })}
+              >
+                Abrir Mercado de Técnicos
+              </StateButton>
+            ) : (
+              <>
+                <StateButton
+                  variant="danger"
+                  size="sm"
+                  onClick={() =>
+                    onNavigate('club', { clubTab: 'overview', clubOpsTab: 'board_press' })
+                  }
+                >
+                  Abrir Diretoria e Carreira
+                </StateButton>
+                <StateButton
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onNavigate('squad', { squadTab: 'conversas' })}
+                >
+                  Reunir Elenco
+                </StateButton>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* ======================================================================
+          3. CORPO PRINCIPAL DA MESA DE COMANDO (Prancheta de Papel | Jornal + Bilhete + Arquibancada)
           ====================================================================== */}
       <section
-        aria-label="Jornal do Clube e Voz da Arquibancada"
-        className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start"
+        aria-label="Prancheta de decisões e bastidores do dia"
+        className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 [@media(orientation:landscape)_and_(max-height:540px)]:grid-cols-12 [@media(orientation:landscape)_and_(max-height:540px)]:gap-2.5"
       >
-        {/* Esquerda (6/12) — Jornal do Clube */}
-        <article className="p-surface flex flex-col overflow-hidden lg:col-span-6">
-          <header className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5">
-            <div className="flex min-w-0 items-center gap-2">
-              <InboxEnvelopeIcon className="h-4 w-4 shrink-0 text-[#8FA4BE]" aria-hidden />
-              <h2 className="font-display text-base font-bold tracking-wide text-white">
-                Jornal do Clube
-              </h2>
-              {unreadCount > 0 && (
-                <StatusPill tone="positive" size="xs">
-                  {unreadCount} novas
-                </StatusPill>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('press', { pressTab: 'news', clubOpsTab: 'news' })}
-              className="focus-ring inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-[11px] font-semibold text-[#6CC4F5] transition-colors hover:bg-white/[0.06] hover:text-white"
-            >
-              <span>Abrir Imprensa</span>
-              <ChevronRightIcon className="h-3.5 w-3.5" />
-            </button>
-          </header>
+        {/* ESQUERDA (7/12) — A PRANCHETA DE DECISÕES DO DIA */}
+        <div className="min-w-0 pt-2 lg:col-span-7 [@media(orientation:landscape)_and_(max-height:540px)]:col-span-7 [@media(orientation:landscape)_and_(max-height:540px)]:pt-1.5">
+          <article className="p-clipboard">
+            <div className="p-clipboard-clip" aria-hidden="true" />
 
-          {journalItems.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-[#8FA4BE]">
-              Edição em aberto. Avance o calendário para receber relatórios da comissão, imprensa e diretoria.
-            </div>
-          ) : (
-            <div className="flex flex-1 flex-col">
-              {/* Lista das 3 últimas manchetes */}
-              <div className="divide-y divide-white/[0.06] border-b border-white/[0.06] bg-black/15">
-                {journalItems.map((item) => {
-                  const active = selectedNewsItem?.id === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSelectedNewsId(item.id)}
-                      className="focus-ring flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-white/[0.03]"
-                      style={
-                        active
-                          ? {
-                              backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                              borderLeft: '2px solid var(--club-primary, #10B981)',
-                            }
-                          : { borderLeft: '2px solid transparent' }
-                      }
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-[#8FA4BE]">
-                          {!item.read && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" aria-hidden="true" />
-                          )}
-                          <span>{sanitizeUiText(item.category)}</span>
-                        </div>
-                        <div className="mt-0.5 truncate text-xs font-semibold text-white">
-                          {sanitizeUiText(item.title)}
-                        </div>
-                      </div>
-                      <span className="shrink-0 text-[10px] tabular-nums text-[#8FA4BE]">
-                        {formatCareerDate(item.day, state.seasonYear)}
+            <div className="p-paper p-4 sm:p-5 [@media(orientation:landscape)_and_(max-height:540px)]:p-3">
+              {/* Cabeçalho editorial da folha */}
+              <header className="flex flex-wrap items-end justify-between gap-2 border-b border-[#1C1E1C]/15 pb-3 [@media(orientation:landscape)_and_(max-height:540px)]:pb-2">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#585D59]">
+                    ORDEM DO DIA · CENTRO DE TREINAMENTO
+                  </div>
+                  <h2 className="mt-0.5 font-display text-2xl font-bold leading-none tracking-wide text-[#1C1E1C] sm:text-[28px] [@media(orientation:landscape)_and_(max-height:540px)]:text-xl">
+                    Prancheta de Decisões
+                  </h2>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span
+                    className="p-stamp border tabular-nums"
+                    style={{
+                      backgroundColor: 'rgba(43, 76, 126, 0.1)',
+                      borderColor: 'rgba(43, 76, 126, 0.35)',
+                      color: '#2B4C7E',
+                    }}
+                  >
+                    {totalClipboardPoints}{' '}
+                    {totalClipboardPoints === 1 ? 'ponto' : 'pontos'}
+                  </span>
+                </div>
+              </header>
+
+              {/* Itens da Prancheta */}
+              <div className="mt-3.5 space-y-3 [@media(orientation:landscape)_and_(max-height:540px)]:mt-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:space-y-2">
+                {/* ITEM 1 EM DESTAQUE — Cena Pendente (se houver) */}
+                {pendingScene && (
+                  <div className="p-paper-card border-l-[3px] border-l-[#2B4C7E] p-3.5 [@media(orientation:landscape)_and_(max-height:540px)]:p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className="p-stamp border"
+                        style={{
+                          backgroundColor: PAPER_STAMP_STYLES.blue.bg,
+                          borderColor: PAPER_STAMP_STYLES.blue.border,
+                          color: PAPER_STAMP_STYLES.blue.text,
+                        }}
+                      >
+                        1. DESPACHO IMEDIATO · SALA DO TÉCNICO
                       </span>
-                    </button>
+
+                      {onSkipScene && (
+                        <button
+                          type="button"
+                          onClick={onSkipScene}
+                          className="focus-ring rounded px-1.5 py-0.5 text-[11px] font-semibold text-[#585D59] transition-colors hover:bg-black/5 hover:text-[#1C1E1C]"
+                        >
+                          Adiar
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mt-2.5 flex items-start gap-3">
+                      <PortraitAvatar
+                        seed={pendingScene.portraitSeed}
+                        name={pendingScene.speakerName}
+                        accentColor={userClub.colors.primary}
+                        size={42}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#585D59]">
+                          {sanitizeDisplayText(pendingScene.speakerName)} ·{' '}
+                          {sanitizeDisplayText(pendingScene.speakerRole)}
+                        </div>
+                        <h3 className="mt-0.5 text-sm font-bold leading-snug text-[#1C1E1C]">
+                          {sanitizeDisplayText(pendingScene.title)}
+                        </h3>
+                        <p className="mt-1 text-xs italic leading-relaxed text-[#363A37]">
+                          &ldquo;{sanitizeDisplayText(pendingScene.dialogue)}&rdquo;
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {onOpenImmersiveScene && (
+                        <button
+                          type="button"
+                          onClick={onOpenImmersiveScene}
+                          className="p-paper-option focus-ring flex items-center justify-between gap-2 px-3 py-2 text-left"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[#2B4C7E]">
+                              Abrir cena completa
+                            </div>
+                            <div className="truncate text-[10px] text-[#585D59]">
+                              Atendimento presencial no CT
+                            </div>
+                          </div>
+                          <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-[#2B4C7E]" />
+                        </button>
+                      )}
+                      {pendingScene.choices.map((ch) => (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          title={sanitizeDisplayText(ch.effectHint)}
+                          onClick={() => onResolveScene?.(ch.id)}
+                          className="p-paper-option focus-ring flex items-center justify-between gap-2 px-3 py-2 text-left"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[#1C1E1C]">
+                              {sanitizeDisplayText(ch.label)}
+                            </div>
+                            {ch.effectHint && (
+                              <div className="truncate text-[10px] text-[#585D59]">
+                                {sanitizeDisplayText(ch.effectHint)}
+                              </div>
+                            )}
+                          </div>
+                          <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-[#2B4C7E]" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3 DECISÕES REAIS E ACIONÁVEIS */}
+                {actionCards.map((card, idx) => {
+                  const numberIndex = pendingScene ? idx + 2 : idx + 1;
+                  const stamp = PAPER_STAMP_STYLES[card.tone];
+                  return (
+                    <div
+                      key={card.id}
+                      className="p-paper-card p-3.5 [@media(orientation:landscape)_and_(max-height:540px)]:p-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className="p-stamp border"
+                          style={{
+                            backgroundColor: stamp.bg,
+                            borderColor: stamp.border,
+                            color: stamp.text,
+                          }}
+                        >
+                          {numberIndex}. {card.stampLabel}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-2 text-sm font-bold leading-snug text-[#1C1E1C] [@media(orientation:landscape)_and_(max-height:540px)]:mt-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:text-xs">
+                        {card.title}
+                      </h3>
+
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#585D59] [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]">
+                        {card.detail}
+                      </p>
+
+                      <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(orientation:landscape)_and_(max-height:540px)]:mt-2 [@media(orientation:landscape)_and_(max-height:540px)]:grid-cols-2">
+                        {card.options.map((opt) => (
+                          <button
+                            key={opt.label}
+                            type="button"
+                            onClick={opt.onClick}
+                            className="p-paper-option focus-ring group flex min-h-[38px] items-center justify-between gap-2 px-3 py-1.5 text-left [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[32px] [@media(orientation:landscape)_and_(max-height:540px)]:px-2.5"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-[#1C1E1C] group-hover:text-[#2B4C7E] [@media(orientation:landscape)_and_(max-height:540px)]:text-[11px]">
+                                {opt.label}
+                              </div>
+                              {opt.hint && (
+                                <div className="truncate text-[10px] text-[#585D59] [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
+                                  {opt.hint}
+                                </div>
+                              )}
+                            </div>
+                            <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-[#585D59] transition-colors duration-150 group-hover:text-[#2B4C7E]" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
 
-              {/* Leitura imediata da matéria selecionada */}
-              {selectedNewsItem && (
-                <div className="flex flex-1 flex-col justify-between p-4">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#8FA4BE]">
-                      <span className="text-[#CBD5E1]">
-                        {sanitizeUiText(selectedNewsItem.category)} ·{' '}
-                        {formatCareerDate(selectedNewsItem.day, state.seasonYear)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setExpandedNewsItem(selectedNewsItem)}
-                        className="focus-ring inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] font-semibold text-[#CBD5E1] transition-colors hover:border-white/25 hover:bg-white/[0.1] hover:text-white"
-                      >
-                        <ExpandViewIcon className="h-3 w-3" aria-hidden />
-                        <span>Expandir</span>
-                      </button>
+              {/* Rodapé fino na folha: Caixa + Mercado + atalho para Central de Decisões */}
+              <footer className="mt-3.5 border-t border-[#1C1E1C]/15 pt-3 [@media(orientation:landscape)_and_(max-height:540px)]:mt-2.5 [@media(orientation:landscape)_and_(max-height:540px)]:pt-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(orientation:landscape)_and_(max-height:540px)]:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigate('club', { clubTab: 'finance', clubOpsTab: 'finance' })
+                    }
+                    className="p-paper-option focus-ring flex items-center justify-between gap-2 px-3 py-2 text-left"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <FinanceVaultIcon className="h-4 w-4 shrink-0 text-[#2B4C7E]" />
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-bold uppercase tracking-[0.09em] text-[#585D59]">
+                          Caixa
+                        </div>
+                        <div className="flex flex-wrap items-baseline gap-x-1.5">
+                          <span
+                            className="font-display text-base font-bold leading-none tabular-nums"
+                            style={{
+                              color: userClub.budget < 0 ? '#991B1B' : '#1C1E1C',
+                            }}
+                          >
+                            {formatCurrencyShortBRL(userClub.budget)}
+                          </span>
+                          <span className="truncate text-[10px] font-semibold text-[#585D59]">
+                            · {sanitizeDisplayText(narrative.finance.badge)}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <h3 className="mt-1.5 font-sans text-sm font-bold leading-snug text-white">
-                      {sanitizeUiText(selectedNewsItem.title)}
-                    </h3>
-                    <p className="mt-1.5 line-clamp-4 text-xs leading-relaxed text-[#C6D4E5]">
-                      {sanitizeUiText(selectedNewsItem.body)}
-                    </p>
-                  </div>
+                    <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-[#2B4C7E]" />
+                  </button>
 
-                  {(selectedNewsItem.category === 'transferencias' ||
-                    selectedNewsItem.category === 'competicoes' ||
-                    selectedNewsItem.category === 'imprensa') && (
-                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-2.5">
-                      {selectedNewsItem.category === 'transferencias' && (
-                        <StateButton
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onNavigate('club_ops', { clubOpsTab: 'transfers' })}
-                        >
-                          Ir ao Mercado
-                        </StateButton>
-                      )}
-                      {selectedNewsItem.category === 'competicoes' && (
-                        <StateButton
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onNavigate('standings')}
-                        >
-                          Ver Tabela
-                        </StateButton>
-                      )}
-                      {selectedNewsItem.category === 'imprensa' && (
-                        <StateButton
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            onOpenImmersivePress
-                              ? onOpenImmersivePress()
-                              : onNavigate('press', { pressTab: 'press_room', clubOpsTab: 'board_press' })
-                          }
-                        >
-                          Sala de Imprensa
-                        </StateButton>
-                      )}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('club_ops', { clubOpsTab: 'transfers' })}
+                    className="p-paper-option focus-ring flex items-center justify-between gap-2 px-3 py-2 text-left"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <TransferArrowsIcon className="h-4 w-4 shrink-0 text-[#2B4C7E]" />
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-bold uppercase tracking-[0.09em] text-[#585D59]">
+                          Mercado
+                        </div>
+                        <div className="flex flex-wrap items-baseline gap-x-1.5">
+                          <span className="truncate text-xs font-bold text-[#1C1E1C]">
+                            {sanitizeDisplayText(narrative.market.windowBadge)}
+                          </span>
+                          <span
+                            className="text-[10px] font-bold uppercase"
+                            style={{
+                              color: narrative.market.isOpen ? '#1F5C32' : '#585D59',
+                            }}
+                          >
+                            · {narrative.market.isOpen ? 'Aberta' : 'Fechada'}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                  )}
+                    <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 text-[#2B4C7E]" />
+                  </button>
                 </div>
+
+                {decisionTableRows.length > 0 && (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-[#585D59]">
+                    <span className="tabular-nums">
+                      {decisionTableRows.length}{' '}
+                      {decisionTableRows.length === 1
+                        ? 'pendência registrada na central'
+                        : 'pendências registradas na central'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openDeepAnalysis('decisions')}
+                      className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-bold leading-none text-[#2B4C7E] transition-colors hover:bg-[#2B4C7E]/10"
+                    >
+                      <span>Ver Central</span>
+                      <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
+                    </button>
+                  </div>
+                )}
+              </footer>
+            </div>
+          </article>
+        </div>
+
+        {/* DIREITA (5/12) — Diário da Bola + Bilhete do Auxiliar Técnico + Voz da Arquibancada */}
+        <aside className="min-w-0 space-y-3.5 lg:col-span-5 [@media(orientation:landscape)_and_(max-height:540px)]:col-span-5 [@media(orientation:landscape)_and_(max-height:540px)]:space-y-2.5">
+          {/* 1. Recorte de Jornal DIÁRIO DA BOLA */}
+          <article
+            aria-label="Recorte de jornal Diário da Bola"
+            className="p-paper-aged p-4 [@media(orientation:landscape)_and_(max-height:540px)]:p-3"
+          >
+            <header className="flex items-baseline justify-between gap-2 border-b-2 border-[#1C1E1C]/80 pb-1.5">
+              <div className="flex items-center gap-1.5">
+                <h2 className="font-display text-lg font-bold tracking-[0.08em] text-[#1C1E1C]">
+                  DIÁRIO DA BOLA
+                </h2>
+                {unreadCount > 0 && (
+                  <span
+                    className="h-2 w-2 rounded-full bg-[#B91C1C]"
+                    title={`${unreadCount} não lida(s)`}
+                    aria-label={`${unreadCount} notícias não lidas`}
+                  />
+                )}
+              </div>
+              <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.08em] tabular-nums text-[#585D59]">
+                EDIÇÃO DE{' '}
+                {formatCareerDate(
+                  selectedNewsItem?.day ?? state.currentDay,
+                  state.seasonYear
+                ).toUpperCase()}
+              </span>
+            </header>
+
+            <div className="flex items-center justify-between gap-2 border-b border-[#1C1E1C]/20 py-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-[#585D59]">
+              <span className="truncate">
+                Caderno de Esportes · {sanitizeDisplayText(userClub.shortName)}
+              </span>
+              {selectedNewsItem && (
+                <span className="shrink-0 text-[#2B4C7E]">
+                  {sanitizeDisplayText(
+                    (
+                      {
+                        clube: 'Clube',
+                        transferencias: 'Mercado',
+                        competicoes: 'Competições',
+                        selecao: 'Seleção',
+                        imprensa: 'Imprensa',
+                        diretoria: 'Diretoria',
+                        lesoes: 'Lesões',
+                        torcida: 'Torcida',
+                      } as Record<string, string>
+                    )[selectedNewsItem.category] ?? selectedNewsItem.category
+                  )}
+                </span>
               )}
             </div>
-          )}
-        </article>
 
-        {/* Direita (6/12) — Voz da Arquibancada */}
-        <article className="p-surface flex flex-col overflow-hidden lg:col-span-6">
-          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2.5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <PortraitAvatar
-                seed={state.coach.avatarSeed ?? state.coach.name}
-                name={state.coach.name}
-                accentColor={userClub.colors.primary}
-                appearance={state.coach.appearance}
-                size={30}
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <h2 className="font-display text-base font-bold leading-none tracking-wide text-white">
-                    Voz da Arquibancada
-                  </h2>
-                  <StatusPill tone={narrative.boardAndFans.tone} size="xs">
-                    {sanitizeUiText(narrative.boardAndFans.fanMoodLabel)}
-                  </StatusPill>
-                </div>
-                <div className="mt-0.5 flex items-center gap-1 text-[10px] text-[#8FA4BE]">
-                  <span className="font-semibold text-[#22C55E]">{coachHandle}</span>
-                  <VerifiedCrestIcon
-                    className="h-3 w-3 shrink-0 text-[#22C55E]"
-                    aria-label="Perfil oficial do técnico"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => openDeepAnalysis('social')}
-              className="focus-ring inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-[11px] font-semibold text-[#6CC4F5] transition-colors hover:bg-white/[0.06] hover:text-white"
-            >
-              <span>Ver tudo ({socialFeed.length})</span>
-              <ChevronRightIcon className="h-3.5 w-3.5" />
-            </button>
-          </header>
-
-          <div className="flex-1 px-4 py-3">
-            {hotSocialPosts.length === 0 ? (
-              <div className="flex h-full items-center justify-center py-6 text-center text-xs text-[#8FA4BE]">
-                Ainda não há repercussão da arquibancada. Entre em campo ou movimente o mercado para agitar a torcida.
-              </div>
+            {journalItems.length === 0 ? (
+              <p className="py-5 text-center text-xs text-[#585D59]">
+                Edição em fechamento. Avance o calendário para acompanhar as manchetes do clube.
+              </p>
             ) : (
-              <div className="divide-y divide-white/[0.06]">
-                {hotSocialPosts.map((post) => renderSocialPostCard(post, true))}
-              </div>
+              <>
+                {selectedNewsItem && (
+                  <div className="mt-2.5">
+                    <h3 className="font-display text-xl font-bold leading-[1.12] tracking-tight text-[#1C1E1C] sm:text-2xl [@media(orientation:landscape)_and_(max-height:540px)]:text-lg">
+                      {sanitizeDisplayText(selectedNewsItem.title)}
+                    </h3>
+                    <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-[#363A37]">
+                      {sanitizeDisplayText(selectedNewsItem.body)}
+                    </p>
+                  </div>
+                )}
+
+                {/* Seletor discreto das 3 notícias recentes */}
+                {journalItems.length > 1 && (
+                  <div
+                    role="tablist"
+                    aria-label="Edições recentes do Diário da Bola"
+                    className="mt-3 space-y-1 border-t border-[#1C1E1C]/15 pt-2"
+                  >
+                    {journalItems.map((item, idx) => {
+                      const active = selectedNewsItem?.id === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setSelectedNewsId(item.id)}
+                          className={`focus-ring flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1 text-left text-[11px] transition-colors ${
+                            active
+                              ? 'border-l-2 border-l-[#2B4C7E] bg-[#1C1E1C]/[0.07] font-bold text-[#1C1E1C]'
+                              : 'border-l-2 border-l-transparent font-medium text-[#585D59] hover:bg-[#1C1E1C]/[0.04] hover:text-[#1C1E1C]'
+                          }`}
+                        >
+                          <span className="truncate">
+                            {idx + 1}. {sanitizeDisplayText(item.title)}
+                          </span>
+                          <span className="shrink-0 text-[10px] tabular-nums text-[#585D59]">
+                            {formatCareerDate(item.day, state.seasonYear)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#1C1E1C]/15 pt-2.5">
+                  {selectedNewsItem ? (
+                    <button
+                      type="button"
+                      onClick={() => setExpandedNewsItem(selectedNewsItem)}
+                      className="focus-ring inline-flex items-center gap-1 rounded border border-[#2B4C7E]/30 bg-[#2B4C7E]/[0.08] px-2.5 py-1 text-[11px] font-bold text-[#2B4C7E] transition-colors hover:bg-[#2B4C7E]/15"
+                    >
+                      <ExpandViewIcon className="h-3 w-3" aria-hidden />
+                      <span>Expandir</span>
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('press', { pressTab: 'news', clubOpsTab: 'news' })}
+                    className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-bold leading-none text-[#2B4C7E] transition-colors hover:bg-[#2B4C7E]/10"
+                  >
+                    <span>Abrir Imprensa</span>
+                    <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
+                  </button>
+                </div>
+              </>
             )}
-          </div>
-        </article>
+          </article>
+
+          {/* 2. BILHETE DO AUXILIAR TÉCNICO */}
+          <article aria-label="Bilhete do auxiliar técnico" className="p-note-card p-3.5">
+            <header className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#EEC14B]">
+                <EditPencilIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>BILHETE DO AUXILIAR TÉCNICO</span>
+              </div>
+              <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider tabular-nums text-[#B8AE93]">
+                {oppClub
+                  ? `vs ${oppClub.shortName}`
+                  : formatCareerDate(state.currentDay, state.seasonYear)}
+              </span>
+            </header>
+
+            <p className="mt-2 text-xs italic leading-relaxed text-[#F1EEE5]">
+              &ldquo;{assistantCoachNote}&rdquo;
+            </p>
+
+            {oppScoutReport?.weaknesses[0] && (
+              <p className="mt-1.5 text-[11px] leading-snug text-[#D6C9A5]">
+                Brecha observada: {sanitizeDisplayText(oppScoutReport.weaknesses[0])}
+              </p>
+            )}
+
+            <footer className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#D97706]/25 pt-2">
+              <span className="min-w-0 truncate text-[10px] font-medium text-[#B8AE93]">
+                {oppScoutReport
+                  ? `Rival: ${oppScoutReport.opponentFormation} · OVR ${oppScoutReport.avgOverall}`
+                  : `Esquema atual: ${userClub.formation}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate('tactics')}
+                className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-bold leading-none text-[#EEC14B] transition-colors hover:bg-white/[0.06] hover:text-white"
+              >
+                <TacticsBoardIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>Abrir Prancheta Tática</span>
+                <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            </footer>
+          </article>
+
+          {/* 3. Card Compacto Voz da Arquibancada */}
+          <article aria-label="Voz da arquibancada" className="p-surface p-3.5">
+            <header className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <PortraitAvatar
+                  seed={state.coach.avatarSeed ?? state.coach.name}
+                  name={state.coach.name}
+                  accentColor={userClub.colors.primary}
+                  appearance={state.coach.appearance}
+                  size={34}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h2 className="font-display text-[15px] font-extrabold leading-tight tracking-[-0.01em] text-white">
+                      Voz da Arquibancada
+                    </h2>
+                    <span
+                      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-[2px] border border-white/[0.08] border-l-[3px] px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-[0.08em] ${
+                        narrative.boardAndFans.tone === 'positive'
+                          ? 'border-l-[#2EA043] bg-[#2EA043]/15 text-[#4ADE80]'
+                          : narrative.boardAndFans.tone === 'warning'
+                            ? 'border-l-[#D4A359] bg-[#D4A359]/15 text-[#E5B869]'
+                            : narrative.boardAndFans.tone === 'danger'
+                              ? 'border-l-[#C95A5A] bg-[#C95A5A]/15 text-[#FCA5A5]'
+                              : 'border-l-[#5B9BD5] bg-[#5B9BD5]/15 text-[#7DD3FC]'
+                      }`}
+                    >
+                      {sanitizeDisplayText(narrative.boardAndFans.fanMoodLabel)}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1 text-xs">
+                    <span className="truncate font-medium text-[#2EA043]">{coachHandle}</span>
+                    <svg
+                      aria-label="Perfil oficial do técnico"
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      className="h-3.5 w-3.5 shrink-0 text-[#2EA043]"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        clipRule="evenodd"
+                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                      />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => openDeepAnalysis('social')}
+                className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-xs font-medium leading-none tabular-nums text-[#9EA6A0] transition-colors hover:bg-white/[0.06] hover:text-white"
+              >
+                <span>Ver tudo ({socialFeed.length})</span>
+                <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
+              </button>
+            </header>
+
+            <div className="mt-2.5">
+              {!featuredSocialPost ? (
+                <p className="py-3 text-center text-xs text-[#9EA6A0]">
+                  Ainda não há repercussão da arquibancada. Entre em campo ou movimente o mercado
+                  para agitar a torcida.
+                </p>
+              ) : (
+                renderSocialPostCard(featuredSocialPost, true)
+              )}
+            </div>
+          </article>
+        </aside>
       </section>
 
       {/* ======================================================================
-          5. CAMADA 3 — ANÁLISE DETALHADA EM 1 CLIQUE (Fechada por padrão)
+          4. CAMADA 3 — ANÁLISE DETALHADA EM 1 CLIQUE (100% preservada)
           ====================================================================== */}
       <div ref={deepSectionRef}>
         <DeepAnalysisSection
@@ -1793,7 +2211,8 @@ export function DashboardView({
               </StatusPill>
             ) : showOnboardingInDeep ? (
               <StatusPill tone="info" size="xs">
-                Primeiros Passos {onboardingChecklist.completedCount}/{onboardingChecklist.totalCount}
+                Primeiros Passos {onboardingChecklist.completedCount}/
+                {onboardingChecklist.totalCount}
               </StatusPill>
             ) : undefined
           }
@@ -1846,16 +2265,17 @@ export function DashboardView({
                           <h3 className="font-sans font-bold text-white">
                             Primeiros Passos da Carreira
                           </h3>
-                          <span className="text-[#8FA4BE]" aria-hidden="true">
+                          <span className="text-[#9EA6A0]" aria-hidden="true">
                             ·
                           </span>
-                          <span className="font-semibold tabular-nums text-[#22C55E]">
+                          <span className="font-semibold tabular-nums text-[#4ADE80]">
                             {onboardingChecklist.completedCount}/{onboardingChecklist.totalCount}{' '}
                             concluídos
                           </span>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-[#9EB2C9]">
-                          Siga os passos da primeira semana e da primeira janela. O guia fecha ao concluir tudo.
+                        <p className="mt-0.5 text-[11px] text-[#AEB6B0]">
+                          Siga os passos da primeira semana e da primeira janela. O guia fecha ao
+                          concluir tudo.
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5">
@@ -1871,8 +2291,8 @@ export function DashboardView({
                             onClick={() => setOnboardingTab('week_1')}
                             className={`focus-ring min-h-[36px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-0 ${
                               onboardingTab === 'week_1'
-                                ? 'bg-[#2E7CF6] text-white'
-                                : 'text-[#9EB2C9] hover:text-white'
+                                ? 'bg-[#2B4C7E] text-white'
+                                : 'text-[#AEB6B0] hover:text-white'
                             }`}
                           >
                             1ª Semana ({onboardingChecklist.week1Completed}/
@@ -1885,8 +2305,8 @@ export function DashboardView({
                             onClick={() => setOnboardingTab('transfer_window')}
                             className={`focus-ring min-h-[36px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-0 ${
                               onboardingTab === 'transfer_window'
-                                ? 'bg-[#2E7CF6] text-white'
-                                : 'text-[#9EB2C9] hover:text-white'
+                                ? 'bg-[#2B4C7E] text-white'
+                                : 'text-[#AEB6B0] hover:text-white'
                             }`}
                           >
                             1ª Janela ({onboardingChecklist.windowCompleted}/
@@ -1900,7 +2320,7 @@ export function DashboardView({
                             onDismissOnboarding?.();
                           }}
                           aria-label="Ocultar guia inicial"
-                          className="focus-ring inline-flex min-h-[34px] min-w-[34px] shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[#8FA4BE] transition-colors hover:bg-white/[0.1] hover:text-white"
+                          className="focus-ring inline-flex min-h-[34px] min-w-[34px] shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[#9EA6A0] transition-colors hover:bg-white/[0.1] hover:text-white"
                         >
                           <CloseCrossIcon className="h-3.5 w-3.5" aria-hidden />
                         </button>
@@ -1914,32 +2334,32 @@ export function DashboardView({
                           <button
                             key={step.id}
                             type="button"
-                            title={sanitizeUiText(step.hint)}
+                            title={sanitizeDisplayText(step.hint)}
                             onClick={() => onNavigate(step.targetScreen, step.navigationIntent)}
-                            className="focus-ring flex min-h-[42px] items-center justify-between gap-2.5 rounded-[9px] border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-left transition-colors hover:border-white/20 hover:bg-white/[0.05] sm:min-h-0"
+                            className="focus-ring flex min-h-[42px] items-center justify-between gap-2.5 rounded-[8px] border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-left transition-colors hover:border-white/20 hover:bg-white/[0.05] sm:min-h-0"
                           >
                             <div className="flex min-w-0 items-center gap-2">
                               {step.done ? (
                                 <CheckCircleIcon
-                                  className="h-4 w-4 shrink-0 text-[#22C55E]"
+                                  className="h-4 w-4 shrink-0 text-[#4ADE80]"
                                   aria-hidden
                                 />
                               ) : (
                                 <StepCircleIcon
-                                  className="h-4 w-4 shrink-0 text-[#8399B5]"
+                                  className="h-4 w-4 shrink-0 text-[#8E9791]"
                                   aria-hidden
                                 />
                               )}
                               <div className="min-w-0">
                                 <div
                                   className={`truncate text-xs font-semibold ${
-                                    step.done ? 'text-[#8399B5] line-through' : 'text-white'
+                                    step.done ? 'text-[#8E9791] line-through' : 'text-white'
                                   }`}
                                 >
-                                  {sanitizeUiText(step.label)}
+                                  {sanitizeDisplayText(step.label)}
                                 </div>
-                                <div className="truncate text-[10px] text-[#8399B5]">
-                                  {step.done ? 'Concluído' : sanitizeUiText(step.ctaLabel)}
+                                <div className="truncate text-[10px] text-[#8E9791]">
+                                  {step.done ? 'Concluído' : sanitizeDisplayText(step.ctaLabel)}
                                 </div>
                               </div>
                             </div>
@@ -1950,8 +2370,9 @@ export function DashboardView({
                 )}
 
                 {decisionTableRows.length === 0 ? (
-                  <div className="py-5 text-center text-xs text-[#8FA4BE]">
-                    Nenhuma pendência aberta na Central de Decisões. Tudo pronto para seguir a temporada.
+                  <div className="py-5 text-center text-xs text-[#9EA6A0]">
+                    Nenhuma pendência aberta na Central de Decisões. Tudo pronto para seguir a
+                    temporada.
                   </div>
                 ) : (
                   <>
@@ -1959,20 +2380,24 @@ export function DashboardView({
                       {decisionTableRows.map((r) => (
                         <li
                           key={r.id}
-                          className="rounded-lg border border-white/10 bg-[#0A1628]/90 p-3 text-xs [&>button]:mt-2.5 [&>button]:w-full"
+                          className="rounded-lg border border-white/10 bg-[#151816] p-3 text-xs [&>button]:mt-2.5 [&>button]:w-full"
                         >
                           <div className="flex items-center justify-between gap-2 text-[11px]">
                             <span className={`font-bold ${decisionPriorityColor(r.priority)}`}>
                               {r.priority}
                             </span>
-                            <span className="tabular-nums text-[#FFC53D]">{r.deadline}</span>
+                            <span className="tabular-nums text-[#FBBF24]">
+                              {sanitizeDisplayText(r.deadline)}
+                            </span>
                           </div>
                           <div className="mt-1 text-sm font-semibold text-white">
-                            {sanitizeUiText(r.pendency)}
+                            {sanitizeDisplayText(r.pendency)}
                           </div>
-                          <div className="mt-0.5 text-[#9EB2C9]">{sanitizeUiText(r.detail)}</div>
-                          <div className="mt-1 text-[#C6D4E5]">
-                            Impacto: {sanitizeUiText(r.impact)}
+                          <div className="mt-0.5 text-[#AEB6B0]">
+                            {sanitizeDisplayText(r.detail)}
+                          </div>
+                          <div className="mt-1 text-[#D2D8D4]">
+                            Impacto: {sanitizeDisplayText(r.impact)}
                           </div>
                           {renderDecisionAction(r)}
                         </li>
@@ -2010,10 +2435,10 @@ export function DashboardView({
                               render: (r) => (
                                 <div className="min-w-[180px] max-w-md whitespace-normal">
                                   <div className="font-semibold text-white">
-                                    {sanitizeUiText(r.pendency)}
+                                    {sanitizeDisplayText(r.pendency)}
                                   </div>
-                                  <div className="text-[11px] text-[#9EB2C9]">
-                                    {sanitizeUiText(r.detail)}
+                                  <div className="text-[11px] text-[#AEB6B0]">
+                                    {sanitizeDisplayText(r.detail)}
                                   </div>
                                 </div>
                               ),
@@ -2024,7 +2449,9 @@ export function DashboardView({
                               essential: false,
                               sortable: false,
                               render: (r) => (
-                                <span className="text-[#C6D4E5]">{sanitizeUiText(r.impact)}</span>
+                                <span className="text-[#D2D8D4]">
+                                  {sanitizeDisplayText(r.impact)}
+                                </span>
                               ),
                             },
                             {
@@ -2033,8 +2460,8 @@ export function DashboardView({
                               essential: true,
                               sortable: false,
                               render: (r) => (
-                                <span className="font-semibold tabular-nums text-[#FFC53D]">
-                                  {sanitizeUiText(r.deadline)}
+                                <span className="font-semibold tabular-nums text-[#FBBF24]">
+                                  {sanitizeDisplayText(r.deadline)}
                                 </span>
                               ),
                             },
@@ -2075,22 +2502,22 @@ export function DashboardView({
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-xs font-bold text-white">
-                          {sanitizeUiText(state.coach.name)}
+                          {sanitizeDisplayText(state.coach.name)}
                         </span>
                         <VerifiedCrestIcon
-                          className="h-3.5 w-3.5 shrink-0 text-[#22C55E]"
+                          className="h-3.5 w-3.5 shrink-0 text-[#4ADE80]"
                           aria-label="Perfil oficial do técnico"
                         />
                       </div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#8FA4BE]">
-                        <span className="font-semibold text-[#22C55E]">{coachHandle}</span>
+                      <div className="flex items-center gap-1.5 text-[11px] text-[#9EA6A0]">
+                        <span className="font-semibold text-[#4ADE80]">{coachHandle}</span>
                         <span>·</span>
                         <span className="truncate">Técnico · {userClub.shortName}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums text-[#8FA4BE]">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums text-[#9EA6A0]">
                     <span>
                       <strong className="text-white">
                         {socialFeed.filter((p) => p.likedByUser).length}
@@ -2122,20 +2549,20 @@ export function DashboardView({
                         className={`focus-ring min-h-[34px] rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                           socialFilter === id
                             ? 'border-white/20 bg-white/[0.08] text-white'
-                            : 'border-white/10 text-[#8FA4BE] hover:text-white'
+                            : 'border-white/10 text-[#9EA6A0] hover:text-white'
                         }`}
                       >
                         {label}
                       </button>
                     ))}
                   </div>
-                  <p className="text-[11px] text-[#8FA4BE]">
+                  <p className="text-[11px] text-[#9EA6A0]">
                     Curtir atletas anima o vestiário; responder à torcida mexe na confiança.
                   </p>
                 </div>
 
                 {visibleSocialPosts.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[#8FA4BE]">
+                  <div className="py-6 text-center text-xs text-[#9EA6A0]">
                     {socialFeed.length === 0
                       ? 'Ainda não há repercussão da torcida. Avance o calendário ou entre em campo.'
                       : socialFilter === 'salvos'
@@ -2157,8 +2584,8 @@ export function DashboardView({
                   {/* Estrutura (Estádio, CT, Médico, Base) */}
                   <div className="stadium-subcard p-3.5 lg:col-span-7">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="flex items-center gap-1.5 font-sans text-xs font-bold uppercase tracking-[0.1em] text-[#CBD5E1]">
-                        <ClubOfficeIcon className="h-3.5 w-3.5 text-[#8FA4BE]" />
+                      <h3 className="flex items-center gap-1.5 font-sans text-xs font-bold uppercase tracking-[0.1em] text-[#D8DDD9]">
+                        <ClubOfficeIcon className="h-3.5 w-3.5 text-[#9EA6A0]" />
                         <span>Infraestrutura do Clube</span>
                       </h3>
                       <button
@@ -2166,10 +2593,10 @@ export function DashboardView({
                         onClick={() =>
                           onNavigate('club', { clubTab: 'infrastructure', clubOpsTab: 'finance' })
                         }
-                        className="focus-ring inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#6CC4F5] hover:text-white"
+                        className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
                       >
                         <span>Expandir obras</span>
-                        <ChevronRightIcon className="h-3.5 w-3.5" />
+                        <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
                       </button>
                     </div>
 
@@ -2184,21 +2611,21 @@ export function DashboardView({
                       ).map((fac) => (
                         <div
                           key={fac.label}
-                          className="rounded-[9px] border border-white/[0.06] bg-white/[0.02] px-3 py-2"
+                          className="rounded-[8px] border border-white/[0.06] bg-white/[0.02] px-3 py-2"
                         >
                           <div className="flex items-center justify-between gap-1 text-[11px]">
-                            <span className="font-medium text-[#8FA4BE]">{fac.label}</span>
+                            <span className="font-medium text-[#9EA6A0]">{fac.label}</span>
                             <span className="font-display text-base font-bold leading-none tabular-nums text-white">
                               {fac.lvl}
-                              <span className="text-[#6F85A3]">/5</span>
+                              <span className="text-[#78827B]">/5</span>
                             </span>
                           </div>
-                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                             <div
                               className="h-full rounded-full"
                               style={{
                                 width: `${(fac.lvl / 5) * 100}%`,
-                                backgroundColor: 'var(--club-primary, #10B981)',
+                                backgroundColor: 'var(--club-primary, #2E6F40)',
                               }}
                             />
                           </div>
@@ -2211,41 +2638,41 @@ export function DashboardView({
                   <div className="stadium-subcard flex flex-col justify-between gap-3 p-3.5 lg:col-span-5">
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="flex items-center gap-1.5 font-sans text-xs font-bold uppercase tracking-[0.1em] text-[#CBD5E1]">
-                          <StandingsTableIcon className="h-3.5 w-3.5 text-[#8FA4BE]" />
+                        <h3 className="flex items-center gap-1.5 font-sans text-xs font-bold uppercase tracking-[0.1em] text-[#D8DDD9]">
+                          <StandingsTableIcon className="h-3.5 w-3.5 text-[#9EA6A0]" />
                           <span>Campanha e Comissão</span>
                         </h3>
                         <button
                           type="button"
                           onClick={() => onNavigate('club_ops', { clubOpsTab: 'staff' })}
-                          className="focus-ring inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#6CC4F5] hover:text-white"
+                          className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
                         >
                           <span>Comissão</span>
-                          <ChevronRightIcon className="h-3.5 w-3.5" />
+                          <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
                         </button>
                       </div>
 
                       <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
-                        <div className="rounded-[9px] border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
+                        <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9EA6A0]">
                             Comissão Técnica
                           </div>
                           <div className="mt-0.5 font-semibold tabular-nums text-white">
                             {staffCount > 0 ? `${staffCount} profissionais` : 'Padrão do clube'}
                           </div>
                         </div>
-                        <div className="rounded-[9px] border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8FA4BE]">
+                        <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9EA6A0]">
                             Aprov. · SG
                           </div>
                           <div className="mt-0.5 font-semibold tabular-nums text-white">
                             {winRatePct !== null ? `${winRatePct}%` : '—'}{' '}
-                            <span className="text-[#8FA4BE]">·</span>{' '}
+                            <span className="text-[#9EA6A0]">·</span>{' '}
                             <span
                               style={{
                                 color:
                                   goalDiff > 0
-                                    ? '#22C55E'
+                                    ? '#4ADE80'
                                     : goalDiff < 0
                                       ? '#F87171'
                                       : '#CBD5E1',
@@ -2258,7 +2685,7 @@ export function DashboardView({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[11px] tabular-nums text-[#9EB2C9]">
+                    <div className="flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[11px] tabular-nums text-[#AEB6B0]">
                       <span>
                         {playedMatches} J · {userRow?.won ?? 0}V {userRow?.drawn ?? 0}E{' '}
                         {userRow?.lost ?? 0}D (GP {userRow?.goalsFor ?? 0} · GC{' '}
@@ -2267,9 +2694,10 @@ export function DashboardView({
                       <button
                         type="button"
                         onClick={() => onNavigate('standings')}
-                        className="focus-ring shrink-0 font-semibold text-[#6CC4F5] hover:text-white"
+                        className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
                       >
-                        Tabela ›
+                        <span>Tabela</span>
+                        <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
                       </button>
                     </div>
                   </div>
@@ -2279,16 +2707,17 @@ export function DashboardView({
                 {roundTickerFixtures.length > 0 && (
                   <div className="stadium-subcard px-3.5 py-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] tabular-nums text-[#8FA4BE]">
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] tabular-nums text-[#9EA6A0]">
                         <MatchWhistleIcon className="h-3.5 w-3.5" />
                         <span>Partidas da Rodada {roundTickerFixtures[0].round}</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => onNavigate('standings')}
-                        className="focus-ring text-[11px] font-semibold text-[#6CC4F5] hover:text-white"
+                        className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
                       >
-                        Ver classificação ›
+                        <span>Ver classificação</span>
+                        <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
                       </button>
                     </div>
                     <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -2299,7 +2728,7 @@ export function DashboardView({
                         return (
                           <div
                             key={fix.id}
-                            className="flex items-center justify-between gap-2 rounded-[8px] border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-[11px] tabular-nums"
+                            className="flex items-center justify-between gap-2 rounded-[7px] border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-[11px] tabular-nums"
                           >
                             <span className="flex min-w-0 items-center gap-1.5 font-semibold text-white">
                               <ClubCrest
@@ -2311,7 +2740,7 @@ export function DashboardView({
                               />
                               <span className="truncate">{h.shortName}</span>
                             </span>
-                            <span className="shrink-0 font-display text-sm font-bold text-[#9EB2C9]">
+                            <span className="shrink-0 font-display text-sm font-bold text-[#AEB6B0]">
                               {fix.played ? `${fix.homeGoals}–${fix.awayGoals}` : 'vs'}
                             </span>
                             <span className="flex min-w-0 items-center justify-end gap-1.5 font-semibold text-white">
@@ -2337,56 +2766,90 @@ export function DashboardView({
       </div>
 
       {/* ======================================================================
-          MODAL DE LEITURA LIMPA PARA NOTÍCIA EXPANDIDA (90dvh em mobile)
+          5. MODAL EDITORIAL EM PAPEL TÁTICO (#F4EFE6) PARA NOTÍCIA EXPANDIDA
           ====================================================================== */}
       {expandedNewsItem && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={sanitizeUiText(expandedNewsItem.title)}
+          aria-label={sanitizeDisplayText(expandedNewsItem.title)}
           onClick={() => setExpandedNewsItem(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="stadium-panel flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#0A111F] shadow-2xl"
-            style={{ borderTop: `2px solid ${userClub.colors.primary}` }}
+            className="p-paper flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-md border-t-[3px] border-t-[#2B4C7E] shadow-2xl"
           >
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-2.5 sm:px-5 sm:py-3.5">
-              <div className="flex min-w-0 items-center gap-2 text-[10px] font-medium uppercase tracking-[0.14em] text-[#8FA4BE]">
-                <InboxEnvelopeIcon className="h-3.5 w-3.5 shrink-0 text-[#10B981]" aria-hidden />
-                <span className="truncate font-semibold text-[#CBD5E1]">
-                  {sanitizeUiText(expandedNewsItem.category)}
-                </span>
-                <span>·</span>
-                <span className="shrink-0 tabular-nums">
-                  {formatCareerDate(expandedNewsItem.day, state.seasonYear)}
-                </span>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b-2 border-[#1C1E1C]/80 px-4 py-3 sm:px-6">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-display text-lg font-bold tracking-[0.08em] text-[#1C1E1C]">
+                    DIÁRIO DA BOLA
+                  </span>
+                  <span className="text-[#585D59]">·</span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#2B4C7E]">
+                    <InboxEnvelopeIcon className="h-3 w-3 shrink-0" aria-hidden />
+                    <span>
+                      {sanitizeDisplayText(
+                        (
+                          {
+                            clube: 'Clube',
+                            transferencias: 'Mercado',
+                            competicoes: 'Competições',
+                            selecao: 'Seleção',
+                            imprensa: 'Imprensa',
+                            diretoria: 'Diretoria',
+                            lesoes: 'Lesões',
+                            torcida: 'Torcida',
+                          } as Record<string, string>
+                        )[expandedNewsItem.category] ?? expandedNewsItem.category
+                      )}
+                    </span>
+                  </span>
+                </div>
+                <div className="text-[10px] font-semibold uppercase tracking-[0.09em] tabular-nums text-[#585D59]">
+                  EDIÇÃO DE{' '}
+                  {formatCareerDate(expandedNewsItem.day, state.seasonYear).toUpperCase()}
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setExpandedNewsItem(null)}
                 aria-label="Fechar mensagem"
-                className="focus-ring inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[9px] border border-white/10 bg-white/[0.05] p-1 text-[#8FA4BE] transition-colors hover:bg-white/[0.12] hover:text-white active:scale-[0.97]"
+                className="focus-ring inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded border border-[#1C1E1C]/20 bg-[#EAE3D5] p-1 text-[#1C1E1C] transition-colors hover:border-[#2B4C7E] hover:text-[#2B4C7E]"
               >
                 <CloseCrossIcon className="h-4 w-4" aria-hidden />
               </button>
             </div>
-            <div className="game-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-3.5 sm:px-6 sm:py-5">
-              <h3 className="font-sans text-base font-bold tracking-tight text-white sm:text-lg">
-                {sanitizeUiText(expandedNewsItem.title)}
+
+            <div className="game-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+              <h3 className="font-display text-2xl font-bold leading-tight tracking-tight text-[#1C1E1C] sm:text-3xl">
+                {sanitizeDisplayText(expandedNewsItem.title)}
               </h3>
-              <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-[#D9E2EA] sm:mt-3">
-                {sanitizeUiText(expandedNewsItem.body)}
+              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#2C302D]">
+                {sanitizeDisplayText(expandedNewsItem.body)}
               </p>
             </div>
-            <div className="flex shrink-0 items-center justify-end border-t border-white/[0.08] bg-black/25 px-4 py-2.5 sm:px-5 sm:py-3">
+
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#1C1E1C]/15 bg-[#EAE3D5]/75 px-4 py-2.5 sm:px-6 sm:py-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setExpandedNewsItem(null);
+                  onNavigate('press', { pressTab: 'news', clubOpsTab: 'news' });
+                }}
+                className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-xs font-bold leading-none text-[#2B4C7E] transition-colors hover:bg-[#2B4C7E]/10"
+              >
+                <span>Abrir arquivo da Imprensa</span>
+                <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
+              </button>
+
               <button
                 type="button"
                 onClick={() => setExpandedNewsItem(null)}
-                className="focus-ring min-h-[40px] rounded-lg border border-white/15 bg-white/[0.08] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.15] active:scale-[0.97]"
+                className="focus-ring min-h-[36px] rounded border border-[#1C1E1C]/25 bg-[#1C1E1C] px-4 py-1.5 text-xs font-bold text-[#F4EFE6] transition-colors hover:bg-[#2B4C7E]"
               >
-                Fechar
+                Fechar recorte
               </button>
             </div>
           </div>

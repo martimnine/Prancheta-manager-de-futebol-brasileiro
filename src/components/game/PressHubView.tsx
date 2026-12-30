@@ -14,6 +14,7 @@ import type {
 } from '../../game/types';
 import { formatCareerDate } from '../../game/worldGenerator';
 import {
+  ClimateStatusBadge,
   DeepAnalysisSection,
   EmptyStateCard,
   NarrativeBanner,
@@ -340,9 +341,6 @@ export function PressHubView({
     : undefined;
 
   const attendancePct = narrative.boardAndFans.attendanceImpactPct;
-  const attendanceTone: PranchetaTone =
-    attendancePct > 0 ? 'positive' : attendancePct < 0 ? 'danger' : 'neutral';
-  const attendanceLabel = `Público ${attendancePct >= 0 ? `+${attendancePct}` : attendancePct}%`;
 
   const subTabs: ReadonlyArray<SubTabItem<PressTabId>> = [
     {
@@ -412,8 +410,11 @@ export function PressHubView({
       };
     })();
 
+    const paperGhostBtnClass =
+      '!border-[#1C1E1C]/25 !bg-[#1C1E1C]/[0.06] !text-[#1C1E1C] hover:!bg-[#1C1E1C]/[0.14] hover:!text-[#1C1E1C]';
+
     return (
-      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--border-calm,rgba(255,255,255,0.07))] pt-4">
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#1C1E1C]/15 pt-4">
         <StateButton
           variant="primary"
           size="sm"
@@ -428,6 +429,7 @@ export function PressHubView({
           <StateButton
             variant="ghost"
             size="sm"
+            className={paperGhostBtnClass}
             icon={<TransferArrowsIcon className="h-3.5 w-3.5" aria-hidden />}
             onClick={() => onNavigate('club_ops', { clubOpsTab: 'transfers' })}
           >
@@ -439,6 +441,7 @@ export function PressHubView({
           <StateButton
             variant="ghost"
             size="sm"
+            className={paperGhostBtnClass}
             icon={<StandingsTableIcon className="h-3.5 w-3.5" aria-hidden />}
             onClick={() => onNavigate('world', { worldTab: 'standings' })}
           >
@@ -450,6 +453,7 @@ export function PressHubView({
           <StateButton
             variant="ghost"
             size="sm"
+            className={paperGhostBtnClass}
             icon={<MedicalCrossIcon className="h-3.5 w-3.5" aria-hidden />}
             onClick={() => onNavigate('squad', { squadFilter: 'INJURED' })}
           >
@@ -599,9 +603,17 @@ export function PressHubView({
               </div>
             </div>
 
-            <StatusPill tone={sentimentTone} size="xs">
+            <span
+              className={`inline-flex shrink-0 items-center rounded-[2px] border-l-2 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-[0.08em] ${
+                sentimentTone === 'positive'
+                  ? 'border-[#2EA043] bg-[#2EA043]/15 text-[#4ADE80]'
+                  : sentimentTone === 'danger'
+                    ? 'border-[#C95A5A] bg-[#C95A5A]/15 text-[#FCA5A5]'
+                    : 'border-[#9EA6A0] bg-white/[0.06] text-[#CBD5E1]'
+              }`}
+            >
               {sentimentLabel}
-            </StatusPill>
+            </span>
           </div>
 
           <p className="mt-2.5 text-xs leading-relaxed text-[#E2E8F0] sm:text-[13px]">
@@ -621,7 +633,7 @@ export function PressHubView({
                       prev?.toLowerCase() === cleanTag.toLowerCase() ? null : cleanTag
                     )
                   }
-                  className="focus-ring rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-semibold text-[#6CC4F5] transition-colors hover:border-[#6CC4F5]/45 hover:bg-[#6CC4F5]/12"
+                  className="focus-ring rounded-[2px] border border-white/[0.08] border-l-2 border-l-[#5B9BD5] bg-[#141716] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#93C5FD] transition-colors hover:bg-white/[0.06]"
                 >
                   #{cleanTag}
                 </button>
@@ -883,11 +895,11 @@ export function PressHubView({
         <div className="flex min-w-0 flex-1 items-stretch gap-3">
           <span
             aria-hidden="true"
-            className="w-[3px] shrink-0 rounded-full"
-            style={{ backgroundColor: 'var(--club-primary, #10B981)' }}
+            className="w-[3px] shrink-0 rounded-[1px]"
+            style={{ backgroundColor: 'var(--club-primary, #22C55E)' }}
           />
           <div className="min-w-0">
-            <h1 className="font-display text-2xl font-bold uppercase leading-none tracking-[0.02em] text-[var(--color-text-primary)] sm:text-[28px]">
+            <h1 className="font-display text-2xl font-extrabold uppercase leading-none tracking-[-0.02em] text-[var(--color-text-primary)] sm:text-[30px]">
               Imprensa e Arquibancada
             </h1>
             <p className="mt-1 line-clamp-2 text-xs leading-snug text-[var(--color-text-secondary)] sm:text-[13px]">
@@ -896,14 +908,11 @@ export function PressHubView({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          <StatusPill tone={narrative.boardAndFans.tone} size="sm" dot>
-            {sanitizeUiText(narrative.boardAndFans.fanMoodLabel)}
-          </StatusPill>
-          <StatusPill tone={attendanceTone} size="sm">
-            {attendanceLabel}
-          </StatusPill>
-        </div>
+        <ClimateStatusBadge
+          moodLabel={sanitizeUiText(narrative.boardAndFans.fanMoodLabel)}
+          attendancePct={attendancePct}
+          tone={narrative.boardAndFans.tone}
+        />
       </header>
 
       {/* Sub-abas Editoriais */}
@@ -954,7 +963,7 @@ export function PressHubView({
               <div
                 role="group"
                 aria-label="Filtrar notícias por editoria"
-                className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5"
+                className="mt-2.5 flex flex-wrap items-center gap-1.5"
               >
                 {NEWS_FILTER_ITEMS.map((item) => {
                   const selected = newsFilter === item.id;
@@ -964,10 +973,10 @@ export function PressHubView({
                       type="button"
                       aria-pressed={selected}
                       onClick={() => setNewsFilter(item.id)}
-                      className={`focus-ring shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`focus-ring shrink-0 rounded-[2px] border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider transition-colors ${
                         selected
-                          ? 'p-selected text-[var(--color-text-primary)]'
-                          : 'border-[var(--border-calm,rgba(255,255,255,0.07))] bg-white/[0.025] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                          ? 'p-selected border-l-[3px] text-[var(--color-text-primary)]'
+                          : 'border-white/[0.08] bg-[#141716] text-[var(--color-text-secondary)] hover:border-white/[0.16] hover:text-[var(--color-text-primary)]'
                       }`}
                     >
                       {item.label}
@@ -1011,7 +1020,7 @@ export function PressHubView({
                           {!item.read && (
                             <span
                               aria-label="Não lida"
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#6CC4F5]"
+                              className="h-1.5 w-1.5 shrink-0 rounded-[1px] bg-[#60A5FA]"
                             />
                           )}
                           <StatusPill tone={meta.tone} size="xs">
@@ -1035,47 +1044,63 @@ export function PressHubView({
             </div>
           </section>
 
-          {/* Coluna Direita (7/12): Artigo em Destaque (.p-surface-hero) */}
+          {/* Coluna Direita (7/12): Recorte Editorial Diário da Bola (.p-paper-aged) */}
           <section aria-label="Artigo em destaque" className="space-y-3 lg:col-span-7">
             {selectedNews ? (
-              <article className="p-surface-hero flex h-full flex-col justify-between p-4 sm:p-6">
+              <article className="p-paper-aged flex flex-col gap-4 p-4 sm:p-6">
                 <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <StatusPill
-                        tone={NEWS_CATEGORY_META[selectedNews.category]?.tone ?? 'club'}
-                        size="sm"
-                        dot
-                      >
-                        {NEWS_CATEGORY_META[selectedNews.category]?.label ??
-                          selectedNews.category}
-                      </StatusPill>
-                      {!selectedNews.read && (
-                        <StatusPill tone="info" size="xs">
-                          Nova edição
-                        </StatusPill>
-                      )}
+                  {/* Cabeçalho Jornalístico Diário da Bola */}
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 border-double border-[#1C1E1C]/25 pb-2.5">
+                    <div className="flex items-baseline gap-2.5">
+                      <span className="font-display text-sm font-extrabold uppercase tracking-[0.14em] text-[#1C1E1C]">
+                        DIÁRIO DA BOLA
+                      </span>
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#585D59]">
+                        Recorte de Imprensa
+                      </span>
                     </div>
-                    <span className="text-xs font-medium tabular-nums text-[var(--color-text-secondary)]">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.06em] tabular-nums text-[#585D59]">
                       {formatCareerDate(selectedNews.day, state.seasonYear)}
                     </span>
                   </div>
 
-                  <h2 className="mt-3 font-display text-2xl font-bold leading-tight tracking-[0.01em] text-[var(--color-text-primary)] sm:text-[32px]">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="p-stamp border-[#2B4C7E]/50 text-[#2B4C7E]">
+                        {NEWS_CATEGORY_META[selectedNews.category]?.label ??
+                          selectedNews.category}
+                      </span>
+                      {!selectedNews.read && (
+                        <span className="p-stamp border-[#2E6F40]/50 text-[#2E6F40]">
+                          Nova edição
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#585D59]">
+                      Caderno de Futebol · {sanitizeUiText(userClub.shortName)}
+                    </span>
+                  </div>
+
+                  <h2 className="mt-3 font-display text-2xl font-bold leading-tight tracking-[0.01em] text-[#1C1E1C] sm:text-[32px]">
                     {sanitizeUiText(selectedNews.title)}
                   </h2>
 
-                  <div className="mt-4 space-y-3 text-sm leading-relaxed text-[#D9E2EA] sm:text-[15px]">
+                  <div className="mt-3.5 space-y-3 border-l-2 border-[#2B4C7E]/35 pl-3.5 text-sm leading-relaxed text-[#2C302C] sm:text-[15px]">
                     <p>{sanitizeUiText(selectedNews.body)}</p>
                   </div>
 
-                  <div className="mt-5">
-                    <NarrativeBanner
-                      tone={narrative.boardAndFans.tone}
-                      eyebrow="Repercussão no clube"
-                      headline={sanitizeUiText(narrative.boardAndFans.pressureLabel)}
-                      detail={sanitizeUiText(narrative.boardAndFans.detail)}
-                    />
+                  <div className="mt-5 rounded-[6px] border border-[#1C1E1C]/15 bg-[#1C1E1C]/[0.04] px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#2B4C7E]">
+                      Repercussão no clube
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-[#1C1E1C] sm:text-[13px]">
+                      {sanitizeUiText(narrative.boardAndFans.pressureLabel)}
+                    </p>
+                    {narrative.boardAndFans.detail && (
+                      <p className="mt-0.5 text-[11px] leading-snug text-[#585D59] sm:text-xs">
+                        {sanitizeUiText(narrative.boardAndFans.detail)}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -1111,16 +1136,26 @@ export function PressHubView({
                 />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="truncate font-display text-lg font-bold leading-none text-white">
+                    <span className="truncate font-display text-lg font-extrabold leading-none tracking-[-0.01em] text-white">
                       {sanitizeUiText(state.coach.name)}
                     </span>
-                    <VerifiedCrestIcon
-                      className="h-3.5 w-3.5 shrink-0 text-[#10B981]"
-                      aria-label="Técnico oficial"
-                    />
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#8FA4BE]">
-                    <span className="font-semibold text-[#10B981]">{coachHandle}</span>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[#9EA6A0]">
+                    <span className="inline-flex items-center gap-1 font-medium text-[#2EA043]">
+                      <span>{coachHandle}</span>
+                      <svg
+                        aria-label="Técnico oficial"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        className="h-3.5 w-3.5 shrink-0 text-[#2EA043]"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          clipRule="evenodd"
+                          d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                        />
+                      </svg>
+                    </span>
                     <span>·</span>
                     <span className="truncate">{sanitizeUiText(userClub.name)}</span>
                   </div>
@@ -1142,10 +1177,10 @@ export function PressHubView({
                       type="button"
                       aria-pressed={selected}
                       onClick={() => setSocialFilter(f.id)}
-                      className={`focus-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition-colors ${
+                      className={`focus-ring inline-flex min-h-[34px] items-center gap-1.5 rounded-[2px] border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider tabular-nums transition-colors ${
                         selected
-                          ? 'p-selected text-[var(--color-text-primary)]'
-                          : 'border-[var(--border-calm,rgba(255,255,255,0.07))] bg-white/[0.025] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
+                          ? 'p-selected border-l-[3px] text-[var(--color-text-primary)]'
+                          : 'border-white/[0.08] bg-[#141716] text-[var(--color-text-secondary)] hover:border-white/[0.16] hover:text-[var(--color-text-primary)]'
                       }`}
                     >
                       <span>{f.label}</span>

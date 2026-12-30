@@ -1,4 +1,5 @@
 import React, { useId, useState } from 'react';
+import { sanitizeDisplayText } from '../../game/displayText';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -29,26 +30,25 @@ function cn(...classes: Array<string | false | null | undefined>): string {
 }
 
 const TONE_ACCENT_COLOR: Record<PranchetaTone, string> = {
-  positive: 'var(--color-success, #22C55E)',
-  warning: 'var(--color-warning, #FFC53D)',
-  danger: 'var(--color-loss, #F87171)',
-  info: 'var(--color-info, #6CC4F5)',
-  neutral: 'var(--color-text-secondary, #8FA4BE)',
-  club: 'var(--club-primary, #10B981)',
+  positive: '#22C55E',
+  warning: '#F59E0B',
+  danger: '#EF4444',
+  info: '#60A5FA',
+  neutral: '#878D88',
+  club: 'var(--club-primary, #22C55E)',
 };
 
 const PILL_TONE_CLASSES: Record<PranchetaTone, string> = {
-  positive: 'p-state-success',
-  warning: 'p-state-warning',
-  danger: 'p-state-error',
-  info: 'bg-[color-mix(in_srgb,var(--color-info,#6CC4F5)_12%,var(--surface-panel,#0B1526))] border-[color-mix(in_srgb,var(--color-info,#6CC4F5)_34%,transparent)] text-[var(--color-info,#6CC4F5)]',
-  neutral:
-    'bg-[color-mix(in_srgb,var(--surface-elevated,#152542)_72%,transparent)] border-[var(--border-calm,rgba(255,255,255,0.07))] text-[var(--color-text-secondary)]',
-  club: 'bg-[color-mix(in_srgb,var(--club-primary,#10B981)_14%,var(--surface-panel,#0B1526))] border-[color-mix(in_srgb,var(--club-primary,#10B981)_40%,transparent)] text-[var(--color-text-primary)]',
+  positive: 'border-l-[#22C55E] bg-[#22C55E]/[0.09] text-[#4ADE80]',
+  warning: 'border-l-[#F59E0B] bg-[#F59E0B]/[0.10] text-[#FBBF24]',
+  danger: 'border-l-[#EF4444] bg-[#EF4444]/[0.10] text-[#F87171]',
+  info: 'border-l-[#60A5FA] bg-[#60A5FA]/[0.09] text-[#93C5FD]',
+  neutral: 'border-l-[#64748B] bg-[#141716] text-[#A6ACA7]',
+  club: 'border-l-[var(--club-primary,#22C55E)] bg-[color-mix(in_srgb,var(--club-primary,#22C55E)_10%,#141716)] text-[#E9EBE7]',
 };
 
 /* ============================================================================
-   1. StatusPill — Pílula compacta de status (tabular-nums)
+   1. StatusPill (Editorial Badge) — Bloco retangular com filete esquerdo de 3px
    ============================================================================ */
 
 export interface StatusPillProps {
@@ -72,10 +72,10 @@ export function StatusPill({
     <span
       title={title}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border font-semibold tabular-nums leading-none whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded-[2px] border border-white/[0.08] border-l-[3px] font-semibold uppercase tracking-wider tabular-nums leading-none whitespace-nowrap',
         size === 'xs'
-          ? 'px-2 py-0.5 text-[10px] tracking-[0.04em]'
-          : 'px-2.5 py-1 text-[11px] tracking-[0.03em]',
+          ? 'px-2 py-1 text-[10px]'
+          : 'px-2.5 py-1 text-[11px]',
         PILL_TONE_CLASSES[tone],
         className
       )}
@@ -83,7 +83,7 @@ export function StatusPill({
       {dot && (
         <span
           aria-hidden="true"
-          className="h-1.5 w-1.5 shrink-0 rounded-full"
+          className="h-1.5 w-1.5 shrink-0 rounded-[1px]"
           style={{ backgroundColor: TONE_ACCENT_COLOR[tone] }}
         />
       )}
@@ -110,11 +110,11 @@ export interface StateButtonProps
 
 const BUTTON_VARIANT_CLASSES: Record<StateButtonVariant, string> = {
   primary:
-    'border text-[var(--color-text-primary)] bg-[color-mix(in_srgb,var(--club-primary,#10B981)_18%,var(--surface-elevated,#152542))] border-[color-mix(in_srgb,var(--club-primary,#10B981)_50%,var(--border-calm,rgba(255,255,255,0.07)))] hover:bg-[color-mix(in_srgb,var(--club-primary,#10B981)_26%,var(--surface-elevated,#152542))]',
+    'border text-[var(--color-text-primary)] bg-[color-mix(in_srgb,var(--club-primary,#10B981)_18%,var(--surface-elevated,#282B28))] border-[color-mix(in_srgb,var(--club-primary,#10B981)_50%,var(--border-calm,rgba(255,255,255,0.08)))] hover:bg-[color-mix(in_srgb,var(--club-primary,#10B981)_26%,var(--surface-elevated,#282B28))]',
   action: 'btn-action border border-transparent font-bold',
   match: 'btn-confirm border border-white/15 font-bold',
   ghost:
-    'border border-[var(--border-calm,rgba(255,255,255,0.07))] bg-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[color-mix(in_srgb,var(--surface-elevated,#152542)_65%,transparent)]',
+    'border border-[var(--border-calm,rgba(255,255,255,0.08))] bg-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[color-mix(in_srgb,var(--surface-elevated,#282B28)_65%,transparent)]',
   danger: 'btn-danger border border-white/10 font-semibold',
 };
 
@@ -245,10 +245,10 @@ export function SubTabStrip<T extends string>({
               {item.count !== undefined && (
                 <span
                   className={cn(
-                    'inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none',
+                    'inline-flex min-w-[18px] items-center justify-center rounded-[2px] border border-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none',
                     isActive
-                      ? 'bg-[color-mix(in_srgb,var(--club-primary,#10B981)_20%,transparent)] text-[var(--color-text-primary)]'
-                      : 'bg-white/[0.06] text-[var(--color-text-secondary)]'
+                      ? 'bg-[color-mix(in_srgb,var(--club-primary,#22C55E)_18%,transparent)] text-[var(--color-text-primary)]'
+                      : 'bg-white/[0.04] text-[var(--color-text-secondary)]'
                   )}
                 >
                   {item.count}
@@ -304,19 +304,19 @@ export function SectionHeader({
     >
       <div className="min-w-0 flex-1">
         {eyebrow && (
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-secondary)]">
-            {eyebrow}
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-text-secondary)]">
+            {sanitizeDisplayText(eyebrow)}
           </p>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-display text-xl font-bold leading-tight tracking-[0.01em] text-[var(--color-text-primary)] sm:text-2xl">
-            {title}
+          <h2 className="font-display text-xl font-extrabold leading-tight tracking-[-0.02em] text-[var(--color-text-primary)] sm:text-2xl">
+            {sanitizeDisplayText(title)}
           </h2>
           {badge}
         </div>
         {line && (
           <p className="mt-0.5 line-clamp-1 text-xs text-[var(--color-text-secondary)] sm:text-[13px]">
-            {line}
+            {sanitizeDisplayText(line)}
           </p>
         )}
       </div>
@@ -374,30 +374,30 @@ export function NarrativeBanner({
   return (
     <div
       className={cn(
-        'p-surface relative flex flex-wrap items-center justify-between gap-2.5 overflow-hidden px-3.5 py-2.5 sm:px-4 sm:py-3',
+        'p-surface relative flex flex-wrap items-center justify-between gap-2.5 overflow-hidden rounded-[2px] px-3.5 py-2.5 sm:px-4 sm:py-3',
         className
       )}
       style={{
-        borderLeftWidth: '2px',
+        borderLeftWidth: '3px',
         borderLeftColor: accentColor,
-        backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${accentColor} 9%, transparent) 0%, transparent 48%)`,
+        backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${accentColor} 8%, transparent) 0%, transparent 45%)`,
       }}
     >
       <div className="min-w-0 flex-1">
         {eyebrow && (
           <p
-            className="text-[10px] font-semibold uppercase tracking-[0.12em]"
+            className="text-[10px] font-bold uppercase tracking-widest"
             style={{ color: accentColor }}
           >
-            {eyebrow}
+            {sanitizeDisplayText(eyebrow)}
           </p>
         )}
         <p className="text-xs font-semibold leading-snug text-[var(--color-text-primary)] sm:text-[13px]">
-          {headline}
+          {sanitizeDisplayText(headline)}
         </p>
         {detail && (
           <p className="mt-0.5 text-[11px] leading-snug text-[var(--color-text-secondary)] sm:text-xs">
-            {detail}
+            {sanitizeDisplayText(detail)}
           </p>
         )}
       </div>
@@ -463,7 +463,7 @@ export function StoryKpiCard({
   const innerContent = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[10px] font-semibold uppercase tracking-[0.11em] text-[var(--color-text-secondary)]">
+        <span className="truncate text-[10px] font-bold uppercase tracking-widest text-[var(--color-text-secondary)]">
           {label}
         </span>
         {badge}
@@ -496,9 +496,9 @@ export function StoryKpiCard({
       </p>
 
       {ctaLabel && !disabled && (
-        <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--color-text-primary)] opacity-85 group-hover:opacity-100">
+        <span className="mt-2 inline-flex items-center gap-0.5 whitespace-nowrap leading-none text-[11px] font-semibold text-[var(--color-text-primary)] opacity-85 transition-opacity group-hover:opacity-100">
           <span>{ctaLabel}</span>
-          <ChevronRightIcon className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+          <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
         </span>
       )}
     </>
@@ -571,7 +571,7 @@ export function EmptyStateCard({
         className
       )}
     >
-      <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-calm,rgba(255,255,255,0.07))] bg-[var(--surface-elevated,#152542)] text-[var(--color-text-secondary)]">
+      <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-[3px] border border-[var(--border-calm,rgba(255,255,255,0.08))] bg-[var(--surface-elevated,#282B28)] text-[var(--color-text-secondary)]">
         {icon ?? <InfoBadgeIcon className="h-5 w-5" />}
       </div>
       {eyebrow && (
@@ -632,7 +632,7 @@ export function DepthLayerToggle({
       title={disabled ? disabledReason : undefined}
       onClick={disabled ? undefined : onToggle}
       className={cn(
-        'p-interactive focus-ring inline-flex min-h-[34px] items-center gap-2 rounded-[var(--radius-control,9px)] border border-[var(--border-calm,rgba(255,255,255,0.07))] bg-[var(--surface-panel,#0B1526)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] tabular-nums',
+        'p-interactive focus-ring inline-flex min-h-[34px] items-center gap-2 rounded-[var(--radius-control,6px)] border border-[var(--border-calm,rgba(255,255,255,0.08))] bg-[var(--surface-panel,#191C1A)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-primary)] tabular-nums',
         open && 'p-selected',
         disabled && 'p-disabled',
         className
@@ -640,12 +640,12 @@ export function DepthLayerToggle({
     >
       <span
         aria-hidden="true"
-        className="h-1.5 w-1.5 shrink-0 rounded-full"
-        style={{ backgroundColor: 'var(--club-primary, #10B981)' }}
+        className="h-1.5 w-1.5 shrink-0 rounded-[1px]"
+        style={{ backgroundColor: 'var(--club-primary, #22C55E)' }}
       />
       <span>{label}</span>
       {count !== undefined && (
-        <span className="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-[var(--color-text-secondary)]">
+        <span className="rounded-[2px] border border-white/[0.08] bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-[var(--color-text-secondary)]">
           {count}
         </span>
       )}
@@ -715,21 +715,21 @@ export function DeepAnalysisSection({
         onClick={handleToggle}
         className={cn(
           'p-interactive focus-ring flex min-h-[42px] w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left sm:px-4',
-          isOpen && 'bg-[color-mix(in_srgb,var(--club-primary,#10B981)_8%,var(--surface-panel,#0B1526))]',
+          isOpen && 'bg-[color-mix(in_srgb,var(--club-primary,#10B981)_8%,var(--surface-panel,#191C1A))]',
           disabled && 'p-disabled'
         )}
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
           <span
             aria-hidden="true"
-            className="h-3.5 w-[2px] shrink-0 rounded-full"
-            style={{ backgroundColor: 'var(--club-primary, #10B981)' }}
+            className="h-3.5 w-[3px] shrink-0 rounded-[1px]"
+            style={{ backgroundColor: 'var(--club-primary, #22C55E)' }}
           />
           <span className="text-xs font-semibold text-[var(--color-text-primary)] sm:text-[13px]">
             {title}
           </span>
           {count !== undefined && (
-            <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-[var(--color-text-secondary)]">
+            <span className="inline-flex min-w-[20px] items-center justify-center rounded-[2px] border border-white/[0.08] bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-[var(--color-text-secondary)]">
               {count}
             </span>
           )}
@@ -766,5 +766,154 @@ export function DeepAnalysisSection({
         </div>
       )}
     </section>
+  );
+}
+
+/* ============================================================================
+   9. ClimateStatusBadge — Indicador editorial unificado de Clima e Público
+   ============================================================================ */
+
+export interface ClimateStatusBadgeProps {
+  moodLabel: string;
+  attendancePct: number;
+  tone?: PranchetaTone;
+  className?: string;
+}
+
+const CLIMATE_TONE_STYLE: Record<
+  PranchetaTone,
+  { topBorder: string; valueColor: string }
+> = {
+  positive: { topBorder: '#58A67D', valueColor: '#6EE7B7' },
+  club: { topBorder: '#58A67D', valueColor: '#6EE7B7' },
+  info: { topBorder: '#5B9BD5', valueColor: '#7DD3FC' },
+  neutral: { topBorder: '#5B9BD5', valueColor: '#7DD3FC' },
+  warning: { topBorder: '#D4A359', valueColor: '#E5B869' },
+  danger: { topBorder: '#C95A5A', valueColor: '#E57373' },
+};
+
+export function ClimateStatusBadge({
+  moodLabel,
+  attendancePct,
+  tone = 'positive',
+  className,
+}: ClimateStatusBadgeProps) {
+  const palette = CLIMATE_TONE_STYLE[tone] ?? CLIMATE_TONE_STYLE.positive;
+  const formattedPct = `${attendancePct >= 0 ? `+${attendancePct}` : attendancePct}%`;
+
+  return (
+    <div
+      className={cn(
+        'inline-flex h-8 shrink-0 items-stretch overflow-hidden rounded-[4px] border border-white/[0.12] border-t-2 bg-[#141716] text-xs shadow-sm',
+        className
+      )}
+      style={{ borderTopColor: palette.topBorder }}
+    >
+      <span className="inline-flex items-center gap-1.5 px-2.5">
+        <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#9EA6A0]">
+          Clima:
+        </span>
+        <span className="text-[13px] font-semibold leading-none tracking-tight text-[#EAE3D5]">
+          {sanitizeDisplayText(moodLabel)}
+        </span>
+      </span>
+      <span className="my-1 w-px bg-white/[0.12]" aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 bg-[#1D201E] px-2.5 tabular-nums">
+        <span
+          className="text-[11px] font-bold leading-none"
+          style={{ color: palette.valueColor }}
+        >
+          {formattedPct}
+        </span>
+        <span className="text-[9px] font-semibold uppercase tracking-[0.08em] text-[#A8ACA8]">
+          Público
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/* ============================================================================
+   10. TacticalPriorityStrip — Faixa editorial de Prioridade Tática (Mercado)
+   ============================================================================ */
+
+export interface TacticalPriorityStripProps {
+  windowText: string;
+  gapLabel: string;
+  actionLabel?: string;
+  activeActionLabel?: string;
+  active?: boolean;
+  onAction?: () => void;
+  className?: string;
+}
+
+export function TacticalPriorityStrip({
+  windowText,
+  gapLabel,
+  actionLabel,
+  activeActionLabel,
+  active = false,
+  onAction,
+  className,
+}: TacticalPriorityStripProps) {
+  const parenIndex = gapLabel.indexOf('(');
+  const gapTitle =
+    parenIndex > 0 ? gapLabel.slice(0, parenIndex).trim() : gapLabel;
+  const gapDetail =
+    parenIndex > 0 ? gapLabel.slice(parenIndex).trim() : '';
+
+  return (
+    <div
+      role="region"
+      aria-label="Prioridade tática"
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#F59E0B] bg-[#141716] px-3.5 py-2',
+        className
+      )}
+    >
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span className="text-xs text-[#9EA6A0] tabular-nums">
+          {sanitizeDisplayText(windowText)}
+        </span>
+        <span aria-hidden="true" className="select-none text-xs text-white/25">
+          |
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[#E5A93C]">
+          <span
+            aria-hidden="true"
+            className="h-1.5 w-1.5 shrink-0 rounded-[1px] bg-[#E5A93C]"
+          />
+          Prioridade tática
+        </span>
+        <span aria-hidden="true" className="select-none text-xs text-white/25">
+          |
+        </span>
+        <span className="text-xs font-semibold text-[#E1E3DF]">
+          {sanitizeDisplayText(gapTitle)}
+          {gapDetail && (
+            <span className="ml-1 font-normal text-[#9EA6A0]">
+              {sanitizeDisplayText(gapDetail)}
+            </span>
+          )}
+        </span>
+      </div>
+
+      {onAction && actionLabel && (
+        <button
+          type="button"
+          aria-pressed={active}
+          onClick={onAction}
+          className={cn(
+            'focus-ring inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2.5 py-1.5 text-[11px] font-bold uppercase leading-none tracking-[0.08em] transition-colors duration-150',
+            active
+              ? 'border-[#E5A93C] bg-[#E5A93C] text-[#111412]'
+              : 'border-[#E5A93C]/35 bg-[#E5A93C]/10 text-[#E5A93C] hover:bg-[#E5A93C] hover:text-[#111412]'
+          )}
+        >
+          <span>{sanitizeDisplayText(active && activeActionLabel ? activeActionLabel : actionLabel)}</span>
+          <span aria-hidden="true" className="shrink-0 leading-none">{active ? '✓' : '→'}</span>
+        </button>
+      )}
+    </div>
   );
 }

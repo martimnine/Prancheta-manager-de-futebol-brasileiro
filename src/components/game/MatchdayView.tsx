@@ -1188,24 +1188,96 @@ export function MatchdayView({
           </div>
         </div>
 
-        {/* Narrativa Pós-Jogo (Manchete + Consequência imediata logo abaixo do placar) */}
-        <div
-          aria-label="Manchete e consequência da partida"
-          className="p-surface-elevated mt-2.5 flex items-start gap-2.5 px-3 py-2.5 sm:px-4 [@media(max-height:540px)]:mt-2 [@media(max-height:540px)]:py-1.5"
-          style={{
-            borderLeftWidth: '3px',
-            borderLeftColor: outcomeColor,
-          }}
-        >
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-base font-bold leading-snug tracking-[0.01em] text-white sm:text-lg">
-              {postMatchStory.headline}
-            </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-text-secondary)]">
-              {postMatchStory.consequence}
-            </p>
-          </div>
-        </div>
+        {/* Narrativa Pós-Jogo Tátil: Relatório da Comissão + Recorte Diário da Bola + Fala do Capitão */}
+        {(() => {
+          const captainPlayer =
+            userClub.players.find((p) => p.id === userClub.captainId) ??
+            userClub.players.find((p) => p.status === 'active');
+          const captainName = captainPlayer?.shortName ?? 'Capitão';
+          const captainQuote =
+            pointsEarned === 3
+              ? `"A gente sabia que a leitura do banco ia fazer diferença. Esse grupo tem casca para brigar lá em cima."`
+              : pointsEarned === 1
+                ? `"Pontuar fora ou em jogo duro conta lá na frente. Vamos ajustar os detalhes na semana e voltar mais fortes."`
+                : `"Resultado doído, mas ninguém larga a mão de ninguém aqui dentro. É fechar o vestiário e responder já no próximo jogo."`;
+          const whatDecided =
+            causalReport?.verdict ||
+            resultFixture.stats?.tacticalSummary ||
+            postMatchStory.consequence;
+
+          return (
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 lg:grid-cols-12 [@media(max-height:540px)]:mt-2">
+              {/* Esquerda (7 cols): Relatório Tático da Comissão + Fala do Capitão */}
+              <div className="space-y-2 lg:col-span-7">
+                <div
+                  aria-label="Relatório tático da comissão"
+                  className="p-surface-elevated px-3 py-2.5 sm:px-4 [@media(max-height:540px)]:py-1.5"
+                  style={{
+                    borderLeftWidth: '3px',
+                    borderLeftColor: outcomeColor,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.11em] text-[var(--color-info)]">
+                      Relatório Tático da Comissão · O que decidiu o jogo
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                      Análise interna
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs font-medium leading-relaxed text-[#E1E3DF] sm:text-[13px]">
+                    {whatDecided}
+                  </p>
+                </div>
+
+                <div className="hidden rounded-[6px] border border-white/[0.08] bg-[#191C1A]/90 px-3.5 py-2.5 sm:block [@media(max-height:540px)]:hidden">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#E6B84C]">
+                      Fala do Capitão no Vestiário · {captainName}
+                    </span>
+                    <span className="text-[10px] font-semibold text-[var(--color-text-secondary)]">
+                      Voz do grupo
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs italic leading-snug text-[#E1E3DF]">{captainQuote}</p>
+                </div>
+              </div>
+
+              {/* Direita (5 cols): Recorte de Imprensa Diário da Bola (.p-paper-aged) */}
+              <article
+                aria-label="Recorte do Diário da Bola"
+                className="p-paper-aged flex flex-col justify-between p-3 sm:p-3.5 lg:col-span-5 [@media(max-height:540px)]:p-2.5"
+              >
+                <div>
+                  <div className="flex items-baseline justify-between gap-2 border-b-2 border-double border-[#1C1E1C]/25 pb-1.5">
+                    <span className="font-display text-xs font-extrabold uppercase tracking-[0.14em] text-[#1C1E1C]">
+                      DIÁRIO DA BOLA
+                    </span>
+                    <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-[#585D59]">
+                      Recorte Pós-Jogo
+                    </span>
+                  </div>
+                  <p className="mt-2 font-display text-base font-bold leading-snug tracking-[0.01em] text-[#1C1E1C] sm:text-lg">
+                    {postMatchStory.headline}
+                  </p>
+                  <p className="mt-1 text-[11px] leading-snug text-[#2C302C] sm:text-xs">
+                    {postMatchStory.consequence}
+                  </p>
+                </div>
+                <div className="mt-2 flex items-center justify-between border-t border-[#1C1E1C]/15 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#585D59]">
+                  <span>Coluna Tática</span>
+                  <span className="text-[#2B4C7E]">
+                    {pointsEarned === 3
+                      ? 'Repercussão positiva'
+                      : pointsEarned === 1
+                        ? 'Olho na tabela'
+                        : 'Pressão em alta'}
+                  </span>
+                </div>
+              </article>
+            </div>
+          );
+        })()}
 
         {/* Camada 2: Craque do Jogo com Nota + Impacto Imediato na Tabela */}
         <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:540px)]:mt-2 [@media(max-height:540px)]:grid-cols-2">
@@ -1473,7 +1545,7 @@ export function MatchdayView({
                           causalReport.suggestedAction.navigationIntent
                         )
                       }
-                      className="focus-ring inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[8px] border border-[#6CC4F5]/40 bg-[#17334A] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:brightness-110 sm:min-h-[36px]"
+                      className="focus-ring inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[8px] border border-[#A9C7FF]/35 bg-[#1D201E] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#282B28] sm:min-h-[36px]"
                     >
                       {causalReport.suggestedAction.label}
                     </button>
@@ -1518,7 +1590,7 @@ export function MatchdayView({
         </DeepAnalysisSection>
 
         {resultRoundOtherFixtures.length > 0 && (
-          <div className="mt-3.5 rounded-[9px] border border-white/[0.07] bg-[#0B1220]/80 p-3">
+          <div className="mt-3.5 rounded-[9px] border border-white/[0.07] bg-[#151816]/90 p-3">
             <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#FFC53D]">
               <span>
                 Placares da Rodada · {getCompLabel(resultFixture.competitionId)} R{resultFixture.round}
@@ -1533,7 +1605,7 @@ export function MatchdayView({
                 return (
                   <div
                     key={fix.id}
-                    className="flex items-center justify-between rounded bg-[#131E32] px-2 py-1 border border-white/5"
+                    className="flex items-center justify-between rounded bg-[#191C1A] px-2 py-1 border border-white/5"
                   >
                     <span className="truncate font-bold text-[#E2E8F0]">{h.shortName}</span>
                     <span className="mx-1 shrink-0 rounded bg-black/40 px-1.5 py-0.5 font-extrabold text-[#4ADE80] tabular-nums">
@@ -1580,7 +1652,7 @@ export function MatchdayView({
               />
               <div
                 className="relative z-10 flex min-h-32 flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
-                style={{ background: 'linear-gradient(90deg, rgba(11,18,32,0.92), rgba(11,18,32,0.68))' }}
+                style={{ background: 'linear-gradient(90deg, rgba(21,24,22,0.94), rgba(21,24,22,0.72))' }}
               >
                 <div>
                   <div className="text-xs font-bold uppercase tabular-nums" style={{ color: 'var(--color-action)' }}>
@@ -1599,7 +1671,7 @@ export function MatchdayView({
             </div>
 
             {/* Immediate action bar so 2nd half CTA stays reachable without scrolling past the locker room */}
-            <div className="sticky top-0 z-20 mb-3.5 flex items-center gap-2 bg-[rgba(6,13,26,0.94)] py-1">
+            <div className="sticky top-0 z-20 mb-3.5 flex items-center gap-2 bg-[rgba(17,20,18,0.95)] py-1">
               <button
                 type="button"
                 onClick={handleStartSecondHalf}
@@ -1638,7 +1710,7 @@ export function MatchdayView({
                         className="focus-ring w-full rounded-[var(--radius-control)] border px-3 py-2 text-left"
                         style={{
                           borderColor: halftimeTalk === talk.id ? 'var(--color-info)' : 'rgba(255,255,255,0.1)',
-                          backgroundColor: halftimeTalk === talk.id ? 'rgba(108,196,245,0.16)' : 'rgba(11,18,32,0.55)',
+                          backgroundColor: halftimeTalk === talk.id ? 'rgba(108,196,245,0.16)' : 'rgba(21,24,22,0.72)',
                         }}
                       >
                         <div className="font-bold">{talk.label}</div>
@@ -1849,7 +1921,7 @@ export function MatchdayView({
           </section>
         ) : (
         <section className="stadium-panel cut-corner-card p-3.5 sm:p-5 [@media(max-height:540px)]:p-2.5" aria-live="polite">
-          <div className="live-match-hud sticky top-0 z-20 -mx-3.5 mb-3 border-b border-white/10 bg-[rgba(6,13,26,0.96)] px-3.5 pb-3 pt-1 sm:-mx-5 sm:px-5 [@media(max-height:540px)]:-mx-2.5 [@media(max-height:540px)]:mb-2 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:pb-1.5">
+          <div className="live-match-hud sticky top-0 z-20 -mx-3.5 mb-3 border-b border-white/10 bg-[rgba(17,20,18,0.96)] px-3.5 pb-3 pt-1 sm:-mx-5 sm:px-5 [@media(max-height:540px)]:-mx-2.5 [@media(max-height:540px)]:mb-2 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:pb-1.5">
           {/* Broadcast Top Scoreboard */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5 text-xs sm:pb-3 [@media(max-height:540px)]:pb-1.5">
             <span className="font-bold uppercase tabular-nums" style={{ color: 'var(--color-info)' }}>
@@ -1867,8 +1939,8 @@ export function MatchdayView({
                   onClick={onToggleSound}
                   className={`focus-ring inline-flex min-h-[34px] items-center gap-1 rounded-[var(--radius-control)] border px-2 py-0.5 text-[10px] font-bold uppercase transition-colors sm:min-h-0 ${
                     settings.soundEnabled
-                      ? 'border-[#6CC4F5]/55 bg-[#12293D] text-[#E2F4FF]'
-                      : 'border-white/15 bg-[#0B1220]/75 text-[#9EB2C9] hover:border-white/35'
+                      ? 'border-[#6CC4F5]/55 bg-[#1E2520] text-[#E9EBE7]'
+                      : 'border-white/15 bg-[#151816]/85 text-[#A6ACA7] hover:border-white/30'
                   }`}
                 >
                   {settings.soundEnabled ? (
@@ -1897,8 +1969,8 @@ export function MatchdayView({
                 }}
                 className={`focus-ring min-h-[36px] rounded-[var(--radius-control)] border px-2 py-0.5 text-[10px] font-bold uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 ${
                   show3DHighlights && !settings.economyMode
-                    ? 'border-[#4ADE80]/60 bg-[#0F2D1F] text-[#4ADE80]'
-                    : 'border-white/15 bg-[#0B1220]/75 text-[#9EB2C9] hover:border-white/35'
+                    ? 'border-[#4ADE80]/60 bg-[#16231C] text-[#4ADE80]'
+                    : 'border-white/15 bg-[#151816]/85 text-[#A6ACA7] hover:border-white/30'
                 }`}
               >
                 Cenas 3D
@@ -2062,8 +2134,8 @@ export function MatchdayView({
                       onClick={() => setMatchVisualProfile(profile)}
                       className={`focus-ring min-h-9 rounded-[var(--radius-control)] border px-2.5 text-[10px] font-bold uppercase ${
                         matchVisualProfile === profile
-                          ? 'border-[#6CC4F5] bg-[#17334A] text-white'
-                          : 'border-white/15 bg-[#0B1220]/75 text-[#CBD5E1] hover:border-white/35'
+                          ? 'border-[#A9C7FF] bg-[#222623] text-white'
+                          : 'border-white/15 bg-[#151816]/85 text-[#D8DDD9] hover:border-white/30'
                       }`}
                     >
                       {label}
@@ -2132,7 +2204,7 @@ export function MatchdayView({
                   <div
                     aria-label="Painel Tático de Transmissão"
                     className="grid grid-cols-1 gap-3 rounded-[6px] border border-white/12 p-3.5 md:grid-cols-12"
-                    style={{ backgroundColor: 'rgba(6, 13, 26, 0.92)' }}
+                    style={{ backgroundColor: 'rgba(17, 20, 18, 0.94)' }}
                   >
                     {/* Bloco Esquerdo: Posse de Bola + 4 Anéis Circulares SVG */}
                     <div className="space-y-3 md:col-span-7 md:border-r md:border-white/10 md:pr-3.5">
@@ -2172,7 +2244,7 @@ export function MatchdayView({
                             className="h-full transition-all duration-300"
                             style={{ width: `${liveHomePossPct}%`, backgroundColor: homeRingColor }}
                           />
-                          <div className="h-full w-[2px] shrink-0 bg-[#060D1A]" />
+                          <div className="h-full w-[2px] shrink-0 bg-[#111412]" />
                           <div
                             className="h-full transition-all duration-300"
                             style={{ width: `${100 - liveHomePossPct}%`, backgroundColor: awayRingColor }}
@@ -2217,7 +2289,7 @@ export function MatchdayView({
                     <div className="flex flex-col justify-between gap-2.5 md:col-span-5">
                       <div className="flex items-start gap-2.5">
                         <div
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border bg-[#0D182A]/90"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border bg-[#1D201E]/90"
                           style={{ borderColor: `${assistantTip.tagColor}40` }}
                           aria-hidden="true"
                         >
@@ -2288,7 +2360,7 @@ export function MatchdayView({
               {liveOtherScoresDetails.length > 0 && (
                 <div
                   aria-label="Placares da Rodada ao Vivo"
-                  className="rounded-[5px] border border-white/15 bg-[#0B1220]/90 px-3 py-2"
+                  className="rounded-[5px] border border-white/15 bg-[#151816]/95 px-3 py-2"
                 >
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider">
                     <span className="text-[#FFC53D]">
@@ -2324,7 +2396,7 @@ export function MatchdayView({
                       return (
                         <div
                           key={score.fixtureId}
-                          className="flex items-center justify-between gap-1 rounded bg-[#142034] px-2 py-1 border"
+                          className="flex items-center justify-between gap-1 rounded bg-[#1D201E] px-2 py-1 border"
                           style={{
                             borderColor: isGoalFlash ? 'rgba(255,197,61,0.55)' : 'rgba(255,255,255,0.06)',
                           }}
@@ -2361,7 +2433,7 @@ export function MatchdayView({
                   backgroundColor:
                     latestEvent?.type === 'goal' || latestEvent?.type === 'penalty'
                       ? 'var(--color-confirm)'
-                      : 'rgba(11,18,32,0.85)',
+                      : 'rgba(21,24,22,0.9)',
                   color: '#FFFFFF',
                 }}
               >
@@ -2500,7 +2572,7 @@ export function MatchdayView({
                         className={`focus-ring rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${
                           pauseOnDecisiveMoments
                             ? 'border-[#FFC53D]/60 bg-[#3B2A0C] text-[#FFC53D]'
-                            : 'border-white/15 bg-[#0B1220]/70 text-[#9EB2C9]'
+                            : 'border-white/15 bg-[#151816]/80 text-[#A6ACA7]'
                         }`}
                       >
                         Pausa decisiva: {pauseOnDecisiveMoments ? 'Ativa' : 'Desligada'}
@@ -2521,14 +2593,14 @@ export function MatchdayView({
                         <button
                           type="button"
                           onClick={() => handleRedCardReorg('fechar_linha')}
-                          className="focus-ring min-h-[36px] rounded-[var(--radius-control)] border border-white/20 bg-[#0B1220] px-2.5 py-1 font-bold text-white hover:brightness-110 sm:min-h-0"
+                          className="focus-ring min-h-[36px] rounded-[var(--radius-control)] border border-white/20 bg-[#151816] px-2.5 py-1 font-bold text-white hover:brightness-110 sm:min-h-0"
                         >
                           Fechar linha (5-4-1)
                         </button>
                         <button
                           type="button"
                           onClick={() => handleRedCardReorg('contra_ataque')}
-                          className="focus-ring min-h-[36px] rounded-[var(--radius-control)] border border-white/20 bg-[#0B1220] px-2.5 py-1 font-bold text-[#6CC4F5] hover:brightness-110 sm:min-h-0"
+                          className="focus-ring min-h-[36px] rounded-[var(--radius-control)] border border-white/20 bg-[#151816] px-2.5 py-1 font-bold text-[#6CC4F5] hover:brightness-110 sm:min-h-0"
                         >
                           Contra-ataque (4-4-2)
                         </button>
@@ -2550,11 +2622,11 @@ export function MatchdayView({
                             active
                               ? {
                                   backgroundColor: '#FFC53D',
-                                  color: '#0B1220',
+                                  color: '#111412',
                                   borderColor: '#FFC53D',
                                 }
                               : {
-                                  backgroundColor: 'rgba(11,18,32,0.65)',
+                                  backgroundColor: 'rgba(21,24,22,0.78)',
                                   borderColor: 'rgba(255,255,255,0.12)',
                                   color: '#E2E8F0',
                                 }
@@ -2590,7 +2662,7 @@ export function MatchdayView({
                     style={
                       broadcastTab === tab.id
                         ? { backgroundColor: 'var(--color-info)', color: 'var(--color-on-info)' }
-                        : { backgroundColor: 'rgba(11,18,32,0.55)', color: 'var(--color-text-secondary)' }
+                        : { backgroundColor: 'rgba(21,24,22,0.72)', color: 'var(--color-text-secondary)' }
                     }
                   >
                     {tab.label}
@@ -2712,7 +2784,7 @@ export function MatchdayView({
                           </button>
 
                           {liveSubFeedback && (
-                            <div className="rounded bg-[#0B1220] px-2.5 py-1.5 text-[11px] font-semibold text-[#6CC4F5]">
+                            <div className="rounded bg-[#151816] px-2.5 py-1.5 text-[11px] font-semibold text-[#6CC4F5]">
                               {liveSubFeedback}
                             </div>
                           )}
@@ -3064,7 +3136,7 @@ export function MatchdayView({
                           `Plano "${scout.counterRecommendation.headline.replace(/\s*&\s*/g, ' e ')}" aplicado!`
                         );
                       }}
-                      className="mt-1.5 inline-flex min-h-[36px] items-center font-bold text-[#6CC4F5] hover:underline sm:mt-2 sm:min-h-0"
+                      className="focus-ring mt-1.5 inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1 text-xs font-bold leading-none text-[#A9C7FF] transition-colors hover:bg-white/[0.06] hover:text-white sm:mt-2 sm:min-h-0"
                     >
                       Aplicar contramedida agora →
                     </button>
@@ -3104,15 +3176,17 @@ export function MatchdayView({
 
       {!showResultFirst && resultCard}
 
-      {/* Unified Multi-Competition Calendar & Friendly Scheduler */}
+      {/* Unified Multi-Competition Calendar & Friendly Scheduler (Camada 3 no Dia de Jogo para manter foco no Vestíbulo) */}
       {!liveSim && (
-      <section className="p-surface p-3.5 sm:p-5">
+      <DeepAnalysisSection
+        title={`Calendário da Temporada e Amistosos · ${userClub.shortName}`}
+        summary="Marcar amistoso internacional ou consultar todas as rodadas"
+        count={`${userCalendar.length} jogos`}
+        defaultOpen={!nextFix}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.07] pb-3 sm:gap-3">
           <div>
-            <h2 className="font-display text-base font-bold uppercase sm:text-lg">
-              Calendário Unificado · {userClub.shortName} ({userCalendar.length} jogos)
-            </h2>
-            <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+            <div className="flex flex-wrap gap-1.5 text-xs">
               <button
                 type="button"
                 onClick={() => setCalendarFilter('all')}
@@ -3256,7 +3330,7 @@ export function MatchdayView({
               );
             })}
         </div>
-      </section>
+      </DeepAnalysisSection>
       )}
     </div>
   );

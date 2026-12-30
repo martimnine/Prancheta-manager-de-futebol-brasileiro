@@ -2,6 +2,10 @@ import { computeStandings, mapSimResultToLegacy, simulateMatch } from './matchEn
 import {
   buildAppearanceBonusRecord,
   buildInstallmentSchedule,
+  computeFreeAgentSigningBonus,
+  computeRealisticMarketValue,
+  evaluateInternationalSigningRealism,
+  evaluateRivalryTransferFriction,
   evaluateStructuredOfferValue,
   evaluateSwapPlayerForClub,
   settlePendingMarketCommitments,
@@ -1016,6 +1020,11 @@ function applySimulatedRoundResults(
     injuries: userMatchInjuries,
     gateLabel: homeGateEntry?.label,
     gateAmount: isUserHome ? homeGateEntry?.amount : undefined,
+    isDerby,
+    boardConfidence: nextBoardConf,
+    supporterConfidence: nextSupConf,
+    ultimatumRemaining: boardEval.value.ultimatumRemaining,
+    recentForm: standings.find((r) => r.clubId === state.userClubId)?.recentForm,
   });
 
   const nextRecentMedia = [
@@ -2688,8 +2697,25 @@ export function signFreeAgent(state: GameState, playerId: string): { state: Game
     };
   }
 
+  const intlRealism = evaluateInternationalSigningRealism({
+    buyerClub: userClub,
+    targetPlayer: player,
+    sellerClub: null,
+    trophies: state.trophies,
+  });
+  if (!intlRealism.allowed) {
+    const reason = intlRealism.reason ?? `${player.name} recusou a proposta do ${userClub.shortName}.`;
+    return {
+      state: {
+        ...state,
+        lastAiReasons: [reason],
+      },
+      error: reason,
+    };
+  }
+
   const adjustedWage = Math.round(player.weeklyWage * prestigeEval.wageMultiplier);
-  const signingBonus = Math.round(adjustedWage * 6);
+  const signingBonus = computeFreeAgentSigningBonus(player, prestigeEval.wageMultiplier);
   if (userClub.budget < signingBonus) {
     return { state, error: 'Orçamento insuficiente para luvas de contratação.' };
   }
@@ -2904,6 +2930,15 @@ export function sellPlayerFromClub(
   }
   const target = userClub.players.find((p) => p.id === playerId);
   if (!target) return { state, error: 'Atleta não encontrado.' };
+  const isIncomingLoan = (state.loans ?? []).some(
+    (l) => l.playerId === playerId && l.toClubId === userClub.id && l.weeksRemaining > 0
+  );
+  if (isIncomingLoan) {
+    return {
+      state,
+      error: `${target.shortName} está emprestado ao seu clube e pertence a outra equipe — exerça a opção de compra antes de negociá-lo.`,
+    };
+  }
 
   const saleAmount = Math.round(target.marketValue * 0.9);
   const buyer = selectSaleBuyerClub(state, target, saleAmount);
@@ -3099,6 +3134,13 @@ export function buyPlayerFromClub(
     };
   }
 
+  const rivalry = evaluateRivalryTransferFriction({
+    buyerClub: userClub,
+    sellerClub,
+    player,
+    dealKind: 'transfer',
+  });
+
   const standings = computeStandings(state.clubs, state.fixtures, state.leagueId, state.competitions);
   const buyerRank = standings.findIndex((s) => s.clubId === userClub.id) + 1 || 10;
 
@@ -3120,13 +3162,35 @@ export function buyPlayerFromClub(
         : player.transferListed
           ? 0.9
           : 1.08;
-  const fullAsking = Math.round(player.marketValue * importancePremium);
+  const realisticBaseVal = Math.max(
+    player.marketValue,
+    computeRealisticMarketValue({
+      overall: player.overall,
+      age: player.age,
+      potential: player.potential,
+      isYouth: player.isYouthProspect,
+    })
+  );
+  const effectiveVal = Math.round(realisticBaseVal * rivalry.askingMultiplier);
+  const fullAsking = Math.round(effectiveVal * importancePremium);
   const offer = offerOverride ?? fullAsking;
   const releaseClauseAmount = DEFAULT_TRANSFER_CLAUSE_CONFIG.enabled.release
     ? validReleaseClauseAmount(player.contractClauses?.releaseClauseAmount)
     : undefined;
   const exercisesReleaseClause = releaseClauseAmount !== undefined && offer >= releaseClauseAmount;
   const agreedFee = exercisesReleaseClause ? releaseClauseAmount : offer;
+
+  if (!rivalry.allowed && !exercisesReleaseClause) {
+    const reason = rivalry.reason ?? `${sellerClub.shortName} recusou negociar ${player.name} com rival direto.`;
+    return {
+      state: {
+        ...state,
+        lastAiReasons: [reason],
+      },
+      reasons: [reason],
+      error: reason,
+    };
+  }
 
   if (exercisesReleaseClause && userClub.budget < agreedFee) {
     return { state, error: `Caixa insuficiente para acionar a multa de ${formatCurrencyBRL(agreedFee)}.` };
@@ -3136,7 +3200,7 @@ export function buyPlayerFromClub(
     buyerClub: userClub as unknown as SimClub,
     buyerRank,
     sellerClub: sellerClub as unknown as SimClub,
-    player: player as unknown as SimPlayer,
+    player: { ...player, marketValue: effectiveVal } as unknown as SimPlayer,
     offerAmount: agreedFee,
     promisedRole: 'Titular',
     round: offerOverride === undefined ? 1 : round,
@@ -4332,6 +4396,12 @@ export function loanOutPlayer(
   if (!target || !destClub || destClub.id === userClub.id) {
     return { state, error: 'Clube ou atleta inválido para empréstimo.' };
   }
+  const isIncomingLoan = (state.loans ?? []).some(
+    (l) => l.playerId === playerId && l.toClubId === userClub.id && l.weeksRemaining > 0
+  );
+  if (isIncomingLoan) {
+    return { state, error: `${target.shortName} já está emprestado por outro clube e não pode ser subemprestado.` };
+  }
 
   const loanFee = Math.round(target.marketValue * 0.12);
   const clubs = state.clubs.map((c) => {
@@ -4524,6 +4594,17 @@ export function togglePlayerLoanList(
   }
   if (target.loanedOut) {
     return { state, listed: false, offersGenerated: 0, error: 'Atleta já está emprestado.' };
+  }
+  const isIncomingLoan = (state.loans ?? []).some(
+    (l) => l.playerId === playerId && l.toClubId === userClub.id && l.weeksRemaining > 0
+  );
+  if (isIncomingLoan) {
+    return {
+      state,
+      listed: false,
+      offersGenerated: 0,
+      error: `${target.shortName} está emprestado por outro clube e não pode ser listado para empréstimo.`,
+    };
   }
 
   const nextListed = !Boolean(target.loanListed);
@@ -4785,6 +4866,44 @@ export function negotiateTransferOffer(
     };
   }
 
+  const rivalry = evaluateRivalryTransferFriction({
+    buyerClub: userClub,
+    sellerClub,
+    player,
+    dealKind: 'transfer',
+  });
+  if (!rivalry.allowed) {
+    const prevSession =
+      state.transferSession &&
+      state.transferSession.clubId === params.clubId &&
+      state.transferSession.playerId === params.playerId
+        ? state.transferSession
+        : null;
+    const msg = rivalry.reason ?? `${sellerClub.shortName} recusou negociar ${player.name} com rival direto.`;
+    return {
+      outcome: 'rejected',
+      message: msg,
+      state: {
+        ...state,
+        transferSession: {
+          clubId: params.clubId,
+          playerId: params.playerId,
+          round: (prevSession?.round ?? 0) + 1,
+          offerAmount: params.offerAmount,
+          sellOnPct: params.sellOnPct,
+          sellOnRateBps: params.sellOnRateBps ?? (params.sellOnPct ?? 0) * 100,
+          releaseClauseAmount: params.releaseClauseAmount,
+          patience: 0,
+          counterOffer: null,
+          lastReasons: [msg],
+          status: 'rejected',
+        },
+        lastAiReasons: [msg],
+        updatedAt: new Date().toISOString(),
+      },
+    };
+  }
+
   const releaseClauseAmount = !DEFAULT_TRANSFER_CLAUSE_CONFIG.enabled.release || params.releaseClauseAmount === 0
     ? undefined
     : validReleaseClauseAmount(params.releaseClauseAmount);
@@ -4849,11 +4968,23 @@ export function negotiateTransferOffer(
   const standings = computeStandings(state.clubs, state.fixtures, state.leagueId, state.competitions);
   const buyerRank = standings.findIndex((s) => s.clubId === userClub.id) + 1 || 10;
 
+  const effectiveNegVal = Math.round(
+    Math.max(
+      player.marketValue,
+      computeRealisticMarketValue({
+        overall: player.overall,
+        age: player.age,
+        potential: player.potential,
+        isYouth: player.isYouthProspect,
+      })
+    ) * rivalry.askingMultiplier
+  );
+
   const evalRes = evaluateTransferNegotiation({
     buyerClub: { ...userClub, budget: Math.max(userClub.budget, effectiveOffer) } as unknown as SimClub,
     buyerRank,
     sellerClub: sellerClub as unknown as SimClub,
-    player: player as unknown as SimPlayer,
+    player: { ...player, marketValue: effectiveNegVal } as unknown as SimPlayer,
     offerAmount: effectiveOffer,
     promisedRole: 'Titular',
     round,
@@ -4888,7 +5019,9 @@ export function negotiateTransferOffer(
     };
     const incomingPlayer: Player = {
       ...settlement.player,
-      weeklyWage: Math.round(evalRes.value.proposedWage * prestigeEval.wageMultiplier),
+      weeklyWage: Math.round(
+        evalRes.value.proposedWage * prestigeEval.wageMultiplier * rivalry.wageMultiplier
+      ),
       morale: 88,
       status: 'active',
       contractClauses,
@@ -5230,8 +5363,46 @@ function getLeaguePromotionRelegationSummary(state: GameState) {
     .filter((c) => c.type === 'league')
     .sort((a, b) => (a.tier ?? getLeagueTierFromId(a.id)) - (b.tier ?? getLeagueTierFromId(b.id)));
 
-  const serieAComp = leagueComps.find((c) => (c.tier ?? getLeagueTierFromId(c.id)) === 1);
-  const serieBComp = leagueComps.find((c) => (c.tier ?? getLeagueTierFromId(c.id)) === 2);
+  const clubById = new Map(state.clubs.map((c) => [c.id, c]));
+  const inferLeaguePyramidKey = (lg: (typeof leagueComps)[number]): string => {
+    const idLower = lg.id.toLowerCase();
+    if (/^(?:real-)?br-serie-[abcd]/.test(idLower)) return 'brasil';
+    const counts = new Map<string, number>();
+    for (const cid of lg.clubIds) {
+      const country = clubById.get(cid)?.country?.trim().toLowerCase();
+      if (country) counts.set(country, (counts.get(country) ?? 0) + 1);
+    }
+    let dominant = '';
+    let bestCount = -1;
+    for (const [k, cnt] of counts.entries()) {
+      if (cnt > bestCount) {
+        bestCount = cnt;
+        dominant = k;
+      }
+    }
+    if (dominant) return dominant;
+    return idLower.replace(/-\d{4}$/, '');
+  };
+
+  const leaguesByPyramid = new Map<string, typeof leagueComps>();
+  for (const lg of leagueComps) {
+    const key = inferLeaguePyramidKey(lg);
+    const list = leaguesByPyramid.get(key) ?? [];
+    list.push(lg);
+    leaguesByPyramid.set(key, list);
+  }
+  for (const list of leaguesByPyramid.values()) {
+    list.sort((a, b) => (a.tier ?? getLeagueTierFromId(a.id)) - (b.tier ?? getLeagueTierFromId(b.id)));
+  }
+
+  const userClub = clubById.get(state.userClubId);
+  const userPyramidKey = userClub?.country?.trim().toLowerCase() || 'brasil';
+  const primaryPyramid =
+    leaguesByPyramid.get(userPyramidKey) ??
+    leaguesByPyramid.get('brasil') ??
+    leagueComps;
+  const serieAComp = primaryPyramid.find((c) => (c.tier ?? getLeagueTierFromId(c.id)) === 1);
+  const serieBComp = primaryPyramid.find((c) => (c.tier ?? getLeagueTierFromId(c.id)) === 2);
 
   const tableByCompId = new Map<string, ReturnType<typeof computeStandings>>();
   for (const lg of leagueComps) {
@@ -5255,48 +5426,51 @@ function getLeaguePromotionRelegationSummary(state: GameState) {
     relegatedNames: string[];
   }> = [];
 
-  for (let i = 0; i < leagueComps.length - 1; i++) {
-    const upperComp = leagueComps[i];
-    const lowerComp = leagueComps[i + 1];
-    const upperTier = upperComp.tier ?? getLeagueTierFromId(upperComp.id);
-    const lowerTier = lowerComp.tier ?? getLeagueTierFromId(lowerComp.id);
-    if (lowerTier !== upperTier + 1) continue;
+  // Only swap promotion/relegation between consecutive tiers inside the SAME country pyramid
+  for (const pyramidLeagues of leaguesByPyramid.values()) {
+    for (let i = 0; i < pyramidLeagues.length - 1; i++) {
+      const upperComp = pyramidLeagues[i];
+      const lowerComp = pyramidLeagues[i + 1];
+      const upperTier = upperComp.tier ?? getLeagueTierFromId(upperComp.id);
+      const lowerTier = lowerComp.tier ?? getLeagueTierFromId(lowerComp.id);
+      if (lowerTier !== upperTier + 1) continue;
 
-    const upperTable = tableByCompId.get(upperComp.id) ?? [];
-    const lowerTable = tableByCompId.get(lowerComp.id) ?? [];
-    const configuredSwap = Math.min(
-      upperComp.rules?.relegatedCount ?? 4,
-      lowerComp.rules?.promotedCount ?? 4
-    );
-    const swap = Math.min(
-      configuredSwap > 0 ? configuredSwap : 4,
-      Math.floor(upperTable.length / 3),
-      Math.floor(lowerTable.length / 3)
-    );
-    if (swap <= 0) continue;
+      const upperTable = tableByCompId.get(upperComp.id) ?? [];
+      const lowerTable = tableByCompId.get(lowerComp.id) ?? [];
+      const configuredSwap = Math.min(
+        upperComp.rules?.relegatedCount ?? 4,
+        lowerComp.rules?.promotedCount ?? 4
+      );
+      const swap = Math.min(
+        configuredSwap > 0 ? configuredSwap : 4,
+        Math.floor(upperTable.length / 3),
+        Math.floor(lowerTable.length / 3)
+      );
+      if (swap <= 0) continue;
 
-    const upperShort = upperComp.shortName ?? getLeagueShortNameForTier(upperTier as 1 | 2 | 3 | 4);
-    const lowerShort = lowerComp.shortName ?? getLeagueShortNameForTier(lowerTier as 1 | 2 | 3 | 4);
-    const relRows = upperTable.slice(upperTable.length - swap);
-    const promRows = lowerTable.slice(0, swap);
+      const upperShort = upperComp.shortName ?? getLeagueShortNameForTier(upperTier as 1 | 2 | 3 | 4);
+      const lowerShort = lowerComp.shortName ?? getLeagueShortNameForTier(lowerTier as 1 | 2 | 3 | 4);
+      const relRows = upperTable.slice(upperTable.length - swap);
+      const promRows = lowerTable.slice(0, swap);
 
-    for (const r of relRows) {
-      relegatedIds.add(r.clubId);
-      relegatedToCompId.set(r.clubId, lowerComp.id);
-      relegatedToLabel.set(r.clubId, lowerShort);
+      for (const r of relRows) {
+        relegatedIds.add(r.clubId);
+        relegatedToCompId.set(r.clubId, lowerComp.id);
+        relegatedToLabel.set(r.clubId, lowerShort);
+      }
+      for (const r of promRows) {
+        promotedIds.add(r.clubId);
+        promotedToCompId.set(r.clubId, upperComp.id);
+        promotedToLabel.set(r.clubId, upperShort);
+      }
+
+      pairSummaries.push({
+        upperShort,
+        lowerShort,
+        promotedNames: promRows.map((r) => r.clubName),
+        relegatedNames: relRows.map((r) => r.clubName),
+      });
     }
-    for (const r of promRows) {
-      promotedIds.add(r.clubId);
-      promotedToCompId.set(r.clubId, upperComp.id);
-      promotedToLabel.set(r.clubId, upperShort);
-    }
-
-    pairSummaries.push({
-      upperShort,
-      lowerShort,
-      promotedNames: promRows.map((r) => r.clubName),
-      relegatedNames: relRows.map((r) => r.clubName),
-    });
   }
 
   // Backward-compatible top-pair fields (Série A <-> Série B) + full pyramid maps
@@ -5395,9 +5569,10 @@ export function computeSeasonAwardsSummary(state: GameState) {
 export function startNextSeason(state: GameState, newClubId?: string): GameState {
   // Ensure any remaining AI league/cup matches from the closing season are completed before calculating promotion/relegation
   let closingState = state;
-  const unplayedRemaining = closingState.fixtures.filter((f) => !f.played);
-  if (unplayedRemaining.length > 0 && unplayedRemaining.length <= 40) {
-    const closeRng = createSeededRng(state.seasonYear * 9973 + state.currentDay);
+  const closeRng = createSeededRng(state.seasonYear * 9973 + state.currentDay);
+  for (let pass = 0; pass < 4; pass++) {
+    const unplayedRemaining = closingState.fixtures.filter((f) => !f.played);
+    if (unplayedRemaining.length === 0) break;
     const batch = simulateBatchAiFixtures(
       unplayedRemaining,
       closingState.clubs,
@@ -5411,11 +5586,34 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
       batch,
       closingState.userClubId
     );
-    closingState = {
-      ...closingState,
-      clubs: impacted.clubs,
-      fixtures: impacted.fixtures,
-    };
+    if (closingState.competitions && closingState.competitions.length > 0) {
+      const adv = advanceCompetitionStages({
+        clubs: impacted.clubs,
+        fixtures: impacted.fixtures,
+        competitions: closingState.competitions,
+        userClubId: closingState.userClubId,
+        currentDay: closingState.currentDay,
+        seasonYear: closingState.seasonYear,
+        finances: closingState.finances,
+        news: closingState.news,
+        trophies: closingState.trophies ?? [],
+      });
+      closingState = {
+        ...closingState,
+        clubs: adv.clubs,
+        fixtures: adv.fixtures,
+        competitions: adv.competitions,
+        finances: adv.finances,
+        news: adv.news,
+        trophies: adv.trophies,
+      };
+    } else {
+      closingState = {
+        ...closingState,
+        clubs: impacted.clubs,
+        fixtures: impacted.fixtures,
+      };
+    }
   }
 
   closingState = {
@@ -5526,15 +5724,61 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
       .filter((pc) => !pc.settled)
       .map((pc) => pc.playerId)
   );
+  const activeLoanPlayerIds = new Set(
+    (closingState.loans ?? [])
+      .filter((l) => l.weeksRemaining > 0)
+      .map((l) => l.playerId)
+  );
   const playerRollover = rolloverCareerPlayers({
     clubs,
     freeAgents: closingState.freeAgents ?? [],
     nextYear,
     seed: nextYear * 9176 + closingState.clubs.length,
     pendingPreContractPlayerIds,
+    activeLoanPlayerIds,
   });
   const clubsAfterPlayers = playerRollover.clubs;
   const retiredIds = new Set(playerRollover.retiredPlayerIds);
+
+  // Reconcile active loans across season rollover: prune retired/missing loanees, age external snapshots,
+  // and rebase buyOptionDeadlineDay because currentDay resets to 1 in the new season.
+  const clubIdsAfterRollover = new Set(clubsAfterPlayers.map((c) => c.id));
+  const clubPlayerOwnerAfterRollover = new Map<string, string>();
+  for (const c of clubsAfterPlayers) {
+    for (const p of c.players) clubPlayerOwnerAfterRollover.set(p.id, c.id);
+  }
+  const rolledLoans = (closingState.loans ?? []).flatMap((rawLoan) => {
+    if (rawLoan.weeksRemaining <= 0) return [];
+    if (retiredIds.has(rawLoan.playerId)) return [];
+    if (!clubIdsAfterRollover.has(rawLoan.fromClubId)) return [];
+
+    const isDomesticDestination = clubIdsAfterRollover.has(rawLoan.toClubId);
+    if (isDomesticDestination) {
+      if (clubPlayerOwnerAfterRollover.get(rawLoan.playerId) !== rawLoan.toClubId) {
+        return [];
+      }
+    } else {
+      const snapLoan = rawLoan as typeof rawLoan & { playerSnapshot?: Player };
+      if (snapLoan.playerSnapshot) {
+        const nextAge = snapLoan.playerSnapshot.age + 1;
+        if (nextAge >= 38) return [];
+        snapLoan.playerSnapshot = { ...snapLoan.playerSnapshot, age: nextAge };
+      }
+    }
+
+    let buyOptionDeadlineDay = rawLoan.buyOptionDeadlineDay;
+    let buyOptionStatus = rawLoan.buyOptionStatus;
+    if (typeof buyOptionDeadlineDay === 'number' && Number.isFinite(buyOptionDeadlineDay)) {
+      const remainingDays = buyOptionDeadlineDay - closingState.currentDay;
+      if (remainingDays <= 0 && !rawLoan.buyOptionExercised && buyOptionStatus === 'available') {
+        buyOptionStatus = 'expired';
+        buyOptionDeadlineDay = 0;
+      } else if (remainingDays > 0) {
+        buyOptionDeadlineDay = Math.max(1, remainingDays);
+      }
+    }
+    return [{ ...rawLoan, buyOptionDeadlineDay, buyOptionStatus }];
+  });
 
   const freeAgentById = new Map(playerRollover.freeAgents.map((p) => [p.id, p]));
   const expiredTransferEntries: Array<{
@@ -5726,6 +5970,18 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     promotedYouthCount: 0,
     clubs: clubsWithTvAdvance,
     freeAgents: playerRollover.freeAgents,
+    loans: rolledLoans,
+    coachContract: newClubId
+      ? {
+          clubId: activeClub.id,
+          clubName: activeClub.name,
+          monthlySalary: Math.round(activeClub.reputation * (nextLeagueTier === 1 ? 2_600 : 1_800)),
+          durationMonths: 24,
+          signedDay: 1,
+          signedSeasonYear: nextYear,
+          targetObjective: `Terminar entre os ${targetRank} primeiros da ${leagueShort} ${nextYear}`,
+        }
+      : closingState.coachContract,
     nationalTeams: nextNationalTeams,
     fixtures: rebuilt.fixtures,
     competitions: rebuilt.competitions,

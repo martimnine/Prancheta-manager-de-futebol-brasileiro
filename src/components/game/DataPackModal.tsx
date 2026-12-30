@@ -328,31 +328,43 @@ export function DataPackModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="datapack-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[3px] sm:p-5"
+      onClick={onClose}
     >
       <div
-        className="stadium-panel max-h-[92dvh] w-full max-w-3xl overflow-y-auto p-4 sm:p-5"
-        style={{ boxShadow: 'var(--shadow-float)' }}
+        className="newsprint-frontpage game-scrollbar max-h-[92dvh] w-full max-w-[780px] overflow-y-auto rounded-none border-2 border-[#1A1A1A] px-5 py-5 text-[#1A1A1A] sm:px-7 sm:py-6"
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <DatabaseStackIcon className="h-5 w-5 text-[#6CC4F5]" aria-hidden="true" />
-            <h2 id="datapack-modal-title" className="font-display text-lg font-bold uppercase">
-              Perfis de Dados, OpenFootball e Notas Derivadas
+        {/* Cabeçalho + Filete Duplo */}
+        <div className="newsprint-double-rule mb-5 flex items-start justify-between gap-4 pb-3.5">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#C0392B]">
+              <DatabaseStackIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>BASE DE DADOS · IMPORTAÇÃO</span>
+            </span>
+            <h2
+              id="datapack-modal-title"
+              className="font-display mt-0.5 text-xl font-extrabold uppercase leading-tight tracking-[-0.02em] text-[#1A1A1A] sm:text-2xl"
+            >
+              PERFIS DE DADOS, OPENFOOTBALL E NOTAS DERIVADAS
             </h2>
           </div>
           <button
             type="button"
             aria-label="Fechar gerenciador de dados"
             onClick={onClose}
-            className="focus-ring inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-[9px] p-1.5 hover:bg-white/10 sm:min-h-0 sm:min-w-0"
+            className="focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-[#1A1A1A] bg-transparent text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
           >
-            <CloseCrossIcon className="h-4 w-4" />
+            <CloseCrossIcon className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Sub-tabs */}
-        <div className="mt-3 flex flex-wrap gap-1.5 border-b border-white/10 pb-3">
+        {/* 4 Abas Retangulares */}
+        <div
+          role="tablist"
+          aria-label="Abas de base de dados"
+          className="flex flex-wrap gap-1.5 border-b border-[#1A1A1A]/25 pb-4"
+        >
           {(
             [
               ['profiles', 'Perfis e Regiões', WorldLeagueIcon],
@@ -360,71 +372,89 @@ export function DataPackModal({
               ['openfootball', 'OpenFootball (.txt)', DocumentFileIcon],
               ['ratings_csv', 'Notas Ponderadas (.csv)', SpreadsheetFileIcon],
             ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-xs font-bold sm:min-h-0 ${
-                tab === id
-                  ? 'bg-[#6CC4F5] text-[#0B1220]'
-                  : 'bg-[#172235] text-[#D9E2EA] border border-[#2C4261]'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{label}</span>
-            </button>
-          ))}
+          ).map(([id, label, Icon]) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(id)}
+                className={`focus-ring inline-flex min-h-[36px] items-center gap-1.5 rounded-none border border-[#1A1A1A] px-3 py-1.5 text-xs font-bold transition-colors ${
+                  active
+                    ? 'bg-[#1A1A1A] text-[#E8DFCE]'
+                    : 'bg-[#F4EFE6] text-[#1A1A1A] hover:bg-[#DFD3C0]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
 
+        {/* ABA 1: Perfis e Regiões */}
         {tab === 'profiles' && (
           <div className="mt-4 space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
                 type="button"
+                aria-pressed={activeProfile === 'fictional'}
                 onClick={() => handleSwitchProfile('fictional')}
-                className="stadium-panel-alt focus-ring p-3.5 text-left text-xs"
-                style={
+                className={`focus-ring rounded-none border p-4 text-left text-xs transition-colors ${
                   activeProfile === 'fictional'
-                    ? { borderColor: 'var(--color-info)', boxShadow: '0 0 0 1px var(--color-info)' }
-                    : undefined
-                }
+                    ? 'border-[#1A1A1A] bg-[#DFD3C0]/85 ring-1 ring-[#1A1A1A]'
+                    : 'border-[#1A1A1A]/35 bg-[#F4EFE6]/60 hover:border-[#1A1A1A]'
+                }`}
               >
-                <div className="flex items-center justify-between font-bold">
-                  <span>{DATA_PROFILE_LABELS.fictional}</span>
-                  {activeProfile === 'fictional' && <CheckCircleIcon className="h-4 w-4 text-[#6CC4F5]" />}
+                <div className="flex items-center justify-between gap-2 font-bold text-[#1A1A1A]">
+                  <span className="font-display text-sm font-extrabold uppercase">
+                    {DATA_PROFILE_LABELS.fictional}
+                  </span>
+                  {activeProfile === 'fictional' && (
+                    <CheckCircleIcon className="h-4 w-4 shrink-0 text-[#C0392B]" aria-hidden="true" />
+                  )}
                 </div>
-                <div className="mt-1 text-[#B8C7D9]">
-                  100% fictício e isolado: 56 clubes brasileiros originais e 8 seleções fictícias, sem mistura com dados privados.
-                </div>
+                <p className="mt-1.5 leading-relaxed text-[#1A1A1A]/75">
+                  100% fictício e isolado: 56 clubes brasileiros originais e 8 seleções fictícias,
+                  sem mistura com dados privados.
+                </p>
               </button>
 
               <button
                 type="button"
+                aria-pressed={activeProfile === 'private-real'}
                 onClick={() => handleSwitchProfile('private-real')}
-                className="stadium-panel-alt focus-ring p-3.5 text-left text-xs"
-                style={
+                className={`focus-ring rounded-none border p-4 text-left text-xs transition-colors ${
                   activeProfile === 'private-real'
-                    ? { borderColor: 'var(--color-action)', boxShadow: '0 0 0 1px var(--color-action)' }
-                    : undefined
-                }
+                    ? 'border-[#1A1A1A] bg-[#DFD3C0]/85 ring-1 ring-[#1A1A1A]'
+                    : 'border-[#1A1A1A]/35 bg-[#F4EFE6]/60 hover:border-[#1A1A1A]'
+                }`}
               >
-                <div className="flex items-center justify-between font-bold">
-                  <span>{DATA_PROFILE_LABELS['private-real']}</span>
-                  {activeProfile === 'private-real' && <CheckCircleIcon className="h-4 w-4 text-[#FFC53D]" />}
+                <div className="flex items-center justify-between gap-2 font-bold text-[#1A1A1A]">
+                  <span className="font-display text-sm font-extrabold uppercase">
+                    {DATA_PROFILE_LABELS['private-real']}
+                  </span>
+                  {activeProfile === 'private-real' && (
+                    <CheckCircleIcon className="h-4 w-4 shrink-0 text-[#C0392B]" aria-hidden="true" />
+                  )}
                 </div>
-                <div className="mt-1 text-[#B8C7D9]">
-                  {existingPrivate.name} · {existingPrivate.clubs.length} clubes · {existingPrivate.players.length} atletas nomeados ({hasCustom ? 'personalizado' : 'catálogo regional'}).
-                </div>
+                <p className="mt-1.5 leading-relaxed text-[#1A1A1A]/75 tabular-nums">
+                  {existingPrivate.name} · {existingPrivate.clubs.length} clubes ·{' '}
+                  {existingPrivate.players.length} atletas nomeados (
+                  {hasCustom ? 'personalizado' : 'catálogo regional'}).
+                </p>
               </button>
             </div>
 
-            <div className="stadium-panel-alt p-3.5 text-xs">
-              <div className="font-bold text-[#FFC53D] uppercase">
-                Ativar Pacote Regional Privado (Uso Pessoal · Notas Derivadas)
+            <div className="border border-[#1A1A1A]/35 bg-[#F4EFE6]/55 p-4 text-xs">
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#C0392B]">
+                ATIVAR PACOTE REGIONAL PRIVADO (USO PESSOAL · NOTAS DERIVADAS)
               </div>
-              <p className="mt-1 text-[#B8C7D9]">
-                Selecione o recorte geográfico para a base privada com clubes, atletas atuais, 12 seleções e notas auditáveis:
+              <p className="mt-1.5 leading-relaxed text-[#1A1A1A]/80">
+                Selecione o recorte geográfico para a base privada com clubes, atletas atuais, 12
+                seleções e notas auditáveis:
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {(
@@ -434,55 +464,60 @@ export function DataPackModal({
                     ['europa', 'Europa Elite', '8 potências EU'],
                     ['mundo', 'Mundo Completo', '46 clubes e 12 sel.'],
                   ] as const
-                ).map(([rid, label, sub]) => (
-                  <button
-                    key={rid}
-                    type="button"
-                    onClick={() => handleActivateRegionalBlueprint(rid)}
-                    className={`min-h-[44px] rounded-[9px] border p-2.5 text-left transition ${
-                      regionPreset === rid && activeProfile === 'private-real'
-                        ? 'border-[#FFC53D] bg-[#FFC53D]/15'
-                        : 'border-[#2C4261] bg-[#0B1220] hover:border-[#6CC4F5]'
-                    }`}
-                  >
-                    <div className="font-bold text-white">{label}</div>
-                    <div className="text-[11px] text-[#9EB2C9]">{sub}</div>
-                  </button>
-                ))}
+                ).map(([rid, label, sub]) => {
+                  const selected = regionPreset === rid && activeProfile === 'private-real';
+                  return (
+                    <button
+                      key={rid}
+                      type="button"
+                      onClick={() => handleActivateRegionalBlueprint(rid)}
+                      className={`focus-ring min-h-[48px] rounded-none border p-2.5 text-left transition-colors ${
+                        selected
+                          ? 'border-[#1A1A1A] bg-[#1A1A1A] text-[#E8DFCE]'
+                          : 'border-[#1A1A1A]/40 bg-[#E8DFCE]/65 text-[#1A1A1A] hover:border-[#1A1A1A] hover:bg-[#DFD3C0]'
+                      }`}
+                    >
+                      <div className="font-bold">{label}</div>
+                      <div
+                        className={`mt-0.5 text-[11px] tabular-nums ${
+                          selected ? 'text-[#E8DFCE]/75' : 'text-[#1A1A1A]/65'
+                        }`}
+                      >
+                        {sub}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-
-            {hasCustom && (
-              <button
-                type="button"
-                onClick={handleClearPrivate}
-                className="stadium-panel-alt inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] px-3 py-2 text-xs font-semibold text-[#D66666]"
-              >
-                <TrashBinIcon className="h-3.5 w-3.5" />
-                <span>Restaurar base privada padrão (limpar envio)</span>
-              </button>
-            )}
           </div>
         )}
 
+        {/* ABA 2: Importar arquivo JSON */}
         {tab === 'json' && (
-          <div className="mt-4 space-y-3 text-xs">
+          <div className="mt-4 space-y-3.5 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <label className="btn-action focus-ring inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[9px] px-3 py-2 font-bold">
-                <ImportFileIcon className="h-3.5 w-3.5" />
+              <label className="focus-ring inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-none bg-[#1A1A1A] px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#E8DFCE] transition-colors hover:bg-[#C0392B]">
+                <ImportFileIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Carregar arquivo de dados</span>
-                <input type="file" accept=".json,application/json" onChange={handleFileUpload} className="sr-only" />
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleFileUpload}
+                  className="sr-only"
+                />
               </label>
               <button
                 type="button"
                 onClick={handleDownloadTemplate}
-                className="stadium-panel-alt inline-flex min-h-[40px] items-center gap-1.5 rounded-[9px] px-3 py-2 font-semibold"
+                className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-[#1A1A1A] bg-[#F4EFE6] px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
               >
-                <ExportFileIcon className="h-3.5 w-3.5" />
+                <ExportFileIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Baixar modelo</span>
               </button>
             </div>
-            <label className="flex items-center gap-2">
+
+            <label className="flex cursor-pointer items-center gap-2.5 text-[#1A1A1A]">
               <input
                 type="checkbox"
                 checked={allowFallback}
@@ -490,102 +525,141 @@ export function DataPackModal({
                   onChangeAllowFallback(e.target.checked);
                   if (rawJson.trim()) inspectJsonText(rawJson, e.target.checked);
                 }}
-                className="h-4 w-4 accent-[#157A3A]"
+                className="newsprint-checkbox focus-ring"
               />
-              <span>Completar elencos incompletos automaticamente (até 23 atletas)</span>
+              <span className="font-medium">
+                Completar elencos incompletos automaticamente (até 23 atletas)
+              </span>
             </label>
+
             <textarea
-              rows={6}
+              rows={7}
               value={rawJson}
               onChange={(e) => inspectJsonText(e.target.value)}
               placeholder='{ "id": "minha-base-2026", "name": "Minha Base", "profile": "private-real", "season": 2026, "clubs": [...], "players": [...], "staff": [...], "competitions": [...] }'
-              className="stadium-panel-alt w-full p-2.5 text-xs tabular-nums"
+              className="focus-ring w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] p-3 text-xs leading-relaxed tracking-[0.01em] text-[#1A1A1A] tabular-nums placeholder:text-[#1A1A1A]/45"
             />
+
             {validation && (
-              <div className="stadium-panel-alt space-y-1.5 p-3">
+              <div className="space-y-1.5 border border-[#1A1A1A] bg-[#E0D5C1] p-3 text-[#1A1A1A]">
                 <div className="flex justify-between tabular-nums">
                   <span>
                     Clubes: <strong>{validation.summary.clubCount}</strong> · Jogadores:{' '}
                     <strong>{validation.summary.namedPlayerCount}</strong>
                   </span>
-                  <span style={{ color: validation.valid ? '#4ADE80' : '#D66666' }}>
+                  <span
+                    className="font-bold uppercase tracking-wider"
+                    style={{ color: validation.valid ? '#157A3A' : '#C0392B' }}
+                  >
                     {validation.valid ? 'Válido' : `${validation.errors.length} erro(s)`}
                   </span>
                 </div>
                 {validation.errors.slice(0, 5).map((err, i) => (
-                  <div key={i} className="flex items-start gap-1 text-[#D66666]">
-                    <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <div key={i} className="flex items-start gap-1.5 text-[#C0392B]">
+                    <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>{err.message}</span>
                   </div>
                 ))}
               </div>
             )}
-            <button
-              type="button"
-              disabled={!parsedPack || !validation?.valid}
-              onClick={handleImportPack}
-              className="btn-confirm min-h-[40px] rounded-[9px] px-4 py-2 font-bold disabled:opacity-45"
-            >
-              Importar e Ativar Base
-            </button>
           </div>
         )}
 
+        {/* ABA 3: OpenFootball (.txt) */}
         {tab === 'openfootball' && (
           <div className="mt-4 space-y-3 text-xs">
-            <p className="text-[#B8C7D9]">
-              Cole o conteúdo de clubes e elencos no formato <strong>OpenFootball Football.TXT</strong>. Os clubes e atletas serão convertidos em um pacote privado com notas derivadas.
+            <p className="leading-relaxed text-[#1A1A1A]/85">
+              Cole o conteúdo de clubes e elencos no formato{' '}
+              <strong className="font-bold text-[#1A1A1A]">OpenFootball Football.TXT</strong>. Os
+              clubes e atletas serão convertidos em um pacote privado com notas derivadas.
             </p>
             <textarea
-              rows={7}
+              rows={8}
               value={openFootballTxt}
               onChange={(e) => setOpenFootballTxt(e.target.value)}
               placeholder={'= Flamengo\n  1  Agustín Rossi, GK\n  9  Pedro, ST\n= Palmeiras\n  21 Weverton, GK\n  23 Raphael Veiga, AM'}
-              className="stadium-panel-alt w-full p-2.5 text-xs tabular-nums"
+              className="focus-ring w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] p-3 text-xs leading-relaxed tracking-[0.01em] text-[#1A1A1A] tabular-nums placeholder:text-[#1A1A1A]/45"
             />
-            <button
-              type="button"
-              onClick={handleImportOpenFootball}
-              className="btn-confirm min-h-[40px] rounded-[9px] px-4 py-2 font-bold"
-            >
-              Converter e Ativar OpenFootball
-            </button>
           </div>
         )}
 
+        {/* ABA 4: Notas Ponderadas (.csv) */}
         {tab === 'ratings_csv' && (
           <div className="mt-4 space-y-3 text-xs">
-            <p className="text-[#B8C7D9]">
-              Importe sua planilha local de notas ponderadas (<code>playerName,clubShortName,sourceName,rating,weight</code>). O sistema recalcula a nota final com ajustes de idade, posição e contexto.
+            <p className="leading-relaxed text-[#1A1A1A]/85">
+              Importe sua planilha local de notas ponderadas (
+              <span className="font-semibold text-[#1A1A1A]">
+                playerName,clubShortName,sourceName,rating,weight
+              </span>
+              ). O sistema recalcula a nota final com ajustes de idade, posição e contexto.
             </p>
             <textarea
-              rows={6}
+              rows={7}
               value={ratingsCsv}
               onChange={(e) => setRatingsCsv(e.target.value)}
-              placeholder={'playerName,clubShortName,sourceName,rating,weight\nPedro,FLA,Planilha Privada 2026,84,0.65\nEstêvão,PAL,Scout Pessoal,82,0.70'}
-              className="stadium-panel-alt w-full p-2.5 text-xs tabular-nums"
+              placeholder={'playerName,clubShortName,sourceName,rating,weight\nPedro,FLA,Planilha Privada 2026,84,0.65\nEstêvão,PAL,Olheiro Pessoal,82,0.70'}
+              className="focus-ring w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] p-3 text-xs leading-relaxed tracking-[0.01em] text-[#1A1A1A] tabular-nums placeholder:text-[#1A1A1A]/45"
             />
-            <button
-              type="button"
-              onClick={handleApplyPrivateRatingsCsv}
-              className="btn-confirm min-h-[40px] rounded-[9px] px-4 py-2 font-bold"
-            >
-              Recalcular Notas Derivadas
-            </button>
           </div>
         )}
 
+        {/* Aviso de Estado Editorial */}
         {statusMsg && (
-          <div role="status" className="mt-4 rounded border border-[#6CC4F5]/40 bg-[#0B1220] px-3 py-2 text-xs font-semibold text-[#6CC4F5]">
+          <div
+            role="status"
+            className="mt-4 border border-[#1A1A1A] border-l-[3px] border-l-[#C0392B] bg-[#E0D5C1] px-3.5 py-2.5 text-xs font-semibold text-[#1A1A1A]"
+          >
             {statusMsg}
           </div>
         )}
 
-        <div className="mt-4 flex justify-end">
+        {/* Rodapé de Ações separado por filete fino 1px */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#1A1A1A]/25 pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {tab === 'openfootball' && (
+              <button
+                type="button"
+                onClick={handleImportOpenFootball}
+                className="focus-ring min-h-[38px] rounded-none bg-[#1A1A1A] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#E8DFCE] transition-colors hover:bg-[#C0392B]"
+              >
+                CONVERTER E ATIVAR OPENFOOTBALL
+              </button>
+            )}
+            {tab === 'json' && (
+              <button
+                type="button"
+                disabled={!parsedPack || !validation?.valid}
+                onClick={handleImportPack}
+                className="focus-ring min-h-[38px] rounded-none bg-[#1A1A1A] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#E8DFCE] transition-colors hover:bg-[#C0392B] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                IMPORTAR E ATIVAR BASE
+              </button>
+            )}
+            {tab === 'ratings_csv' && (
+              <button
+                type="button"
+                onClick={handleApplyPrivateRatingsCsv}
+                className="focus-ring min-h-[38px] rounded-none bg-[#1A1A1A] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#E8DFCE] transition-colors hover:bg-[#C0392B]"
+              >
+                RECALCULAR NOTAS DERIVADAS
+              </button>
+            )}
+            {tab === 'profiles' && hasCustom && (
+              <button
+                type="button"
+                onClick={handleClearPrivate}
+                className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-[#C0392B] bg-transparent px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#C0392B] transition-colors hover:bg-[#C0392B] hover:text-[#E8DFCE]"
+              >
+                <TrashBinIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Restaurar base privada padrão</span>
+              </button>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={onClose}
-            className="stadium-panel-alt focus-ring rounded-[4px] px-4 py-2 text-xs font-semibold"
+            className="focus-ring min-h-[38px] rounded-none border border-[#1A1A1A] bg-transparent px-4 py-2 text-xs font-bold text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
           >
             Fechar
           </button>

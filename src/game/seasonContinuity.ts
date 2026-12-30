@@ -16,9 +16,10 @@ export function weeklyPayroll(players: Player[]): number {
 export function carryClubWageBudget(club: CareerClub): CareerClub {
   const payroll = weeklyPayroll(club.players);
   const floor = Math.round(payroll * 1.18);
+  const current = Number.isFinite(club.weeklyWageBudget) ? club.weeklyWageBudget : 0;
   return {
     ...club,
-    weeklyWageBudget: Math.max(club.weeklyWageBudget, floor),
+    weeklyWageBudget: Math.max(current, floor),
   };
 }
 

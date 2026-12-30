@@ -1,6 +1,6 @@
-# Prancheta — Design System 2.0 (Estádio Editorial)
+# Prancheta — Design System 2.0 (Prancheta Tátil e Editorial)
 
-Documento oficial de direção de arte, arquitetura de informação, superfícies, tipografia, estados e biblioteca de primitivos do **Prancheta**. Toda tela nova ou refatoração deve seguir rigorosamente este padrão para entregar a identidade de um manager de futebol profissional para PC/Steam (inspirado em transmissão esportiva limpa e consoles modernos) sem perder a ergonomia touch-first no mobile em paisagem (`844×390`).
+Documento oficial de direção de arte, arquitetura de informação, superfícies, tipografia, estados e biblioteca de primitivos do **Prancheta**. Toda tela nova ou refatoração deve seguir rigorosamente este padrão: uma **mesa de comando tátil em Ardósia Noturna** com **folhas de papel tático off-white**, carimbos de decisão e recortes editoriais do *Diário da Bola*, preservando a ergonomia touch-first no mobile em paisagem (`844×390`) e os modelos 3D Low Poly.
 
 ---
 
@@ -19,20 +19,24 @@ O Prancheta **nunca remove profundidade de simulação para parecer simples**. E
 
 ---
 
-## 2. As 4 Camadas Calmas de Superfície
+## 2. Mesa de Comando (Ardósia Noturna) e Folhas de Papel Tático
 
-Em vez de empilhar bordas brilhantes e caixas dentro de caixas, o Design System 2.0 usa **4 degraus sutis de profundidade** com bordas calmas (`rgba(255, 255, 255, 0.07)`):
+Em vez de empilhar bordas neon e caixas genéricas azuis, o Design System 2.0 usa **4 degraus táteis em Ardósia Noturna** somados às **folhas físicas de papel tático** para documentos centrais do treinador:
 
-| Camada | Token CSS | Hex (Estádio) | Classe Base | Uso |
+| Camada | Token CSS | Hex | Classe Base | Uso |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Arena** | `--surface-arena` | `#050A13` | `body` | Fundo base do estádio com luz radial na cor do clube (`--club-primary` a `10–12%`) e grade quase imperceptível (`0.012`). |
-| **2. Painel** | `--surface-panel` | `#0B1526` | `.p-surface` / `.stadium-panel` | Cards padrão, tabelas, blocos de leitura e listas. |
-| **3. Protagonista (Hero)** | `--surface-hero` | `#101E36` | `.p-surface-hero` / `.stadium-panel-hero` | Card de destaque principal da tela (ex.: Próxima Partida), com filete superior `2px solid var(--club-primary)` e aura discreta. |
-| **4. Elevado** | `--surface-elevated` | `#152542` | `.p-surface-elevated` | Popovers, controles ativos, itens em hover e sub-blocos interativos. |
+| **1. Mesa (Ardósia)** | `--surface-arena` | `#111412` | `body` | Fundo base da sala do treinador com luz radial discreta na cor do clube (`--club-primary` a `10–12%`). |
+| **2. Painel** | `--surface-panel` | `#191C1A` | `.p-surface` / `.stadium-panel` | Cards padrão, tabelas, blocos de leitura, HUD e listas. |
+| **3. Protagonista (Hero)** | `--surface-hero` | `#1D201E` | `.p-surface-hero` / `.stadium-panel-hero` | Card de destaque principal da tela (ex.: Próxima Partida), com filete superior `2px solid var(--club-primary)`. |
+| **4. Elevado** | `--surface-elevated` | `#282B28` | `.p-surface-elevated` | Popovers, controles ativos, itens em hover e sub-blocos interativos. |
+| **5. Prancheta de Papel** | `--surface-paper` | `#F4EFE6` | `.p-clipboard` + `.p-paper` | Folha física de papel tático (com presilha `.p-clipboard-clip` e tinta grafite `#1C1E1C`) para a *Prancheta de Decisões do Dia*. |
+| **6. Papel Editorial** | `--surface-paper-aged` | `#EAE3D5` | `.p-paper-aged` | Recortes de imprensa do *Diário da Bola* no Gabinete, Pós-Jogo e Imprensa. |
+| **7. Bilhete e Crise** | `--surface-note` / `--surface-crisis` | `#252A26` / `#2A1516` | `.p-note-card` / `.p-crisis-surface` | *Bilhete do Auxiliar Técnico* e faixa contextual de *Gabinete de Crise* quando a confiança cai abaixo de 35%. |
 
-### Atmosfera e Bordas
-- **Luz do clube:** `--club-primary` respira suavemente no topo (`10–12%` de opacidade) e no filete dos cards protagonistas.
-- **Bordas calmas:** `--border-calm: rgba(255, 255, 255, 0.07)` em repouso e `--border-calm-hover: rgba(255, 255, 255, 0.14)` em hover.
+### Carimbos, Tinta e Bordas
+- **Tinta sobre papel:** grafite `#1C1E1C` (principal), grafite médio `#585D59` (secundário) e caneta azul tática `#2B4C7E` (ações e destaque sobre papel).
+- **Carimbos (`.p-stamp`):** aprovação `#2E6F40`, atenção `#D97706`, urgência `#B91C1C`, prata/ouro `#C59B27`.
+- **Bordas calmas:** `--border-calm: rgba(255, 255, 255, 0.08)` em repouso e `--border-calm-hover: rgba(255, 255, 255, 0.16)` em hover.
 - **Retrocompatibilidade garantida:** `.stadium-panel`, `.stadium-panel-hero`, `.stadium-subcard`, `.broadcast-topbar`, `.glass-pill`, `.hud-divider`, `.btn-confirm`, `.btn-action`, `.btn-danger`, `.focus-ring`, `.touch-target` e temas `[data-theme="light"]` / `[data-theme="dark"]` permanecem 100% compatíveis.
 
 ---
@@ -42,10 +46,10 @@ Em vez de empilhar bordas brilhantes e caixas dentro de caixas, o Design System 
 O sistema utiliza **estritamente 2 famílias tipográficas**:
 
 1. **`Plus Jakarta Sans`** (`400`, `500`, `600`, `700`) — Fonte universal de UI, leitura, tabelas e controles.
-2. **`Barlow Condensed`** (`600`, `700`) — Fonte editorial restrita a placares, OVR, saldos de destaque, posição em evidência e títulos de seção/cena.
+2. **`Barlow`** (`600`, `700`, `800`) — Fonte editorial para cabeçalhos principais (`h1`, nome do clube, títulos de seção), placares, OVR e saldos de destaque.
 
 ### Proibição Total de Fonte Monoespaçada
-- **`IBM Plex Mono` e `font-mono` são estritamente proibidos.**
+- **`IBM Plex Mono`, `JetBrains Mono`, `Source Sans 3` e `font-mono` são estritamente proibidos.**
 - Todo número, tabela, placar, saldo e cronômetro usa `tabular-nums` com `Plus Jakarta Sans` ou `Barlow Condensed`.
 
 ### Escala Tipográfica Travada (5 Níveis)

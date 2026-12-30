@@ -870,12 +870,18 @@ function buildSquadNarrative(userClub: Club): SquadNarrative {
           ? 'empréstimo pontual'
           : 'reforço no mercado';
     headline = `Carência urgente em ${topAlert.label.toLowerCase()} pede ${actionLabel} para não expor o time.`;
+  } else if (topAlert) {
+    const actionLabel =
+      topAlert.recommendedAction === 'base'
+        ? 'promoção da base'
+        : topAlert.recommendedAction === 'emprestimo'
+          ? 'empréstimo pontual'
+          : 'reforço pontual no mercado';
+    headline = `Elenco competitivo (${plan.overallScore}/100), mas profundidade curta em ${topAlert.label.toLowerCase()} pede ${actionLabel}.`;
   } else if (injuredCount >= 3) {
     headline = `Departamento médico cheio com ${pluralize(injuredCount, 'atleta lesionado', 'atletas lesionados')} exige gestão de minutos.`;
   } else if (expiringContractsCount >= 3) {
     headline = `${pluralize(expiringContractsCount, 'jogador entra', 'jogadores entram')} no último ano de contrato e pedem definição rápida.`;
-  } else if (topAlert) {
-    headline = `Elenco competitivo (${plan.overallScore}/100), mas pede atenção em ${topAlert.label.toLowerCase()}.`;
   } else if (youthReadyCount > 0) {
     headline = `Elenco equilibrado (${plan.overallScore}/100) em todos os setores, com ${pluralize(youthReadyCount, 'promessa pronta', 'promessas prontas')} na base.`;
   } else {

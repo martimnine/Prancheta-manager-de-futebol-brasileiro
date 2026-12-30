@@ -113,7 +113,7 @@ export function TacticalZoneReadout({
   return (
     <section
       aria-label="Ocupação das zonas táticas"
-      className="mt-2.5 rounded-[10px] border border-white/[0.08] bg-[#0B1526]/90 p-3"
+      className="mt-2.5 rounded-[10px] border border-white/[0.08] bg-[#191C1A]/90 p-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>

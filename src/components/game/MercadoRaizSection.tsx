@@ -62,7 +62,7 @@ export function MercadoRaizSection({
       {feedback && (
         <div
           role="status"
-          className="rounded-md border border-[#36D399]/35 bg-[#0D2B22] px-3 py-2 text-xs text-[#A7F3D0]"
+          className="rounded-[3px] border border-[#36D399]/35 bg-[#16231C] px-3 py-2 text-xs text-[#A7F3D0]"
         >
           {feedback}
         </div>
@@ -70,7 +70,7 @@ export function MercadoRaizSection({
 
       {/* Active Incoming Loans with Buy Option */}
       {activeOptionLoans.length > 0 && (
-        <div className="rounded-lg border border-[#6CC4F5]/30 bg-[#0B1E36] p-3 space-y-2">
+        <div className="rounded-[4px] border border-[#6CC4F5]/25 bg-[#191C1A] p-3 space-y-2">
           <div className="text-xs font-bold text-[#6CC4F5] uppercase tracking-wide">
             Empréstimos com Opção de Compra Fixada
           </div>
@@ -120,7 +120,7 @@ export function MercadoRaizSection({
                       onRenewOwnPlayer(p.id);
                       setFeedback(`Renovação iniciada/concluída para proteger ${p.shortName}.`);
                     }}
-                    className="text-[11px] font-bold text-[#6CC4F5] hover:underline"
+                    className="focus-ring inline-flex shrink-0 items-center whitespace-nowrap rounded-[3px] px-1.5 py-0.5 text-[11px] font-bold leading-none text-[#A9C7FF] transition-colors hover:bg-white/[0.06] hover:text-white"
                   >
                     Renovar
                   </button>
@@ -136,7 +136,7 @@ export function MercadoRaizSection({
         {bosmanTargets.map((item) => (
           <div
             key={item.player.id}
-            className="rounded-lg border border-white/10 bg-[#0B1526]/80 p-2.5 flex flex-col justify-between gap-2"
+            className="rounded-lg border border-white/10 bg-[#191C1A]/80 p-2.5 flex flex-col justify-between gap-2"
           >
             <div>
               <div className="flex items-baseline justify-between gap-1">

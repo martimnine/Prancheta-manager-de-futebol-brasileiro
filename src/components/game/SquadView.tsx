@@ -105,7 +105,7 @@ type FilterMode =
   | 'NEGOTIABLE';
 type PlayerTab = 'atributos' | 'situacao' | 'desempenho' | 'historico' | 'conversas';
 type SortKey = 'position' | 'overall' | 'age' | 'stamina' | 'morale' | 'goals';
-type SquadTableViewMode = 'resumido' | 'detalhado';
+type SquadTableViewMode = 'resumido' | 'detalhado' | 'fichas';
 type DeepSquadTab = 'dressing_room' | 'data_center';
 
 function buildPlayerCareerStory(params: {
@@ -565,7 +565,7 @@ export function SquadView({
       {/* Mobile Paisagem: CT/DataCenter sob demanda quando o usuário clicar em "Vestiário" */}
       {isLandscapeCompact && showLandscapePanels && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.07] bg-[#0B1526]/95 px-3 py-2 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-white/[0.07] bg-[#191C1A]/95 px-3 py-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
               <span className="font-semibold text-[#6CC4F5]">
                 Vestiário · Harmonia {hierarchy.harmonyScore}%
@@ -616,7 +616,7 @@ export function SquadView({
 
       {/* Header e Filtros — compacto em 1 faixa no mobile paisagem; Editorial "Meu Grupo de Jogadores" no Desktop */}
       {isLandscapeCompact ? (
-        <div className="flex shrink-0 items-center gap-1.5 rounded-[12px] border border-white/[0.08] bg-[#0D182A]/95 px-2.5 py-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 rounded-[12px] border border-white/[0.08] bg-[#1D201E]/95 px-2.5 py-1.5">
           <div className="relative w-32 shrink-0">
             <ScoutGlassIcon
               className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-white/45"
@@ -628,7 +628,7 @@ export function SquadView({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar..."
               aria-label="Buscar jogador no elenco"
-              className="focus-ring h-9 w-full rounded-[8px] border border-white/[0.1] bg-[#0B1526] py-1 pr-2 pl-7 text-xs text-white placeholder:text-white/40"
+              className="focus-ring h-9 w-full rounded-[8px] border border-white/[0.1] bg-[#191C1A] py-1 pr-2 pl-7 text-xs text-white placeholder:text-white/40"
             />
           </div>
 
@@ -636,7 +636,7 @@ export function SquadView({
             aria-label="Ordenar elenco"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortKey)}
-            className="focus-ring h-9 shrink-0 rounded-[8px] border border-white/[0.1] bg-[#0B1526] px-2 py-1 text-xs font-medium text-white"
+            className="focus-ring h-9 shrink-0 rounded-[8px] border border-white/[0.1] bg-[#191C1A] px-2 py-1 text-xs font-medium text-white"
           >
             <option value="position">Posição</option>
             <option value="overall">OVR</option>
@@ -669,10 +669,10 @@ export function SquadView({
                   key={item.id}
                   type="button"
                   onClick={() => setFilter(item.id)}
-                  className={`focus-ring inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[11px] transition-colors active:scale-[0.97] ${
+                  className={`focus-ring inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-[2px] border px-2.5 text-[11px] uppercase tracking-wider transition-colors active:scale-[0.97] ${
                     active
-                      ? 'bg-[#6CC4F5]/20 font-bold text-white ring-1 ring-[#6CC4F5]/65'
-                      : 'bg-white/[0.04] font-medium text-white/60 hover:text-white'
+                      ? 'border-white/[0.12] border-l-[3px] border-l-[var(--club-primary,#22C55E)] bg-[#282B28] font-bold text-white'
+                      : 'border-white/[0.08] bg-[#141716] font-medium text-white/60 hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -696,16 +696,14 @@ export function SquadView({
             <div className="flex min-w-0 items-start gap-3">
               <span
                 aria-hidden="true"
-                className="mt-0.5 h-10 w-[3px] shrink-0 rounded-full"
+                className="mt-0.5 h-10 w-[3px] shrink-0 rounded-[1px]"
                 style={{
-                  backgroundColor: 'var(--club-primary, #10B981)',
-                  boxShadow:
-                    '0 0 12px color-mix(in srgb, var(--club-primary, #10B981) 50%, transparent)',
+                  backgroundColor: 'var(--club-primary, #22C55E)',
                 }}
               />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="font-display text-2xl font-bold leading-none text-white sm:text-[28px]">
+                  <h1 className="font-display text-2xl font-extrabold leading-none tracking-[-0.02em] text-white sm:text-[30px]">
                     Meu Elenco
                   </h1>
                   <StatusPill tone={narrative.dressingRoom.tone} size="xs" dot>
@@ -758,7 +756,7 @@ export function SquadView({
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Buscar atleta..."
                   aria-label="Buscar jogador no elenco"
-                  className="focus-ring min-h-[38px] w-full rounded-[9px] border border-white/[0.09] bg-[#0B1526] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:w-44"
+                  className="focus-ring min-h-[38px] w-full rounded-[9px] border border-white/[0.09] bg-[#191C1A] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:w-44"
                 />
               </div>
 
@@ -766,7 +764,7 @@ export function SquadView({
                 aria-label="Ordenar elenco"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortKey)}
-                className="focus-ring min-h-[38px] rounded-[9px] border border-white/[0.09] bg-[#0B1526] px-2.5 py-1.5 text-xs font-medium text-white"
+                className="focus-ring min-h-[38px] rounded-[9px] border border-white/[0.09] bg-[#191C1A] px-2.5 py-1.5 text-xs font-medium text-white"
               >
                 <option value="position">Ordenar: Posição</option>
                 <option value="overall">Ordenar: OVR</option>
@@ -779,7 +777,7 @@ export function SquadView({
               <button
                 type="button"
                 onClick={() => openDeepSquad('dressing_room')}
-                className="p-interactive focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-white/[0.09] bg-[#0B1526] px-3 py-1.5 text-xs font-semibold text-[#C6D4E5] hover:text-white"
+                className="p-interactive focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-white/[0.09] bg-[#191C1A] px-3 py-1.5 text-xs font-semibold text-[#C6D4E5] hover:text-white"
               >
                 <SquadJerseyIcon className="h-3.5 w-3.5 text-[#6CC4F5]" aria-hidden />
                 <span>Vestiário e CT</span>
@@ -806,23 +804,23 @@ export function SquadView({
                   key={item.id}
                   type="button"
                   onClick={() => setFilter(item.id)}
-                  className={`focus-ring inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition-colors ${
+                  className={`focus-ring inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 text-[11px] uppercase tracking-wider transition-colors ${
                     active
-                      ? 'font-bold text-white'
-                      : 'border-white/[0.07] bg-[#0B1526]/80 font-medium text-[#9EB2C9] hover:border-white/[0.16] hover:text-white'
+                      ? 'border-white/[0.12] border-l-[3px] font-bold text-white'
+                      : 'border-white/[0.08] bg-[#141716] font-medium text-[#A6ACA7] hover:border-white/[0.16] hover:text-white'
                   }`}
                   style={
                     active
                       ? {
-                          borderColor: 'color-mix(in srgb, var(--club-primary, #10B981) 60%, rgba(255,255,255,0.2))',
+                          borderLeftColor: 'var(--club-primary, #22C55E)',
                           backgroundColor:
-                            'color-mix(in srgb, var(--club-primary, #10B981) 16%, rgba(11,21,38,0.95))',
+                            'color-mix(in srgb, var(--club-primary, #22C55E) 14%, #191C1A)',
                         }
                       : undefined
                   }
                 >
                   <span>{item.label}</span>
-                  <span className="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-white/80">
+                  <span className="rounded-[2px] border border-white/[0.08] bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none text-white/80">
                     {item.count}
                   </span>
                 </button>
@@ -843,10 +841,10 @@ export function SquadView({
                   key={item.id}
                   type="button"
                   onClick={() => setFilter(item.id)}
-                  className={`focus-ring inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`focus-ring inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-[2px] border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors ${
                     active
-                      ? 'border-white/30 bg-white/[0.12] text-white'
-                      : 'border-transparent bg-transparent text-[#8FA4BE] hover:bg-white/[0.05] hover:text-white'
+                      ? 'border-white/[0.16] border-l-[3px] border-l-[#22C55E] bg-[#282B28] text-white'
+                      : 'border-white/[0.06] bg-[#141716]/60 text-[#A6ACA7] hover:border-white/[0.14] hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -896,12 +894,12 @@ export function SquadView({
         <div
           className={
             isLandscapeCompact
-              ? 'game-scrollbar min-h-0 overflow-y-auto rounded-[12px] border border-white/[0.08] bg-[#0D182A]/95'
-              : 'overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 lg:col-span-7'
+              ? 'game-scrollbar min-h-0 overflow-y-auto rounded-[12px] border border-white/[0.08] bg-[#1D201E]/95'
+              : 'overflow-hidden rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 lg:col-span-7'
           }
         >
           {!isLandscapeCompact && (
-            <div className="hidden items-center justify-between gap-3 border-b border-white/[0.08] bg-[#091324]/85 px-4 py-2 sm:flex">
+            <div className="hidden items-center justify-between gap-3 border-b border-white/[0.08] bg-[#151816]/85 px-4 py-2 sm:flex">
               <span className="text-[11px] font-semibold tabular-nums text-white/55">
                 {filteredPlayers.length} atleta(s) · {starterSet.size} titulares escalados
               </span>
@@ -911,16 +909,28 @@ export function SquadView({
                 </span>
                 <div
                   role="group"
-                  aria-label="Modo de exibição das colunas do elenco"
-                  className="inline-flex rounded-[8px] border border-white/[0.1] bg-[#060D1A] p-0.5 text-[11px]"
+                  aria-label="Modo de exibição do elenco"
+                  className="inline-flex rounded-[6px] border border-white/[0.1] bg-[#111412] p-0.5 text-[11px]"
                 >
+                  <button
+                    type="button"
+                    aria-pressed={tableViewMode === 'fichas'}
+                    onClick={() => setTableViewMode('fichas')}
+                    className={`focus-ring rounded-[5px] px-2.5 py-1 font-bold transition-colors ${
+                      tableViewMode === 'fichas'
+                        ? 'p-selected text-white'
+                        : 'text-white/55 hover:text-white'
+                    }`}
+                  >
+                    Fichas
+                  </button>
                   <button
                     type="button"
                     aria-pressed={tableViewMode === 'resumido'}
                     onClick={() => setTableViewMode('resumido')}
-                    className={`focus-ring rounded-[6px] px-2.5 py-1 font-bold transition-colors ${
+                    className={`focus-ring rounded-[5px] px-2.5 py-1 font-bold transition-colors ${
                       tableViewMode === 'resumido'
-                        ? 'bg-[#6CC4F5]/20 text-white ring-1 ring-[#6CC4F5]/60'
+                        ? 'p-selected text-white'
                         : 'text-white/55 hover:text-white'
                     }`}
                   >
@@ -930,9 +940,9 @@ export function SquadView({
                     type="button"
                     aria-pressed={tableViewMode === 'detalhado'}
                     onClick={() => setTableViewMode('detalhado')}
-                    className={`focus-ring rounded-[6px] px-2.5 py-1 font-bold transition-colors ${
+                    className={`focus-ring rounded-[5px] px-2.5 py-1 font-bold transition-colors ${
                       tableViewMode === 'detalhado'
-                        ? 'bg-[#6CC4F5]/20 text-white ring-1 ring-[#6CC4F5]/60'
+                        ? 'p-selected text-white'
                         : 'text-white/55 hover:text-white'
                     }`}
                   >
@@ -945,11 +955,152 @@ export function SquadView({
 
           <div className="overflow-x-auto">
             {(() => {
+              if (!isLandscapeCompact && tableViewMode === 'fichas') {
+                const leaders = filteredPlayers.filter(
+                  (p) => p.id === userClub.captainId || p.attributes.ldr >= 78
+                );
+                const leaderIds = new Set(leaders.map((p) => p.id));
+                const startersGroup = filteredPlayers.filter(
+                  (p) => !leaderIds.has(p.id) && starterSet.has(p.id)
+                );
+                const usedIds = new Set([...leaderIds, ...startersGroup.map((p) => p.id)]);
+                const prospectsGroup = filteredPlayers.filter(
+                  (p) => !usedIds.has(p.id) && p.age <= 21
+                );
+                for (const p of prospectsGroup) usedIds.add(p.id);
+                const benchGroup = filteredPlayers.filter((p) => !usedIds.has(p.id));
+
+                const groups = [
+                  {
+                    id: 'lideres',
+                    title: 'Líderes e Capitães',
+                    badge: 'Voz do vestiário',
+                    tone: '#E6B84C',
+                    players: leaders,
+                  },
+                  {
+                    id: 'titulares',
+                    title: 'Titulares',
+                    badge: 'Base do time',
+                    tone: '#4ADE80',
+                    players: startersGroup,
+                  },
+                  {
+                    id: 'banco',
+                    title: 'Opções de Banco',
+                    badge: 'Rotação',
+                    tone: '#6CC4F5',
+                    players: benchGroup,
+                  },
+                  {
+                    id: 'base',
+                    title: 'Promessas da Base',
+                    badge: 'Sub-21',
+                    tone: '#C59B27',
+                    players: prospectsGroup,
+                  },
+                ].filter((g) => g.players.length > 0);
+
+                if (groups.length === 0) {
+                  return (
+                    <div className="p-6 text-center text-xs text-white/55">
+                      Nenhum atleta encontrado com os filtros atuais.
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="space-y-5 p-3.5 sm:p-4">
+                    {groups.map((group) => (
+                      <section key={group.id} aria-label={group.title}>
+                        <div className="mb-2.5 flex items-center justify-between border-b border-white/[0.08] pb-1.5">
+                          <h3 className="font-display text-base font-bold uppercase tracking-[0.04em] text-[#E1E3DF]">
+                            {group.title}
+                          </h3>
+                          <span
+                            className="rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em]"
+                            style={{
+                              color: group.tone,
+                              backgroundColor: 'rgba(255,255,255,0.05)',
+                            }}
+                          >
+                            {group.badge} · {group.players.length}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          {group.players.map((p) => {
+                            const isSelected = p.id === selectedPlayer?.id;
+                            const isCaptain = p.id === userClub.captainId;
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedId(p.id);
+                                  setMobileSheetOpen(true);
+                                }}
+                                className={`focus-ring relative rounded-[6px] border p-3 text-left transition-all ${
+                                  isSelected
+                                    ? 'p-selected bg-[#282B28]'
+                                    : 'border-white/[0.08] bg-[#191C1A] hover:border-white/20 hover:bg-[#232724]'
+                                }`}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute -top-1.5 left-3.5 h-2 w-7 rounded-sm bg-gradient-to-b from-[#8D909A] to-[#43474F] shadow-sm"
+                                />
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-bold uppercase tabular-nums text-[#E1E3DF]">
+                                        {POSITION_LABEL_PT[p.position]}
+                                      </span>
+                                      {isCaptain && (
+                                        <span className="rounded bg-[#E6B84C]/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#E6B84C]">
+                                          Capitão
+                                        </span>
+                                      )}
+                                      {p.injuredDays > 0 && (
+                                        <span className="rounded bg-[#B91C1C]/25 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#FCA5A5]">
+                                          DM {p.injuredDays}d
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="mt-1 truncate font-display text-base font-bold leading-tight text-white">
+                                      {p.shortName}
+                                    </p>
+                                    <p className="text-[11px] text-[#A8ACA8]">
+                                      {p.age} anos · {p.goals}G {p.assists}A · Moral {p.morale}%
+                                    </p>
+                                  </div>
+                                  <div
+                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border font-display text-lg font-bold tabular-nums ${getSquadOvrSquareClasses(
+                                      p.overall
+                                    )}`}
+                                  >
+                                    {p.overall}
+                                  </div>
+                                </div>
+                                <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-1.5 text-[10px] text-[#A8ACA8]">
+                                  <span className="tabular-nums">Condição {p.stamina}%</span>
+                                  <span className="tabular-nums">
+                                    {formatCurrencyShortBRL(p.weeklyWage)}/sem
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                );
+              }
               const isDetailedDesktop = !isLandscapeCompact && tableViewMode === 'detalhado';
               const emptyColSpan = isLandscapeCompact ? 5 : isDetailedDesktop ? 10 : 7;
               return (
                 <table className="w-full border-collapse text-left text-[13px]">
-                  <thead className={isLandscapeCompact ? 'sticky top-0 z-10 bg-[#0D182A]' : ''}>
+                  <thead className={isLandscapeCompact ? 'sticky top-0 z-10 bg-[#1D201E]' : ''}>
                     <tr className="border-b border-white/[0.08] text-[10px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:text-[11px] sm:tracking-[0.1em]">
                       <th scope="col" className="py-2.5 pr-1.5 pl-3 sm:py-3 sm:pr-2 sm:pl-4">
                         <button type="button" onClick={() => handleSortClick('position')} className="hover:text-white">
@@ -1038,7 +1189,7 @@ export function SquadView({
                           >
                             <td className="py-2 pr-1.5 pl-3 sm:py-2.5 sm:pr-2 sm:pl-4">
                               <span
-                                className={`inline-flex min-w-[38px] items-center justify-center rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide leading-none ${getSquadPositionPillClasses(
+                                className={`inline-flex min-w-[38px] items-center justify-center rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider leading-none ${getSquadPositionPillClasses(
                                   p.position
                                 )}`}
                               >
@@ -1084,7 +1235,7 @@ export function SquadView({
                                       {p.secondaryPositions.slice(0, 2).map((secPos) => (
                                         <span
                                           key={secPos}
-                                          className={`inline-flex items-center justify-center rounded-full border px-1.5 py-0.5 text-[9px] font-bold leading-none opacity-85 ${getSquadPositionPillClasses(
+                                          className={`inline-flex items-center justify-center rounded-[2px] border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider leading-none opacity-85 ${getSquadPositionPillClasses(
                                             secPos
                                           )}`}
                                         >
@@ -1188,10 +1339,10 @@ export function SquadView({
         <aside
           className={
             isLandscapeCompact
-              ? 'game-scrollbar min-h-0 overflow-y-auto rounded-[12px] border border-white/[0.08] bg-[#0D182A]/95 p-3'
+              ? 'game-scrollbar min-h-0 overflow-y-auto rounded-[12px] border border-white/[0.08] bg-[#1D201E]/95 p-3'
               : mobileSheetOpen
-                ? 'game-scrollbar fixed inset-0 z-40 overflow-y-auto bg-[#060D1A] p-3.5 pb-12 lg:static lg:inset-auto lg:z-auto lg:col-span-5 lg:block lg:rounded-[14px] lg:border lg:border-white/[0.08] lg:bg-[#0D182A]/95 lg:p-5'
-                : 'hidden rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-5 lg:col-span-5 lg:block'
+                ? 'game-scrollbar fixed inset-0 z-40 overflow-y-auto bg-[#111412] p-3.5 pb-12 lg:static lg:inset-auto lg:z-auto lg:col-span-5 lg:block lg:rounded-[14px] lg:border lg:border-white/[0.08] lg:bg-[#1D201E]/95 lg:p-5'
+                : 'hidden rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-5 lg:col-span-5 lg:block'
           }
         >
           {selectedPlayer ? (
@@ -1293,7 +1444,7 @@ export function SquadView({
               <div className="mt-3">
                 <Suspense
                   fallback={
-                    <div className="flex h-44 items-center justify-center rounded-lg border border-white/10 bg-[#081222] text-xs text-[#9EB2C9]">
+                    <div className="flex h-44 items-center justify-center rounded-lg border border-white/10 bg-[#151816] text-xs text-[#9EB2C9]">
                       Preparando visual 3D do atleta...
                     </div>
                   }
@@ -1430,7 +1581,7 @@ export function SquadView({
                         <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#10B981]">
                           Técnico
                         </span>
-                        <span className="rounded-full bg-[#10B981]/20 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#86EFAC]">
+                        <span className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#22C55E] bg-[#22C55E]/[0.09] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider tabular-nums text-[#4ADE80]">
                           Média {avgOf(groups.tecnicos)}
                         </span>
                       </div>
@@ -1446,7 +1597,7 @@ export function SquadView({
                           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#10B981]">
                             Mental
                           </span>
-                          <span className="rounded-full bg-[#10B981]/20 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#86EFAC]">
+                          <span className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#22C55E] bg-[#22C55E]/[0.09] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider tabular-nums text-[#4ADE80]">
                             Média {avgOf(groups.mentais)}
                           </span>
                         </div>
@@ -1460,7 +1611,7 @@ export function SquadView({
                           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#10B981]">
                             Físico
                           </span>
-                          <span className="rounded-full bg-[#10B981]/20 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#86EFAC]">
+                          <span className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#22C55E] bg-[#22C55E]/[0.09] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider tabular-nums text-[#4ADE80]">
                             Média {avgOf(groups.fisicos)}
                           </span>
                         </div>
@@ -1552,7 +1703,7 @@ export function SquadView({
                                   e.target.value as IndividualTrainingFocus
                                 )
                               }
-                              className="focus-ring mt-1.5 min-h-[40px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                              className="focus-ring mt-1.5 min-h-[40px] w-full rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1.5 text-xs font-semibold text-white sm:min-h-0"
                             >
                               {(Object.keys(INDIVIDUAL_TRAINING_LABELS) as IndividualTrainingFocus[]).map(
                                 (focusKey) => (
@@ -1749,7 +1900,7 @@ export function SquadView({
                               <select
                                 value={renewYears}
                                 onChange={(e) => setRenewYears(Number(e.target.value))}
-                                className="focus-ring mt-1 min-h-[40px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs text-white sm:min-h-0"
+                                className="focus-ring mt-1 min-h-[40px] w-full rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1.5 text-xs text-white sm:min-h-0"
                               >
                                 <option value={1}>+1 ano</option>
                                 <option value={2}>+2 anos</option>
@@ -1761,7 +1912,7 @@ export function SquadView({
                               <select
                                 value={renewWagePct}
                                 onChange={(e) => setRenewWagePct(Number(e.target.value))}
-                                className="focus-ring mt-1 min-h-[40px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs text-white sm:min-h-0"
+                                className="focus-ring mt-1 min-h-[40px] w-full rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1.5 text-xs text-white sm:min-h-0"
                               >
                                 <option value={-10}>-10% (redução)</option>
                                 <option value={5}>+5% (moderado)</option>
@@ -1818,7 +1969,7 @@ export function SquadView({
                                 <span>Mercado de Empréstimos</span>
                               </span>
                               {isLoanListed && (
-                                <span className="rounded-full bg-[#6CC4F5]/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#6CC4F5]">
+                                <span className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#60A5FA] bg-[#60A5FA]/[0.09] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#93C5FD]">
                                   Disponível
                                 </span>
                               )}
@@ -1870,7 +2021,7 @@ export function SquadView({
                                   {playerOffers.map((offer) => (
                                     <div
                                       key={offer.id}
-                                      className="space-y-2 rounded-[10px] border border-white/[0.08] bg-[#060D1A]/60 p-2.5"
+                                      className="space-y-2 rounded-[10px] border border-white/[0.08] bg-[#151816]/75 p-2.5"
                                     >
                                       <div className="flex items-start justify-between gap-2">
                                         <div className="min-w-0">
@@ -1884,7 +2035,7 @@ export function SquadView({
                                             {offer.country} · {offer.tierLabel}
                                           </div>
                                         </div>
-                                        <span className="shrink-0 rounded-full bg-[#10B981]/20 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#10B981]">
+                                        <span className="shrink-0 rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#22C55E] bg-[#22C55E]/[0.09] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider tabular-nums text-[#4ADE80]">
                                           {offer.weeks} sem.
                                         </span>
                                       </div>
@@ -1939,7 +2090,7 @@ export function SquadView({
                                   {otherOffers.slice(0, 3).map((offer) => (
                                     <div
                                       key={offer.id}
-                                      className="space-y-1.5 rounded-[10px] border border-white/[0.07] bg-[#060D1A]/50 p-2.5"
+                                      className="space-y-1.5 rounded-[10px] border border-white/[0.07] bg-[#151816]/70 p-2.5"
                                     >
                                       <div className="flex items-center justify-between gap-2 text-[11px]">
                                         <span className="truncate font-semibold text-white">
@@ -2055,7 +2206,7 @@ export function SquadView({
                         {prog.map((pt) => (
                           <span
                             key={pt.season}
-                            className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-white/80"
+                            className="rounded-[2px] border border-white/[0.08] border-l-2 border-l-[#22C55E] bg-[#141716] px-2 py-0.5 text-[11px] font-semibold text-white/85"
                           >
                             {pt.season}: <strong className="text-[#10B981]">{pt.overall}</strong>
                           </span>
@@ -2073,7 +2224,7 @@ export function SquadView({
                           {pHist.titles.map((t, i) => (
                             <span
                               key={`${t}-${i}`}
-                              className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-white/85"
+                              className="rounded-[2px] border border-white/[0.08] border-l-2 border-l-[#F59E0B] bg-[#141716] px-2 py-0.5 text-[11px] font-semibold text-white/85"
                             >
                               {sanitizeAmpersand(t)}
                             </span>

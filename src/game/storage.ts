@@ -14,7 +14,12 @@ import {
   saveSettingsToIndexedDb,
   saveSlotToIndexedDb,
 } from './indexedDbStorage';
-import { migrateGameState, repairUnavailableUserStarters, userStartingIdsDiffer } from './migration';
+import {
+  SaveMigrationError,
+  migrateGameState,
+  repairUnavailableUserStarters,
+  userStartingIdsDiffer,
+} from './migration';
 import { rewriteStockCareerNews } from './careerNews';
 import type { GameSettings, GameState, SaveSlotSummary, SlotKey } from './types';
 
@@ -440,7 +445,10 @@ export function importSaveJson(
     });
     saveGameState(normalized);
     return { state: normalized };
-  } catch {
+  } catch (err) {
+    if (err instanceof SaveMigrationError) {
+      return { error: err.message };
+    }
     return { error: 'JSON inválido. Verifique o arquivo selecionado.' };
   }
 }

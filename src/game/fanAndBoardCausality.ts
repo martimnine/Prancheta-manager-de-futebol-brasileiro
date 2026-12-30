@@ -18,11 +18,21 @@ import type {
   FormResult,
   GameState,
   LeagueTier,
+  MatchFixture,
   Player,
   PlayerPosition,
 } from './types';
 
 type CareerClub = Club & ClubExtended;
+
+function sanitizeVisibleText(text: string): string {
+  return text.replace(/\s*&\s*/g, ' e ').replace(/\s{2,}/g, ' ').trim();
+}
+
+function pickDeterministicVariant(seedKey: string, variants: readonly string[]): string {
+  if (variants.length === 0) return '';
+  return variants[fnv1a32(seedKey) % variants.length];
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -246,35 +256,340 @@ function detectRivalTransfer(
 function evaluateRecentFormMomentum(
   club: Pick<Club, 'consecutiveWins' | 'consecutiveLosses'>,
   recentForm?: readonly FormResult[]
-): { score: number; label: string } {
+): {
+  score: number;
+  label: string;
+  winStreak: number;
+  lossStreak: number;
+  unbeatenStreak: number;
+  winlessStreak: number;
+} {
   if (recentForm && recentForm.length > 0) {
     const formWindow = recentForm.slice(-5);
     const wins = formWindow.filter((r) => r === 'V').length;
     const losses = formWindow.filter((r) => r === 'D').length;
-    if (wins >= 4) {
-      return { score: 2, label: `boa fase recente (${wins}V nos últimos ${formWindow.length} jogos)` };
+    let winStreak = 0;
+    let lossStreak = 0;
+    let unbeatenStreak = 0;
+    let winlessStreak = 0;
+    for (let i = formWindow.length - 1; i >= 0; i -= 1) {
+      if (formWindow[i] === 'V') winStreak += 1;
+      else break;
     }
-    if (wins >= 3 && losses === 0) {
-      return { score: 1, label: `sequência invicta recente (${formWindow.join('-')})` };
+    for (let i = formWindow.length - 1; i >= 0; i -= 1) {
+      if (formWindow[i] === 'D') lossStreak += 1;
+      else break;
+    }
+    for (let i = formWindow.length - 1; i >= 0; i -= 1) {
+      if (formWindow[i] !== 'D') unbeatenStreak += 1;
+      else break;
+    }
+    for (let i = formWindow.length - 1; i >= 0; i -= 1) {
+      if (formWindow[i] !== 'V') winlessStreak += 1;
+      else break;
+    }
+
+    if (winStreak >= 3) {
+      return {
+        score: 2,
+        label: `embalo de ${winStreak} vitórias seguidas (${formWindow.join('-')})`,
+        winStreak,
+        lossStreak,
+        unbeatenStreak,
+        winlessStreak,
+      };
+    }
+    if (wins >= 4) {
+      return {
+        score: 2,
+        label: `boa fase recente (${wins}V nos últimos ${formWindow.length} jogos)`,
+        winStreak,
+        lossStreak,
+        unbeatenStreak,
+        winlessStreak,
+      };
+    }
+    if (unbeatenStreak >= 4 || (wins >= 3 && losses === 0)) {
+      return {
+        score: 1,
+        label: `sequência invicta de ${unbeatenStreak} jogos (${formWindow.join('-')})`,
+        winStreak,
+        lossStreak,
+        unbeatenStreak,
+        winlessStreak,
+      };
+    }
+    if (lossStreak >= 3) {
+      return {
+        score: -3,
+        label: `sequência de ${lossStreak} derrotas consecutivas (${formWindow.join('-')})`,
+        winStreak,
+        lossStreak,
+        unbeatenStreak,
+        winlessStreak,
+      };
     }
     if (losses >= 4) {
-      return { score: -3, label: `crise recente (${losses}D nos últimos ${formWindow.length} jogos)` };
+      return {
+        score: -3,
+        label: `crise recente (${losses}D nos últimos ${formWindow.length} jogos)`,
+        winStreak,
+        lossStreak,
+        unbeatenStreak,
+        winlessStreak,
+      };
+    }
+    if (winlessStreak >= 4) {
+      return {
+        score: -2,
+        label: `jejum de ${winlessStreak} jogos sem vencer (${formWindow.join('-')})`,
+        winStreak,
+        lossStreak,
+        unbeatenStreak,
+        winlessStreak,
+      };
     }
     if (losses >= 3) {
-      return { score: -2, label: `sequência negativa (${formWindow.join('-')})` };
+      return {
+        score: -2,
+        label: `sequência negativa (${formWindow.join('-')})`,
+        winStreak,
+        lossStreak,
+        unbeatenStreak,
+        winlessStreak,
+      };
     }
-    return { score: 0, label: `sequência regular (${formWindow.join('-')})` };
+    if (winlessStreak === 3) {
+      return {
+        score: -1,
+        label: `jejum de 3 jogos sem vencer (${formWindow.join('-')})`,
+        winStreak,
+        lossStreak,
+        unbeatenStreak,
+        winlessStreak,
+      };
+    }
+    return {
+      score: 0,
+      label: `sequência regular (${formWindow.join('-')})`,
+      winStreak,
+      lossStreak,
+      unbeatenStreak,
+      winlessStreak,
+    };
   }
 
   const winStreak = club.consecutiveWins ?? 0;
   const lossStreak = club.consecutiveLosses ?? 0;
   if (winStreak >= 3) {
-    return { score: 2, label: `embala ${winStreak} vitórias seguidas` };
+    return {
+      score: 2,
+      label: `embala ${winStreak} vitórias seguidas`,
+      winStreak,
+      lossStreak: 0,
+      unbeatenStreak: winStreak,
+      winlessStreak: 0,
+    };
   }
   if (lossStreak >= 3) {
-    return { score: -2, label: `vem de ${lossStreak} derrotas consecutivas` };
+    return {
+      score: -2,
+      label: `vem de ${lossStreak} derrotas consecutivas`,
+      winStreak: 0,
+      lossStreak,
+      unbeatenStreak: 0,
+      winlessStreak: lossStreak,
+    };
   }
-  return { score: 0, label: 'sequência estável nas últimas rodadas' };
+  return {
+    score: 0,
+    label: 'sequência estável nas últimas rodadas',
+    winStreak,
+    lossStreak,
+    unbeatenStreak: winStreak,
+    winlessStreak: lossStreak,
+  };
+}
+
+export type PostMatchUpsetKind = 'none' | 'zebra_positiva' | 'tropeco_favorito';
+
+export type PostMatchClimateTag =
+  | 'goleada_favor'
+  | 'goleada_contra'
+  | 'classico_vitoria'
+  | 'classico_derrota'
+  | 'classico_empate'
+  | 'zebra_positiva'
+  | 'tropeco_favorito'
+  | 'embalo'
+  | 'invencibilidade'
+  | 'crise'
+  | 'jejum'
+  | 'respiro_pressao'
+  | 'equilibrado';
+
+export interface PostMatchClimate {
+  outcome: 'win' | 'draw' | 'loss';
+  userGoals: number;
+  oppGoals: number;
+  margin: number;
+  isGoleada: boolean;
+  isDerby: boolean;
+  upsetKind: PostMatchUpsetKind;
+  decidedByPenalties: boolean;
+  winStreak: number;
+  lossStreak: number;
+  unbeatenStreak: number;
+  winlessStreak: number;
+  heroName: string | null;
+  heroGoals: number;
+  pressureLevel: BoardPressureLevel;
+  isUnderPressure: boolean;
+  climateTag: PostMatchClimateTag;
+}
+
+/**
+ * Classifica o clima real de uma partida encerrada (goleada, clássico, zebra,
+ * sequência/jejum, pressão da diretoria/torcida e herói da partida) de forma 100% determinística.
+ */
+export function evaluatePostMatchClimate(params: {
+  fixture: MatchFixture;
+  userClub: Pick<
+    Club,
+    'id' | 'reputation' | 'rivalries' | 'consecutiveWins' | 'consecutiveLosses' | 'inCrisis'
+  >;
+  opponent: Pick<Club, 'id' | 'reputation' | 'rivalries'>;
+  isUserHome: boolean;
+  isDerby?: boolean;
+  recentForm?: readonly FormResult[];
+  boardConfidence?: number;
+  supporterConfidence?: number;
+  ultimatumRemaining?: number | null;
+}): PostMatchClimate {
+  const { fixture, userClub, opponent, isUserHome } = params;
+  const homeGoals = fixture.homeGoals ?? 0;
+  const awayGoals = fixture.awayGoals ?? 0;
+  const userGoals = isUserHome ? homeGoals : awayGoals;
+  const oppGoals = isUserHome ? awayGoals : homeGoals;
+  const margin = Math.abs(userGoals - oppGoals);
+
+  const userPens = isUserHome ? fixture.penaltyHome : fixture.penaltyAway;
+  const oppPens = isUserHome ? fixture.penaltyAway : fixture.penaltyHome;
+  const decidedByPenalties =
+    Boolean(fixture.decidedByPenalties) && userPens != null && oppPens != null;
+
+  let outcome: 'win' | 'draw' | 'loss' = 'draw';
+  if (userGoals > oppGoals || (decidedByPenalties && (userPens ?? 0) > (oppPens ?? 0))) {
+    outcome = 'win';
+  } else if (userGoals < oppGoals || (decidedByPenalties && (userPens ?? 0) < (oppPens ?? 0))) {
+    outcome = 'loss';
+  }
+
+  const isDerby =
+    typeof params.isDerby === 'boolean'
+      ? params.isDerby
+      : (userClub.rivalries ?? []).includes(opponent.id) ||
+        (opponent.rivalries ?? []).includes(userClub.id);
+  const isGoleada = margin >= 3;
+
+  const repGap = (opponent.reputation ?? 60) - (userClub.reputation ?? 60);
+  let upsetKind: PostMatchUpsetKind = 'none';
+  if (
+    (outcome === 'win' && !isUserHome && repGap >= 6) ||
+    (outcome === 'win' && repGap >= 10) ||
+    (outcome === 'draw' && !isUserHome && repGap >= 12)
+  ) {
+    upsetKind = 'zebra_positiva';
+  } else if (
+    (outcome === 'loss' && isUserHome && -repGap >= 6) ||
+    (outcome === 'loss' && -repGap >= 10) ||
+    (outcome === 'draw' && isUserHome && -repGap >= 10)
+  ) {
+    upsetKind = 'tropeco_favorito';
+  }
+
+  const momentum = evaluateRecentFormMomentum(userClub, params.recentForm);
+  const winStreak = Math.max(
+    momentum.winStreak,
+    outcome === 'win' ? Math.max(1, userClub.consecutiveWins ?? 0) : 0
+  );
+  const lossStreak = Math.max(
+    momentum.lossStreak,
+    outcome === 'loss' ? Math.max(1, userClub.consecutiveLosses ?? 0) : 0
+  );
+  const unbeatenStreak =
+    outcome === 'loss' ? 0 : Math.max(momentum.unbeatenStreak, winStreak);
+  const winlessStreak =
+    outcome === 'win' ? 0 : Math.max(momentum.winlessStreak, lossStreak);
+
+  const userGoalCounts = new Map<string, number>();
+  for (const event of fixture.events ?? []) {
+    if (event.type === 'goal' && event.clubId === userClub.id && event.playerName) {
+      userGoalCounts.set(event.playerName, (userGoalCounts.get(event.playerName) ?? 0) + 1);
+    }
+  }
+  const topScorerEntry = [...userGoalCounts.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+  )[0];
+  const rawMotm = fixture.stats?.manOfTheMatch?.trim();
+  const validMotm = rawMotm && rawMotm !== 'Destaque Coletivo' ? rawMotm : null;
+  const heroName = topScorerEntry ? topScorerEntry[0] : validMotm;
+  const heroGoals = topScorerEntry ? topScorerEntry[1] : 0;
+
+  const boardConf = params.boardConfidence ?? (userClub.inCrisis ? 38 : 62);
+  const supConf = params.supporterConfidence ?? (userClub.inCrisis ? 38 : 62);
+  const hasUltimatum = params.ultimatumRemaining !== null && params.ultimatumRemaining !== undefined;
+  let pressureLevel: BoardPressureLevel = 'moderada';
+  if (hasUltimatum || supConf < 32 || boardConf < 35) {
+    pressureLevel = 'critica';
+  } else if (supConf < 48 || boardConf < 50 || userClub.inCrisis) {
+    pressureLevel = 'alta';
+  } else if (supConf >= 72 && boardConf >= 65) {
+    pressureLevel = 'baixa';
+  }
+  const isUnderPressure = pressureLevel === 'alta' || pressureLevel === 'critica';
+
+  let climateTag: PostMatchClimateTag = 'equilibrado';
+  if (outcome === 'win') {
+    if (isGoleada) climateTag = 'goleada_favor';
+    else if (isDerby) climateTag = 'classico_vitoria';
+    else if (upsetKind === 'zebra_positiva') climateTag = 'zebra_positiva';
+    else if (winStreak >= 3) climateTag = 'embalo';
+    else if (isUnderPressure) climateTag = 'respiro_pressao';
+    else if (unbeatenStreak >= 4) climateTag = 'invencibilidade';
+  } else if (outcome === 'loss') {
+    if (isGoleada) climateTag = 'goleada_contra';
+    else if (isDerby) climateTag = 'classico_derrota';
+    else if (upsetKind === 'tropeco_favorito') climateTag = 'tropeco_favorito';
+    else if (lossStreak >= 3 || (isUnderPressure && lossStreak >= 2)) climateTag = 'crise';
+    else if (winlessStreak >= 3) climateTag = 'jejum';
+  } else {
+    if (isDerby) climateTag = 'classico_empate';
+    else if (upsetKind === 'zebra_positiva') climateTag = 'zebra_positiva';
+    else if (upsetKind === 'tropeco_favorito') climateTag = 'tropeco_favorito';
+    else if (winlessStreak >= 3) climateTag = 'jejum';
+    else if (unbeatenStreak >= 4) climateTag = 'invencibilidade';
+  }
+
+  return {
+    outcome,
+    userGoals,
+    oppGoals,
+    margin,
+    isGoleada,
+    isDerby,
+    upsetKind,
+    decidedByPenalties,
+    winStreak,
+    lossStreak,
+    unbeatenStreak,
+    winlessStreak,
+    heroName,
+    heroGoals,
+    pressureLevel,
+    isUnderPressure,
+    climateTag,
+  };
 }
 
 function resolveSentimentBand(delta: number): FanTransferSentiment {
@@ -732,13 +1047,71 @@ export function computeFanMoodSnapshot(state: GameState): FanMoodSnapshot {
   // 2. Sequência recente
   const formMomentum = evaluateRecentFormMomentum(userClub, recentForm);
   if (formMomentum.score > 0) {
-    attendanceModifier += 4;
+    attendanceModifier += formMomentum.winStreak >= 3 ? 5 : 4;
     moraleDelta += 2;
     factors.push(`Embalo em campo: ${formMomentum.label}.`);
   } else if (formMomentum.score < 0) {
-    attendanceModifier -= 5;
+    attendanceModifier -= formMomentum.lossStreak >= 3 ? 6 : 5;
     moraleDelta -= 2;
     factors.push(`Desgaste esportivo: ${formMomentum.label}.`);
+  }
+
+  // 2b. Repercussão imediata da última partida disputada (clássico, goleada, zebra)
+  const latestPlayedUserMatch = [...(state.fixtures ?? [])]
+    .filter(
+      (f) => f.played && (f.homeClubId === userClub.id || f.awayClubId === userClub.id)
+    )
+    .sort((a, b) => b.day - a.day || b.round - a.round)[0];
+
+  let latestMatchPulseNote: string | null = null;
+  if (latestPlayedUserMatch) {
+    const isHome = latestPlayedUserMatch.homeClubId === userClub.id;
+    const oppId = isHome ? latestPlayedUserMatch.awayClubId : latestPlayedUserMatch.homeClubId;
+    const opponent = state.clubs.find((c) => c.id === oppId);
+    if (opponent) {
+      const climate = evaluatePostMatchClimate({
+        fixture: latestPlayedUserMatch,
+        userClub,
+        opponent,
+        isUserHome: isHome,
+        recentForm,
+        boardConfidence: state.boardConfidence,
+        supporterConfidence: state.supporterConfidence,
+        ultimatumRemaining: state.ultimatumRemaining,
+      });
+      const scoreText = `${climate.userGoals} a ${climate.oppGoals}`;
+      if (climate.isDerby && climate.outcome === 'win') {
+        attendanceModifier += 4;
+        moraleDelta += 1;
+        latestMatchPulseNote = `Vitória no clássico sobre o ${opponent.shortName} (${scoreText}) inflamou a arquibancada.`;
+        factors.push(latestMatchPulseNote);
+      } else if (climate.isDerby && climate.outcome === 'loss') {
+        attendanceModifier -= 5;
+        moraleDelta -= 2;
+        latestMatchPulseNote = `Derrota no clássico para o ${opponent.shortName} (${scoreText}) elevou a cobrança nas arquibancadas.`;
+        factors.push(latestMatchPulseNote);
+      } else if (climate.isGoleada && climate.outcome === 'win') {
+        attendanceModifier += 3;
+        moraleDelta += 1;
+        latestMatchPulseNote = `Goleada recente por ${scoreText} sobre o ${opponent.shortName} empolgou a torcida.`;
+        factors.push(latestMatchPulseNote);
+      } else if (climate.isGoleada && climate.outcome === 'loss') {
+        attendanceModifier -= 4;
+        moraleDelta -= 2;
+        latestMatchPulseNote = `Goleada sofrida por ${scoreText} diante do ${opponent.shortName} derrubou a paciência da torcida.`;
+        factors.push(latestMatchPulseNote);
+      } else if (climate.upsetKind === 'zebra_positiva') {
+        attendanceModifier += 3;
+        moraleDelta += 1;
+        latestMatchPulseNote = `Resultado de peso contra o favorito ${opponent.shortName} (${scoreText}) aumentou a confiança no trabalho.`;
+        factors.push(latestMatchPulseNote);
+      } else if (climate.upsetKind === 'tropeco_favorito') {
+        attendanceModifier -= 4;
+        moraleDelta -= 1;
+        latestMatchPulseNote = `Tropeço em casa contra o ${opponent.shortName} (${scoreText}) acendeu alerta na arquibancada.`;
+        factors.push(latestMatchPulseNote);
+      }
+    }
   }
 
   // 3. Preço do ingresso vs faixa da divisão
@@ -789,8 +1162,10 @@ export function computeFanMoodSnapshot(state: GameState): FanMoodSnapshot {
     moodLabel = 'Em protesto';
   }
 
+  const hasUltimatum =
+    state.ultimatumRemaining !== null && state.ultimatumRemaining !== undefined;
   let boardPressureLevel: BoardPressureLevel = 'moderada';
-  if (confidence < 32 || state.boardConfidence < 35) {
+  if (hasUltimatum || confidence < 32 || state.boardConfidence < 35) {
     boardPressureLevel = 'critica';
   } else if (confidence < 48 || state.boardConfidence < 50) {
     boardPressureLevel = 'alta';
@@ -798,10 +1173,23 @@ export function computeFanMoodSnapshot(state: GameState): FanMoodSnapshot {
     boardPressureLevel = 'baixa';
   }
 
-  const summary =
+  if (hasUltimatum) {
+    factors.push(
+      `Ultimato ativo da diretoria (${state.ultimatumRemaining} jogo(s) restantes) coloca a arquibancada em alerta máximo.`
+    );
+  }
+
+  const attendanceSigned =
+    expectedAttendanceModifierPct >= 0
+      ? `+${expectedAttendanceModifierPct}`
+      : `${expectedAttendanceModifierPct}`;
+  const baseSummary =
     `Arquibancada em estado "${moodLabel}" (${confidence}%): impacto projetado de ` +
-    `${expectedAttendanceModifierPct >= 0 ? `+${expectedAttendanceModifierPct}` : expectedAttendanceModifierPct}% no público ` +
+    `${attendanceSigned}% no público ` +
     `e pressão ${boardPressureLevel} sobre a diretoria.`;
+  const summary = sanitizeVisibleText(
+    latestMatchPulseNote ? `${baseSummary} ${latestMatchPulseNote}` : baseSummary
+  );
 
   return {
     clubId: userClub.id,
@@ -812,7 +1200,7 @@ export function computeFanMoodSnapshot(state: GameState): FanMoodSnapshot {
     expectedAttendanceModifierPct,
     moraleCarryoverDelta,
     boardPressureLevel,
-    factors,
+    factors: factors.map((item) => sanitizeVisibleText(item)),
     summary,
   };
 }
@@ -994,7 +1382,7 @@ export function buildPersonalizedBoardAdvice(state: GameState): PersonalizedBoar
         severity: 'orientacao',
         title: 'Início de avaliação de gestão',
         message: `Ainda não há decisões críticas registradas no seu histórico do ${club.shortName}; a cúpula vai julgar o projeto pelas próximas escolhas em campo e no mercado.`,
-        observedEvidence: `coachHistory.decisionsLog possui 0 registro(s) na temporada ${state.seasonYear} (Dia ${state.currentDay}).`,
+        observedEvidence: `Histórico de decisões possui 0 registro(s) na temporada ${state.seasonYear} (Dia ${state.currentDay}).`,
         recommendedAction: 'Estabeleça uma base titular estável e alinhe contratações com o teto financeiro da divisão.',
         evidenceKey: `dec-empty-${state.currentDay}`,
       })
@@ -1080,7 +1468,7 @@ export function buildPersonalizedBoardAdvice(state: GameState): PersonalizedBoar
         severity: 'orientacao',
         title: 'Mercado sem movimentações financeiras registradas',
         message: `O ${club.shortName} ainda não concluiu compras ou vendas onerosas nesta temporada; o conselho recomenda agir com precisão apenas onde o elenco apresentar carência real.`,
-        observedEvidence: `0 transferência(s) paga(s) registrada(s) em finances/worldMemory na temporada ${state.seasonYear} (caixa disponível: ${formatBrl(books.cash)}).`,
+        observedEvidence: `0 transferência(s) paga(s) registrada(s) nos registros financeiros e históricos da temporada ${state.seasonYear} (caixa disponível: ${formatBrl(books.cash)}).`,
         recommendedAction:
           tier >= 3
             ? `Na ${divisionProfile.divisionName}, foque em agentes livres, empréstimos e teto semanal próximo de ${formatBrl(divisionProfile.typicalWeeklyWageCapBrl)}.`
@@ -1257,10 +1645,21 @@ export function buildPersonalizedBoardAdvice(state: GameState): PersonalizedBoar
     overallTone = 'respaldo';
   }
 
+  const boardMomentum = evaluateRecentFormMomentum(club, userRow?.recentForm);
+  const adviceSeed = `board-head|${state.seasonYear}|${state.currentDay}|${club.id}|${overallTone}`;
   const headlineMap: Record<PersonalizedBoardAdviceReport['overallTone'], string> = {
-    respaldo: `Diretoria do ${club.shortName} respalda o trabalho (${boardConfidence}% de confiança) com base nos indicadores reais.`,
-    equilibrio: `Diretoria do ${club.shortName} acompanha de perto o projeto (${boardConfidence}% de confiança) e aponta ajustes pontuais.`,
-    cobranca: `Diretoria do ${club.shortName} eleva a cobrança (${boardConfidence}% de confiança) diante dos alertas observados no save.`,
+    respaldo: pickDeterministicVariant(adviceSeed, [
+      `Diretoria do ${club.shortName} respalda o trabalho (${boardConfidence}% de confiança)${boardMomentum.winStreak >= 3 ? ` embalado pelas ${boardMomentum.winStreak} vitórias seguidas` : ' com base nos indicadores reais'}.`,
+      `Cúpula do ${club.shortName} mantém confiança alta (${boardConfidence}%)${boardMomentum.unbeatenStreak >= 4 ? ` durante a invencibilidade de ${boardMomentum.unbeatenStreak} jogos` : ' e sustenta o planejamento atual'}.`,
+    ]),
+    equilibrio: pickDeterministicVariant(adviceSeed, [
+      `Diretoria do ${club.shortName} acompanha de perto o projeto (${boardConfidence}% de confiança) e aponta ajustes pontuais.`,
+      `Conselho do ${club.shortName} mantém avaliação equilibrada (${boardConfidence}% de confiança) e cobra regularidade nas próximas rodadas.`,
+    ]),
+    cobranca: pickDeterministicVariant(adviceSeed, [
+      `Diretoria do ${club.shortName} eleva a cobrança (${boardConfidence}% de confiança) diante dos alertas observados${boardMomentum.lossStreak >= 3 ? ` e das ${boardMomentum.lossStreak} derrotas seguidas` : ' na temporada'}.`,
+      `Cúpula do ${club.shortName} aumenta a pressão (${boardConfidence}% de confiança) e exige resposta rápida em campo e nas metas.`,
+    ]),
     ultimato: `Ultimato ativo no ${club.shortName}: diretoria exige reação imediata em ${state.ultimatumRemaining} jogo(s).`,
   };
 
@@ -1271,8 +1670,14 @@ export function buildPersonalizedBoardAdvice(state: GameState): PersonalizedBoar
     currentDay: state.currentDay,
     boardConfidence,
     overallTone,
-    headline: headlineMap[overallTone],
-    items,
+    headline: sanitizeVisibleText(headlineMap[overallTone]),
+    items: items.map((item) => ({
+      ...item,
+      title: sanitizeVisibleText(item.title),
+      message: sanitizeVisibleText(item.message),
+      observedEvidence: sanitizeVisibleText(item.observedEvidence),
+      recommendedAction: sanitizeVisibleText(item.recommendedAction),
+    })),
     observedSignalsSummary: {
       decisionsCount: decisionsLog.length,
       recentSigningsCount,

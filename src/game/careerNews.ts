@@ -1,9 +1,20 @@
 import { evaluateCareerClubFinances } from './clubFinanceCycle';
-import type { Club, ClubExtended, GameState, MatchFixture, NewsItem, Player } from './types';
+import { evaluatePostMatchClimate, type PostMatchClimate } from './fanAndBoardCausality';
+import { fnv1a32 } from './saveMetadata';
+import type { Club, ClubExtended, FormResult, GameState, MatchFixture, NewsItem, Player } from './types';
 
 export type CareerClub = Club & ClubExtended;
 
 export const NEWS_CAP = 40;
+
+function sanitizeNewsText(text: string): string {
+  return text.replace(/\s*&\s*/g, ' e ').replace(/\s{2,}/g, ' ').trim();
+}
+
+function pickNewsVariant(seedKey: string, variants: readonly string[]): string {
+  if (variants.length === 0) return '';
+  return variants[fnv1a32(seedKey) % variants.length];
+}
 
 const PLACEHOLDER_HEADLINES = [
   'evolução nos treinos',
@@ -38,7 +49,14 @@ function newsItem(
   title: string,
   body: string,
 ): NewsItem {
-  return { id, day, category, title, body, read: false };
+  return {
+    id,
+    day,
+    category,
+    title: sanitizeNewsText(title),
+    body: sanitizeNewsText(body),
+    read: false,
+  };
 }
 
 function countByName(names: string[]): Array<{ name: string; count: number }> {
@@ -175,6 +193,366 @@ export function buildOpeningCareerNews(params: {
   return items;
 }
 
+function buildMatchEditorialLead(params: {
+  climate: PostMatchClimate;
+  seedKey: string;
+  competitionLabel: string;
+  stageLabel: string;
+  userClub: CareerClub;
+  opponent: CareerClub;
+  isUserHome: boolean;
+}): string {
+  const { climate, seedKey, competitionLabel, stageLabel, userClub, opponent, isUserHome } = params;
+  const hero = climate.heroName;
+
+  if (climate.decidedByPenalties) {
+    return climate.outcome === 'win'
+      ? pickNewsVariant(`${seedKey}|pen-win`, [
+          `Haja coração nos pênaltis (${competitionLabel})`,
+          `Classificação dramática nos pênaltis (${competitionLabel})`,
+          `Nos pênaltis, ${userClub.shortName} avança (${competitionLabel})`,
+        ])
+      : pickNewsVariant(`${seedKey}|pen-loss`, [
+          `Drama nos pênaltis (${competitionLabel})`,
+          `Queda dolorida nos pênaltis (${competitionLabel})`,
+          `Fim de linha nos pênaltis (${competitionLabel})`,
+        ]);
+  }
+
+  if (climate.outcome === 'win') {
+    if (climate.isGoleada) {
+      if (hero && climate.heroGoals >= 3) {
+        return pickNewsVariant(`${seedKey}|gol-hat`, [
+          `Noite histórica de ${hero} em goleada`,
+          `Show de ${hero} comanda goleada`,
+          `${hero} brilha com três gols em atropelo`,
+        ]);
+      }
+      return pickNewsVariant(`${seedKey}|gol-win`, [
+        `Goleada de autoridade na ${competitionLabel}`,
+        `Atropelo do ${userClub.shortName} na ${competitionLabel}`,
+        `Show em campo na ${competitionLabel}`,
+      ]);
+    }
+    if (climate.isDerby) {
+      return pickNewsVariant(`${seedKey}|derby-win`, [
+        `Clássico pintado de vitória`,
+        `Triunfo gigante no clássico`,
+        `${userClub.shortName} vence o clássico`,
+      ]);
+    }
+    if (climate.upsetKind === 'zebra_positiva') {
+      return pickNewsVariant(`${seedKey}|upset-win`, [
+        isUserHome ? `Zebra em casa na ${competitionLabel}` : `Zebra fora de casa na ${competitionLabel}`,
+        `Vitória gigante sobre favorito`,
+        `Surpresa de peso na ${competitionLabel}`,
+      ]);
+    }
+    if (climate.winStreak >= 3) {
+      return pickNewsVariant(`${seedKey}|streak-win`, [
+        `Embalado (${climate.winStreak}ª vitória seguida)`,
+        `Sequência quente do ${userClub.shortName}`,
+        `${userClub.shortName} embala na ${competitionLabel}`,
+      ]);
+    }
+    if (hero && climate.heroGoals >= 2) {
+      return pickNewsVariant(`${seedKey}|hero-win`, [
+        `Noite de ${hero} na ${competitionLabel}`,
+        `Brilho de ${hero} decide`,
+        `${hero} comanda vitória na ${competitionLabel}`,
+      ]);
+    }
+    if (climate.isUnderPressure) {
+      return pickNewsVariant(`${seedKey}|relief-win`, [
+        `Vitória de alívio sob pressão`,
+        `Respiro importante na ${competitionLabel}`,
+        `${userClub.shortName} responde em campo`,
+      ]);
+    }
+  } else if (climate.outcome === 'loss') {
+    if (climate.isGoleada) {
+      return pickNewsVariant(`${seedKey}|gol-loss`, [
+        `Goleada dura e pressão no ${userClub.shortName}`,
+        `Noite para esquecer na ${competitionLabel}`,
+        `Revés pesado acende alerta`,
+      ]);
+    }
+    if (climate.isDerby) {
+      return pickNewsVariant(`${seedKey}|derby-loss`, [
+        `Derrota amarga no clássico`,
+        `Revés dolorido no clássico`,
+        `Clássico cobra preço caro`,
+      ]);
+    }
+    if (climate.upsetKind === 'tropeco_favorito') {
+      return pickNewsVariant(`${seedKey}|upset-loss`, [
+        `Tropeço inesperado em casa`,
+        `Surpresa amarga diante do ${opponent.shortName}`,
+        `Alerta ligado após tropeço em casa`,
+      ]);
+    }
+    if (climate.lossStreak >= 3) {
+      return pickNewsVariant(`${seedKey}|streak-loss`, [
+        `Crise aumenta (${climate.lossStreak}ª derrota seguida)`,
+        `Sinal vermelho no ${userClub.shortName}`,
+        `Sequência negativa derruba o clima`,
+      ]);
+    }
+  } else {
+    if (climate.isDerby) {
+      return pickNewsVariant(`${seedKey}|derby-draw`, [
+        `Clássico pegado termina igual`,
+        `Tudo igual no clássico`,
+        `Empate quente no clássico`,
+      ]);
+    }
+    if (climate.upsetKind === 'zebra_positiva') {
+      return pickNewsVariant(`${seedKey}|upset-draw`, [
+        `Ponto gigante fora de casa`,
+        `Empate de peso diante do favorito`,
+      ]);
+    }
+    if (climate.upsetKind === 'tropeco_favorito') {
+      return pickNewsVariant(`${seedKey}|slip-draw`, [
+        `Tropeço em casa freia o ${userClub.shortName}`,
+        `Empate com gosto de derrota em casa`,
+      ]);
+    }
+    if (climate.winlessStreak >= 3) {
+      return pickNewsVariant(`${seedKey}|drought-draw`, [
+        `Jejum chega a ${climate.winlessStreak} jogos`,
+        `${userClub.shortName} segue sem vencer`,
+      ]);
+    }
+  }
+
+  return `${competitionLabel} · ${stageLabel}`;
+}
+
+function buildMatchClimateNote(params: {
+  climate: PostMatchClimate;
+  seedKey: string;
+  userClub: CareerClub;
+  opponent: CareerClub;
+  isUserHome: boolean;
+  ultimatumRemaining?: number | null;
+}): string {
+  const { climate, seedKey, userClub, opponent, isUserHome, ultimatumRemaining } = params;
+  const parts: string[] = [];
+
+  if (climate.outcome === 'win') {
+    if (climate.isGoleada) {
+      parts.push(
+        pickNewsVariant(`${seedKey}|note-gol-win`, [
+          `Goleada com autoridade sobre o ${opponent.shortName} que empolga as arquibancadas.`,
+          `Domínio amplo de ponta a ponta e saldo expressivo para dar confiança ao elenco.`,
+          `Atuação contundente do ${userClub.shortName}, sem dar chances de reação ao ${opponent.shortName}.`,
+        ]),
+      );
+    } else if (climate.isDerby) {
+      parts.push(
+        pickNewsVariant(`${seedKey}|note-derby-win`, [
+          `Triunfo no clássico sobre o rival ${opponent.shortName} inflama a torcida e dá moral extra ao comando.`,
+          `Vitória em clássico vale mais do que os pontos e fortalece o ambiente no vestiário.`,
+          `A arquibancada celebra o domínio no clássico diante do ${opponent.shortName}.`,
+        ]),
+      );
+    } else if (climate.upsetKind === 'zebra_positiva') {
+      parts.push(
+        pickNewsVariant(`${seedKey}|note-upset-win`, [
+          `Resultado surpreendente diante de um adversário mais cotado, mostrando força competitiva ${isUserHome ? 'em casa' : 'longe de seus domínios'}.`,
+          `O ${userClub.shortName} contrariou o favoritismo do ${opponent.shortName} e sai fortalecido da rodada.`,
+        ]),
+      );
+    }
+
+    if (climate.winStreak >= 3) {
+      parts.push(
+        pickNewsVariant(`${seedKey}|note-wstreak`, [
+          `A equipe embala ${climate.winStreak} vitórias seguidas e ganha tração na temporada.`,
+          `Já são ${climate.winStreak} triunfos consecutivos de um grupo cada vez mais confiante.`,
+        ]),
+      );
+    } else if (climate.unbeatenStreak >= 4) {
+      parts.push(
+        `A invencibilidade chega a ${climate.unbeatenStreak} jogos e consolida a regularidade do time.`,
+      );
+    }
+
+    if (ultimatumRemaining !== null && ultimatumRemaining !== undefined) {
+      parts.push('O resultado dá fôlego decisivo dentro do ultimato imposto pela diretoria.');
+    } else if (climate.isUnderPressure) {
+      parts.push('A vitória alivia a pressão da diretoria e devolve tranquilidade para a semana de trabalho.');
+    }
+  } else if (climate.outcome === 'loss') {
+    if (climate.isGoleada) {
+      parts.push(
+        pickNewsVariant(`${seedKey}|note-gol-loss`, [
+          `A goleada sofrida expôs falhas coletivas e aumentou imediatamente a cobrança nas arquibancadas.`,
+          `Derrota elástica que liga o sinal de alerta no vestiário e na diretoria.`,
+          `Placar duro diante do ${opponent.shortName} gera repercussão pesada na imprensa esportiva.`,
+        ]),
+      );
+    } else if (climate.isDerby) {
+      parts.push(
+        pickNewsVariant(`${seedKey}|note-derby-loss`, [
+          `Cair no clássico para o ${opponent.shortName} pesa no ambiente e eleva o tom da torcida.`,
+          `O revés diante do rival aumenta a pressão por uma resposta já na próxima rodada.`,
+        ]),
+      );
+    } else if (climate.upsetKind === 'tropeco_favorito') {
+      parts.push(
+        pickNewsVariant(`${seedKey}|note-upset-loss`, [
+          `Tropeço inesperado diante de um rival abaixo nas previsões frustra a torcida ${isUserHome ? 'em casa' : ''}.`,
+          `Derrota fora da curva contra o ${opponent.shortName} cobra ajustes imediatos da comissão técnica.`,
+        ]),
+      );
+    }
+
+    if (climate.lossStreak >= 3) {
+      parts.push(
+        pickNewsVariant(`${seedKey}|note-lstreak`, [
+          `A ${climate.lossStreak}ª derrota seguida aprofunda a crise e pressiona o comando técnico.`,
+          `Com ${climate.lossStreak} reveses consecutivos, diretoria e arquibancada exigem virada urgente.`,
+        ]),
+      );
+    } else if (climate.winlessStreak >= 3) {
+      parts.push(`O jejum chega a ${climate.winlessStreak} partidas sem vitória e aumenta o desgaste interno.`);
+    }
+
+    if (ultimatumRemaining !== null && ultimatumRemaining !== undefined) {
+      parts.push('O tropeço reduz ainda mais a margem de erro sob o ultimato da diretoria.');
+    } else if (climate.isUnderPressure) {
+      parts.push('A pressão nos bastidores sobe de tom e o cargo passa a ser debatido na imprensa.');
+    }
+  } else {
+    if (climate.isDerby) {
+      parts.push(
+        pickNewsVariant(`${seedKey}|note-derby-draw`, [
+          `Clássico intenso e equilibrado do início ao fim, com disputa acirrada em cada setor.`,
+          `Empate quente no clássico mantém a rivalidade acesa para o próximo encontro.`,
+        ]),
+      );
+    } else if (climate.upsetKind === 'zebra_positiva') {
+      parts.push(
+        `Ponto valorizado fora de casa contra um adversário mais forte na briga pela parte de cima.`,
+      );
+    } else if (climate.upsetKind === 'tropeco_favorito') {
+      parts.push(
+        `Empate com sabor amargo em casa diante de um adversário inferior deixa pontos valiosos pelo caminho.`,
+      );
+    }
+
+    if (climate.winlessStreak >= 3) {
+      parts.push(
+        `A sequência sem vencer chega a ${climate.winlessStreak} jogos e cobra pontaria na próxima rodada.`,
+      );
+    } else if (climate.unbeatenStreak >= 4) {
+      parts.push(`Mesmo sem vencer, o ${userClub.shortName} sustenta ${climate.unbeatenStreak} jogos de invencibilidade.`);
+    }
+  }
+
+  if (climate.heroName && climate.heroGoals >= 3) {
+    parts.push(`${climate.heroName} viveu atuação inesquecível ao marcar ${climate.heroGoals} gols.`);
+  } else if (climate.heroName && climate.heroGoals === 2) {
+    parts.push(`${climate.heroName} foi decisivo com dois gols na partida.`);
+  }
+
+  return parts.join(' ').trim();
+}
+
+function buildMarqueePressPulseNews(params: {
+  fixture: MatchFixture;
+  climate: PostMatchClimate;
+  seedKey: string;
+  day: number;
+  userClub: CareerClub;
+  opponent: CareerClub;
+  isUserHome: boolean;
+  competitionLabel: string;
+  rank: number;
+  isLeague: boolean;
+}): NewsItem | null {
+  const { climate, seedKey, day, userClub, opponent, isUserHome, competitionLabel, rank, isLeague } = params;
+  const score = `${climate.userGoals} a ${climate.oppGoals}`;
+  const venueWord = isUserHome ? 'em casa' : 'fora de casa';
+  const rankNote = isLeague ? ` O time agora aparece em ${rank}º na ${competitionLabel}.` : '';
+
+  if (climate.climateTag === 'goleada_favor') {
+    const title = pickNewsVariant(`${seedKey}|pulse-gw-t`, [
+      `Imprensa exalta goleada do ${userClub.shortName} por ${score} sobre o ${opponent.shortName}`,
+      `Arquibancada em festa após atropelo do ${userClub.shortName} (${score})`,
+    ]);
+    const body = pickNewsVariant(`${seedKey}|pulse-gw-b`, [
+      `Os analistas destacaram o volume ofensivo do ${userClub.shortName} ${venueWord}.${climate.heroName ? ` ${climate.heroName} concentrou os elogios após o apito final.` : ''}${rankNote}`,
+      `A torcida saiu empolgada com a contundência do ${score} diante do ${opponent.shortName}.${climate.winStreak >= 3 ? ` O clube já soma ${climate.winStreak} vitórias seguidas.` : ''}${rankNote}`,
+    ]);
+    return newsItem(`news-press-pulse-${params.fixture.id}`, day, 'imprensa', title, body);
+  }
+
+  if (climate.climateTag === 'goleada_contra') {
+    const title = pickNewsVariant(`${seedKey}|pulse-gl-t`, [
+      `Repercussão pesada: goleada de ${score} abre crise no ${userClub.shortName}`,
+      `Torcida cobra explicações após revés elástico diante do ${opponent.shortName}`,
+    ]);
+    const body = pickNewsVariant(`${seedKey}|pulse-gl-b`, [
+      `A imprensa local apontou fragilidade defensiva na derrota por ${score} ${venueWord}. A pressão sobre o vestiário e o comando cresce para a próxima rodada.${rankNote}`,
+      `O placar elástico irritou a arquibancada do ${userClub.shortName}, que exige reação imediata depois da atuação abaixo contra o ${opponent.shortName}.${rankNote}`,
+    ]);
+    return newsItem(`news-press-pulse-${params.fixture.id}`, day, 'torcida', title, body);
+  }
+
+  if (climate.climateTag === 'classico_vitoria') {
+    const title = pickNewsVariant(`${seedKey}|pulse-dw-t`, [
+      `Festa na cidade: torcida do ${userClub.shortName} repercute triunfo no clássico`,
+      `Vitória no clássico sobre o ${opponent.shortName} muda o patamar do ${userClub.shortName}`,
+    ]);
+    const body = `Vencer o rival ${opponent.shortName} por ${score} ${venueWord} deu crédito imediato à comissão técnica e aqueceu a procura por ingressos no ${userClub.stadium}.${climate.heroName ? ` ${climate.heroName} saiu ovacionado.` : ''}${rankNote}`;
+    return newsItem(`news-press-pulse-${params.fixture.id}`, day, 'torcida', title, body);
+  }
+
+  if (climate.climateTag === 'classico_derrota') {
+    const title = pickNewsVariant(`${seedKey}|pulse-dl-t`, [
+      `Clássico deixa marcas: cobrança dispara no ${userClub.shortName}`,
+      `Derrota para o rival ${opponent.shortName} aumenta a pressão nas arquibancadas`,
+    ]);
+    const body = `O revés por ${score} no clássico repercutiu fortemente entre torcedores e cronistas de ${userClub.city}. Diretoria observa de perto a resposta do elenco na sequência.${rankNote}`;
+    return newsItem(`news-press-pulse-${params.fixture.id}`, day, 'torcida', title, body);
+  }
+
+  if (climate.climateTag === 'zebra_positiva' && climate.outcome === 'win') {
+    const title = pickNewsVariant(`${seedKey}|pulse-zw-t`, [
+      `Zebra da rodada: ${userClub.shortName} surpreende o favorito ${opponent.shortName}`,
+      `Imprensa destaca façanha do ${userClub.shortName} diante do ${opponent.shortName}`,
+    ]);
+    const body = `Poucos esperavam o triunfo por ${score} ${venueWord} frente a um elenco mais cotado. A atuação disciplinada colocou o ${userClub.shortName} no centro do noticiário esportivo.${rankNote}`;
+    return newsItem(`news-press-pulse-${params.fixture.id}`, day, 'imprensa', title, body);
+  }
+
+  if (climate.climateTag === 'tropeco_favorito' && climate.outcome === 'loss') {
+    const title = pickNewsVariant(`${seedKey}|pulse-zl-t`, [
+      `Surpresa amarga: tropeço contra o ${opponent.shortName} gera vaias no ${userClub.shortName}`,
+      `Imprensa questiona postura do ${userClub.shortName} após derrota inesperada`,
+    ]);
+    const body = `Como favorito ${venueWord}, o ${userClub.shortName} deixou a desejar no ${score} frente ao ${opponent.shortName}. Torcedores cobraram intensidade na saída do estádio.${rankNote}`;
+    return newsItem(`news-press-pulse-${params.fixture.id}`, day, 'torcida', title, body);
+  }
+
+  if (climate.climateTag === 'embalo' && climate.winStreak >= 3) {
+    const title = `${userClub.shortName} chega a ${climate.winStreak} vitórias seguidas e empolga na ${competitionLabel}`;
+    const body = `A consistência recente transformou o clima em ${userClub.city}. Com ${climate.winStreak} triunfos em série, o grupo ganha respaldo da torcida e da diretoria.${rankNote}`;
+    return newsItem(`news-press-pulse-${params.fixture.id}`, day, 'imprensa', title, body);
+  }
+
+  if (climate.climateTag === 'crise' && climate.lossStreak >= 3) {
+    const title = `Sequência de ${climate.lossStreak} derrotas acende sinal vermelho no ${userClub.shortName}`;
+    const body = `O jejum de resultados abalou a paciência nas arquibancadas e elevou a cobrança nos bastidores do ${userClub.name}. A próxima rodada ganha peso de decisão.${rankNote}`;
+    return newsItem(`news-press-pulse-${params.fixture.id}`, day, 'imprensa', title, body);
+  }
+
+  return null;
+}
+
 export function buildUserMatchNews(params: {
   fixture: MatchFixture;
   home: CareerClub;
@@ -190,6 +568,11 @@ export function buildUserMatchNews(params: {
   injuries: Array<{ playerName: string; label: string; days: number }>;
   gateLabel?: string;
   gateAmount?: number;
+  isDerby?: boolean;
+  recentForm?: readonly FormResult[];
+  boardConfidence?: number;
+  supporterConfidence?: number;
+  ultimatumRemaining?: number | null;
 }): NewsItem[] {
   const homeGoals = params.fixture.homeGoals ?? 0;
   const awayGoals = params.fixture.awayGoals ?? 0;
@@ -216,6 +599,36 @@ export function buildUserMatchNews(params: {
   const outcomeSentence = decidedOnPenalties
     ? `O ${params.userClub.shortName} ${resultWord} ${venueWord} para o ${params.opponent.shortName} nos pênaltis por ${userPens} a ${oppPens}, após ${userGoals} a ${oppGoals} ${periodLabel}.`
     : `O ${params.userClub.shortName} ${resultWord} ${venueWord} para o ${params.opponent.shortName} por ${userGoals} a ${oppGoals}.`;
+
+  const climate = evaluatePostMatchClimate({
+    fixture: params.fixture,
+    userClub: params.userClub,
+    opponent: params.opponent,
+    isUserHome: params.isUserHome,
+    isDerby: params.isDerby,
+    recentForm: params.recentForm,
+    boardConfidence: params.boardConfidence,
+    supporterConfidence: params.supporterConfidence,
+    ultimatumRemaining: params.ultimatumRemaining,
+  });
+  const seedKey = `${params.fixture.id}|${params.day}|${params.fixture.round}|${params.userClub.id}`;
+  const editorialLead = buildMatchEditorialLead({
+    climate,
+    seedKey,
+    competitionLabel: params.competitionLabel,
+    stageLabel: params.stageLabel,
+    userClub: params.userClub,
+    opponent: params.opponent,
+    isUserHome: params.isUserHome,
+  });
+  const climateNote = buildMatchClimateNote({
+    climate,
+    seedKey,
+    userClub: params.userClub,
+    opponent: params.opponent,
+    isUserHome: params.isUserHome,
+    ultimatumRemaining: params.ultimatumRemaining,
+  });
 
   const homeScorers = (params.fixture.events ?? [])
     .filter((event) => event.type === 'goal' && event.clubId === params.home.id)
@@ -252,10 +665,26 @@ export function buildUserMatchNews(params: {
       `news-${params.fixture.id}`,
       params.day,
       'competicoes',
-      `${params.competitionLabel} · ${params.stageLabel}: ${params.home.shortName} ${homeGoals} x ${awayGoals} ${params.away.shortName}${penaltyTag}`,
-      `${outcomeSentence} ${scorerLines.join(' ')} ${tableLine} Estádio: ${venue}.${motm ? ` Destaque: ${motm}.` : ''}${gateLine}`.replace(/\s+/g, ' ').trim(),
+      `${editorialLead}: ${params.home.shortName} ${homeGoals} x ${awayGoals} ${params.away.shortName}${penaltyTag}`,
+      `${outcomeSentence} ${climateNote ? `${climateNote} ` : ''}${scorerLines.join(' ')} ${tableLine} Estádio: ${venue}.${motm ? ` Destaque: ${motm}.` : ''}${gateLine}`.replace(/\s+/g, ' ').trim(),
     ),
   ];
+
+  const marqueePulse = buildMarqueePressPulseNews({
+    fixture: params.fixture,
+    climate,
+    seedKey,
+    day: params.day,
+    userClub: params.userClub,
+    opponent: params.opponent,
+    isUserHome: params.isUserHome,
+    competitionLabel: params.competitionLabel,
+    rank: params.rank,
+    isLeague: params.isLeague,
+  });
+  if (marqueePulse) {
+    items.push(marqueePulse);
+  }
 
   for (const injury of params.injuries) {
     const daysLabel =

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
+import { soundEngine } from '../../audio/soundEngine';
 import { GAME_TITLE } from '../../game/constants';
 import { computeStandings } from '../../game/matchEngine';
 import {
@@ -192,12 +193,20 @@ export function GameShell({
 
   const activePillar = resolveActivePillar(optimisticTab);
 
+  useEffect(() => {
+    soundEngine.setMuted(!settings.soundEnabled);
+    soundEngine.setEconomyMode(Boolean(settings.economyMode));
+  }, [settings.soundEnabled, settings.economyMode]);
+
   const handleSelectScreen = useCallback(
     (nextScreen: ScreenId, intent?: ScreenNavigationIntent) => {
+      if (settings.soundEnabled && nextScreen !== activeScreen) {
+        soundEngine.play('ui_tab');
+      }
       setOptimisticTab(nextScreen);
       onSelectScreen(nextScreen, intent);
     },
-    [onSelectScreen]
+    [onSelectScreen, settings.soundEnabled, activeScreen]
   );
 
   useEffect(() => {
@@ -471,7 +480,7 @@ export function GameShell({
 
       {/* Barra Superior: Desktop (h-14) ou Barra Única Compacta Mobile Paisagem (44px, sem dock inferior) */}
       <header
-        className={`broadcast-topbar safe-area-x safe-area-top z-30 shrink-0 bg-[#091324]/92 ${
+        className={`broadcast-topbar safe-area-x safe-area-top z-30 shrink-0 bg-[#191C1A]/95 ${
           isDesktopLayout
             ? 'relative h-14'
             : isShortLandscape
@@ -507,7 +516,7 @@ export function GameShell({
                   <span className="block max-w-[120px] truncate text-xs font-semibold leading-tight text-white transition-colors group-hover:text-white lg:max-w-[160px] xl:max-w-[200px]">
                     {userClub.name}
                   </span>
-                  <span className="block truncate text-[11px] font-medium leading-tight tabular-nums text-[#9EB0C7]">
+                  <span className="block truncate text-[11px] font-medium leading-tight tabular-nums text-[#A6ACA7]">
                     {clubStandingLabel}
                   </span>
                 </span>
@@ -517,7 +526,7 @@ export function GameShell({
             {/* Centro: Pílula Glass Central com os 7 pilares claros e rótulos sempre visíveis */}
             <nav
               aria-label="Navegação principal do clube"
-              className="glass-pill no-scrollbar flex h-10 max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-[#091324]/92 px-1.5"
+              className="glass-pill no-scrollbar flex h-10 max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-[#151816]/95 px-1.5"
             >
               {NAV_PILLARS.map((item) => {
                 const Icon = item.icon;
@@ -535,12 +544,12 @@ export function GameShell({
                     className={`focus-ring relative flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] transition-all duration-150 active:scale-[0.97] xl:px-2.5 xl:text-xs ${
                       active
                         ? 'font-bold text-white'
-                        : 'font-medium text-[#9EB0C7] hover:bg-white/[0.08] hover:text-white'
+                        : 'font-medium text-[#A6ACA7] hover:bg-white/[0.08] hover:text-white'
                     }`}
                     style={
                       active
                         ? {
-                            background: `linear-gradient(180deg, color-mix(in srgb, ${clubPrimary} 26%, rgba(255,255,255,0.08)) 0%, color-mix(in srgb, ${clubPrimary} 14%, rgba(9,19,36,0.92)) 100%)`,
+                            background: `linear-gradient(180deg, color-mix(in srgb, ${clubPrimary} 26%, rgba(255,255,255,0.08)) 0%, color-mix(in srgb, ${clubPrimary} 14%, rgba(21,24,22,0.94)) 100%)`,
                             border: `1px solid color-mix(in srgb, ${clubPrimary} 68%, rgba(255,255,255,0.22))`,
                             boxShadow: `0 0 14px color-mix(in srgb, ${clubPrimary} 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22)`,
                           }
@@ -563,7 +572,7 @@ export function GameShell({
                     )}
                     {showClubBadge && (
                       <span
-                        className="h-2 w-2 shrink-0 rounded-full ring-2 ring-[#091324]"
+                        className="h-2 w-2 shrink-0 rounded-full ring-2 ring-[#191C1A]"
                         style={{
                           backgroundColor: clubAlertColor,
                           boxShadow: `0 0 8px ${clubAlertColor}`,
@@ -604,10 +613,10 @@ export function GameShell({
                     key={budgetDelta.key}
                     role="status"
                     aria-live="polite"
-                    className={`prancheta-screen-enter pointer-events-none inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-full border px-2 text-[11px] font-bold leading-none tabular-nums ${
+                    className={`prancheta-screen-enter pointer-events-none inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-[2px] border border-white/[0.08] border-l-[3px] px-2 text-[11px] font-bold leading-none tabular-nums ${
                       budgetDelta.amount > 0
-                        ? 'border-emerald-400/45 bg-emerald-500/18 text-emerald-300 shadow-[0_0_12px_rgba(34,197,94,0.22)]'
-                        : 'border-rose-400/45 bg-rose-500/18 text-rose-300 shadow-[0_0_12px_rgba(248,113,113,0.22)]'
+                        ? 'border-l-emerald-400 bg-emerald-500/18 text-emerald-300 shadow-[0_0_12px_rgba(34,197,94,0.22)]'
+                        : 'border-l-rose-400 bg-rose-500/18 text-rose-300 shadow-[0_0_12px_rgba(248,113,113,0.22)]'
                     }`}
                   >
                     {budgetDeltaLabel}
@@ -757,10 +766,10 @@ export function GameShell({
                   key={budgetDelta.key}
                   role="status"
                   aria-live="polite"
-                  className={`prancheta-screen-enter pointer-events-none hidden h-6 shrink-0 items-center whitespace-nowrap rounded-full border px-1.5 text-[10px] font-bold leading-none tabular-nums min-[700px]:inline-flex ${
+                  className={`prancheta-screen-enter pointer-events-none hidden h-6 shrink-0 items-center whitespace-nowrap rounded-[2px] border border-white/[0.08] border-l-[3px] px-1.5 text-[10px] font-bold leading-none tabular-nums min-[700px]:inline-flex ${
                     budgetDelta.amount > 0
-                      ? 'border-emerald-400/45 bg-emerald-500/18 text-emerald-300'
-                      : 'border-rose-400/45 bg-rose-500/18 text-rose-300'
+                      ? 'border-l-emerald-400 bg-emerald-500/18 text-emerald-300'
+                      : 'border-l-rose-400 bg-rose-500/18 text-rose-300'
                   }`}
                 >
                   {budgetDeltaLabel}
@@ -771,7 +780,7 @@ export function GameShell({
             {/* Centro: 7 Pilares deslizáveis (rótulo no ativo, ícones limpos nos demais) */}
             <nav
               aria-label="Navegação principal do clube"
-              className="glass-pill mobile-nav-strip h-9 min-w-0 flex-1 rounded-full bg-[#091324]/92 px-1"
+              className="glass-pill mobile-nav-strip h-9 min-w-0 flex-1 rounded-full bg-[#151816]/95 px-1"
             >
               {NAV_PILLARS.map((item) => {
                 const Icon = item.icon;
@@ -792,12 +801,12 @@ export function GameShell({
                     className={`focus-ring relative inline-flex h-[30px] shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-full text-[11px] transition-all active:scale-[0.97] ${
                       active
                         ? 'gap-1 px-2.5 font-bold text-white'
-                        : 'w-8 px-0 font-semibold text-[#8399B5] hover:text-white'
+                        : 'w-8 px-0 font-semibold text-[#A6ACA7] hover:text-white'
                     }`}
                     style={
                       active
                         ? {
-                            background: `linear-gradient(180deg, color-mix(in srgb, ${clubPrimary} 28%, rgba(255,255,255,0.08)) 0%, color-mix(in srgb, ${clubPrimary} 15%, rgba(9,19,36,0.92)) 100%)`,
+                            background: `linear-gradient(180deg, color-mix(in srgb, ${clubPrimary} 28%, rgba(255,255,255,0.08)) 0%, color-mix(in srgb, ${clubPrimary} 15%, rgba(21,24,22,0.94)) 100%)`,
                             border: `1px solid color-mix(in srgb, ${clubPrimary} 72%, rgba(255,255,255,0.22))`,
                             boxShadow: `0 0 10px color-mix(in srgb, ${clubPrimary} 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.2)`,
                           }
@@ -813,7 +822,7 @@ export function GameShell({
                     {showPressBadge && (
                       <span
                         className={`h-1.5 w-1.5 shrink-0 rounded-full bg-[#5AB4EC] ${
-                          active ? '' : 'absolute right-1 top-1 ring-1 ring-[#091324]'
+                          active ? '' : 'absolute right-1 top-1 ring-1 ring-[#191C1A]'
                         }`}
                         aria-label={`${unreadCount} pendências`}
                       />
@@ -821,7 +830,7 @@ export function GameShell({
                     {showClubBadge && (
                       <span
                         className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                          active ? '' : 'absolute right-1 top-1 ring-1 ring-[#091324]'
+                          active ? '' : 'absolute right-1 top-1 ring-1 ring-[#191C1A]'
                         }`}
                         style={{ backgroundColor: clubAlertColor }}
                         aria-label="Alerta da diretoria"
@@ -891,7 +900,7 @@ export function GameShell({
         <div
           role="status"
           aria-live="polite"
-          className={`pointer-events-none fixed left-1/2 z-40 w-[min(92vw,420px)] -translate-x-1/2 overflow-hidden rounded-xl border border-emerald-400/40 bg-[#081322]/98 shadow-[0_14px_38px_rgba(0,0,0,0.58),0_0_24px_rgba(16,185,129,0.22)] ${
+          className={`pointer-events-none fixed left-1/2 z-40 w-[min(92vw,420px)] -translate-x-1/2 overflow-hidden rounded-xl border border-emerald-400/40 bg-[#151816]/98 shadow-[0_14px_38px_rgba(0,0,0,0.58),0_0_24px_rgba(16,185,129,0.22)] ${
             isDesktopLayout ? 'top-[64px]' : 'top-[50px]'
           }`}
         >
@@ -902,7 +911,7 @@ export function GameShell({
                 {advancingInfo.label}
               </span>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-emerald-300">
+            <div className="flex shrink-0 items-center gap-1.5 rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-emerald-400 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold tabular-nums text-emerald-300">
               <span className="text-white/75">{advancingInfo.fromDate}</span>
               <span className="text-emerald-400" aria-hidden="true">
                 →
@@ -927,7 +936,7 @@ export function GameShell({
         <div
           role="status"
           aria-live="polite"
-          className={`pointer-events-none fixed left-1/2 z-40 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-400/35 bg-[#081322]/96 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 shadow-[0_10px_28px_rgba(0,0,0,0.48),0_0_16px_rgba(16,185,129,0.18)] ${
+          className={`pointer-events-none fixed left-1/2 z-40 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-400/35 bg-[#151816]/96 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 shadow-[0_10px_28px_rgba(0,0,0,0.48),0_0_16px_rgba(16,185,129,0.18)] ${
             isDesktopLayout ? 'top-[64px]' : 'top-[50px]'
           }`}
         >
@@ -942,7 +951,7 @@ export function GameShell({
           role="status"
           aria-live="polite"
           aria-label={floatingAlert.title}
-          className={`prancheta-screen-enter fixed z-30 overflow-hidden rounded-[11px] border border-white/12 bg-[#081322]/88 shadow-[0_12px_32px_rgba(0,0,0,0.52)] backdrop-blur-md ${
+          className={`prancheta-screen-enter fixed z-30 overflow-hidden rounded-[11px] border border-white/12 bg-[#151816]/92 shadow-[0_12px_32px_rgba(0,0,0,0.52)] backdrop-blur-md ${
             isShortLandscape
               ? 'right-2 top-12 max-w-[260px]'
               : 'right-4 top-16 max-w-[330px]'
@@ -1001,11 +1010,11 @@ export function GameShell({
                   </span>
                 )}
                 <span
-                  className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-semibold"
+                  className="mt-1 inline-flex items-center gap-0.5 whitespace-nowrap leading-none text-[10px] font-semibold"
                   style={{ color: floatingAlert.accentColor }}
                 >
                   <span>{floatingAlert.actionLabel}</span>
-                  <ChevronRightIcon className="h-3 w-3" aria-hidden />
+                  <ChevronRightIcon className="h-3 w-3 shrink-0" aria-hidden />
                 </span>
               </span>
             </button>
@@ -1022,17 +1031,18 @@ export function GameShell({
         </aside>
       )}
 
-      {/* Área Principal 100% largura (ZERO Sidebar fixa, ZERO Dock inferior em mobile paisagem) */}
-      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 overflow-hidden">
+      {/* Área Principal 100% largura (scrollbar colada na borda real da janela, zero aspecto de tela dupla) */}
+      <div className="relative z-10 flex min-h-0 w-full flex-1 overflow-hidden">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <main
             id="conteudo-principal"
             className={
               isDesktopLayout
-                ? 'game-scrollbar safe-area-x min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:overflow-y-auto lg:px-6 lg:py-5 lg:pb-8'
-                : 'single-bar-main game-scrollbar landscape-compact-main safe-area-x safe-area-bottom min-h-0 min-w-0 flex-1 overflow-y-auto px-3 py-2.5'
+                ? 'game-scrollbar safe-area-x min-h-0 min-w-0 w-full flex-1 overflow-y-auto p-4 lg:overflow-y-auto lg:px-6 lg:py-5 lg:pb-8'
+                : 'single-bar-main game-scrollbar landscape-compact-main safe-area-x safe-area-bottom min-h-0 min-w-0 w-full flex-1 overflow-y-auto px-3 py-2.5'
             }
           >
+            <div className="mx-auto w-full max-w-[1600px]">
             {state.sackedAlert &&
               activeScreen !== 'dashboard' &&
               activeScreen !== 'club_ops' &&
@@ -1066,6 +1076,7 @@ export function GameShell({
             )}
             <div key={activeScreen} className="prancheta-screen-enter">
               {children}
+            </div>
             </div>
           </main>
         </div>

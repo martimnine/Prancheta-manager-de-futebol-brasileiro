@@ -130,7 +130,7 @@ export function ClubLifePanel({
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg bg-[#081220] p-1 border border-white/10">
+        <div className="flex items-center gap-1 rounded-lg bg-[#151816] p-1 border border-white/10">
           {(
             [
               ['ct', 'CT e Mentoria'],
@@ -157,7 +157,7 @@ export function ClubLifePanel({
       {feedback && (
         <div
           role="status"
-          className="rounded-md border border-[#36D399]/35 bg-[#0D2B22] px-3 py-2 text-xs text-[#A7F3D0]"
+          className="rounded-md border border-[#36D399]/35 bg-[#16231C] px-3 py-2 text-xs text-[#A7F3D0]"
         >
           {feedback}
         </div>
@@ -166,7 +166,7 @@ export function ClubLifePanel({
       {subSection === 'ct' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {/* Position Retraining */}
-          <div className="rounded-lg border border-white/10 bg-[#0B1526]/70 p-3 space-y-2.5">
+          <div className="rounded-lg border border-white/10 bg-[#191C1A]/70 p-3 space-y-2.5">
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wide text-white">
                 Retreinamento de Nova Posição
@@ -255,7 +255,7 @@ export function ClubLifePanel({
                     <button
                       type="button"
                       onClick={() => setFeedback(onSetPositionRetraining(p.id, null))}
-                      className="min-h-[34px] px-2 text-[11px] text-[#F87171] hover:underline shrink-0"
+                      className="focus-ring inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-[3px] px-2 text-[11px] font-semibold leading-none text-[#F87171] transition-colors hover:bg-[#F87171]/10"
                     >
                       Parar
                     </button>
@@ -266,7 +266,7 @@ export function ClubLifePanel({
           </div>
 
           {/* Veteran Mentoring */}
-          <div className="rounded-lg border border-white/10 bg-[#0B1526]/70 p-3 space-y-2.5">
+          <div className="rounded-lg border border-white/10 bg-[#191C1A]/70 p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wide text-white">
@@ -354,7 +354,7 @@ export function ClubLifePanel({
                       <button
                         type="button"
                         onClick={() => onRemoveMentoringPair(mp.id)}
-                        className="min-h-[34px] px-2 text-[11px] text-[#F87171] hover:underline shrink-0"
+                        className="focus-ring inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-[3px] px-2 text-[11px] font-semibold leading-none text-[#F87171] transition-colors hover:bg-[#F87171]/10"
                       >
                         Encerrar
                       </button>
@@ -370,7 +370,7 @@ export function ClubLifePanel({
       {subSection === 'dm' && (
         <div className="space-y-2.5">
           {dmPlayers.length === 0 ? (
-            <div className="rounded-lg border border-white/10 bg-[#0B1526]/70 p-4 text-xs text-[#9EB2C9]">
+            <div className="rounded-lg border border-white/10 bg-[#191C1A]/70 p-4 text-xs text-[#9EB2C9]">
               Departamento Médico zerado no momento. Quando algum jogador sofrer lesão leve (até 8 dias), você poderá optar por <strong className="text-white">Poupar</strong>, pagar <strong className="text-white">Tratamento Intensivo</strong> ou escalar <strong className="text-[#FFC53D]">No Sacrifício (Infiltração)</strong>.
             </div>
           ) : (
@@ -378,7 +378,7 @@ export function ClubLifePanel({
               {dmPlayers.map((p) => (
                 <div
                   key={p.id}
-                  className="rounded-lg border border-white/10 bg-[#0B1526]/80 p-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between"
+                  className="rounded-lg border border-white/10 bg-[#191C1A]/80 p-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div>
                     <div className="text-xs font-bold text-white">
@@ -394,7 +394,7 @@ export function ClubLifePanel({
                     <button
                       type="button"
                       onClick={() => setFeedback(onMedicalRiskDecision(p.id, 'poupar'))}
-                      className="min-h-[38px] rounded-md border border-white/15 bg-[#122038] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1B2F52]"
+                      className="min-h-[38px] rounded-[3px] border border-white/15 bg-[#1D201E] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#282B28]"
                     >
                       Poupar
                     </button>
@@ -425,7 +425,7 @@ export function ClubLifePanel({
       {subSection === 'vestiario' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {/* Leaders + Team Meeting */}
-          <div className="rounded-lg border border-white/10 bg-[#0B1526]/70 p-3 space-y-3">
+          <div className="rounded-lg border border-white/10 bg-[#191C1A]/70 p-3 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wide text-white">
@@ -490,7 +490,7 @@ export function ClubLifePanel({
                     type="button"
                     disabled={!dressingRoom.canHoldMeeting}
                     onClick={() => setFeedback(onHoldTeamMeeting(tone))}
-                    className="min-h-[40px] rounded-md border border-white/15 bg-[#122038] px-2 py-1.5 text-[11px] font-bold text-white hover:bg-[#1E355C] disabled:opacity-40 transition-colors"
+                    className="min-h-[40px] rounded-[3px] border border-white/15 bg-[#1D201E] px-2 py-1.5 text-[11px] font-bold text-white hover:bg-[#282B28] disabled:opacity-40 transition-colors"
                   >
                     {label}
                   </button>
@@ -500,7 +500,7 @@ export function ClubLifePanel({
           </div>
 
           {/* Enforced Player Promises */}
-          <div className="rounded-lg border border-white/10 bg-[#0B1526]/70 p-3 space-y-2.5">
+          <div className="rounded-lg border border-white/10 bg-[#191C1A]/70 p-3 space-y-2.5">
             <div>
               <h4 className="text-xs font-bold uppercase tracking-wide text-white">
                 Promessas do Vestiário

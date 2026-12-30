@@ -11,12 +11,14 @@ import {
   simulateCurrentRound,
 } from './simulationLoop';
 import {
+  buildDailySocialPosts,
   buildFanIdentity,
+  buildMatchSocialPosts,
   ensureCareerSocialFeed,
   formatScorerList,
   interactSocialPost,
 } from './socialNetwork';
-import type { GameState, SocialPost } from './types';
+import type { GameState, MatchFixture, SocialPost } from './types';
 
 const coach = {
   name: 'Rafael Mendes',
@@ -261,4 +263,138 @@ test('grouped scorer labels stay unique when the same player scores more than on
     'Ana Silva (2)',
     'Bruno Costa',
   ]);
+});
+
+test('match and daily social posts react to goleada, derby, upset, crisis and keep PT-BR without "&"', () => {
+  const base = makeCareer(404);
+  const club = getUserClub(base);
+  const opp = base.clubs.find((c) => c.id !== club.id)!;
+  const striker = club.players.find((p) => p.position === 'ST') ?? club.players[0];
+  const sampleFixture = base.fixtures.find(
+    (f) => f.homeClubId === club.id || f.awayClubId === club.id,
+  )!;
+
+  // 1. Goleada (4x0) com 2 gols do herói
+  const goleadaFixture: MatchFixture = {
+    ...sampleFixture,
+    id: 'soc-fix-goleada',
+    round: 6,
+    day: 25,
+    homeClubId: club.id,
+    awayClubId: opp.id,
+    played: true,
+    homeGoals: 4,
+    awayGoals: 0,
+    events: [
+      { minute: 15, type: 'goal', clubId: club.id, playerName: striker.name, text: 'Gol' },
+      { minute: 52, type: 'goal', clubId: club.id, playerName: striker.name, text: 'Gol' },
+    ],
+    stats: {
+      homePossession: 60,
+      awayPossession: 40,
+      homeShots: 17,
+      awayShots: 6,
+      homeShotsOnTarget: 8,
+      awayShotsOnTarget: 2,
+      homeCorners: 6,
+      awayCorners: 2,
+      homeFouls: 10,
+      awayFouls: 13,
+      manOfTheMatch: striker.name,
+      tacticalSummary: 'Superioridade ofensiva.',
+    },
+  };
+  const goleadaPosts = buildMatchSocialPosts({
+    fixture: goleadaFixture,
+    day: 25,
+    club: { ...club, consecutiveWins: 3 },
+    opp,
+    coachName: coach.name,
+    userGoals: 4,
+    oppGoals: 0,
+    won: true,
+    lost: false,
+    isDerby: false,
+    rank: 2,
+    isUserHome: true,
+    supporterConfidence: 82,
+    state: base,
+  });
+  const clubPost = goleadaPosts.find((p) => p.authorType === 'clube')!;
+  const playerPost = goleadaPosts.find((p) => p.authorType === 'jogador')!;
+  assert.equal(clubPost.mediaCard?.headline, 'GOLEADA EM CAMPO');
+  assert.match(playerPost.text, /Gol/);
+  assert.match(playerPost.mediaCard?.headline ?? '', /^GOL DE /);
+
+  // 2. Clássico vencido
+  const derbyPosts = buildMatchSocialPosts({
+    fixture: { ...goleadaFixture, id: 'soc-fix-derby', homeGoals: 2, awayGoals: 1 },
+    day: 31,
+    club,
+    opp,
+    coachName: coach.name,
+    userGoals: 2,
+    oppGoals: 1,
+    won: true,
+    lost: false,
+    isDerby: true,
+    rank: 3,
+    isUserHome: true,
+    supporterConfidence: 76,
+    state: base,
+  });
+  assert.equal(derbyPosts.find((p) => p.authorType === 'clube')?.mediaCard?.headline, 'VITÓRIA NO CLÁSSICO');
+  assert.match(derbyPosts.find((p) => p.authorType === 'torcedor')?.text ?? '', /clássico/i);
+
+  // 3. Tropeço em casa contra time bem abaixo + crise
+  const weakOpp = { ...opp, reputation: Math.max(30, club.reputation - 15) };
+  const upsetLossPosts = buildMatchSocialPosts({
+    fixture: { ...goleadaFixture, id: 'soc-fix-tropeco', homeGoals: 0, awayGoals: 1, events: [] },
+    day: 40,
+    club: { ...club, consecutiveLosses: 3 },
+    opp: weakOpp,
+    coachName: coach.name,
+    userGoals: 0,
+    oppGoals: 1,
+    won: false,
+    lost: true,
+    isDerby: false,
+    rank: 15,
+    isUserHome: true,
+    supporterConfidence: 34,
+    state: { ...base, boardConfidence: 36, ultimatumRemaining: 2 },
+  });
+  assert.equal(
+    upsetLossPosts.find((p) => p.authorType === 'midia')?.mediaCard?.headline,
+    'ZEBRA CONTRA O FAVORITO',
+  );
+  assert.match(
+    upsetLossPosts.find((p) => p.authorType === 'torcedor')?.text ?? '',
+    /tropeçar|perde pontos|vaias/i,
+  );
+
+  // 4. Véspera de clássico no feed diário
+  const nextFix = base.fixtures.find(
+    (f) => !f.played && (f.homeClubId === club.id || f.awayClubId === club.id),
+  )!;
+  const nextOppId = nextFix.homeClubId === club.id ? nextFix.awayClubId : nextFix.homeClubId;
+  const derbyEveState: GameState = {
+    ...base,
+    currentDay: nextFix.day - 1,
+    clubs: base.clubs.map((c) =>
+      c.id === club.id ? { ...c, rivalries: [...(c.rivalries ?? []), nextOppId] } : c,
+    ),
+  };
+  const evePosts = buildDailySocialPosts({ state: derbyEveState });
+  assert.equal(evePosts.length, 1);
+  assert.equal(evePosts[0].tag, 'Clássico');
+  assert.match(evePosts[0].text, /clássico/i);
+
+  // 5. Determinismo e zero "&" / inglês
+  const allPosts = [...goleadaPosts, ...derbyPosts, ...upsetLossPosts, ...evePosts];
+  for (const post of allPosts) {
+    const joined = `${post.text} ${post.contextLine ?? ''} ${post.mediaCard?.headline ?? ''} ${post.mediaCard?.subline ?? ''}`;
+    assert.equal(joined.includes('&'), false, `Caractere & em post ${post.id}`);
+    assert.equal(/\b(scouting|shortlist|hat-trick|matchday)\b/i.test(joined), false, `Inglês em post ${post.id}`);
+  }
 });

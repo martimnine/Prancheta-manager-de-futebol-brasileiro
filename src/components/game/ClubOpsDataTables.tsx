@@ -176,10 +176,10 @@ export function ScoutingDataTable({
   );
 
   return (
-    <section aria-label="Central Estruturada de Scouting" className="stadium-panel space-y-2.5 p-3 sm:p-4">
+    <section aria-label="Central Estruturada de Prospecção" className="stadium-panel space-y-2.5 p-3 sm:p-4">
       <div>
         <h3 className="font-display text-sm font-bold uppercase tracking-wide text-[#6CC4F5]">
-          Tabela de Relatórios de Scouting e Confiança
+          Tabela de Relatórios de Prospecção e Confiança
         </h3>
         <p className="text-xs text-[#9EB2C9]">
           Potencial exato e personalidade só são revelados conforme a confiança do olheiro avança; jovens da base ficam sempre em faixa
@@ -217,7 +217,7 @@ export function ScoutingDataTable({
       </TableToolbar>
 
       <DataTable
-        ariaLabel="Tabela de relatórios de scouting"
+        ariaLabel="Tabela de relatórios de olheiros"
         rows={sortedRows}
         columns={columns}
         getRowId={(r) => r.id}
@@ -226,7 +226,7 @@ export function ScoutingDataTable({
         densityMode={responsive.isLandscapeMobile ? 'essencial' : 'completo'}
         compact={responsive.isLandscapeMobile}
         maxHeightClass="max-h-[340px]"
-        emptyTitle="Nenhum relatório de scouting ainda"
+        emptyTitle="Nenhum relatório de olheiro ainda"
         emptyDescription="Envie um olheiro regional acima e avance os dias para descobrir e observar prospectos."
       />
     </section>
@@ -399,7 +399,7 @@ export function TrainingDataTable({
             Impactos reais calculados pelo motor de microciclo e intensidade
           </p>
         </div>
-        <div className="inline-flex rounded-lg border border-white/10 bg-[#07111F] p-1">
+        <div className="inline-flex rounded-lg border border-white/10 bg-[#151816] p-1">
           <button
             type="button"
             onClick={() => setSubTab('elenco')}
@@ -599,7 +599,7 @@ export function FinanceDataPanel({
       </div>
 
       {/* Lightweight scaled horizontal bar comparison */}
-      <div className="rounded-lg border border-white/10 bg-[#07111F] p-3 space-y-2">
+      <div className="rounded-lg border border-white/10 bg-[#151816] p-3 space-y-2">
         <div className="flex items-center justify-between text-[11px] text-[#9EB2C9]">
           <span className="font-bold uppercase tracking-wide text-white">Tendência 30 Dias (Escala Relativa)</span>
           <span>Verde = Receita · Vermelho = Despesa</span>
@@ -759,7 +759,7 @@ export function ManagerMarketDataTable({
                   e.stopPropagation();
                   setActiveInterviewId(r.id);
                 }}
-                className="min-h-[30px] rounded bg-[#FFC53D] px-2.5 py-1 text-[11px] font-bold text-[#0B1220] hover:bg-[#FFD466]"
+                className="min-h-[30px] rounded bg-[#FFC53D] px-2.5 py-1 text-[11px] font-bold text-[#111412] hover:bg-[#FFD466]"
               >
                 Entrevista
               </button>
@@ -821,7 +821,7 @@ export function ManagerMarketDataTable({
           <button
             type="button"
             onClick={onRefreshManagerMarket}
-            className="min-h-[34px] rounded-md border border-white/15 bg-[#0B182C] px-3 py-1 text-xs font-semibold text-white hover:bg-[#142744]"
+            className="min-h-[34px] rounded-md border border-white/15 bg-[#1D201E] px-3 py-1 text-xs font-semibold text-white hover:bg-[#282B28]"
           >
             Atualizar Vagas
           </button>
@@ -845,7 +845,7 @@ export function ManagerMarketDataTable({
       {activeInterviewOpening && activeInterviewOpening.interviewQuestions && onCompleteManagerInterview && (
         <div
           aria-label={`Entrevista com ${activeInterviewOpening.shortName}`}
-          className="space-y-3 rounded-[10px] border border-[#FFC53D]/40 bg-[#081322] p-3.5 text-xs"
+          className="space-y-3 rounded-[10px] border border-[#FFC53D]/40 bg-[#191C1A] p-3.5 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
             <div>

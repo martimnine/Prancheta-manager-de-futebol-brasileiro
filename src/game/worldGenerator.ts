@@ -18,10 +18,13 @@ import {
   contractYearsForAge,
   generatedSeniorAge,
   generatedYouthAge,
-  marketValueFor,
   pickClubPlayerName,
   type ClubSquadIdentity,
 } from './squadPopulation';
+import {
+  computeRealisticMarketValue,
+  computeRealisticWeeklyWage,
+} from './marketDealsEngine';
 import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
 import { deriveClubOpeningDebt } from '../sim/club/finance';
 import { buildOpeningCareerNews } from './careerNews';
@@ -308,8 +311,8 @@ export function buildGeneratedPlayer(
     96
   );
 
-  const marketValue = marketValueFor(overall, age);
-  const weeklyWage = Math.round(marketValue * 0.0052 + (isYouth ? 1800 : 4800));
+  const marketValue = computeRealisticMarketValue({ overall, age, potential, isYouth });
+  const weeklyWage = computeRealisticWeeklyWage({ overall, age, marketValue, isYouth });
   const secPool = SECONDARY_MAP[position];
   const secondaryPositions = secPool.length > 0 && rng() > 0.3 ? [secPool[0]] : [];
   const preferredFoot: Player['preferredFoot'] =
@@ -691,7 +694,9 @@ export function createNewGameState(params: {
   const freeAgentRoles: PlayerPosition[] = ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'];
   const freeAgents: Player[] = Array.from({ length: 24 }).map((_, idx) => {
     const pos = freeAgentRoles[idx % freeAgentRoles.length];
-    return buildGeneratedPlayer(`fa-${idx + 1}`, pos, 72, rng, usedNames, { squadRole: 'Reserva' });
+    // Realistic domestic free-agent tier spread (OVR ~58..75; never elite stars on Day 1)
+    const targetOvr = 62 + (idx % 10);
+    return buildGeneratedPlayer(`fa-${idx + 1}`, pos, targetOvr, rng, usedNames, { squadRole: 'Reserva' });
   });
 
   const staffRolesPool: StaffRole[] = ['auxiliar', 'preparador', 'goleiros', 'olheiro', 'base'];

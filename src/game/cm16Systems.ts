@@ -18,6 +18,7 @@ import type {
   TouchlineShoutId,
 } from './types';
 import { POSITION_LABEL_PT, getPositionFitScore } from './worldGenerator';
+import { computeFreeAgentSigningBonus } from './marketDealsEngine';
 import { SIM_FORMATION_SLOTS } from '../sim';
 
 export interface PlayerRoleDef {
@@ -900,7 +901,7 @@ export function searchGlobalTransferMarket(
   const rows: GlobalMarketPlayerRow[] = [];
 
   for (const p of state.freeAgents) {
-    const bonus = Math.round(p.weeklyWage * 6);
+    const bonus = computeFreeAgentSigningBonus(p);
     const stars = computePlayerStars(p.overall, p.potential, userAvg);
     rows.push({
       player: p,

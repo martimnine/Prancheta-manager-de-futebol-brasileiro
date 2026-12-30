@@ -29,10 +29,10 @@ export function FilterChip({
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors sm:min-h-[34px] ${
+      className={`focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[3px] border px-2.5 py-1 text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors sm:min-h-[34px] ${
         active
           ? activeStyle
-          : 'border-white/12 bg-[#0B1526]/80 text-[#9EB2C9] hover:border-white/25 hover:text-white'
+          : 'border-white/12 bg-[#191C1A]/85 text-[#A6ACA7] hover:border-white/25 hover:text-white'
       }`}
     >
       <span>{label}</span>

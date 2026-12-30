@@ -4,7 +4,7 @@
 
 ## Direção visual
 
-Referências já registradas no GDD: CM16/SM27 para densidade de dia de jogo, PES 2021 para apresentações pontuais e Empire Eleven 2026 para superfícies escurecidas. Paleta existente: `#0B1220`, `#0E3422`, `#D9E2EA`, `#6CC4F5`, `#FFC53D`; fontes: Barlow Condensed e Source Sans 3. Aplicar glassmorphism de modo contido, com borda/superfície funcional e contraste, sem neon, brilho gratuito, cartões repetitivos ou vidro sobre o gramado.
+Referências já registradas no GDD: CM16/SM27 para densidade de dia de jogo, PES 2021 para apresentações pontuais e Empire Eleven 2026 para superfícies escurecidas. Paleta existente: `#050A13`, `#0B1526`, `#F5F8FC`, `#6CC4F5`, `#FFC53D`; fontes oficiais: Barlow Condensed e Plus Jakarta Sans. Aplicar glassmorphism de modo contido, com borda/superfície funcional e contraste, sem neon, brilho gratuito, cartões repetitivos ou vidro sobre o gramado.
 
 ## Frentes e critérios de pronto
 

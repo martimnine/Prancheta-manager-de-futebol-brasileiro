@@ -3,7 +3,6 @@ import { CHALLENGE_SCENARIOS, CLUB_TEMPLATES } from '../../data/seed/clubs';
 import {
   BRAND_CONFIG,
   DATA_PROFILE_LABELS,
-  GAME_TAGLINE,
   GAME_TITLE,
   GAME_VERSION,
 } from '../../game/constants';
@@ -21,16 +20,8 @@ import type {
 import { ClubCrest } from './ClubCrest';
 import { OfflineIndicator } from './OfflineIndicator';
 import {
-  ChallengeBadgeIcon,
-  ChevronRightIcon,
   CloseCrossIcon,
   DatabaseStackIcon,
-  FolderOpenIcon,
-  GearSettingsIcon,
-  InfoBadgeIcon,
-  PlayArrowIcon,
-  QuickPlayIcon,
-  ResumeCycleIcon,
 } from './PranchetaIcons';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SaveLoadSlotsModal } from './SaveLoadSlotsModal';
@@ -115,13 +106,17 @@ export function TitleScreen({
       } else if (e.key === 'Enter' && !modal && !confirmNewCareer) {
         const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
         if (activeTag !== 'BUTTON' && activeTag !== 'A') {
-          requestNewGame();
+          if (latestSave && savesHydrated) {
+            onContinue();
+          } else {
+            requestNewGame();
+          }
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [modal, confirmNewCareer, onNewGame, latestSave, savesHydrated]);
+  }, [modal, confirmNewCareer, onContinue, onNewGame, latestSave, savesHydrated]);
 
   useEffect(() => {
     if (!modal || modal === 'saves') return;
@@ -162,280 +157,335 @@ export function TitleScreen({
     });
   };
 
+  const activeSeasonYear = latestSave?.seasonYear ?? BRAND_CONFIG.seasonYear;
+  const savedCareersCount = saves.length;
+  const savedCareersLabel =
+    savedCareersCount === 1
+      ? '1 carreira salva'
+      : `${savedCareersCount} carreiras salvas`;
+
   return (
     <div
-      className="relative flex min-h-[100dvh] flex-col justify-between overflow-x-hidden"
-      style={{ color: 'var(--color-text-primary)', backgroundColor: 'var(--color-bg-primary)' }}
+      className="relative flex min-h-[100dvh] items-center justify-center overflow-x-hidden p-3 sm:p-6 md:p-8 [@media(orientation:landscape)_and_(max-height:540px)]:p-2"
+      style={{ backgroundColor: '#0A0D0B', color: '#1A1A1A' }}
     >
-      {/* Fundo full-bleed cinematográfico de vestiário */}
+      {/* 1. Cenário: Mesa de madeira escura do treinador com vinheta suave */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
         <img
-          src="/assets/aistudio/fundo_vesti_rio_16_9_14630806.jpeg"
+          src="/assets/aistudio/mesa_treinador_start.jpg"
           alt=""
-          className="h-full w-full scale-[1.02] object-cover object-center"
+          className="h-full w-full scale-[1.01] object-cover object-center"
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(105deg, rgba(6, 13, 26, 0.94) 0%, rgba(6, 13, 26, 0.78) 46%, rgba(6, 13, 26, 0.68) 100%)',
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(6, 13, 26, 0.68) 0%, rgba(6, 13, 26, 0.35) 38%, rgba(6, 13, 26, 0.94) 100%)',
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage:
-              'radial-gradient(ellipse 60% 45% at 88% 96%, rgba(16, 185, 129, 0.16), transparent 70%)',
+              'radial-gradient(ellipse 84% 66% at 50% 42%, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.64) 70%, rgba(0, 0, 0, 0.88) 100%)',
           }}
         />
       </div>
 
-      {/* Topo minimalista — apenas ícones discretos no canto superior direito */}
-      <header className="title-landscape-header safe-area-top safe-area-x relative z-20 flex items-center justify-end gap-2 [--safe-pad-top:1rem] [--safe-pad-x:1.25rem] sm:[--safe-pad-top:1.25rem] sm:[--safe-pad-x:2rem]">
-        <div className="flex items-center gap-2">
-          <OfflineIndicator />
-          <div className="hidden sm:block">
-            <PWAInstallButton compact />
+      {/* Utilitários discretos de PWA/Offline no canto superior (fora da folha) */}
+      <div className="fixed top-2.5 right-3 z-20 hidden items-center gap-2 sm:flex [@media(orientation:landscape)_and_(max-height:540px)]:hidden">
+        <OfflineIndicator />
+        <PWAInstallButton compact />
+      </div>
+
+      {/* 2. Folha Central: Primeira Página de Jornal Esportivo (#E8DFCE) */}
+      <article
+        aria-label="Primeira página do jornal Prancheta"
+        className="newsprint-frontpage relative z-10 w-full max-w-[960px] border border-[#1A1A1A]/30 px-5 py-5 sm:px-8 sm:py-6 md:px-10 md:py-7 [@media(orientation:landscape)_and_(max-height:540px)]:px-5 [@media(orientation:landscape)_and_(max-height:540px)]:py-3"
+      >
+        {/* Expediente no topo */}
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1A1A1A]/30 pb-2.5 text-[11px] font-semibold uppercase tracking-wider text-[#1A1A1A]/80 [@media(orientation:landscape)_and_(max-height:540px)]:pb-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:text-[10px]">
+          <div className="flex items-center gap-2 tabular-nums">
+            <span>ANO IV · Nº {activeSeasonYear}</span>
+            <span className="text-[#1A1A1A]/40" aria-hidden="true">|</span>
+            <span>SÃO PAULO, BRASIL</span>
           </div>
 
-          {showDataPacks && (
+          <nav aria-label="Expediente e utilitários" className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            {showDataPacks && (
+              <>
+                <button
+                  type="button"
+                  onClick={onOpenDataPacks}
+                  aria-label={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
+                  title={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
+                  className="focus-ring inline-flex items-center gap-1.5 font-semibold normal-case tracking-normal text-[#1A1A1A]/85 underline decoration-[#1A1A1A]/35 underline-offset-4 transition-colors hover:text-[#C0392B]"
+                >
+                  <DatabaseStackIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <span>Base de Dados</span>
+                </button>
+                <span className="text-[#1A1A1A]/35" aria-hidden="true">·</span>
+              </>
+            )}
             <button
               type="button"
-              onClick={onOpenDataPacks}
-              aria-label={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
-              title={`Base de Dados · ${DATA_PROFILE_LABELS[activeDataProfile]}`}
-              className="glass-pill focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-full px-3.5 text-xs font-semibold text-white/90 transition-all hover:border-white/30 hover:text-white active:scale-[0.97]"
+              onClick={() => setModal('settings')}
+              aria-label="Configurações"
+              className="focus-ring inline-flex items-center font-semibold normal-case tracking-normal text-[#1A1A1A]/85 underline decoration-[#1A1A1A]/35 underline-offset-4 transition-colors hover:text-[#C0392B]"
             >
-              <DatabaseStackIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
-              <span className="hidden sm:inline">Base de Dados</span>
+              Configurações
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setModal('settings')}
-            aria-label="Configurações"
-            title="Configurações"
-            className="glass-pill focus-ring inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/90 transition-all hover:border-white/30 hover:text-white active:scale-[0.97]"
-          >
-            <GearSettingsIcon className="h-4 w-4" aria-hidden />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setModal('credits')}
-            aria-label={`Sobre · ${GAME_VERSION}`}
-            title={`Sobre · ${GAME_VERSION}`}
-            className="glass-pill focus-ring inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full text-white/90 transition-all hover:border-white/30 hover:text-white active:scale-[0.97]"
-          >
-            <InfoBadgeIcon className="h-4 w-4" aria-hidden />
-          </button>
-        </div>
-      </header>
-
-      {/* Conteúdo Principal — Desktop: coluna à esquerda | Mobile Paisagem: 2 colunas horizontais sem cortar botões */}
-      <main className="title-landscape-main safe-area-x relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 items-center py-6 [--safe-pad-x:1.25rem] sm:[--safe-pad-x:2.5rem] lg:[--safe-pad-x:3.5rem]">
-        <section className="title-landscape-grid w-full max-w-md">
-          {/* Bloco 1: Logo Grande PRANCHETA + Subtítulo limpo */}
-          <div className="flex items-center gap-3.5 sm:gap-4">
-            <div
-              className="h-14 w-14 shrink-0 overflow-hidden border border-white/20 bg-[var(--color-bg-secondary)]/90 shadow-[var(--shadow-float)] sm:h-[72px] sm:w-[72px]"
-              style={{ borderRadius: 'var(--radius-card)' }}
-            >
-              <img
-                src="/assets/aistudio/logo_prancheta_7904ff49.jpeg"
-                alt="Emblema oficial do Prancheta"
-                className="h-full w-full object-cover"
-              />
-            </div>
-            <div className="min-w-0">
-              <h1 className="font-display text-4xl font-bold uppercase leading-none tracking-wider text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.65)] sm:text-6xl">
-                {GAME_TITLE}
-              </h1>
-              <p
-                className="mt-1.5 text-xs font-semibold tracking-wide sm:text-sm"
-                style={{ color: 'var(--color-text-secondary)' }}
-              >
-                {GAME_TAGLINE} · Temporada {latestSave?.seasonYear ?? BRAND_CONFIG.seasonYear}
-              </p>
-            </div>
-          </div>
-
-          {/* Bloco 2: Cards de Vidro Translúcido com botões de polegar (min-h-[44px]) */}
-          <div className="title-landscape-actions mt-7 flex flex-col gap-2.5">
-            {/* Continuar */}
+            <span className="text-[#1A1A1A]/35" aria-hidden="true">·</span>
             <button
               type="button"
-              disabled={!latestSave || !savesHydrated}
-              onClick={onContinue}
-              className="glass-pill focus-ring group flex min-h-[48px] w-full items-center justify-between px-3.5 py-2.5 text-left transition-all hover:border-[var(--color-info)]/50 hover:bg-[var(--color-info)]/12 active:scale-[0.97] disabled:cursor-not-allowed sm:px-4 sm:py-3.5"
+              onClick={() => setModal('credits')}
+              aria-label={`Informações · ${GAME_VERSION}`}
+              className="focus-ring inline-flex items-center font-semibold normal-case tracking-normal text-[#1A1A1A]/85 underline decoration-[#1A1A1A]/35 underline-offset-4 transition-colors hover:text-[#C0392B]"
+            >
+              Informações
+            </button>
+          </nav>
+        </header>
+
+        {/* Masthead — Recorte de papel rasgado com PRANCHETA + Edição Especial + filete duplo */}
+        <section
+          aria-label="Cabeçalho do jornal"
+          className="newsprint-double-rule mb-5 pt-4 pb-3 text-center [@media(orientation:landscape)_and_(max-height:540px)]:mb-3 [@media(orientation:landscape)_and_(max-height:540px)]:pt-2 [@media(orientation:landscape)_and_(max-height:540px)]:pb-1.5"
+        >
+          <div className="flex flex-col items-center justify-center">
+            <div
               style={{
-                borderRadius: 'var(--radius-card)',
-                opacity: latestSave && savesHydrated ? 1 : 0.78,
+                filter:
+                  'drop-shadow(rgba(0, 0, 0, 0.34) 0px 6px 10px) drop-shadow(rgba(0, 0, 0, 0.22) 0px 2px 3px)',
+                transform: 'rotate(-1deg)',
               }}
             >
-              <div className="flex min-w-0 items-center gap-3">
-                {latestSave && savesHydrated ? (
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center sm:h-11 sm:w-11"
-                    style={{
-                      borderRadius: 'var(--radius-control)',
-                      backgroundColor: 'rgba(11, 21, 38, 0.72)',
-                      boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.12)',
-                    }}
-                  >
-                    <ClubCrest
-                      shortName={
-                        latestSaveClub?.shortName ??
-                        deriveFallbackShortName(latestSave.clubName)
-                      }
-                      colors={
-                        latestSaveClub?.colors ?? {
-                          primary: '#157A3A',
-                          secondary: '#0B1526',
-                          accent: '#6CC4F5',
-                        }
-                      }
-                      pattern={latestSaveClub?.badgePattern ?? 'vertical'}
-                      tier={latestSaveClub?.tier ?? 'medio'}
-                      size="sm"
-                      clubName={latestSave.clubName}
-                    />
-                  </span>
-                ) : (
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center sm:h-11 sm:w-11"
-                    style={{
-                      borderRadius: 'var(--radius-control)',
-                      backgroundColor: 'rgba(108, 196, 245, 0.16)',
-                      color: 'var(--color-info)',
-                      boxShadow: 'inset 0 0 0 1px rgba(108, 196, 245, 0.35)',
-                    }}
-                  >
-                    <ResumeCycleIcon className="h-4 w-4" aria-hidden />
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <div className="font-display text-lg font-bold uppercase tracking-wide text-white leading-tight">
-                    Continuar
-                  </div>
-                  <div className="truncate text-[12px] tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
-                    {!savesHydrated
-                      ? 'Recuperando carreira salva...'
-                      : latestSave
-                        ? `${latestSave.clubName} · Rodada ${latestSave.round}/${latestSave.totalRounds} · Temporada ${latestSave.seasonYear ?? BRAND_CONFIG.seasonYear}`
-                        : 'Nenhuma carreira salva ainda'}
-                  </div>
-                </div>
-              </div>
-              <ChevronRightIcon
-                className="h-4 w-4 shrink-0 text-white/55 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--color-info)]"
-                aria-hidden
-              />
-            </button>
-
-            {/* Nova Carreira */}
-            <button
-              type="button"
-              data-start="true"
-              disabled={!savesHydrated}
-              onClick={requestNewGame}
-              className="glass-pill focus-ring group flex min-h-[48px] w-full items-center justify-between border-[var(--color-action)]/45 bg-[var(--color-action)]/14 px-3.5 py-2.5 text-left transition-all hover:border-[var(--color-action)]/70 hover:bg-[var(--color-action)]/22 active:scale-[0.97] sm:px-4 sm:py-3.5"
-              style={{ borderRadius: 'var(--radius-card)' }}
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center sm:h-11 sm:w-11"
-                  style={{
-                    borderRadius: 'var(--radius-control)',
-                    backgroundColor: 'var(--color-action)',
-                    color: 'var(--color-on-action)',
-                  }}
-                >
-                  <PlayArrowIcon filled className="h-4 w-4" aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <div className="font-display text-lg font-bold uppercase tracking-wide text-white leading-tight">
-                    Nova Carreira
-                  </div>
-                  <div className="truncate text-[12px]" style={{ color: 'var(--color-action)' }}>
-                    Assuma o comando técnico · Enter
-                  </div>
-                </div>
-              </div>
-              <ChevronRightIcon
-                className="h-4 w-4 shrink-0 text-[var(--color-action)] transition-transform group-hover:translate-x-0.5"
-                aria-hidden
-              />
-            </button>
-
-            {/* Carregar, Jogo Rápido, Desafios */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
-              <button
-                type="button"
-                onClick={() => setModal('saves')}
-                className="glass-pill focus-ring group flex min-h-[48px] flex-col items-start justify-center gap-1 px-3 py-2 text-left transition-all hover:border-white/25 hover:bg-white/10 active:scale-[0.97] sm:gap-2 sm:px-3.5 sm:py-3"
-                style={{ borderRadius: 'var(--radius-card)' }}
-              >
-                <FolderOpenIcon className="h-4 w-4 shrink-0 text-[#6CC4F5]" aria-hidden />
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-white">Carregar</div>
-                  <div className="truncate text-[11px] tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>
-                    {saves.length} {saves.length === 1 ? 'carreira' : 'carreiras'}
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setQuickResult(null);
-                  setModal('quick_match');
-                }}
-                className="glass-pill focus-ring group flex min-h-[48px] flex-col items-start justify-center gap-1 px-3 py-2 text-left transition-all hover:border-white/25 hover:bg-white/10 active:scale-[0.97] sm:gap-2 sm:px-3.5 sm:py-3"
-                style={{ borderRadius: 'var(--radius-card)' }}
-              >
-                <QuickPlayIcon className="h-4 w-4 shrink-0 text-[#FFC53D]" aria-hidden />
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-white">Jogo Rápido</div>
-                  <div className="truncate text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>Amistoso</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setModal('challenges')}
-                className="glass-pill focus-ring group flex min-h-[48px] flex-col items-start justify-center gap-1 px-3 py-2 text-left transition-all hover:border-white/25 hover:bg-white/10 active:scale-[0.97] sm:gap-2 sm:px-3.5 sm:py-3"
-                style={{ borderRadius: 'var(--radius-card)' }}
-              >
-                <ChallengeBadgeIcon className="h-4 w-4 shrink-0 text-[var(--color-success)]" aria-hidden />
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-white">Desafios</div>
-                  <div className="truncate text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>Cenários</div>
-                </div>
-              </button>
+              <h1 className="newsprint-cutout-title inline-block whitespace-nowrap px-6 py-2 text-4xl font-black uppercase leading-none tracking-[-0.03em] sm:text-5xl md:text-6xl [@media(orientation:landscape)_and_(max-height:540px)]:px-4 [@media(orientation:landscape)_and_(max-height:540px)]:py-1 [@media(orientation:landscape)_and_(max-height:540px)]:text-3xl">
+                {GAME_TITLE}
+              </h1>
             </div>
+            <p className="mt-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#1A1A1A] tabular-nums sm:text-xs [@media(orientation:landscape)_and_(max-height:540px)]:mt-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:text-[10px]">
+              EDIÇÃO ESPECIAL
+              <span className="mx-1.5 text-[#C0392B]" aria-hidden="true">·</span>
+              TEMPORADA {activeSeasonYear}
+              <span className="mx-1.5 text-[#C0392B]" aria-hidden="true">·</span>
+              CADERNO DE ESPORTES
+            </p>
           </div>
         </section>
-      </main>
 
-      {/* Rodapé minimalista discreto */}
-      <footer
-        className="title-landscape-footer safe-area-bottom safe-area-x relative z-10 flex items-center justify-between gap-2 text-[12px] [--safe-pad-bottom:1rem] [--safe-pad-x:1.25rem] sm:[--safe-pad-x:2.5rem] lg:[--safe-pad-x:3.5rem]"
-        style={{ color: 'var(--color-text-secondary)' }}
-      >
-        <span className="tabular-nums">
-          {GAME_TITLE} {GAME_VERSION} · {DATA_PROFILE_LABELS[activeDataProfile]}
-        </span>
-        <span className="hidden sm:inline">Enter Iniciar · Esc Fechar</span>
-      </footer>
+        {/* 3. Colunas Principais (Grid 2 colunas com divisor vertical) */}
+        <main className="grid grid-cols-1 gap-6 border-b-2 border-[#1A1A1A] pb-5 md:grid-cols-12 md:gap-0 [@media(orientation:landscape)_and_(max-height:540px)]:grid-cols-12 [@media(orientation:landscape)_and_(max-height:540px)]:gap-0 [@media(orientation:landscape)_and_(max-height:540px)]:pb-3">
+          {/* Coluna 1 — CONTINUAR */}
+          <section
+            aria-label="Manchete principal: Continuar campanha"
+            className="flex flex-col justify-between md:col-span-7 md:border-r md:border-[#1A1A1A]/35 md:pr-7 [@media(orientation:landscape)_and_(max-height:540px)]:col-span-7 [@media(orientation:landscape)_and_(max-height:540px)]:border-r [@media(orientation:landscape)_and_(max-height:540px)]:border-[#1A1A1A]/35 [@media(orientation:landscape)_and_(max-height:540px)]:pr-5"
+          >
+            <div>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <span
+                  className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#E8DFCE]"
+                  style={{
+                    backgroundColor: latestSave && savesHydrated ? '#C0392B' : '#585D59',
+                  }}
+                >
+                  {latestSave && savesHydrated ? 'EM CURSO' : 'SEM CAMPANHA'}
+                </span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider tabular-nums text-[#1A1A1A]/70">
+                  {!savesHydrated
+                    ? 'Carregando edição...'
+                    : latestSave
+                      ? `Rodada ${latestSave.round}/${latestSave.totalRounds}`
+                      : 'Nenhuma rodada iniciada'}
+                </span>
+              </div>
+
+              <h2 className="font-display mb-3 text-4xl font-extrabold uppercase leading-[0.95] tracking-[-0.02em] text-[#1A1A1A] sm:text-5xl md:text-6xl [@media(orientation:landscape)_and_(max-height:540px)]:mb-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:text-3xl">
+                CONTINUAR
+              </h2>
+
+              <div className="mb-3 flex items-center gap-2.5 border-l-2 border-[#1A1A1A] pl-3 [@media(orientation:landscape)_and_(max-height:540px)]:mb-2">
+                {latestSave && savesHydrated && (
+                  <ClubCrest
+                    shortName={
+                      latestSaveClub?.shortName ??
+                      deriveFallbackShortName(latestSave.clubName)
+                    }
+                    colors={
+                      latestSaveClub?.colors ?? {
+                        primary: '#1A1A1A',
+                        secondary: '#E8DFCE',
+                        accent: '#C0392B',
+                      }
+                    }
+                    pattern={latestSaveClub?.badgePattern ?? 'vertical'}
+                    tier={latestSaveClub?.tier ?? 'medio'}
+                    size="xs"
+                    clubName={latestSave.clubName}
+                  />
+                )}
+                <p
+                  className="truncate text-base italic leading-snug text-[#1A1A1A]/85 sm:text-lg [@media(orientation:landscape)_and_(max-height:540px)]:text-sm"
+                  style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+                >
+                  {!savesHydrated
+                    ? 'Recuperando carreira salva...'
+                    : latestSave
+                      ? `${latestSave.clubName} · Temporada ${latestSave.seasonYear ?? BRAND_CONFIG.seasonYear}`
+                      : 'Nenhuma carreira salva ainda'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1A1A1A]/25 pt-3 [@media(orientation:landscape)_and_(max-height:540px)]:pt-2">
+              <button
+                type="button"
+                disabled={!latestSave || !savesHydrated}
+                onClick={onContinue}
+                className="focus-ring group inline-flex min-h-[42px] items-center gap-3 bg-[#1A1A1A] px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-[#E8DFCE] transition-colors hover:bg-[#C0392B] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[34px] [@media(orientation:landscape)_and_(max-height:540px)]:px-4 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
+              >
+                <span>RETOMAR CAMPANHA</span>
+                <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
+                  →
+                </span>
+              </button>
+              <span className="text-[11px] font-medium uppercase tracking-wider text-[#1A1A1A]/60">
+                {latestSave && savesHydrated ? 'EDIÇÃO ATUAL' : 'INICIE AO LADO'}
+              </span>
+            </div>
+          </section>
+
+          {/* Coluna 2 — NOVA CARREIRA */}
+          <section
+            aria-label="Segunda manchete: Nova carreira"
+            className="flex flex-col justify-between border-t border-[#1A1A1A]/30 pt-5 md:col-span-5 md:border-t-0 md:pt-0 md:pl-7 [@media(orientation:landscape)_and_(max-height:540px)]:col-span-5 [@media(orientation:landscape)_and_(max-height:540px)]:border-t-0 [@media(orientation:landscape)_and_(max-height:540px)]:pt-0 [@media(orientation:landscape)_and_(max-height:540px)]:pl-5"
+          >
+            <div>
+              <div className="mb-2 flex items-center gap-2">
+                <span className="border border-[#1A1A1A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-[#1A1A1A]">
+                  NOVA TEMPORADA
+                </span>
+              </div>
+
+              <h2 className="font-display mb-2.5 text-3xl font-extrabold uppercase leading-[0.98] tracking-[-0.02em] text-[#1A1A1A] sm:text-[40px] [@media(orientation:landscape)_and_(max-height:540px)]:mb-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:text-2xl">
+                NOVA CARREIRA
+              </h2>
+
+              <p
+                className="mb-3 text-base italic leading-snug text-[#1A1A1A]/85 [@media(orientation:landscape)_and_(max-height:540px)]:mb-2 [@media(orientation:landscape)_and_(max-height:540px)]:text-sm"
+                style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+              >
+                Assuma o comando técnico
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1A1A1A]/25 pt-3 [@media(orientation:landscape)_and_(max-height:540px)]:pt-2">
+              <button
+                type="button"
+                data-start="true"
+                disabled={!savesHydrated}
+                onClick={requestNewGame}
+                className="focus-ring group inline-flex min-h-[42px] items-center gap-2.5 border-2 border-[#1A1A1A] bg-transparent px-4 py-2 text-xs font-bold uppercase tracking-widest text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE] active:scale-[0.98] disabled:opacity-45 [@media(orientation:landscape)_and_(max-height:540px)]:min-h-[34px] [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5"
+              >
+                <span>INICIAR CARREIRA</span>
+                <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
+                  →
+                </span>
+              </button>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1A1A1A]/60">
+                TECLA ENTER
+              </span>
+            </div>
+          </section>
+        </main>
+
+        {/* 4. Rodapé de Notas Curtas (Grid 3 colunas com divisores) */}
+        <section
+          aria-label="Notas rápidas"
+          className="grid grid-cols-1 gap-4 border-b border-[#1A1A1A]/40 pt-4 pb-4 sm:grid-cols-3 sm:gap-0 [@media(orientation:landscape)_and_(max-height:540px)]:grid-cols-3 [@media(orientation:landscape)_and_(max-height:540px)]:gap-0 [@media(orientation:landscape)_and_(max-height:540px)]:py-2.5"
+        >
+          {/* Nota 1: Carregar */}
+          <button
+            type="button"
+            onClick={() => setModal('saves')}
+            className="focus-ring group flex flex-col justify-between text-left sm:border-r sm:border-[#1A1A1A]/30 sm:pr-5 [@media(orientation:landscape)_and_(max-height:540px)]:border-r [@media(orientation:landscape)_and_(max-height:540px)]:border-[#1A1A1A]/30 [@media(orientation:landscape)_and_(max-height:540px)]:pr-3"
+          >
+            <div>
+              <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-widest text-[#C0392B]">
+                ARQUIVO
+              </span>
+              <h3 className="font-display text-xl font-extrabold uppercase tracking-tight text-[#1A1A1A] transition-colors group-hover:text-[#C0392B] sm:text-2xl [@media(orientation:landscape)_and_(max-height:540px)]:text-lg">
+                CARREGAR
+              </h3>
+              <p
+                className="mt-0.5 text-xs tabular-nums text-[#1A1A1A]/75"
+                style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+              >
+                {savedCareersLabel}
+              </p>
+            </div>
+            <span className="mt-2 inline-block text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A]/65 transition-colors group-hover:text-[#1A1A1A] [@media(orientation:landscape)_and_(max-height:540px)]:mt-1">
+              ABRIR ARQUIVO →
+            </span>
+          </button>
+
+          {/* Nota 2: Jogo Rápido */}
+          <button
+            type="button"
+            onClick={() => {
+              setQuickResult(null);
+              setModal('quick_match');
+            }}
+            className="focus-ring group flex flex-col justify-between border-t border-[#1A1A1A]/20 pt-3 text-left sm:border-t-0 sm:border-r sm:border-[#1A1A1A]/30 sm:px-5 sm:pt-0 [@media(orientation:landscape)_and_(max-height:540px)]:border-t-0 [@media(orientation:landscape)_and_(max-height:540px)]:border-r [@media(orientation:landscape)_and_(max-height:540px)]:border-[#1A1A1A]/30 [@media(orientation:landscape)_and_(max-height:540px)]:px-3 [@media(orientation:landscape)_and_(max-height:540px)]:pt-0"
+          >
+            <div>
+              <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-widest text-[#C0392B]">
+                AMISTOSO
+              </span>
+              <h3 className="font-display text-xl font-extrabold uppercase tracking-tight text-[#1A1A1A] transition-colors group-hover:text-[#C0392B] sm:text-2xl [@media(orientation:landscape)_and_(max-height:540px)]:text-lg">
+                JOGO RÁPIDO
+              </h3>
+              <p
+                className="mt-0.5 text-xs text-[#1A1A1A]/75"
+                style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+              >
+                Partida amistosa
+              </p>
+            </div>
+            <span className="mt-2 inline-block text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A]/65 transition-colors group-hover:text-[#1A1A1A] [@media(orientation:landscape)_and_(max-height:540px)]:mt-1">
+              ESCALAR TIMES →
+            </span>
+          </button>
+
+          {/* Nota 3: Desafios */}
+          <button
+            type="button"
+            onClick={() => setModal('challenges')}
+            className="focus-ring group flex flex-col justify-between border-t border-[#1A1A1A]/20 pt-3 text-left sm:border-t-0 sm:pt-0 sm:pl-5 [@media(orientation:landscape)_and_(max-height:540px)]:border-t-0 [@media(orientation:landscape)_and_(max-height:540px)]:pt-0 [@media(orientation:landscape)_and_(max-height:540px)]:pl-3"
+          >
+            <div>
+              <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-widest text-[#C0392B]">
+                CENÁRIOS
+              </span>
+              <h3 className="font-display text-xl font-extrabold uppercase tracking-tight text-[#1A1A1A] transition-colors group-hover:text-[#C0392B] sm:text-2xl [@media(orientation:landscape)_and_(max-height:540px)]:text-lg">
+                DESAFIOS
+              </h3>
+              <p
+                className="mt-0.5 text-xs text-[#1A1A1A]/75"
+                style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+              >
+                Cenários históricos
+              </p>
+            </div>
+            <span className="mt-2 inline-block text-[10px] font-bold uppercase tracking-wider text-[#1A1A1A]/65 transition-colors group-hover:text-[#1A1A1A] [@media(orientation:landscape)_and_(max-height:540px)]:mt-1">
+              VER CENÁRIOS →
+            </span>
+          </button>
+        </section>
+
+        {/* Colofão de rodapé com versão e atalhos */}
+        <footer className="flex flex-wrap items-center justify-between gap-2 pt-2.5 text-[11px] text-[#1A1A1A]/65 [@media(orientation:landscape)_and_(max-height:540px)]:pt-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:text-[10px]">
+          <span className="tabular-nums">
+            {GAME_TITLE} {GAME_VERSION} · {DATA_PROFILE_LABELS[activeDataProfile]}
+          </span>
+          <span className="font-medium uppercase tracking-wider">
+            ENTER INICIAR · ESC FECHAR
+          </span>
+        </footer>
+      </article>
 
       {confirmNewCareer && latestSave && (
         <div
@@ -443,38 +493,45 @@ export function TitleScreen({
           aria-modal="true"
           aria-labelledby="confirm-new-career-title"
           data-title-modal="confirm_new_career"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[3px] sm:p-5"
           onClick={() => setConfirmNewCareer(false)}
         >
           <div
-            className="stadium-panel game-scrollbar max-h-[92dvh] w-full max-w-md overflow-y-auto p-4 sm:p-5"
-            style={{ boxShadow: 'var(--shadow-float)' }}
+            className="newsprint-frontpage game-scrollbar max-h-[92dvh] w-full max-w-[480px] overflow-y-auto rounded-none border-2 border-[#1A1A1A] px-5 py-5 text-[#1A1A1A] sm:px-7 sm:py-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 id="confirm-new-career-title" className="font-display text-lg font-bold uppercase">
-                Substituir carreira salva?
-              </h2>
+            <div className="newsprint-double-rule mb-4 flex items-start justify-between gap-4 pb-3">
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#C0392B]">
+                  AVISO · GRAVAÇÃO AUTOMÁTICA
+                </span>
+                <h2
+                  id="confirm-new-career-title"
+                  className="font-display mt-0.5 text-xl font-extrabold uppercase leading-none text-[#1A1A1A] sm:text-2xl"
+                >
+                  SUBSTITUIR CARREIRA SALVA?
+                </h2>
+              </div>
               <button
                 type="button"
                 aria-label="Cancelar nova carreira"
                 onClick={() => setConfirmNewCareer(false)}
-                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
+                className="focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-[#1A1A1A] bg-transparent text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
               >
                 <CloseCrossIcon className="h-4 w-4" aria-hidden />
               </button>
             </div>
-            <p className="mt-4 text-sm" style={{ color: 'var(--color-text-secondary)' }}>
-              Já existe uma carreira salva no {latestSave.clubName}. Começar outra substitui a
-              gravação automática. Cancelar mantém sua campanha atual.
+            <p className="text-[13px] leading-relaxed text-[#1A1A1A]/85">
+              Já existe uma carreira salva no <strong className="font-bold text-[#1A1A1A]">{latestSave.clubName}</strong>.
+              Começar outra substitui a gravação automática. Cancelar mantém sua campanha atual.
             </p>
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+            <div className="mt-5 flex flex-col gap-2.5 border-t border-[#1A1A1A]/25 pt-4 sm:flex-row">
               <button
                 type="button"
                 onClick={() => setConfirmNewCareer(false)}
-                className="focus-ring min-h-11 flex-1 rounded-[var(--radius-control)] border border-white/15 px-3 py-2 text-xs font-semibold text-white/90 hover:bg-white/10"
+                className="focus-ring min-h-[40px] flex-1 rounded-none border border-[#1A1A1A] bg-[#F4EFE6] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
               >
-                Cancelar
+                CANCELAR
               </button>
               <button
                 type="button"
@@ -482,9 +539,9 @@ export function TitleScreen({
                   setConfirmNewCareer(false);
                   onNewGame();
                 }}
-                className="btn-action focus-ring min-h-11 flex-1 rounded-[var(--radius-control)] px-3 py-2 text-xs font-bold"
+                className="focus-ring min-h-[40px] flex-1 rounded-none bg-[#1A1A1A] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#E8DFCE] transition-colors hover:bg-[#C0392B]"
               >
-                Começar nova carreira
+                COMEÇAR NOVA CARREIRA
               </button>
             </div>
           </div>
@@ -501,44 +558,53 @@ export function TitleScreen({
         }}
       />
 
-      {/* Quick Match Modal */}
+      {/* Quick Match Modal — Padrão Jornal Esportivo */}
       {modal === 'quick_match' && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="quick-match-title"
           data-title-modal="quick_match"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[3px] sm:p-5"
           onClick={() => setModal(null)}
         >
           <div
-            className="stadium-panel game-scrollbar max-h-[92dvh] w-full max-w-lg overflow-y-auto p-4 sm:p-5"
-            style={{ boxShadow: 'var(--shadow-float)' }}
+            className="newsprint-frontpage game-scrollbar max-h-[92dvh] w-full max-w-[560px] overflow-y-auto rounded-none border-2 border-[#1A1A1A] px-5 py-5 text-[#1A1A1A] sm:px-7 sm:py-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 id="quick-match-title" className="font-display text-lg font-bold uppercase">
-                Jogo Rápido (Amistoso)
-              </h2>
+            {/* Cabeçalho + Filete Duplo */}
+            <div className="newsprint-double-rule mb-5 flex items-start justify-between gap-4 pb-3.5">
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#C0392B]">
+                  AMISTOSO · PARTIDA AVULSA
+                </span>
+                <h2
+                  id="quick-match-title"
+                  className="font-display mt-0.5 text-2xl font-extrabold uppercase leading-none tracking-[-0.02em] text-[#1A1A1A] sm:text-[28px]"
+                >
+                  JOGO RÁPIDO (AMISTOSO)
+                </h2>
+              </div>
               <button
                 type="button"
                 aria-label="Fechar jogo rápido"
                 onClick={() => setModal(null)}
-                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
+                className="focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-[#1A1A1A] bg-transparent text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
               >
                 <CloseCrossIcon className="h-4 w-4" aria-hidden />
               </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* Seletores de Times (Grid 2 colunas) */}
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <label className="block text-xs">
-                <span className="font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
+                <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1A1A1A]/75">
                   Mandante
                 </span>
                 <select
                   value={quickHomeId}
                   onChange={(e) => setQuickHomeId(e.target.value)}
-                  className="stadium-panel-alt mt-1 w-full px-3 py-2 text-xs"
+                  className="focus-ring mt-1.5 w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] px-3 py-2 text-xs font-medium text-[#1A1A1A]"
                 >
                   {CLUB_TEMPLATES.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -549,13 +615,13 @@ export function TitleScreen({
               </label>
 
               <label className="block text-xs">
-                <span className="font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
+                <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1A1A1A]/75">
                   Visitante
                 </span>
                 <select
                   value={quickAwayId}
                   onChange={(e) => setQuickAwayId(e.target.value)}
-                  className="stadium-panel-alt mt-1 w-full px-3 py-2 text-xs"
+                  className="focus-ring mt-1.5 w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] px-3 py-2 text-xs font-medium text-[#1A1A1A]"
                 >
                   {CLUB_TEMPLATES.filter((c) => c.id !== quickHomeId).map((c) => (
                     <option key={c.id} value={c.id}>
@@ -566,16 +632,19 @@ export function TitleScreen({
               </label>
             </div>
 
-            <button
-              type="button"
-              onClick={handleRunQuickMatch}
-              className="btn-confirm focus-ring touch-target mt-4 w-full rounded-[var(--radius-control)] px-4 py-2.5 text-xs font-bold"
-            >
-              Jogar amistoso agora
-            </button>
+            {/* Filete fino + Botão Principal */}
+            <div className="mt-5 border-t border-[#1A1A1A]/25 pt-4">
+              <button
+                type="button"
+                onClick={handleRunQuickMatch}
+                className="focus-ring touch-target w-full rounded-none bg-[#1A1A1A] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#E8DFCE] transition-colors hover:bg-[#C0392B] active:scale-[0.99]"
+              >
+                JOGAR AMISTOSO AGORA
+              </button>
+            </div>
 
             {quickResult && (
-              <div className="stadium-panel-alt mt-4 p-4 text-xs">
+              <div className="mt-5 border border-[#1A1A1A] bg-[#F4EFE6]/70 p-4 text-xs text-[#1A1A1A]">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ClubCrest
@@ -583,13 +652,17 @@ export function TitleScreen({
                       colors={quickResult.homeClub.colors}
                       size="sm"
                     />
-                    <span className="font-bold">{quickResult.homeClub.shortName}</span>
+                    <span className="font-display text-sm font-extrabold uppercase">
+                      {quickResult.homeClub.shortName}
+                    </span>
                   </div>
-                  <div className="font-display text-[length:var(--text-score)] font-bold leading-none tabular-nums">
+                  <div className="font-display text-[length:var(--text-score)] font-extrabold leading-none tabular-nums text-[#1A1A1A]">
                     {quickResult.fixture.homeGoals} - {quickResult.fixture.awayGoals}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold">{quickResult.awayClub.shortName}</span>
+                    <span className="font-display text-sm font-extrabold uppercase">
+                      {quickResult.awayClub.shortName}
+                    </span>
                     <ClubCrest
                       shortName={quickResult.awayClub.shortName}
                       colors={quickResult.awayClub.colors}
@@ -597,13 +670,13 @@ export function TitleScreen({
                     />
                   </div>
                 </div>
-                <p className="mt-2" style={{ color: 'var(--color-text-secondary)' }}>
+                <p className="mt-2.5 text-[#1A1A1A]/80">
                   {quickResult.fixture.stats?.tacticalSummary}
                 </p>
-                <div className="mt-2 max-h-32 space-y-1 overflow-y-auto border-t border-white/10 pt-2">
+                <div className="mt-3 max-h-36 space-y-1.5 overflow-y-auto border-t border-[#1A1A1A]/20 pt-2.5">
                   {quickResult.fixture.events.map((ev, i) => (
-                    <div key={`${ev.minute}-${i}`}>
-                      <strong className="tabular-nums" style={{ color: 'var(--color-accent)' }}>
+                    <div key={`${ev.minute}-${i}`} className="text-[#1A1A1A]/85">
+                      <strong className="font-bold tabular-nums text-[#C0392B]">
                         {ev.minute}&apos;
                       </strong>{' '}
                       {ev.text}
@@ -616,52 +689,68 @@ export function TitleScreen({
         </div>
       )}
 
-      {/* Challenges Modal */}
+      {/* Challenges Modal — Padrão Jornal Esportivo */}
       {modal === 'challenges' && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="challenges-modal-title"
           data-title-modal="challenges"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[3px] sm:p-5"
           onClick={() => setModal(null)}
         >
           <div
-            className="stadium-panel game-scrollbar max-h-[92dvh] w-full max-w-lg overflow-y-auto p-4 sm:p-5"
-            style={{ boxShadow: 'var(--shadow-float)' }}
+            className="newsprint-frontpage game-scrollbar max-h-[92dvh] w-full max-w-[660px] overflow-y-auto rounded-none border-2 border-[#1A1A1A] px-5 py-5 text-[#1A1A1A] sm:px-7 sm:py-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 id="challenges-modal-title" className="font-display text-lg font-bold uppercase">
-                Desafios da Diretoria
-              </h2>
+            {/* Cabeçalho + Filete Duplo */}
+            <div className="newsprint-double-rule mb-5 flex items-start justify-between gap-4 pb-3.5">
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#C0392B]">
+                  CENÁRIOS · DESAFIOS
+                </span>
+                <h2
+                  id="challenges-modal-title"
+                  className="font-display mt-0.5 text-2xl font-extrabold uppercase leading-none tracking-[-0.02em] text-[#1A1A1A] sm:text-[28px]"
+                >
+                  DESAFIOS DA DIRETORIA
+                </h2>
+              </div>
               <button
                 type="button"
                 aria-label="Fechar desafios"
                 onClick={() => setModal(null)}
-                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
+                className="focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-[#1A1A1A] bg-transparent text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
               >
                 <CloseCrossIcon className="h-4 w-4" aria-hidden />
               </button>
             </div>
 
-            <div className="mt-4 space-y-3">
+            {/* Cards de Desafios */}
+            <div className="space-y-3.5">
               {CHALLENGE_SCENARIOS.map((chg) => {
                 const club = CLUB_TEMPLATES.find((c) => c.id === chg.clubId)!;
                 return (
-                  <div key={chg.id} className="stadium-panel-alt p-4 text-xs">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <ClubCrest
-                          shortName={club.shortName}
-                          colors={club.colors}
-                          pattern={club.badgePattern}
-                          tier={club.tier}
-                          size="md"
-                        />
-                        <div>
-                          <div className="text-sm font-bold">{chg.title}</div>
-                          <div style={{ color: 'var(--color-text-secondary)' }}>
+                  <article
+                    key={chg.id}
+                    className="rounded-none border border-[#1A1A1A] bg-[#F4EFE6] p-4 text-xs text-[#1A1A1A]"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-[#1A1A1A]/30 bg-[#E8DFCE]/70">
+                          <ClubCrest
+                            shortName={club.shortName}
+                            colors={club.colors}
+                            pattern={club.badgePattern}
+                            tier={club.tier}
+                            size="sm"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="font-display text-base font-extrabold uppercase leading-tight text-[#1A1A1A]">
+                            {chg.title}
+                          </h3>
+                          <div className="mt-0.5 text-[11px] font-medium tabular-nums text-[#1A1A1A]/70">
                             {club.name} · Dificuldade {chg.difficulty} · Caixa{' '}
                             {formatCurrencyShortBRL(chg.budgetOverride ?? club.budget)}
                           </div>
@@ -673,18 +762,18 @@ export function TitleScreen({
                           setModal(null);
                           onStartChallenge(chg.id);
                         }}
-                        className="btn-action focus-ring min-h-11 shrink-0 rounded-[var(--radius-control)] px-3 py-1.5 text-xs font-bold"
+                        className="focus-ring min-h-[38px] shrink-0 rounded-none bg-[#1A1A1A] px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#E8DFCE] transition-colors hover:bg-[#C0392B]"
                       >
-                        Assumir clube
+                        ASSUMIR CLUBE
                       </button>
                     </div>
-                    <p className="mt-2.5" style={{ color: 'var(--color-text-secondary)' }}>
+                    <p className="mt-3 leading-relaxed text-[#1A1A1A]/85">
                       {chg.description}
                     </p>
-                    <div className="mt-1.5 font-semibold" style={{ color: 'var(--color-info)' }}>
-                      Meta: {chg.goalText}
+                    <div className="mt-3 border-t border-[#1A1A1A]/20 pt-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#C0392B]">
+                      META: {chg.goalText}
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
@@ -692,231 +781,284 @@ export function TitleScreen({
         </div>
       )}
 
-      {/* Settings Modal */}
-      {modal === 'settings' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="settings-modal-title"
-          data-title-modal="settings"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
-          onClick={() => setModal(null)}
-        >
+      {/* Settings Modal — Padrão Jornal Esportivo */}
+      {modal === 'settings' && (() => {
+        const volumePct = settings.sfxVolume ?? 80;
+        return (
           <div
-            className="stadium-panel flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden p-4 sm:p-5"
-            style={{ boxShadow: 'var(--shadow-float)' }}
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-modal-title"
+            data-title-modal="settings"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[3px] sm:p-5"
+            onClick={() => setModal(null)}
           >
-            <div className="flex shrink-0 items-center justify-between border-b border-white/10 pb-3">
-              <h2 id="settings-modal-title" className="font-display text-lg font-bold uppercase">
-                Configurações
-              </h2>
-              <button
-                type="button"
-                aria-label="Fechar configurações"
-                onClick={() => setModal(null)}
-                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
-              >
-                <CloseCrossIcon className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
-
-            <div className="game-scrollbar mt-3 min-h-0 flex-1 space-y-3.5 overflow-y-auto pr-1 text-xs sm:mt-4">
-              <label className="block">
-                <span className="font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
-                  Aparência visual
-                </span>
-                <select
-                  value={settings.theme}
-                  onChange={(e) =>
-                    onUpdateSettings({ ...settings, theme: e.target.value as ThemeMode })
-                  }
-                  className="stadium-panel-alt mt-1 w-full px-3 py-2 text-xs"
-                >
-                  <option value="stadium">Estádio (Padrão)</option>
-                  <option value="light">Claro (Mesa da Comissão)</option>
-                  <option value="dark">Escuro (Vestiário Noturno)</option>
-                  <option value="system">Seguir Sistema</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
-                  Tamanho do texto
-                </span>
-                <select
-                  value={settings.textSize}
-                  onChange={(e) =>
-                    onUpdateSettings({ ...settings, textSize: e.target.value as TextScale })
-                  }
-                  className="stadium-panel-alt mt-1 w-full px-3 py-2 text-xs"
-                >
-                  <option value="normal">Normal (16 px)</option>
-                  <option value="large">Grande (18 px)</option>
-                  <option value="xlarge">Maior (20 px)</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
-                  Nível dos clubes rivais
-                </span>
-                <select
-                  value={settings.aiDifficulty ?? 'equilibrada'}
-                  onChange={(e) =>
-                    onUpdateSettings({
-                      ...settings,
-                      aiDifficulty: e.target.value as AiDifficulty,
-                    })
-                  }
-                  className="stadium-panel-alt mt-1 w-full px-3 py-2 text-xs"
-                >
-                  <option value="equilibrada">Equilibrada (Padrão)</option>
-                  <option value="desafiadora">Desafiadora (+5% força rival)</option>
-                  <option value="lendaria">Lendária (+10% força rival)</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <span className="font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
-                  Velocidade padrão da partida
-                </span>
-                <select
-                  value={settings.matchSpeed}
-                  onChange={(e) =>
-                    onUpdateSettings({
-                      ...settings,
-                      matchSpeed: e.target.value as GameSettings['matchSpeed'],
-                    })
-                  }
-                  className="stadium-panel-alt mt-1 w-full px-3 py-2 text-xs"
-                >
-                  <option value="1x">Manual (1x)</option>
-                  <option value="2x">Acelerada (2x)</option>
-                  <option value="4x">Rápida (4x)</option>
-                  <option value="8x">Ultra (8x)</option>
-                  <option value="highlights">Lances Importantes</option>
-                  <option value="summary">Resumo Rápido</option>
-                  <option value="instant">Instantânea</option>
-                </select>
-              </label>
-
-              <label className="block">
-                <div className="flex justify-between">
-                  <span style={{ color: 'var(--color-text-secondary)' }}>Volume de campo (apito e torcida)</span>
-                  <span className="font-bold tabular-nums">{settings.sfxVolume ?? 80}%</span>
+            <div
+              className="newsprint-frontpage flex max-h-[92dvh] w-full max-w-[540px] flex-col overflow-hidden rounded-none border-2 border-[#1A1A1A] px-5 py-5 text-[#1A1A1A] sm:px-7 sm:py-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Cabeçalho + Filete Duplo */}
+              <div className="newsprint-double-rule mb-5 flex shrink-0 items-start justify-between gap-4 pb-3.5">
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#C0392B]">
+                    AJUSTES · PREFERÊNCIAS
+                  </span>
+                  <h2
+                    id="settings-modal-title"
+                    className="font-display mt-0.5 text-2xl font-extrabold uppercase leading-none tracking-[-0.02em] text-[#1A1A1A] sm:text-[28px]"
+                  >
+                    CONFIGURAÇÕES
+                  </h2>
                 </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={settings.sfxVolume ?? 80}
-                  onChange={(e) =>
-                    onUpdateSettings({ ...settings, sfxVolume: Number(e.target.value) })
-                  }
-                  className="mt-1 w-full accent-[#6CC4F5]"
-                />
-              </label>
+                <button
+                  type="button"
+                  aria-label="Fechar configurações"
+                  onClick={() => setModal(null)}
+                  className="focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-[#1A1A1A] bg-transparent text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
+                >
+                  <CloseCrossIcon className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
 
-              <label className="flex items-center justify-between pt-1">
-                <span>Sons de partida e estádio</span>
-                <input
-                  type="checkbox"
-                  checked={settings.soundEnabled}
-                  onChange={(e) =>
-                    onUpdateSettings({ ...settings, soundEnabled: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[#157A3A]"
-                />
-              </label>
+              <div className="game-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 text-xs">
+                {/* 4 Seletores (Dropdowns editoriais) */}
+                <div className="space-y-3">
+                  <label className="block">
+                    <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1A1A1A]/75">
+                      Aparência visual
+                    </span>
+                    <select
+                      value={settings.theme}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, theme: e.target.value as ThemeMode })
+                      }
+                      className="focus-ring mt-1 w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] px-3 py-2 text-xs font-medium text-[#1A1A1A]"
+                    >
+                      <option value="stadium">Estádio (Padrão)</option>
+                      <option value="light">Claro (Mesa da Comissão)</option>
+                      <option value="dark">Escuro (Vestiário Noturno)</option>
+                      <option value="system">Seguir Sistema</option>
+                    </select>
+                  </label>
 
-              <label className="flex items-center justify-between">
-                <span>Modo uma mão (botões maiores no rodapé)</span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(settings.oneHandMode)}
-                  onChange={(e) =>
-                    onUpdateSettings({ ...settings, oneHandMode: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[#157A3A]"
-                />
-              </label>
+                  <label className="block">
+                    <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1A1A1A]/75">
+                      Tamanho do texto
+                    </span>
+                    <select
+                      value={settings.textSize}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, textSize: e.target.value as TextScale })
+                      }
+                      className="focus-ring mt-1 w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] px-3 py-2 text-xs font-medium text-[#1A1A1A]"
+                    >
+                      <option value="normal">Normal (16 px)</option>
+                      <option value="large">Grande (18 px)</option>
+                      <option value="xlarge">Maior (20 px)</option>
+                    </select>
+                  </label>
 
-              <label className="flex items-center justify-between">
-                <span>Modo leve (economiza bateria)</span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(settings.economyMode)}
-                  onChange={(e) =>
-                    onUpdateSettings({ ...settings, economyMode: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[#157A3A]"
-                />
-              </label>
+                  <label className="block">
+                    <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1A1A1A]/75">
+                      Nível dos clubes rivais
+                    </span>
+                    <select
+                      value={settings.aiDifficulty ?? 'equilibrada'}
+                      onChange={(e) =>
+                        onUpdateSettings({
+                          ...settings,
+                          aiDifficulty: e.target.value as AiDifficulty,
+                        })
+                      }
+                      className="focus-ring mt-1 w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] px-3 py-2 text-xs font-medium text-[#1A1A1A]"
+                    >
+                      <option value="equilibrada">Equilibrada (Padrão)</option>
+                      <option value="desafiadora">Desafiadora (+5% força rival)</option>
+                      <option value="lendaria">Lendária (+10% força rival)</option>
+                    </select>
+                  </label>
 
-              <label className="flex items-center justify-between">
-                <span>Cenas de título e contratação</span>
-                <input
-                  type="checkbox"
-                  checked={settings.videosEnabled !== false}
-                  onChange={(e) =>
-                    onUpdateSettings({ ...settings, videosEnabled: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[#157A3A]"
-                />
-              </label>
+                  <label className="block">
+                    <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[#1A1A1A]/75">
+                      Velocidade padrão da partida
+                    </span>
+                    <select
+                      value={settings.matchSpeed}
+                      onChange={(e) =>
+                        onUpdateSettings({
+                          ...settings,
+                          matchSpeed: e.target.value as GameSettings['matchSpeed'],
+                        })
+                      }
+                      className="focus-ring mt-1 w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] px-3 py-2 text-xs font-medium text-[#1A1A1A]"
+                    >
+                      <option value="1x">Manual (1x)</option>
+                      <option value="2x">Acelerada (2x)</option>
+                      <option value="4x">Rápida (4x)</option>
+                      <option value="8x">Ultra (8x)</option>
+                      <option value="highlights">Lances Importantes</option>
+                      <option value="summary">Resumo Rápido</option>
+                      <option value="instant">Instantânea</option>
+                    </select>
+                  </label>
+                </div>
 
-              <label className="flex items-center justify-between">
-                <span>Reduzir movimento e animações</span>
-                <input
-                  type="checkbox"
-                  checked={settings.reduceMotion}
-                  onChange={(e) =>
-                    onUpdateSettings({ ...settings, reduceMotion: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[#157A3A]"
-                />
-              </label>
+                {/* Controle de Volume */}
+                <div className="border-t border-[#1A1A1A]/25 pt-3.5">
+                  <label className="block">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#1A1A1A]">
+                        Volume de campo (apito e torcida)
+                      </span>
+                      <span className="font-bold tabular-nums text-[#C0392B]">
+                        {volumePct}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={volumePct}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, sfxVolume: Number(e.target.value) })
+                      }
+                      className="newsprint-range focus-ring mt-2.5 w-full"
+                      style={{
+                        background: `linear-gradient(to right, #C0392B 0%, #C0392B ${volumePct}%, rgba(26, 26, 26, 0.22) ${volumePct}%, rgba(26, 26, 26, 0.22) 100%)`,
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {/* 5 Checkboxes separados por filete fino 1px */}
+                <div className="divide-y divide-[#1A1A1A]/20 border-t border-b border-[#1A1A1A]/25">
+                  <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                    <span className="font-medium text-[#1A1A1A]">Sons de partida e estádio</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.soundEnabled}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, soundEnabled: e.target.checked })
+                      }
+                      className="newsprint-checkbox focus-ring"
+                    />
+                  </label>
+
+                  <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                    <span className="font-medium text-[#1A1A1A]">
+                      Modo uma mão (botões maiores no rodapé)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.oneHandMode)}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, oneHandMode: e.target.checked })
+                      }
+                      className="newsprint-checkbox focus-ring"
+                    />
+                  </label>
+
+                  <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                    <span className="font-medium text-[#1A1A1A]">
+                      Modo leve (economiza bateria)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(settings.economyMode)}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, economyMode: e.target.checked })
+                      }
+                      className="newsprint-checkbox focus-ring"
+                    />
+                  </label>
+
+                  <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                    <span className="font-medium text-[#1A1A1A]">
+                      Cenas de título e contratação
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={settings.videosEnabled !== false}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, videosEnabled: e.target.checked })
+                      }
+                      className="newsprint-checkbox focus-ring"
+                    />
+                  </label>
+
+                  <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                    <span className="font-medium text-[#1A1A1A]">
+                      Reduzir movimento e animações
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={settings.reduceMotion}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, reduceMotion: e.target.checked })
+                      }
+                      className="newsprint-checkbox focus-ring"
+                    />
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
-      {/* Credits Modal */}
+      {/* Credits / About Modal — Padrão Jornal Esportivo */}
       {modal === 'credits' && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="credits-modal-title"
           data-title-modal="credits"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[3px] sm:p-5"
           onClick={() => setModal(null)}
         >
           <div
-            className="stadium-panel game-scrollbar max-h-[92dvh] w-full max-w-md overflow-y-auto p-4 sm:p-5"
-            style={{ boxShadow: 'var(--shadow-float)' }}
+            className="newsprint-frontpage game-scrollbar max-h-[92dvh] w-full max-w-[540px] overflow-y-auto rounded-none border-2 border-[#1A1A1A] px-5 py-5 text-[#1A1A1A] sm:px-7 sm:py-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h2 id="credits-modal-title" className="font-display text-lg font-bold uppercase">
-                Sobre · {GAME_TITLE}
-              </h2>
+            {/* Cabeçalho + Filete Duplo */}
+            <div className="newsprint-double-rule mb-5 flex items-start justify-between gap-4 pb-3.5">
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#C0392B]">
+                  EXPEDIENTE · FICHA TÉCNICA · {GAME_VERSION}
+                </span>
+                <h2
+                  id="credits-modal-title"
+                  className="font-display mt-0.5 text-2xl font-extrabold uppercase leading-none tracking-[-0.02em] text-[#1A1A1A] sm:text-[28px]"
+                >
+                  SOBRE · {GAME_TITLE}
+                </h2>
+              </div>
               <button
                 type="button"
-                aria-label="Fechar créditos"
+                aria-label="Fechar sobre o Prancheta"
                 onClick={() => setModal(null)}
-                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-white/10"
+                className="focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-[#1A1A1A] bg-transparent text-[#1A1A1A] transition-colors hover:bg-[#1A1A1A] hover:text-[#E8DFCE]"
               >
                 <CloseCrossIcon className="h-4 w-4" aria-hidden />
               </button>
             </div>
-            <div className="mt-4 space-y-2.5 text-xs" style={{ color: 'var(--color-text-secondary)' }}>
-              <p>
-                <strong style={{ color: 'var(--color-text-primary)' }}>{GAME_TITLE}</strong> ({GAME_VERSION}) é um jogo brasileiro independente de gestão de futebol que roda direto no navegador e no celular, mesmo sem internet.
+
+            {/* Conteúdo e Rodapé com filetes 1px */}
+            <div className="text-[13px] leading-relaxed text-[#1A1A1A]/85">
+              <p className="pb-4">
+                <strong className="font-bold text-[#1A1A1A]">{GAME_TITLE}</strong> é um jogo
+                brasileiro independente criado por um entusiasta de jogos de futebol clássicos.
               </p>
-              <p>
-                56 clubes brasileiros originais, ficha de 16 atributos, prancheta tática, vestiário no intervalo aos 45&apos;, negociações multi-rodadas, comissão técnica e 4 gravações locais com salvamento automático.
+
+              <p className="border-t border-[#1A1A1A]/20 py-4">
+                56 clubes brasileiros originais, ficha de 16 atributos, prancheta tática, vestiário
+                no intervalo aos 45&apos;, negociações multi-rodadas, comissão técnica e 4 gravações
+                locais com salvamento automático.
               </p>
+
+              <footer className="border-t border-[#1A1A1A]/25 pt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#1A1A1A]/65">
+                EDIÇÃO INDEPENDENTE · BRASIL · JOGO OFFLINE-FIRST
+              </footer>
             </div>
           </div>
         </div>

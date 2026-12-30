@@ -1,6 +1,7 @@
 import type {
   Club,
   FinanceEntry,
+  FormResult,
   GameState,
   MentoringPair,
   NewsItem,
@@ -8,9 +9,12 @@ import type {
   PlayerPersonality,
   PlayerPosition,
   PlayerPromise,
+  SocialPost,
   TeamMeetingTone,
+  TrainingFocus,
 } from './types';
 import { computePlayerPersonality } from './deepSystems';
+import { buildMediaOutlet, makeClubHandle, prependSocialPosts } from './socialNetwork';
 
 function updatePlayerRelationship(
   player: Player,
@@ -39,6 +43,59 @@ function updatePlayerRelationship(
 export const INTENSIVE_TREATMENT_COST_BRL = 35_000;
 export const TEAM_MEETING_COOLDOWN_DAYS = 21;
 export const MAX_MENTORING_PAIRS = 3;
+
+export const DYNAMIC_EVENT_GLOBAL_COOLDOWN_DAYS = 7;
+export const TRAINING_INJURY_COOLDOWN_DAYS = 20;
+export const UNEXPECTED_BID_COOLDOWN_DAYS = 26;
+export const YOUTH_STANDOUT_COOLDOWN_DAYS = 22;
+export const DRESSING_ROOM_PULSE_COOLDOWN_DAYS = 16;
+
+export type DynamicClubEventKind =
+  | 'training_injury'
+  | 'unexpected_bid'
+  | 'youth_standout'
+  | 'dressing_room_pulse';
+
+export interface DynamicClubEventOutcome {
+  triggered: boolean;
+  kind: DynamicClubEventKind | null;
+  state: GameState;
+  newsItem?: NewsItem;
+  socialPost?: SocialPost;
+}
+
+const TRAINING_FOCUS_LABEL: Record<TrainingFocus, string> = {
+  fisico: 'preparação física',
+  tecnico: 'fundamentos técnicos',
+  tatico: 'organização tática',
+  finalizacao: 'finalização',
+  descanso: 'recuperação física',
+  base: 'integração da base',
+  defensivo: 'compactação defensiva',
+  construcao: 'saída de bola',
+  bolas_paradas: 'bolas paradas',
+  transicao: 'transição em velocidade',
+  pressao: 'marcação pressão',
+  posse: 'posse de bola',
+};
+
+function sanitizeClubLifeText(text: string): string {
+  return text.replace(/\s*&\s*/g, ' e ').replace(/\s{2,}/g, ' ').trim();
+}
+
+function pickClubLifeVariant(seedStr: string, variants: readonly string[]): string {
+  if (variants.length === 0) return '';
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i += 1) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return sanitizeClubLifeText(variants[Math.abs(h >>> 0) % variants.length]);
+}
+
+function formatClubLifeBRL(amount: number): string {
+  return `R$ ${Math.round(amount).toLocaleString('pt-BR')}`;
+}
 
 export const RETRAINABLE_POSITIONS_BY_BASE: Record<PlayerPosition, PlayerPosition[]> = {
   GK: [],
@@ -822,7 +879,7 @@ export function processDailyClubLife(state: GameState): GameState {
     });
   }
 
-  return {
+  const baseState: GameState = {
     ...state,
     clubs: state.clubs.map((c) =>
       c.id === club.id
@@ -836,6 +893,635 @@ export function processDailyClubLife(state: GameState): GameState {
     activePromises: nextPromises,
     news: extraNews.length > 0 ? [...extraNews, ...state.news].slice(0, 60) : state.news,
   };
+
+  // Avoid stacking a dynamic club life event on the exact same day a retraining/mentoring/promise news fired
+  if (extraNews.length > 0) {
+    return baseState;
+  }
+
+  return evaluateDailyDynamicClubEvent(baseState).state;
+}
+
+function daysSinceNewsPrefix(news: readonly NewsItem[], currentDay: number, prefixes: readonly string[]): number {
+  let latestDay = -9999;
+  for (const item of news) {
+    if (prefixes.some((prefix) => item.id.startsWith(prefix))) {
+      if (item.day > latestDay) latestDay = item.day;
+    }
+  }
+  if (latestDay < 0) return 9999;
+  return Math.max(0, currentDay - latestDay);
+}
+
+function extractUserRecentForm(state: GameState, clubId: string, limit = 5): {
+  results: FormResult[];
+  playedCount: number;
+  latestFixture: GameState['fixtures'][number] | null;
+} {
+  const played = [...(state.fixtures ?? [])]
+    .filter((f) => f.played && (f.homeClubId === clubId || f.awayClubId === clubId))
+    .sort((a, b) => a.day - b.day || a.round - b.round);
+  const results = played.slice(-limit).map((f): FormResult => {
+    const isHome = f.homeClubId === clubId;
+    const ug = isHome ? (f.homeGoals ?? 0) : (f.awayGoals ?? 0);
+    const og = isHome ? (f.awayGoals ?? 0) : (f.homeGoals ?? 0);
+    if (ug > og) return 'V';
+    if (ug < og) return 'D';
+    if (f.decidedByPenalties && f.penaltyHome != null && f.penaltyAway != null) {
+      const up = isHome ? f.penaltyHome : f.penaltyAway;
+      const op = isHome ? f.penaltyAway : f.penaltyHome;
+      if (up > op) return 'V';
+      if (up < op) return 'D';
+    }
+    return 'E';
+  });
+  return {
+    results,
+    playedCount: played.length,
+    latestFixture: played.length > 0 ? played[played.length - 1] : null,
+  };
+}
+
+function boostYouthTrainingAttribute(player: Player): Player['attributes'] {
+  const attrs = { ...player.attributes };
+  if (player.position === 'GK') {
+    attrs.gk = Math.min(99, attrs.gk + 1);
+    attrs.dec = Math.min(99, attrs.dec + 1);
+  } else if (player.position === 'CB' || player.position === 'DM') {
+    attrs.def = Math.min(99, attrs.def + 1);
+    attrs.phy = Math.min(99, attrs.phy + 1);
+  } else if (player.position === 'LB' || player.position === 'RB') {
+    attrs.pac = Math.min(99, attrs.pac + 1);
+    attrs.phy = Math.min(99, attrs.phy + 1);
+  } else if (player.position === 'CM' || player.position === 'AM') {
+    attrs.pas = Math.min(99, attrs.pas + 1);
+    attrs.vis = Math.min(99, attrs.vis + 1);
+  } else {
+    attrs.sho = Math.min(99, attrs.sho + 1);
+    attrs.dri = Math.min(99, attrs.dri + 1);
+  }
+  return attrs;
+}
+
+function buildClubLifeSocialPost(params: {
+  id: string;
+  day: number;
+  club: Club;
+  authorMode: 'clube' | 'midia';
+  text: string;
+  sentiment: SocialPost['sentiment'];
+  tag: string;
+  player?: Player;
+  contextLine?: string;
+}): SocialPost {
+  const seed = Math.round(deterministicRoll(`${params.id}-${params.club.id}`) * 10000);
+  const baseLikes = Math.max(45, Math.round(params.club.fanBase * 16 + params.club.reputation * 10));
+  const likes = baseLikes + (seed % Math.max(30, Math.round(baseLikes * 0.25)));
+  const replies = Math.max(8, Math.round(likes * 0.09) + (seed % 25));
+  if (params.authorMode === 'clube') {
+    return {
+      id: params.id,
+      day: params.day,
+      authorName: params.club.name,
+      handle: makeClubHandle(params.club.shortName),
+      authorType: 'clube',
+      verified: true,
+      authorClubId: params.club.id,
+      authorSeed: params.club.id,
+      relatedPlayerIds: params.player ? [params.player.id] : undefined,
+      text: sanitizeClubLifeText(params.text),
+      likes,
+      replies,
+      sentiment: params.sentiment,
+      tag: params.tag,
+      contextLine: params.contextLine ? sanitizeClubLifeText(params.contextLine) : undefined,
+    };
+  }
+  const media = buildMediaOutlet(params.club, seed);
+  return {
+    id: params.id,
+    day: params.day,
+    authorName: media.name,
+    handle: media.handle,
+    authorType: 'midia',
+    verified: true,
+    authorSeed: media.seed,
+    relatedPlayerIds: params.player ? [params.player.id] : undefined,
+    text: sanitizeClubLifeText(params.text),
+    likes,
+    replies,
+    sentiment: params.sentiment,
+    tag: params.tag,
+    contextLine: params.contextLine ? sanitizeClubLifeText(params.contextLine) : undefined,
+  };
+}
+
+/**
+ * Avalia de forma 100% determinística e cadenciada (com cooldowns global e por categoria)
+ * eventos dinâmicos da vida diária do clube:
+ * 1. Lesão muscular em treino correlacionada a cansaço/intensidade
+ * 2. Clima de vestiário reagindo à sequência real de resultados
+ * 3. Sondagem/proposta inesperada por destaque em boa fase
+ * 4. Garoto da base impressionando nos treinos
+ */
+export function evaluateDailyDynamicClubEvent(state: GameState): DynamicClubEventOutcome {
+  const club = state.clubs.find((c) => c.id === state.userClubId);
+  if (!club || state.currentDay < 4) {
+    return { triggered: false, kind: null, state };
+  }
+
+  const existingNews = state.news ?? [];
+  // Idempotente no mesmo dia
+  if (existingNews.some((item) => item.day === state.currentDay && item.id.startsWith('news-clublife-'))) {
+    return { triggered: false, kind: null, state };
+  }
+
+  // Cooldown global entre eventos dinâmicos (evita spam diário)
+  const daysSinceAnyDynamic = daysSinceNewsPrefix(existingNews, state.currentDay, ['news-clublife-']);
+  if (daysSinceAnyDynamic < DYNAMIC_EVENT_GLOBAL_COOLDOWN_DAYS) {
+    return { triggered: false, kind: null, state };
+  }
+
+  const seedPrefix = `${state.saveId}|${state.seasonYear}|${club.id}|d${state.currentDay}`;
+  const intensity = state.trainingIntensity ?? 'media';
+  const focus = state.trainingFocus ?? 'tecnico';
+  const focusLabel = TRAINING_FOCUS_LABEL[focus] ?? 'treino diário';
+  const dmLevel = club.facilities?.medicalLevel ?? 2;
+  const baseLevel = club.facilities?.youthLevel ?? 2;
+
+  // --------------------------------------------------------------------------
+  // 1. Lesão muscular em treino correlacionada a cansaço e intensidade
+  // --------------------------------------------------------------------------
+  const daysSinceClubLifeInj = daysSinceNewsPrefix(existingNews, state.currentDay, ['news-clublife-inj-']);
+  const daysSinceAnyUserInj = daysSinceNewsPrefix(existingNews, state.currentDay, [
+    'news-clublife-inj-',
+    'news-inj-',
+    'news-match-inj-',
+  ]);
+  if (
+    focus !== 'descanso' &&
+    daysSinceClubLifeInj >= TRAINING_INJURY_COOLDOWN_DAYS &&
+    daysSinceAnyUserInj >= 6
+  ) {
+    const staminaCutoff = intensity === 'alta' ? 82 : intensity === 'media' ? 74 : 62;
+    const fatiguedCandidates = club.players
+      .filter((p) => {
+        if (p.loanedOut || p.injuredDays > 0 || p.status !== 'active') return false;
+        const ageBonus = p.age >= 32 ? 4 : 0;
+        return p.stamina <= staminaCutoff + ageBonus;
+      })
+      .map((p) => {
+        const fatigueRisk = Math.max(0, 90 - p.stamina);
+        const ageRisk = p.age >= 32 ? 12 : p.age >= 29 ? 5 : 0;
+        const resRisk = Math.max(0, 72 - (p.attributes.phy ?? 70)) * 0.4;
+        return { player: p, riskScore: fatigueRisk + ageRisk + resRisk };
+      })
+      .sort((a, b) => b.riskScore - a.riskScore || a.player.id.localeCompare(b.player.id));
+
+    if (fatiguedCandidates.length > 0) {
+      const topRisk = fatiguedCandidates[0];
+      const intensityBonus = intensity === 'alta' ? 0.11 : intensity === 'media' ? 0.03 : -0.02;
+      const focusBonus = focus === 'fisico' || focus === 'pressao' ? 0.04 : 0;
+      const dmReduction = (dmLevel - 2) * 0.02;
+      const chance = Math.max(
+        0.03,
+        Math.min(0.3, 0.06 + (topRisk.riskScore / 100) * 0.14 + intensityBonus + focusBonus - dmReduction)
+      );
+      const roll = deterministicRoll(`${seedPrefix}|training_injury`);
+      if (roll < chance) {
+        const target = topRisk.player;
+        const injuryLabel = pickClubLifeVariant(`${seedPrefix}|inj-label|${target.id}`, [
+          'fadiga muscular na coxa',
+          'estiramento leve na panturrilha',
+          'sobrecarga no músculo adutor',
+          'desconforto muscular no posterior da coxa',
+        ]);
+        const rawDays =
+          (intensity === 'alta' ? 5 : 3) +
+          (target.stamina <= 64 ? 2 : 0) +
+          Math.floor(deterministicRoll(`${seedPrefix}|inj-days|${target.id}`) * 3) -
+          (dmLevel >= 4 ? 1 : 0);
+        const injuredDays = Math.max(3, Math.min(8, rawDays));
+        const intensityWord =
+          intensity === 'alta'
+            ? 'carga alta nos treinos'
+            : intensity === 'media'
+              ? 'ritmo acumulado de jogos e treinos'
+              : 'desgaste físico elevado';
+
+        const newsItem: NewsItem = {
+          id: `news-clublife-inj-${target.id}-${state.currentDay}`,
+          day: state.currentDay,
+          category: 'lesoes',
+          title: sanitizeClubLifeText(
+            pickClubLifeVariant(`${seedPrefix}|inj-title`, [
+              `Desgaste cobra preço: ${target.shortName} sente ${injuryLabel} no treino`,
+              `Baixa no CT do ${club.shortName}: ${target.shortName} sofre ${injuryLabel}`,
+            ])
+          ),
+          body: sanitizeClubLifeText(
+            `Com fôlego em ${Math.round(target.stamina)}% sob ${intensityWord} (foco em ${focusLabel}), ${target.name} deixou a atividade mais cedo. Departamento médico estima ${injuredDays} dias de recuperação.`
+          ),
+          read: false,
+        };
+
+        const socialPost = buildClubLifeSocialPost({
+          id: `soc-clublife-inj-${target.id}-${state.currentDay}`,
+          day: state.currentDay,
+          club,
+          authorMode: 'midia',
+          text: `Alerta no CT do ${club.shortName}: ${target.shortName} sentiu ${injuryLabel} durante treino de ${focusLabel} e deve ficar ${injuredDays} dias fora.`,
+          sentiment: 'critico',
+          tag: 'DM',
+          player: target,
+          contextLine: `Fôlego ${Math.round(target.stamina)}% · previsão ${injuredDays} dias`,
+        });
+
+        const nextState: GameState = {
+          ...state,
+          clubs: state.clubs.map((c) =>
+            c.id === club.id
+              ? {
+                  ...c,
+                  players: c.players.map((p) =>
+                    p.id === target.id
+                      ? {
+                          ...p,
+                          injuredDays,
+                          injurySeverity: injuredDays >= 6 ? ('media' as const) : ('leve' as const),
+                          injuryType: injuryLabel,
+                          status: 'injured' as const,
+                          stamina: Math.max(45, Math.round(p.stamina - 6)),
+                        }
+                      : p
+                  ),
+                }
+              : c
+          ),
+          news: [newsItem, ...existingNews].slice(0, 60),
+          socialFeed: state.socialFeed ? prependSocialPosts(state.socialFeed, [socialPost]) : state.socialFeed,
+        };
+
+        return { triggered: true, kind: 'training_injury', state: nextState, newsItem, socialPost };
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. Clima de vestiário reagindo à sequência real de resultados
+  // --------------------------------------------------------------------------
+  const daysSinceRoomPulse = daysSinceNewsPrefix(existingNews, state.currentDay, ['news-clublife-room-']);
+  const recentFormInfo = extractUserRecentForm(state, club.id, 5);
+  if (daysSinceRoomPulse >= DRESSING_ROOM_PULSE_COOLDOWN_DAYS && recentFormInfo.playedCount >= 3) {
+    const results = recentFormInfo.results;
+    let winStreak = 0;
+    let lossStreak = 0;
+    let unbeatenStreak = 0;
+    let winlessStreak = 0;
+    for (let i = results.length - 1; i >= 0; i -= 1) {
+      if (results[i] === 'V') winStreak += 1;
+      else break;
+    }
+    for (let i = results.length - 1; i >= 0; i -= 1) {
+      if (results[i] === 'D') lossStreak += 1;
+      else break;
+    }
+    for (let i = results.length - 1; i >= 0; i -= 1) {
+      if (results[i] !== 'D') unbeatenStreak += 1;
+      else break;
+    }
+    for (let i = results.length - 1; i >= 0; i -= 1) {
+      if (results[i] !== 'V') winlessStreak += 1;
+      else break;
+    }
+    winStreak = Math.max(winStreak, club.consecutiveWins ?? 0);
+    lossStreak = Math.max(lossStreak, club.consecutiveLosses ?? 0);
+
+    const latest = recentFormInfo.latestFixture;
+    const recentMarqueeWin = Boolean(
+      latest &&
+        state.currentDay - latest.day <= 4 &&
+        (() => {
+          const isHome = latest.homeClubId === club.id;
+          const ug = isHome ? (latest.homeGoals ?? 0) : (latest.awayGoals ?? 0);
+          const og = isHome ? (latest.awayGoals ?? 0) : (latest.homeGoals ?? 0);
+          const oppId = isHome ? latest.awayClubId : latest.homeClubId;
+          const isDerby = (club.rivalries ?? []).includes(oppId);
+          return ug > og && (ug - og >= 3 || isDerby);
+        })()
+    );
+
+    const snap = computeDressingRoomSnapshot(club, state.currentDay, state.lastTeamMeetingDay);
+    const leaderName = snap.leaders[0]?.name ?? club.players[0]?.shortName ?? 'o capitão';
+
+    const positiveRoom = winStreak >= 3 || unbeatenStreak >= 4 || recentMarqueeWin;
+    const negativeRoom = !positiveRoom && (lossStreak >= 2 || winlessStreak >= 3 || snap.averageMorale < 54);
+
+    if (positiveRoom || negativeRoom) {
+      const chance = positiveRoom ? 0.28 : 0.26;
+      if (deterministicRoll(`${seedPrefix}|dressing_room_pulse`) < chance) {
+        const moraleShift = positiveRoom ? 2 : -2;
+        const cohesionShift = positiveRoom ? 1 : lossStreak >= 3 ? -1 : 0;
+
+        const title = positiveRoom
+          ? pickClubLifeVariant(`${seedPrefix}|room-pos-t`, [
+              `Vestiário fechado: ${leaderName} celebra grande fase do ${club.shortName}`,
+              `Ambiente leve no CT empurra o ${club.shortName} na temporada`,
+              `Confiança em alta no vestiário do ${club.shortName}`,
+            ])
+          : pickClubLifeVariant(`${seedPrefix}|room-neg-t`, [
+              `Clima de cobrança no vestiário do ${club.shortName} após sequência ruim`,
+              `${leaderName} reúne lideranças para tentar estancar má fase no ${club.shortName}`,
+              `Vestiário do ${club.shortName} sente o peso do jejum de vitórias`,
+            ]);
+
+        const streakNote = positiveRoom
+          ? winStreak >= 3
+            ? `embalado por ${winStreak} vitórias seguidas`
+            : unbeatenStreak >= 4
+              ? `invicto há ${unbeatenStreak} jogos`
+              : 'motivado pela atuação marcante na última rodada'
+          : lossStreak >= 2
+            ? `após ${lossStreak} derrotas consecutivas`
+            : winlessStreak >= 3
+              ? `diante do jejum de ${winlessStreak} jogos sem vencer`
+              : `com o moral médio em ${snap.averageMorale}/100`;
+
+        const body = sanitizeClubLifeText(
+          positiveRoom
+            ? `O elenco do ${club.name} vive dias de alto astral ${streakNote}. ${leaderName} puxou a sintonia nos treinos, elevando o entrosamento e a confiança do grupo.`
+            : `O vestiário do ${club.name} vive semana de tensão ${streakNote}. ${leaderName} cobrou resposta imediata do grupo; uma conversa ou reunião de vestiário pode ajudar a virar a chave.`
+        );
+
+        const newsItem: NewsItem = {
+          id: `news-clublife-room-${club.id}-${state.currentDay}`,
+          day: state.currentDay,
+          category: 'clube',
+          title,
+          body,
+          read: false,
+        };
+
+        const socialPost = buildClubLifeSocialPost({
+          id: `soc-clublife-room-${club.id}-${state.currentDay}`,
+          day: state.currentDay,
+          club,
+          authorMode: positiveRoom ? 'clube' : 'midia',
+          text: positiveRoom
+            ? `Clima de grupo fechado no CT do ${club.shortName} (${streakNote}). ${leaderName} e o elenco trabalham com confiança alta.`
+            : `Bastidores do ${club.shortName}: cobrança interna cresce no vestiário (${streakNote}). Grupo busca resposta já na próxima rodada.`,
+          sentiment: positiveRoom ? 'positivo' : 'critico',
+          tag: 'Vestiário',
+          contextLine: `Moral médio ${Math.max(15, Math.min(100, snap.averageMorale + moraleShift))}/100`,
+        });
+
+        const nextState: GameState = {
+          ...state,
+          clubs: state.clubs.map((c) =>
+            c.id === club.id
+              ? {
+                  ...c,
+                  cohesion: Math.max(20, Math.min(100, (c.cohesion ?? 68) + cohesionShift)),
+                  players: c.players.map((p) => {
+                    if (p.loanedOut) return p;
+                    if (positiveRoom) {
+                      return { ...p, morale: Math.min(100, p.morale + 2) };
+                    }
+                    const traits = computePlayerPersonality(p);
+                    const drop = (traits.patience ?? 60) < 58 || traits.ego >= 74 ? -3 : -1;
+                    return { ...p, morale: Math.max(15, p.morale + drop) };
+                  }),
+                }
+              : c
+          ),
+          news: [newsItem, ...existingNews].slice(0, 60),
+          socialFeed: state.socialFeed ? prependSocialPosts(state.socialFeed, [socialPost]) : state.socialFeed,
+        };
+
+        return { triggered: true, kind: 'dressing_room_pulse', state: nextState, newsItem, socialPost };
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. Sondagem ou proposta inesperada por destaque em boa fase
+  // --------------------------------------------------------------------------
+  const daysSinceBid = daysSinceNewsPrefix(existingNews, state.currentDay, ['news-clublife-bid-']);
+  if (state.currentDay >= 10 && daysSinceBid >= UNEXPECTED_BID_COOLDOWN_DAYS) {
+    const activePlayers = club.players.filter(
+      (p) => !p.loanedOut && p.injuredDays <= 0 && p.status === 'active'
+    );
+    const avgOvr =
+      activePlayers.length > 0
+        ? activePlayers.reduce((sum, p) => sum + p.overall, 0) / activePlayers.length
+        : 70;
+    const recentBidNewsIds = existingNews
+      .filter((n) => n.id.startsWith('news-clublife-bid-'))
+      .slice(0, 3)
+      .map((n) => n.id);
+    const wasRecentlyProbed = (playerId: string) =>
+      recentBidNewsIds.some((id) => id.startsWith(`news-clublife-bid-${playerId}-`));
+    const hotPlayers = activePlayers
+      .filter((p) => p.form >= 68 || p.goals >= 2 || p.overall >= avgOvr + 3)
+      .sort((a, b) => {
+        const scoreA = a.form * 1.4 + a.goals * 6 + a.assists * 4 + a.overall * 0.9 - (wasRecentlyProbed(a.id) ? 28 : 0);
+        const scoreB = b.form * 1.4 + b.goals * 6 + b.assists * 4 + b.overall * 0.9 - (wasRecentlyProbed(b.id) ? 28 : 0);
+        return scoreB - scoreA || a.id.localeCompare(b.id);
+      });
+
+    if (hotPlayers.length > 0) {
+      const star = hotPlayers[0];
+      const bidChance = star.form >= 72 || star.goals >= 3 ? 0.18 : 0.11;
+      const bidRoll = deterministicRoll(`${seedPrefix}|unexpected_bid`);
+      if (bidRoll < bidChance) {
+        const domesticSuitors = state.clubs
+          .filter((c) => c.id !== club.id && c.reputation >= club.reputation - 4)
+          .sort((a, b) => b.reputation - a.reputation || a.id.localeCompare(b.id));
+        const useForeignMarket =
+          domesticSuitors.length === 0 ||
+          club.reputation >= 82 ||
+          (star.age <= 22 && star.potential >= 82 && deterministicRoll(`${seedPrefix}|bid-foreign`) < 0.55);
+
+        const suitorLabel = useForeignMarket
+          ? pickClubLifeVariant(`${seedPrefix}|bid-ext`, [
+              'um clube do futebol europeu',
+              'um representante do mercado português',
+              'um clube do futebol árabe',
+              'uma equipe do futebol mexicano',
+            ])
+          : `o ${domesticSuitors[Math.floor(deterministicRoll(`${seedPrefix}|bid-dom`) * Math.min(4, domesticSuitors.length))].name}`;
+
+        const feeMultiplier = 1.14 + deterministicRoll(`${seedPrefix}|bid-val`) * 0.28;
+        const estimatedOffer = Math.max(
+          350_000,
+          Math.round((Math.max(250_000, star.marketValue) * feeMultiplier) / 50_000) * 50_000
+        );
+        const formDetails =
+          star.goals >= 2
+            ? `${star.goals} gols na temporada e forma ${Math.round(star.form)}`
+            : `forma ${Math.round(star.form)} e regularidade como ${star.position}`;
+
+        const traits = computePlayerPersonality(star);
+        const unsettled = traits.ambition >= 75 && (club.consecutiveLosses ?? 0) >= 2;
+
+        const newsItem: NewsItem = {
+          id: `news-clublife-bid-${star.id}-${state.currentDay}`,
+          day: state.currentDay,
+          category: 'transferencias',
+          title: sanitizeClubLifeText(
+            pickClubLifeVariant(`${seedPrefix}|bid-title`, [
+              `Mercado agitado: ${star.shortName} desperta sondagem de ${formatClubLifeBRL(estimatedOffer)}`,
+              `Destaque em alta: ${star.shortName} entra na mira de ${suitorLabel}`,
+              `Sondagem inesperada por ${star.shortName} movimenta os bastidores do ${club.shortName}`,
+            ])
+          ),
+          body: sanitizeClubLifeText(
+            `A boa fase de ${star.name} (${formDetails}) chamou atenção de ${suitorLabel}, que sinalizou disposição de chegar a ${formatClubLifeBRL(estimatedOffer)}. ${unsettled ? 'O atleta se mostrou balançado com a possibilidade em meio à fase irregular do time.' : 'O jogador se disse valorizado, mas mantém foco no trabalho no CT.'}`
+          ),
+          read: false,
+        };
+
+        const socialPost = buildClubLifeSocialPost({
+          id: `soc-clublife-bid-${star.id}-${state.currentDay}`,
+          day: state.currentDay,
+          club,
+          authorMode: 'midia',
+          text: `Bastidores do mercado: em grande fase (${formDetails}), ${star.name} do ${club.shortName} recebeu sondagem de ${suitorLabel} na casa de ${formatClubLifeBRL(estimatedOffer)}.`,
+          sentiment: unsettled ? 'critico' : 'neutro',
+          tag: 'Mercado',
+          player: star,
+          contextLine: `${star.position} · OVR ${star.overall} · valor estimado ${formatClubLifeBRL(estimatedOffer)}`,
+        });
+
+        const nextState: GameState = {
+          ...state,
+          clubs: state.clubs.map((c) =>
+            c.id === club.id
+              ? {
+                  ...c,
+                  players: c.players.map((p) =>
+                    p.id === star.id
+                      ? {
+                          ...p,
+                          morale: Math.max(15, Math.min(100, p.morale + (unsettled ? -2 : 2))),
+                          personality: unsettled
+                            ? updatePlayerRelationship(p, { patience: -2 })
+                            : p.personality,
+                        }
+                      : p
+                  ),
+                }
+              : c
+          ),
+          news: [newsItem, ...existingNews].slice(0, 60),
+          socialFeed: state.socialFeed ? prependSocialPosts(state.socialFeed, [socialPost]) : state.socialFeed,
+        };
+
+        return { triggered: true, kind: 'unexpected_bid', state: nextState, newsItem, socialPost };
+      }
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. Garoto da base impressionando nos treinos
+  // --------------------------------------------------------------------------
+  const daysSinceYouth = daysSinceNewsPrefix(existingNews, state.currentDay, ['news-clublife-youth-']);
+  if (state.currentDay >= 6 && daysSinceYouth >= YOUTH_STANDOUT_COOLDOWN_DAYS) {
+    const academyPool = (club.youthAcademy ?? []).filter((p) => p.injuredDays <= 0);
+    const seniorYouthPool = club.players.filter(
+      (p) => !p.loanedOut && p.injuredDays <= 0 && p.status === 'active' && (p.age <= 20 || p.isYouthProspect)
+    );
+    const fromAcademy = academyPool.length > 0;
+    const pool = fromAcademy ? academyPool : seniorYouthPool;
+
+    if (pool.length > 0) {
+      const youthChance = focus === 'base' || baseLevel >= 3 ? 0.24 : 0.14;
+      if (deterministicRoll(`${seedPrefix}|youth_standout`) < youthChance) {
+        const recentYouthNewsIds = existingNews
+          .filter((n) => n.id.startsWith('news-clublife-youth-'))
+          .slice(0, 2)
+          .map((n) => n.id);
+        const wasRecentlySpotlighted = (playerId: string) =>
+          recentYouthNewsIds.some((id) => id.startsWith(`news-clublife-youth-${playerId}-`));
+        const ranked = [...pool].sort((a, b) => {
+          const scoreA = a.potential * 1.2 + a.overall * 0.6 - (wasRecentlySpotlighted(a.id) ? 18 : 0);
+          const scoreB = b.potential * 1.2 + b.overall * 0.6 - (wasRecentlySpotlighted(b.id) ? 18 : 0);
+          return scoreB - scoreA || a.id.localeCompare(b.id);
+        });
+        const pickIdx = Math.floor(deterministicRoll(`${seedPrefix}|youth-pick`) * Math.min(3, ranked.length));
+        const prospect = ranked[pickIdx];
+        const canBumpOvr =
+          prospect.overall < prospect.potential &&
+          prospect.overall <= 72 &&
+          (focus === 'base' || baseLevel >= 3);
+
+        const skillNote = pickClubLifeVariant(`${seedPrefix}|youth-skill|${prospect.id}`, [
+          `se destacou pela intensidade e personalidade nos trabalhos de ${focusLabel}`,
+          `chamou atenção da comissão técnica com boa leitura de jogo na posição ${prospect.position}`,
+          `mostrou maturidade acima da idade (${prospect.age} anos) nos coletivos desta semana`,
+        ]);
+
+        const newsItem: NewsItem = {
+          id: `news-clublife-youth-${prospect.id}-${state.currentDay}`,
+          day: state.currentDay,
+          category: 'clube',
+          title: sanitizeClubLifeText(
+            pickClubLifeVariant(`${seedPrefix}|youth-title`, [
+              `Olho na base: ${prospect.shortName} (${prospect.age} anos) impressiona nos treinos do ${club.shortName}`,
+              `Promessa em alta no CT: ${prospect.shortName} ganha pontos com a comissão`,
+              `Cria da casa brilha no CT e pede passagem no ${club.shortName}`,
+            ])
+          ),
+          body: sanitizeClubLifeText(
+            `${prospect.name} (${prospect.position}, ${prospect.age} anos) ${skillNote}.${fromAcademy ? ' O jovem do Sub-20 já aparece como opção interessante para promoção ao elenco profissional.' : ' O jovem do elenco profissional ganha confiança para brigar por minutos nas próximas rodadas.'}${canBumpOvr ? ` A evolução técnica rendeu ganho imediato no rendimento diário (+1 OVR).` : ''}`
+          ),
+          read: false,
+        };
+
+        const socialPost = buildClubLifeSocialPost({
+          id: `soc-clublife-youth-${prospect.id}-${state.currentDay}`,
+          day: state.currentDay,
+          club,
+          authorMode: 'clube',
+          text: `Talento da casa em evidência no CT! ${prospect.name} (${prospect.position}, ${prospect.age} anos) impressionou a comissão nos treinos de ${focusLabel}. #${club.shortName}`,
+          sentiment: 'positivo',
+          tag: 'Base',
+          player: prospect,
+          contextLine: `${prospect.position} · ${prospect.age} anos · ${fromAcademy ? 'Sub-20' : 'Elenco principal'}`,
+        });
+
+        const upgradeProspect = (p: Player): Player => {
+          if (p.id !== prospect.id) return p;
+          return {
+            ...p,
+            overall: canBumpOvr ? Math.min(p.potential, p.overall + 1) : p.overall,
+            form: Math.min(95, p.form + 4),
+            morale: Math.min(100, p.morale + 5),
+            attributes: boostYouthTrainingAttribute(p),
+          };
+        };
+
+        const nextState: GameState = {
+          ...state,
+          clubs: state.clubs.map((c) =>
+            c.id === club.id
+              ? {
+                  ...c,
+                  youthAcademy: fromAcademy ? c.youthAcademy.map(upgradeProspect) : c.youthAcademy,
+                  players: fromAcademy ? c.players : c.players.map(upgradeProspect),
+                }
+              : c
+          ),
+          news: [newsItem, ...existingNews].slice(0, 60),
+          socialFeed: state.socialFeed ? prependSocialPosts(state.socialFeed, [socialPost]) : state.socialFeed,
+        };
+
+        return { triggered: true, kind: 'youth_standout', state: nextState, newsItem, socialPost };
+      }
+    }
+  }
+
+  return { triggered: false, kind: null, state };
 }
 
 /**

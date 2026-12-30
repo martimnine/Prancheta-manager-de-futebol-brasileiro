@@ -9,8 +9,8 @@ Este documento registra a procedência e a licença de cada grupo de assets empa
 | Identidade Visual Direção Estádio (`public/assets/aistudio/*.jpeg`) | Imagens 2D | Prancheta Studio (Acervo Original) | Própria (`own`) | Logo, fundos de estádio, vestiário, CT, coletiva, escudos e troféus fictícios |
 | Telas de Referência Stitch (`public/assets/aistudio/*.html`) | Referência UI | Prancheta Studio | Própria (`own`) | Convertidas em componentes React/TypeScript |
 | Motor Sonoro em Camadas (`src/audio/soundEngine.ts`) | Áudio | Prancheta Studio (Síntese Web Audio API) | Própria (`own`) | Ambiente de estádio, torcida, ataque, gol, apito e interface |
-| Barlow Condensed, Source Sans 3, IBM Plex Mono | Tipografia | Fontsource / SIL OFL | Aberta (OFL) | Tipografia empacotada localmente para PWA offline |
-| Lucide React Icons | Ícones UI | Lucide Contributors | ISC | Ícones da interface |
+| Barlow Condensed, Plus Jakarta Sans | Tipografia | Fontsource / SIL OFL | Aberta (OFL) | Tipografia oficial (regra das 2 fontes) empacotada localmente para PWA offline |
+| PranchetaIcons (`src/components/game/PranchetaIcons.tsx`) | Ícones UI | Prancheta Studio | Própria (`own`) | Biblioteca autoral de ícones esportivos SVG (zero `lucide-react`) |
 
 ## 2. Biblioteca Privada do Usuário (`private-real`)
 

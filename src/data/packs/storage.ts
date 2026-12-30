@@ -64,12 +64,24 @@ export function setActiveDataProfile(profile: DataProfileId): void {
   }
 }
 
+const privatePackCache = new Map<string, DataPack>();
+
 export function loadPrivateDataPack(region: RegionId = 'brasil'): DataPack {
   if (isStorePublicBuild()) {
     return buildFictionalDataPack(2026);
   }
+  let raw: string | null = null;
   try {
-    const raw = window.localStorage.getItem(PRIVATE_DATAPACK_STORAGE_KEY);
+    raw = window.localStorage.getItem(PRIVATE_DATAPACK_STORAGE_KEY);
+  } catch {
+    raw = null;
+  }
+  const cacheKey = `${region}:${raw ? raw.length : 'builtin'}`;
+  const cached = privatePackCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+  try {
     if (raw) {
       const parsed = JSON.parse(raw) as DataPack;
       if (
@@ -81,6 +93,7 @@ export function loadPrivateDataPack(region: RegionId = 'brasil'): DataPack {
         parsed.competitions.length > 0
       ) {
         if (!region || !parsed.region || parsed.region === region || parsed.region === 'mundo') {
+          privatePackCache.set(cacheKey, parsed);
           return parsed;
         }
       }
@@ -88,7 +101,9 @@ export function loadPrivateDataPack(region: RegionId = 'brasil'): DataPack {
   } catch {
     // fallback to built-in local private blueprint
   }
-  return buildPrivateRealBlueprintPack(region, 2026);
+  const built = buildPrivateRealBlueprintPack(region, 2026);
+  privatePackCache.set(cacheKey, built);
+  return built;
 }
 
 export function hasCustomUploadedPrivatePack(): boolean {
@@ -106,6 +121,7 @@ export function hasCustomUploadedPrivatePack(): boolean {
 }
 
 export function savePrivateDataPack(pack: DataPack): void {
+  privatePackCache.clear();
   if (isStorePublicBuild()) {
     setActiveDataProfile('fictional');
     return;
@@ -119,6 +135,7 @@ export function savePrivateDataPack(pack: DataPack): void {
 }
 
 export function clearPrivateDataPack(): void {
+  privatePackCache.clear();
   try {
     window.localStorage.removeItem(PRIVATE_DATAPACK_STORAGE_KEY);
     window.localStorage.setItem(ACTIVE_DATAPROFILE_STORAGE_KEY, 'fictional');

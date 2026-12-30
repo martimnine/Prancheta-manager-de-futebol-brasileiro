@@ -177,7 +177,7 @@ export function Coach3DPreview({
 
     // ================= STUDIO FLOOR & CONTACT SHADOW =================
     const floorMat = new THREE.MeshStandardMaterial({
-      color: '#091324',
+      color: '#151816',
       roughness: 0.78,
       metalness: 0.14,
     });

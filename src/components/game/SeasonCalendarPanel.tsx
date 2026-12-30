@@ -264,10 +264,10 @@ export function SeasonCalendarPanel({ state, onNavigate }: SeasonCalendarPanelPr
                             {match.competitionLabel} · {match.stageLabel}
                           </span>
                           <span
-                            className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            className={`shrink-0 rounded-[2px] border border-white/[0.08] border-l-[3px] px-2 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wider ${
                               isHome
-                                ? 'border-[#10B981]/35 bg-[#10B981]/12 text-[#36D399]'
-                                : 'border-[#FFC53D]/35 bg-[#FFC53D]/12 text-[#FFC53D]'
+                                ? 'border-l-[#22C55E] bg-[#22C55E]/[0.10] text-[#4ADE80]'
+                                : 'border-l-[#F59E0B] bg-[#F59E0B]/[0.10] text-[#FBBF24]'
                             }`}
                           >
                             {match.venue}
@@ -422,10 +422,10 @@ export function SeasonCalendarPanel({ state, onNavigate }: SeasonCalendarPanelPr
                             </span>
                           </div>
                           <span
-                            className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                            className={`shrink-0 rounded-[2px] border border-white/[0.08] border-l-[3px] px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wider ${
                               isHome
-                                ? 'border-[#10B981]/35 bg-[#10B981]/12 text-[#36D399]'
-                                : 'border-[#FFC53D]/35 bg-[#FFC53D]/12 text-[#FFC53D]'
+                                ? 'border-l-[#22C55E] bg-[#22C55E]/[0.10] text-[#4ADE80]'
+                                : 'border-l-[#F59E0B] bg-[#F59E0B]/[0.10] text-[#FBBF24]'
                             }`}
                           >
                             {match.venue}
@@ -452,22 +452,21 @@ export function SeasonCalendarPanel({ state, onNavigate }: SeasonCalendarPanelPr
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 text-xs font-semibold text-white">{window.name}</div>
                     <span
-                      className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+                      className="shrink-0 rounded-[2px] border border-white/[0.08] border-l-[3px] px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider"
                       style={
                         window.status === 'aberta' || window.status === 'reta_final'
                           ? {
-                              color: window.status === 'reta_final' ? '#FFC53D' : '#10B981',
-                              borderColor:
-                                window.status === 'reta_final'
-                                  ? 'rgba(255, 197, 61, 0.35)'
-                                  : 'rgba(16, 185, 129, 0.35)',
+                              color: window.status === 'reta_final' ? '#FBBF24' : '#4ADE80',
+                              borderLeftColor:
+                                window.status === 'reta_final' ? '#F59E0B' : '#22C55E',
                               backgroundColor:
                                 window.status === 'reta_final'
-                                  ? 'rgba(255, 197, 61, 0.12)'
-                                  : 'rgba(16, 185, 129, 0.12)',
+                                  ? 'rgba(245, 158, 11, 0.10)'
+                                  : 'rgba(34, 197, 94, 0.10)',
                             }
                           : {
-                              color: '#9EB2C9',
+                              color: '#A6ACA7',
+                              borderLeftColor: '#64748B',
                               borderColor: 'rgba(255, 255, 255, 0.08)',
                               backgroundColor: 'rgba(255, 255, 255, 0.04)',
                             }

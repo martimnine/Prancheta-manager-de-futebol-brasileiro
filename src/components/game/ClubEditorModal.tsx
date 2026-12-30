@@ -347,7 +347,7 @@ export function ClubEditorModal({
       aria-modal="true"
       aria-label="Editor rápido de clubes e atletas"
     >
-      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[14px] border border-white/[0.12] bg-[#0B1526] shadow-2xl">
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[4px] border border-white/[0.12] bg-[#191C1A] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-3 sm:px-5">
           <div className="flex items-center gap-2.5">
@@ -373,7 +373,7 @@ export function ClubEditorModal({
         </div>
 
         {/* Club selector + Tabs */}
-        <div className="border-b border-white/[0.08] bg-[#08101E] px-4 py-3 sm:px-5">
+        <div className="border-b border-white/[0.08] bg-[#151816] px-4 py-3 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <label className="flex flex-1 items-center gap-2 text-xs">
               <span className="shrink-0 font-semibold text-white/60">Clube alvo:</span>
@@ -385,7 +385,7 @@ export function ClubEditorModal({
                   setError(null);
                   setFeedback(null);
                 }}
-                className="focus-ring min-h-[40px] flex-1 rounded-[9px] border border-white/[0.12] bg-[#0B1526] px-2.5 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                className="focus-ring min-h-[40px] flex-1 rounded-[9px] border border-white/[0.12] bg-[#191C1A] px-2.5 py-1.5 text-xs font-semibold text-white sm:min-h-0"
               >
                 {state.clubs.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -444,7 +444,7 @@ export function ClubEditorModal({
 
           {tab === 'club' && (
             <div className="space-y-4">
-              <div className="flex items-center gap-4 rounded-[10px] border border-white/[0.08] bg-[#08101E] p-3.5">
+              <div className="flex items-center gap-4 rounded-[10px] border border-white/[0.08] bg-[#151816] p-3.5">
                 <ClubCrest
                   shortName={(clubShort || selectedClub.shortName).toUpperCase().slice(0, 3)}
                   colors={{
@@ -474,7 +474,7 @@ export function ClubEditorModal({
                     value={clubName}
                     onChange={(e) => setClubName(e.target.value)}
                     maxLength={40}
-                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs text-white"
+                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#151816] px-3 py-2 text-xs text-white"
                   />
                 </label>
 
@@ -485,7 +485,7 @@ export function ClubEditorModal({
                     value={clubShort}
                     onChange={(e) => setClubShort(e.target.value.toUpperCase().slice(0, 3))}
                     maxLength={3}
-                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs font-bold uppercase text-white"
+                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#151816] px-3 py-2 text-xs font-bold uppercase text-white"
                   />
                 </label>
 
@@ -496,11 +496,11 @@ export function ClubEditorModal({
                     value={clubStadium}
                     onChange={(e) => setClubStadium(e.target.value)}
                     maxLength={48}
-                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs text-white"
+                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#151816] px-3 py-2 text-xs text-white"
                   />
                 </label>
 
-                <label className="flex items-center justify-between rounded-[9px] border border-white/[0.1] bg-[#08101E] px-3 py-2">
+                <label className="flex items-center justify-between rounded-[9px] border border-white/[0.1] bg-[#151816] px-3 py-2">
                   <span className="font-semibold text-white/70">Cor Primária</span>
                   <input
                     type="color"
@@ -511,7 +511,7 @@ export function ClubEditorModal({
                   />
                 </label>
 
-                <label className="flex items-center justify-between rounded-[9px] border border-white/[0.1] bg-[#08101E] px-3 py-2">
+                <label className="flex items-center justify-between rounded-[9px] border border-white/[0.1] bg-[#151816] px-3 py-2">
                   <span className="font-semibold text-white/70">Cor Secundária</span>
                   <input
                     type="color"
@@ -543,7 +543,7 @@ export function ClubEditorModal({
                   aria-label="Selecionar atleta para editar"
                   value={selectedPlayerId}
                   onChange={(e) => setSelectedPlayerId(e.target.value)}
-                  className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs font-semibold text-white"
+                  className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#151816] px-3 py-2 text-xs font-semibold text-white"
                 >
                   {sortedClubPlayers.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -563,7 +563,7 @@ export function ClubEditorModal({
                         value={playerName}
                         onChange={(e) => setPlayerName(e.target.value)}
                         maxLength={40}
-                        className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs text-white"
+                        className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#151816] px-3 py-2 text-xs text-white"
                       />
                     </label>
 
@@ -574,13 +574,13 @@ export function ClubEditorModal({
                         value={playerNationality}
                         onChange={(e) => setPlayerNationality(e.target.value)}
                         maxLength={24}
-                        className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs text-white"
+                        className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#151816] px-3 py-2 text-xs text-white"
                       />
                     </label>
                   </div>
 
-                  <div className="rounded-[10px] border border-white/[0.08] bg-[#08101E] p-3">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#9EB2C9]">
+                  <div className="rounded-[10px] border border-white/[0.08] bg-[#151816] p-3">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#A6ACA7]">
                       Dados esportivos protegidos (somente leitura)
                     </div>
                     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -611,7 +611,7 @@ export function ClubEditorModal({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-white/[0.08] bg-[#08101E] px-3 py-2.5 text-[11px] text-white/60">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-white/[0.08] bg-[#151816] px-3 py-2.5 text-[11px] text-white/60">
                     <span>Valor atual: {formatCurrencyShortBRL(selectedPlayer.marketValue)}</span>
                     <button
                       type="button"
@@ -637,7 +637,7 @@ export function ClubEditorModal({
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Ex.: Gabriel Nogueira"
                     maxLength={40}
-                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs text-white placeholder:text-white/35"
+                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#151816] px-3 py-2 text-xs text-white placeholder:text-white/35"
                   />
                 </label>
 
@@ -646,7 +646,7 @@ export function ClubEditorModal({
                   <select
                     value={newPos}
                     onChange={(e) => setNewPos(e.target.value as PlayerPosition)}
-                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs font-semibold text-white"
+                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#151816] px-3 py-2 text-xs font-semibold text-white"
                   >
                     {ALL_POSITIONS.map((pos) => (
                       <option key={pos} value={pos}>
@@ -663,7 +663,7 @@ export function ClubEditorModal({
                     value={newNationality}
                     onChange={(e) => setNewNationality(e.target.value)}
                     maxLength={24}
-                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs text-white"
+                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#151816] px-3 py-2 text-xs text-white"
                   />
                 </label>
 
@@ -681,7 +681,7 @@ export function ClubEditorModal({
                       setNewAge(raw === '' ? Number.NaN : Number(raw));
                     }}
                     onBlur={() => setNewAge((prev) => clampInt(Number.isFinite(prev) ? prev : 19, 16, 38))}
-                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#08101E] px-3 py-2 text-xs tabular-nums text-white"
+                    className="focus-ring mt-1 min-h-[42px] w-full rounded-[9px] border border-white/[0.12] bg-[#151816] px-3 py-2 text-xs tabular-nums text-white"
                   />
                 </label>
 
@@ -699,7 +699,7 @@ export function ClubEditorModal({
                           className={`focus-ring rounded-[9px] border px-3 py-2 text-left transition-colors ${
                             active
                               ? 'border-[#FFC53D]/60 bg-[#FFC53D]/12 text-white'
-                              : 'border-white/[0.08] bg-[#08101E] text-white/70 hover:border-white/20 hover:text-white'
+                              : 'border-white/[0.08] bg-[#151816] text-white/70 hover:border-white/20 hover:text-white'
                           }`}
                         >
                           <div className="text-xs font-bold">{profile.label}</div>
@@ -714,7 +714,7 @@ export function ClubEditorModal({
               </div>
 
               {autoCreatedPreview && (
-                <div className="rounded-[10px] border border-[#6CC4F5]/25 bg-[#08101E] p-3">
+                <div className="rounded-[10px] border border-[#6CC4F5]/25 bg-[#151816] p-3">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#6CC4F5]">
                       Prévia automática do atleta

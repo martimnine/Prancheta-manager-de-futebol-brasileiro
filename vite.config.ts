@@ -8,67 +8,78 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
 
-function resolveManualChunk(rawId: string): string | undefined {
-  const id = rawId.replace(/\\/g, '/');
-  if (id.includes('/node_modules/three/')) {
-    return 'vendor-three';
-  }
-  if (
-    id.includes('/node_modules/react/') ||
-    id.includes('/node_modules/react-dom/') ||
-    id.includes('/node_modules/scheduler/')
-  ) {
-    return 'vendor-react';
-  }
-  if (id.includes('/node_modules/lucide-react/')) {
-    return 'vendor-icons';
-  }
-  if (id.includes('/src/data/packs/')) {
-    return 'data-packs';
-  }
-  if (
-    id.includes('3DStage.tsx') ||
-    id.includes('3DPreview.tsx')
-  ) {
-    return '3d-stages';
-  }
-  if (
-    id.includes('MatchdayView.tsx') ||
-    id.includes('LiveMatchPitch.tsx') ||
-    id.includes('MatchPrepAndXRayPanels.tsx')
-  ) {
-    return 'view-matchday';
-  }
-  if (
-    id.includes('ClubOpsView.tsx') ||
-    id.includes('NegotiationModal.tsx') ||
-    id.includes('MercadoRaizSection.tsx')
-  ) {
-    return 'view-clubops';
-  }
-  if (
-    id.includes('NewGameWizard.tsx') ||
-    id.includes('InteractiveSceneStage.tsx')
-  ) {
-    return 'view-scenes';
-  }
-  if (id.includes('/src/game/') || id.includes('/src/sim/')) {
-    return 'game-engine';
-  }
-  if (
-    id.includes('/src/components/data/') ||
-    id.includes('/src/hooks/useTable') ||
-    id.includes('/src/hooks/useResponsiveTable') ||
-    id.includes('SquadDataCenter.tsx') ||
-    id.includes('MarketComparisonCenter.tsx') ||
-    id.includes('ClubOpsDataTables.tsx') ||
-    id.includes('StandingsAndCalendarTables.tsx') ||
-    id.includes('TacticalPitchSideTable.tsx')
-  ) {
-    return 'game-tables';
-  }
-  return undefined;
-}
+const CODE_SPLITTING_GROUPS = [
+  {
+    name: 'vendor-three-addons',
+    test: /[\\/]node_modules[\\/]three[\\/]examples[\\/]/,
+    priority: 40,
+  },
+  {
+    name: 'vendor-three-core',
+    test: /[\\/]node_modules[\\/]three[\\/]build[\\/]three\.core\.js/,
+    priority: 39,
+  },
+  {
+    name: 'vendor-three-engine',
+    test: /[\\/]node_modules[\\/]three[\\/]/,
+    priority: 38,
+  },
+  {
+    name: 'vendor-react',
+    test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+    priority: 35,
+  },
+  {
+    name: 'data-packs',
+    test: /[\\/]src[\\/]data[\\/]packs[\\/]/,
+    priority: 30,
+  },
+  {
+    name: '3d-portraits',
+    test: /(Player3DPreview|Coach3DPreview)\.tsx/,
+    priority: 28,
+  },
+  {
+    name: '3d-press',
+    test: /PressConference3DStage\.tsx/,
+    priority: 28,
+  },
+  {
+    name: '3d-ceremony',
+    test: /Ceremony3DStage\.tsx/,
+    priority: 28,
+  },
+  {
+    name: '3d-highlights',
+    test: /MatchHighlight3DStage\.tsx/,
+    priority: 28,
+  },
+  {
+    name: 'view-matchday',
+    test: /(MatchdayView|LiveMatchPitch|MatchPrepAndXRayPanels)\.tsx/,
+    priority: 25,
+  },
+  {
+    name: 'view-clubops',
+    test: /(ClubOpsView|NegotiationModal|MercadoRaizSection)\.tsx/,
+    priority: 25,
+  },
+  {
+    name: 'view-scenes',
+    test: /(NewGameWizard|InteractiveSceneStage)\.tsx/,
+    priority: 25,
+  },
+  {
+    name: 'game-tables',
+    test: /([\\/]src[\\/]components[\\/]data[\\/]|[\\/]src[\\/]hooks[\\/]use(Responsive)?Table|(SquadDataCenter|MarketComparisonCenter|ClubOpsDataTables|StandingsAndCalendarTables|TacticalPitchSideTable)\.tsx)/,
+    priority: 22,
+  },
+  {
+    name: 'game-engine',
+    test: /[\\/]src[\\/](game|sim)[\\/]/,
+    priority: 20,
+  },
+];
 
 export default defineConfig(({ mode }) => {
   return {
@@ -155,17 +166,19 @@ export default defineConfig(({ mode }) => {
       },
     ],
     build: {
-      chunkSizeWarningLimit: 900,
-      rollupOptions: {
+      chunkSizeWarningLimit: 700,
+      rolldownOptions: {
         output: {
-          manualChunks: resolveManualChunk,
+          codeSplitting: {
+            groups: CODE_SPLITTING_GROUPS,
+          },
         },
       },
     },
-    // Pre-bundle core React and icon libraries at boot so lazy discovery
+    // Pre-bundle core React at boot so lazy discovery
     // with HMR disabled cannot split modules across mismatched .vite/deps hashes.
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+      include: ['react', 'react-dom', 'react-dom/client'],
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

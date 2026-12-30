@@ -273,7 +273,7 @@ function buildStateGroups(clubs: Array<Club & ClubExtended>): StateGroupSpec[] {
       groups.push({
         id: `${id}-g${suffix.toLowerCase()}`,
         name: `${name} · Chave ${suffix}`,
-        shortName: `${shortName} ${suffix}`,
+        shortName: `${shortName} · Gr. ${suffix}`,
         stateCode,
         clubs: bucket,
         doubleRound: bucket.length <= 4,
@@ -845,11 +845,18 @@ export function resolveKnockoutDrawOnResult(
       if (rng.chance(hSkill)) ph++;
       if (rng.chance(aSkill)) pa++;
     }
-    while (ph === pa) {
+    let suddenDeath = 0;
+    while (ph === pa && suddenDeath < 30) {
       const hHit = rng.chance(hSkill);
       const aHit = rng.chance(aSkill);
       if (hHit) ph++;
       if (aHit) pa++;
+      suddenDeath++;
+    }
+    if (ph === pa) {
+      // Deterministic safety tiebreak if a degenerate RNG produced 30 consecutive ties
+      if (hSkill >= aSkill) ph++;
+      else pa++;
     }
     penaltyHome = ph;
     penaltyAway = pa;
@@ -1425,15 +1432,17 @@ export function applyMatchImpactOnClubs(
         const hitSuspension = hasRed || (yellows > 0 && totalYellows % 3 === 0);
         const injDetail = sim.injuredDetails.find((i) => i.playerId === p.id);
 
-        const matchRating =
+        const rawRating =
           sim.playerRatings[p.id] ??
           (played
             ? Math.min(9.8, Math.max(5.4, 6.6 + goals * 0.9 + assists * 0.5 + (wonMatch ? 0.4 : lostMatch ? -0.3 : 0)))
             : p.averageRating);
+        const matchRating = Number.isFinite(rawRating) ? rawRating : 6.7;
         const nextApps = p.appearances + (played ? 1 : 0);
+        const baseAvg = Number.isFinite(p.averageRating) ? p.averageRating : 6.7;
         const nextAvg = played
-          ? Number(((p.averageRating * p.appearances + matchRating) / Math.max(1, nextApps)).toFixed(1))
-          : p.averageRating;
+          ? Number(((baseAvg * p.appearances + matchRating) / Math.max(1, nextApps)).toFixed(1))
+          : baseAvg;
 
         const injDays = injDetail ? injDetail.days : p.injuredDays;
         const servingBan = !played && p.suspensionMatches > 0;
@@ -1498,7 +1507,17 @@ export function applyMatchImpactOnClubs(
           yellowCards: totalYellows,
           redCards: p.redCards + (hasRed ? 1 : 0),
           stamina: played
-            ? Math.max(30, Math.round(staminaEnd[p.id] ?? Math.max(40, p.stamina - 15)))
+            ? Math.max(
+                30,
+                Math.min(
+                  100,
+                  Math.round(
+                    Number.isFinite(staminaEnd[p.id])
+                      ? staminaEnd[p.id]
+                      : Math.max(40, (Number.isFinite(p.stamina) ? p.stamina : 80) - 15)
+                  )
+                )
+              )
             : p.stamina,
           morale: Math.min(
             99,

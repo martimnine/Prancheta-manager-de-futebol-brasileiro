@@ -390,3 +390,189 @@ test('monthly crisis news does not call a positive cash balance a cash crisis', 
     assert.ok(news!.title.includes(books.cash.toLocaleString('pt-BR')));
   }
 });
+
+test('post-match news reacts to goleada, derby, upset, streaks, board pressure and hero without English or "&"', () => {
+  const state = makeCareer('clb-alviverde', 'br-serie-a-2026', 2026);
+  const baseUser = getUserClub(state);
+  const baseOpp = state.clubs.find((c) => c.id !== baseUser.id)!;
+  const hero = baseUser.players.find((p) => p.position === 'ST') ?? baseUser.players[0];
+  const baseFixture = state.fixtures.find(
+    (f) => f.homeClubId === baseUser.id || f.awayClubId === baseUser.id,
+  )!;
+
+  // 1. Goleada a favor (4x0) com herói marcando 3 gols
+  const goleadaFixture: MatchFixture = {
+    ...baseFixture,
+    id: 'fix-goleada-1',
+    round: 5,
+    day: 22,
+    homeClubId: baseUser.id,
+    awayClubId: baseOpp.id,
+    played: true,
+    homeGoals: 4,
+    awayGoals: 0,
+    events: [
+      { minute: 12, type: 'goal', clubId: baseUser.id, playerName: hero.name, text: 'Gol' },
+      { minute: 38, type: 'goal', clubId: baseUser.id, playerName: hero.name, text: 'Gol' },
+      { minute: 67, type: 'goal', clubId: baseUser.id, playerName: hero.name, text: 'Gol' },
+      { minute: 84, type: 'goal', clubId: baseUser.id, playerName: baseUser.players[1].name, text: 'Gol' },
+    ],
+    stats: {
+      homePossession: 62,
+      awayPossession: 38,
+      homeShots: 19,
+      awayShots: 5,
+      homeShotsOnTarget: 9,
+      awayShotsOnTarget: 1,
+      homeCorners: 7,
+      awayCorners: 2,
+      homeFouls: 9,
+      awayFouls: 15,
+      manOfTheMatch: hero.name,
+      tacticalSummary: 'Domínio amplo.',
+    },
+  };
+  const goleadaNews = buildUserMatchNews({
+    fixture: goleadaFixture,
+    home: baseUser,
+    away: baseOpp,
+    userClub: { ...baseUser, consecutiveWins: 3 },
+    opponent: baseOpp,
+    isUserHome: true,
+    rank: 2,
+    competitionLabel: 'Série A',
+    stageLabel: 'Rodada 5',
+    day: 22,
+    isLeague: true,
+    injuries: [],
+  });
+  assert.equal(goleadaNews[0].id, 'news-fix-goleada-1');
+  assert.ok(goleadaNews.length >= 2, 'goleada deve gerar também nota de repercussão na imprensa/torcida');
+  assert.match(goleadaNews[0].title, /4 x 0/);
+  assert.match(`${goleadaNews[0].title} ${goleadaNews[0].body}`, /goleada|atropelo|show|três gols/i);
+  assert.ok(goleadaNews[0].body.includes(hero.name));
+  assert.equal(/hat-trick/i.test(`${goleadaNews[0].title} ${goleadaNews[0].body}`), false);
+
+  // 2. Clássico vencido
+  const derbyUser = { ...baseUser, rivalries: [...(baseUser.rivalries ?? []), baseOpp.id] };
+  const derbyFixture: MatchFixture = {
+    ...goleadaFixture,
+    id: 'fix-derby-1',
+    round: 8,
+    day: 35,
+    homeGoals: 2,
+    awayGoals: 1,
+    events: [
+      { minute: 20, type: 'goal', clubId: baseUser.id, playerName: hero.name, text: 'Gol' },
+      { minute: 77, type: 'goal', clubId: baseUser.id, playerName: hero.name, text: 'Gol' },
+    ],
+  };
+  const derbyNews = buildUserMatchNews({
+    fixture: derbyFixture,
+    home: derbyUser,
+    away: baseOpp,
+    userClub: derbyUser,
+    opponent: baseOpp,
+    isUserHome: true,
+    rank: 3,
+    competitionLabel: 'Série A',
+    stageLabel: 'Rodada 8',
+    day: 35,
+    isLeague: true,
+    injuries: [],
+  });
+  assert.match(`${derbyNews[0].title} ${derbyNews[0].body}`, /clássico/i);
+  assert.ok(derbyNews.some((item) => item.id === 'news-press-pulse-fix-derby-1'));
+
+  // 3. Zebra positiva fora de casa (vencer favorito bem acima)
+  const giantOpp = { ...baseOpp, reputation: Math.min(98, baseUser.reputation + 14) };
+  const upsetFixture: MatchFixture = {
+    ...goleadaFixture,
+    id: 'fix-zebra-1',
+    round: 11,
+    day: 48,
+    homeClubId: giantOpp.id,
+    awayClubId: baseUser.id,
+    homeGoals: 0,
+    awayGoals: 1,
+    events: [
+      { minute: 81, type: 'goal', clubId: baseUser.id, playerName: hero.name, text: 'Gol' },
+    ],
+  };
+  const upsetNews = buildUserMatchNews({
+    fixture: upsetFixture,
+    home: giantOpp,
+    away: baseUser,
+    userClub: baseUser,
+    opponent: giantOpp,
+    isUserHome: false,
+    rank: 7,
+    competitionLabel: 'Série A',
+    stageLabel: 'Rodada 11',
+    day: 48,
+    isLeague: true,
+    injuries: [],
+  });
+  assert.match(`${upsetNews[0].title} ${upsetNews[0].body}`, /zebra|favorito|surpresa|gigante/i);
+
+  // 4. Crise sob ultimato + sequência de derrotas
+  const crisisFixture: MatchFixture = {
+    ...goleadaFixture,
+    id: 'fix-crise-1',
+    round: 14,
+    day: 60,
+    homeClubId: baseUser.id,
+    awayClubId: baseOpp.id,
+    homeGoals: 0,
+    awayGoals: 2,
+    events: [],
+  };
+  const crisisNews = buildUserMatchNews({
+    fixture: crisisFixture,
+    home: baseUser,
+    away: baseOpp,
+    userClub: { ...baseUser, consecutiveLosses: 4, inCrisis: true },
+    opponent: { ...baseOpp, reputation: baseUser.reputation },
+    isUserHome: true,
+    rank: 18,
+    competitionLabel: 'Série A',
+    stageLabel: 'Rodada 14',
+    day: 60,
+    isLeague: true,
+    injuries: [],
+    boardConfidence: 28,
+    supporterConfidence: 26,
+    ultimatumRemaining: 2,
+  });
+  assert.match(`${crisisNews[0].title} ${crisisNews[0].body}`, /crise|derrota|ultimato|pressão/i);
+
+  // 5. Determinismo e sanitização total (zero "&" e zero inglês proibido)
+  const crisisNewsRepeat = buildUserMatchNews({
+    fixture: crisisFixture,
+    home: baseUser,
+    away: baseOpp,
+    userClub: { ...baseUser, consecutiveLosses: 4, inCrisis: true },
+    opponent: { ...baseOpp, reputation: baseUser.reputation },
+    isUserHome: true,
+    rank: 18,
+    competitionLabel: 'Série A',
+    stageLabel: 'Rodada 14',
+    day: 60,
+    isLeague: true,
+    injuries: [],
+    boardConfidence: 28,
+    supporterConfidence: 26,
+    ultimatumRemaining: 2,
+  });
+  assert.deepEqual(crisisNews, crisisNewsRepeat);
+
+  const allItems = [...goleadaNews, ...derbyNews, ...upsetNews, ...crisisNews];
+  for (const item of allItems) {
+    assert.equal(`${item.title} ${item.body}`.includes('&'), false, `Caractere & em ${item.title}`);
+    assert.equal(
+      /\b(scouting|shortlist|hat-trick|matchday)\b/i.test(`${item.title} ${item.body}`),
+      false,
+      `Inglês indevido em ${item.title}`,
+    );
+  }
+});

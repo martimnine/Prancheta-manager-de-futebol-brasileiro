@@ -3,9 +3,11 @@
  * Núcleo 100% TypeScript puro, determinístico e offline.
  */
 import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCatalog';
+import { evaluatePostMatchClimate } from './fanAndBoardCausality';
 import { catalogNameKey, pickUniqueClubPlayerName } from './nameGenerator';
 import type {
   Club,
+  FormResult,
   GameState,
   MatchFixture,
   Player,
@@ -84,6 +86,39 @@ function hashDeterministic(input: string): number {
     h = Math.imul(h, 16777619);
   }
   return Math.abs(h >>> 0);
+}
+
+function sanitizeSocialText(text: string): string {
+  return text.replace(/\s*&\s*/g, ' e ').replace(/\s{2,}/g, ' ').trim();
+}
+
+function pickSocialVariant(seed: number, salt: number, variants: readonly string[]): string {
+  if (variants.length === 0) return '';
+  return sanitizeSocialText(variants[Math.abs(seed + salt * 31) % variants.length]);
+}
+
+function extractRecentUserForm(
+  state: GameState,
+  clubId: string,
+  limit = 5,
+): FormResult[] {
+  const played = [...(state.fixtures ?? [])]
+    .filter((f) => f.played && (f.homeClubId === clubId || f.awayClubId === clubId))
+    .sort((a, b) => a.day - b.day || a.round - b.round);
+  return played.slice(-limit).map((f) => {
+    const isHome = f.homeClubId === clubId;
+    const ug = isHome ? (f.homeGoals ?? 0) : (f.awayGoals ?? 0);
+    const og = isHome ? (f.awayGoals ?? 0) : (f.homeGoals ?? 0);
+    if (ug > og) return 'V';
+    if (ug < og) return 'D';
+    if (f.decidedByPenalties && f.penaltyHome != null && f.penaltyAway != null) {
+      const up = isHome ? f.penaltyHome : f.penaltyAway;
+      const op = isHome ? f.penaltyAway : f.penaltyHome;
+      if (up > op) return 'V';
+      if (up < op) return 'D';
+    }
+    return 'E';
+  });
 }
 
 function slugHandle(value: string, fallback: string): string {
@@ -527,16 +562,80 @@ export function buildMatchSocialPosts(params: {
   ]
     .filter(Boolean)
     .join(' · ');
-  const streakWin = params.club.consecutiveWins ?? 0;
-  const streakLoss = params.club.consecutiveLosses ?? 0;
-  const streakWinLabel = streakWin === 1 ? '1 vitória' : `${streakWin} vitórias`;
+  const recentForm = extractRecentUserForm(params.state, params.club.id, 5);
+  const climate = evaluatePostMatchClimate({
+    fixture: params.fixture,
+    userClub: params.club,
+    opponent: params.opp,
+    isUserHome: params.isUserHome,
+    isDerby: params.isDerby,
+    recentForm,
+    boardConfidence: params.state.boardConfidence,
+    supporterConfidence: params.supporterConfidence,
+    ultimatumRemaining: params.state.ultimatumRemaining,
+  });
+  const streakWin = climate.winStreak;
+  const streakLoss = climate.lossStreak;
+  const streakWinLabel = streakWin === 1 ? '1 vitória' : `${streakWin} vitórias seguidas`;
   const streakLossLabel = streakLoss === 1 ? '1 derrota seguida' : `${streakLoss} derrotas seguidas`;
-  const clubReach = socialReach(params.club, seed, params.isDerby ? 1.45 : 1.1);
-  const fanReach = socialReach(params.club, seed + 5, 0.5);
+  const reachWeight =
+    params.isDerby
+      ? 1.48
+      : climate.isGoleada
+        ? 1.38
+        : climate.upsetKind !== 'none'
+          ? 1.3
+          : streakLoss >= 3 || streakWin >= 3
+            ? 1.24
+            : 1.1;
+  const clubReach = socialReach(params.club, seed, reachWeight);
+  const fanReach = socialReach(params.club, seed + 5, reachWeight * 0.48);
+  const fanFirst = fan.name.split(' ')[0];
+  const hasUltimatum =
+    params.state.ultimatumRemaining !== null && params.state.ultimatumRemaining !== undefined;
   const posts: SocialPost[] = [];
 
   if (params.won) {
-    const bigWin = params.userGoals - params.oppGoals >= 2;
+    const clubHeadlineCard = climate.isGoleada
+      ? 'GOLEADA EM CAMPO'
+      : params.isDerby
+        ? 'VITÓRIA NO CLÁSSICO'
+        : climate.upsetKind === 'zebra_positiva'
+          ? 'ZEBRA NA RODADA'
+          : streakWin >= 3
+            ? `${streakWin} VITÓRIAS SEGUIDAS`
+            : climate.isUnderPressure
+              ? 'RESPOSTA EM CAMPO'
+              : `${params.club.shortName} VENCE`;
+
+    const clubWinText = climate.isGoleada
+      ? pickSocialVariant(seed, 1, [
+          `Atropelo em ${venue}: ${params.club.shortName} goleia o ${params.opp.shortName} por ${score}. ${tableLine}. ${clubTag(params.club)}`,
+          `Noite de gala em ${venue}! ${params.club.shortName} ${score} ${params.opp.shortName} com domínio total. ${tableLine}. ${clubTag(params.club)}`,
+          `Goleada para lavar a alma em ${venue}: ${params.club.shortName} ${score} ${params.opp.shortName}. ${clubTag(params.club)}`,
+        ])
+      : params.isDerby
+        ? pickSocialVariant(seed, 2, [
+            `Clássico é nosso em ${venue}! ${params.club.shortName} vence o ${params.opp.shortName} por ${score}. ${clubTag(params.club)}`,
+            `Triunfo gigante no clássico em ${venue}: ${params.club.shortName} ${score} ${params.opp.shortName}. ${tableLine}. ${clubTag(params.club)}`,
+            `Dono do clássico: ${params.club.shortName} supera o ${params.opp.shortName} por ${score} em ${venue}. ${clubTag(params.club)}`,
+          ])
+        : climate.upsetKind === 'zebra_positiva'
+          ? pickSocialVariant(seed, 3, [
+              `Vitória gigante ${params.isUserHome ? 'em casa' : 'fora de casa'}! ${params.club.shortName} bate o favorito ${params.opp.shortName} por ${score} em ${venue}. ${clubTag(params.club)}`,
+              `Contra todas as apostas em ${venue}: ${params.club.shortName} ${score} ${params.opp.shortName}. ${tableLine}. ${clubTag(params.club)}`,
+            ])
+          : streakWin >= 3
+            ? pickSocialVariant(seed, 4, [
+                `Embalado! ${params.club.shortName} faz ${score} no ${params.opp.shortName} em ${venue} e chega a ${streakWin} vitórias seguidas. ${tableLine}. ${clubTag(params.club)}`,
+                `Sequência quente mantida em ${venue}: ${params.club.shortName} ${score} ${params.opp.shortName} (${streakWin}ª vitória seguida). ${clubTag(params.club)}`,
+              ])
+            : pickSocialVariant(seed, 5, [
+                `Fim de jogo em ${venue}: ${params.club.shortName} ${score} ${params.opp.shortName}. ${tableLine}. ${clubTag(params.club)}`,
+                `Três pontos na conta em ${venue}! ${params.club.shortName} supera o ${params.opp.shortName} por ${score}. ${tableLine}. ${clubTag(params.club)}`,
+                `Vitória construída em ${venue}: ${params.club.shortName} ${score} ${params.opp.shortName}. ${tableLine}. ${clubTag(params.club)}`,
+              ]);
+
     posts.push({
       id: `soc-match-${params.fixture.id}-clube`,
       day: params.day,
@@ -546,19 +645,17 @@ export function buildMatchSocialPosts(params: {
       verified: true,
       authorClubId: params.club.id,
       authorSeed: params.club.id,
-      text: params.isDerby
-        ? `Clássico em ${venue}: ${params.club.shortName} vence o ${params.opp.shortName} por ${score}. ${clubTag(params.club)}`
-        : `Fim de jogo em ${venue}: ${params.club.shortName} ${score} ${params.opp.shortName}. ${tableLine}. ${clubTag(params.club)}`,
+      text: clubWinText,
       likes: clubReach.likes,
       replies: clubReach.replies,
       sentiment: 'positivo',
       tag: 'Pós-Jogo',
-      contextLine: `${tableLine} · sequência ${streakWinLabel} · torcida ${params.supporterConfidence}`,
+      contextLine: `${tableLine} · ${streakWin >= 2 ? streakWinLabel : climate.unbeatenStreak >= 3 ? `${climate.unbeatenStreak} jogos invicto` : streakWinLabel} · torcida ${params.supporterConfidence}`,
       mediaCard: matchCard({
         club: params.club,
         opp: params.opp,
         channel: media.name,
-        headline: params.isDerby ? 'VITÓRIA NO CLÁSSICO' : `${params.club.shortName} VENCE`,
+        headline: clubHeadlineCard,
         tableLine,
         score,
         scorers: userScorerIds,
@@ -567,6 +664,40 @@ export function buildMatchSocialPosts(params: {
         venue,
       }),
     });
+
+    const fanWinText = climate.isGoleada
+      ? pickSocialVariant(seed, 7, [
+          `${fanFirst} em ${params.club.city}: que goleada! ${score} no ${params.opp.shortName} com o time do ${params.coachName} sobrando em campo. ${clubTag(params.club)}`,
+          `Atropelo histórico em ${venue}! ${score} sobre o ${params.opp.shortName} para embalar a torcida do ${params.club.shortName}.`,
+          `Quando o ${params.club.shortName} joga assim (${score}), dá gosto ir ao estádio. ${star ? `${star.shortName} jogou muito!` : 'Time voando!'}`,
+        ])
+      : params.isDerby
+        ? pickSocialVariant(seed, 8, [
+            `Ganhar clássico do ${params.opp.shortName} por ${score} muda o humor da cidade inteira! Valeu, ${params.coachName}! ${clubTag(params.club)}`,
+            `Semana leve em ${params.club.city} depois desse ${score} no clássico em ${venue}. O ${params.club.shortName} mostrou camisa.`,
+            `Clássico vencido na raça e na bola: ${score} no ${params.opp.shortName}. ${star ? `${star.shortName} saiu gigante.` : 'A arquibancada explodiu.'}`,
+          ])
+        : climate.upsetKind === 'zebra_positiva'
+          ? pickSocialVariant(seed, 9, [
+              `Quem duvidava do ${params.club.shortName} agora vai ter que respeitar: ${score} no favorito ${params.opp.shortName} em ${venue}!`,
+              `Zebra nada, foi organização! ${params.coachName} armou o ${params.club.shortName} direitinho para bater o ${params.opp.shortName} por ${score}.`,
+            ])
+          : streakWin >= 3
+            ? pickSocialVariant(seed, 10, [
+                `Já são ${streakWin} vitórias seguidas! O ${params.club.shortName} de ${params.coachName} encaixou de vez. ${tableLine}.`,
+                `Embalo real em ${params.club.city}: ${score} no ${params.opp.shortName} e ${streakWin}ª vitória em série. Dá para sonhar alto!`,
+              ])
+            : hasUltimatum || climate.isUnderPressure
+              ? pickSocialVariant(seed, 11, [
+                  `Vitória de alívio em ${venue}! A pressão era enorme e o ${params.club.shortName} deu resposta com ${score} no ${params.opp.shortName}.`,
+                  `Era tudo ou nada contra o ${params.opp.shortName}. O ${score} dá respiro para ${params.coachName}, mas a cobrança continua.`,
+                ])
+              : pickSocialVariant(seed, 12, [
+                  `Vitória importante contra o ${params.opp.shortName} (${score}). ${params.club.shortName}: ${tableLine}. O trabalho do ${params.coachName} aparece.`,
+                  `Três pontos suados em ${venue} diante do ${params.opp.shortName}. Seguimos firme com o ${params.club.shortName}. ${clubTag(params.club)}`,
+                  `Resultado maduro do ${params.club.shortName} no ${score}. ${star ? `${star.shortName} fez a diferença hoje.` : 'Grupo competitivo.'}`,
+                ]);
+
     posts.push({
       id: `soc-match-${params.fixture.id}-fan`,
       day: params.day,
@@ -574,9 +705,7 @@ export function buildMatchSocialPosts(params: {
       handle: fan.handle,
       authorType: 'torcedor',
       authorSeed: fan.seed,
-      text: bigWin
-        ? `${fan.name.split(' ')[0]} em ${params.club.city}: ${score} no ${params.opp.shortName} com o time do ${params.coachName} jogando junto. Dá para sonhar.`
-        : `Vitória suada contra o ${params.opp.shortName}. ${params.club.shortName}: ${tableLine}. O trabalho do ${params.coachName} começa a aparecer.`,
+      text: fanWinText,
       likes: fanReach.likes,
       replies: fanReach.replies,
       sentiment: 'positivo',
@@ -584,7 +713,28 @@ export function buildMatchSocialPosts(params: {
       contextLine: `Torcida ${params.supporterConfidence} · ${venue}`,
     });
     if (star) {
-      const scored = userScorerNames.includes(star.name) || userScorerNames.includes(star.shortName);
+      const starGoalCount = scorerCounts.get(star.name) ?? scorerCounts.get(star.shortName) ?? 0;
+      const scored = starGoalCount > 0;
+      const playerWinText = scored
+        ? starGoalCount >= 3
+          ? `Gols para guardar na memória: três bolas na rede em ${venue} e vitória do ${params.club.shortName}. Obrigado à torcida!`
+          : starGoalCount === 2
+            ? `Gols decisivos em ${venue}! Feliz pelos dois gols e pelos três pontos do ${params.club.shortName}.`
+            : params.isDerby
+              ? `Gol em clássico tem sabor especial! Vitória enorme sobre o ${params.opp.shortName} em ${venue}. ${clubTag(params.club)}`
+              : climate.isGoleada
+                ? `Gol e grande atuação coletiva na goleada em ${venue}. Obrigado à torcida do ${params.club.shortName}!`
+                : pickSocialVariant(seed, 13, [
+                    `Gol e três pontos em ${venue}. Obrigado à torcida do ${params.club.shortName} até o último minuto.`,
+                    `Gol importante para ajudar o ${params.club.shortName} a vencer o ${params.opp.shortName} em ${venue}. Seguimos fortes!`,
+                  ])
+        : params.isDerby
+          ? `Clássico ganho com entrega do primeiro ao último minuto em ${venue}. Esse grupo merece demais! ${clubTag(params.club)}`
+          : pickSocialVariant(seed, 14, [
+              `Vitória importante em ${venue}. Seguimos juntos pelo ${params.club.shortName}.`,
+              `Entrega total do grupo para buscar os pontos contra o ${params.opp.shortName} em ${venue}. ${clubTag(params.club)}`,
+            ]);
+
       posts.push({
         id: `soc-match-${params.fixture.id}-plr`,
         day: params.day,
@@ -596,11 +746,9 @@ export function buildMatchSocialPosts(params: {
         authorClubId: params.club.id,
         authorSeed: star.id,
         relatedPlayerIds: [star.id],
-        text: scored
-          ? `Gol e três pontos em ${venue}. Obrigado à torcida do ${params.club.shortName} até o último minuto.`
-          : `Vitória importante em ${venue}. Seguimos juntos pelo ${params.club.shortName}.`,
-        likes: socialReach(params.club, seed + 9, 1.2).likes,
-        replies: socialReach(params.club, seed + 9, 1.2).replies,
+        text: playerWinText,
+        likes: socialReach(params.club, seed + 9, starGoalCount >= 2 ? 1.45 : 1.2).likes,
+        replies: socialReach(params.club, seed + 9, starGoalCount >= 2 ? 1.45 : 1.2).replies,
         sentiment: 'positivo',
         tag: 'Destaque',
         contextLine: playerContext(star),
@@ -620,6 +768,41 @@ export function buildMatchSocialPosts(params: {
       });
     }
   } else if (params.lost) {
+    const lossCardHeadline = climate.isGoleada
+      ? 'GOLEADA E PRESSÃO'
+      : params.isDerby
+        ? 'TROPEÇO NO CLÁSSICO'
+        : climate.upsetKind === 'tropeco_favorito'
+          ? 'ZEBRA CONTRA O FAVORITO'
+          : streakLoss >= 3
+            ? 'CRISE EM CAMPO'
+            : `${params.opp.shortName} LEVA A MELHOR`;
+
+    const mediaLossText = climate.isGoleada
+      ? pickSocialVariant(seed, 21, [
+          `Goleada pesada em ${venue}: ${params.club.shortName} cai por ${score} diante do ${params.opp.shortName}. Pressão sobre ${params.coachName} dispara; ${tableLine}.`,
+          `Noite dura para o ${params.club.shortName} (${score} contra o ${params.opp.shortName} em ${venue}). Atuação defensiva gera forte cobrança na diretoria e na imprensa.`,
+        ])
+      : params.isDerby
+        ? pickSocialVariant(seed, 22, [
+            `Derrota no clássico: ${params.club.shortName} perde por ${score} para o ${params.opp.shortName} em ${venue}. Clima esquenta sobre ${params.coachName}; ${tableLine}.`,
+            `Revés dolorido diante do rival ${params.opp.shortName} (${score} em ${venue}) amplia a pressão nas arquibancadas do ${params.club.shortName}.`,
+          ])
+        : climate.upsetKind === 'tropeco_favorito'
+          ? pickSocialVariant(seed, 23, [
+              `Surpresa amarga em ${venue}: favorito, o ${params.club.shortName} perde por ${score} para o ${params.opp.shortName}. Cobrança cresce sobre ${params.coachName}.`,
+              `Tropeço fora da curva: ${params.club.shortName} cai por ${score} diante do ${params.opp.shortName} e liga alerta em ${params.club.city}.`,
+            ])
+          : streakLoss >= 3 || hasUltimatum
+            ? pickSocialVariant(seed, 24, [
+                `Crise aprofunda no ${params.club.shortName}: ${score} para o ${params.opp.shortName} em ${venue}${streakLoss >= 2 ? ` (${streakLossLabel})` : ''}. Cargo de ${params.coachName} fica sob pressão máxima; ${tableLine}.`,
+                `Sinal vermelho em ${params.club.city}: nova derrota (${score} contra o ${params.opp.shortName}) deixa diretoria e torcida sem paciência; ${tableLine}.`,
+              ])
+            : pickSocialVariant(seed, 25, [
+                `${params.club.shortName} perde por ${score} para o ${params.opp.shortName} em ${venue}. Pressão sobre ${params.coachName} cresce; ${tableLine}${streakLoss >= 2 ? ` e ${streakLossLabel}` : ''}.`,
+                `Revés por ${score} diante do ${params.opp.shortName} em ${venue} freia o ${params.club.shortName}. ${tableLine}.`,
+              ]);
+
     posts.push({
       id: `soc-match-${params.fixture.id}-midia`,
       day: params.day,
@@ -628,7 +811,7 @@ export function buildMatchSocialPosts(params: {
       authorType: 'midia',
       verified: true,
       authorSeed: media.seed,
-      text: `${params.club.shortName} perde por ${score} para o ${params.opp.shortName} em ${venue}. Pressão sobre ${params.coachName} cresce; ${tableLine}${streakLoss >= 2 ? ` e ${streakLossLabel}` : ''}.`,
+      text: mediaLossText,
       likes: clubReach.likes,
       replies: clubReach.replies,
       sentiment: 'critico',
@@ -638,7 +821,7 @@ export function buildMatchSocialPosts(params: {
         club: params.club,
         opp: params.opp,
         channel: media.name,
-        headline: params.isDerby ? 'TROPEÇO NO CLÁSSICO' : `${params.opp.shortName} LEVA A MELHOR`,
+        headline: lossCardHeadline,
         tableLine,
         score,
         scorers: userScorerIds,
@@ -647,6 +830,32 @@ export function buildMatchSocialPosts(params: {
         venue,
       }),
     });
+
+    const fanLossText = climate.isGoleada
+      ? pickSocialVariant(seed, 26, [
+          `Inaceitável tomar ${score} do ${params.opp.shortName} em ${venue}! A torcida do ${params.club.shortName} exige respeito à camisa. ${clubTag(params.club)}`,
+          `Vexame no placar (${score}). ${params.coachName} precisa dar explicações urgentes à torcida de ${params.club.city}.`,
+        ])
+      : params.isDerby
+        ? pickSocialVariant(seed, 27, [
+            `Perder o clássico para o ${params.opp.shortName} em ${venue} dói demais. ${params.coachName} precisa ajustar a equipe já.`,
+            `Clássico não se joga assim! Derrota por ${score} para o rival deixa a arquibancada do ${params.club.shortName} revoltada.`,
+          ])
+        : climate.upsetKind === 'tropeco_favorito'
+          ? pickSocialVariant(seed, 28, [
+              `Tropeçar ${params.isUserHome ? 'em casa' : 'assim'} por ${score} para o ${params.opp.shortName} não pode acontecer. Faltou postura ao ${params.club.shortName}!`,
+              `Como o ${params.club.shortName} perde pontos tão caros para o ${params.opp.shortName} (${score})? Vaias merecidas em ${venue}.`,
+            ])
+          : streakLoss >= 3 || hasUltimatum
+            ? pickSocialVariant(seed, 29, [
+                `Já são ${streakLoss >= 2 ? streakLossLabel : 'rodadas seguidas sem resposta'}! A paciência em ${params.club.city} chegou no limite com ${params.coachName}.`,
+                `Derrota por ${score} para o ${params.opp.shortName} e o time não reage. Diretoria do ${params.club.shortName} precisa cobrar forte!`,
+              ])
+            : pickSocialVariant(seed, 30, [
+                `Derrota por ${score} para o ${params.opp.shortName}. A torcida de ${params.club.city} cobra reação na próxima rodada. ${clubTag(params.club)}`,
+                `Resultado amargo em ${venue} (${score}). O ${params.club.shortName} precisa corrigir os erros defensivos já para o próximo jogo.`,
+              ]);
+
     posts.push({
       id: `soc-match-${params.fixture.id}-fan`,
       day: params.day,
@@ -654,9 +863,7 @@ export function buildMatchSocialPosts(params: {
       handle: fan.handle,
       authorType: 'torcedor',
       authorSeed: fan.seed,
-      text: params.isDerby
-        ? `Perder o clássico para o ${params.opp.shortName} em ${venue} dói. ${params.coachName} precisa ajustar a equipe já.`
-        : `Derrota por ${score} para o ${params.opp.shortName}. A torcida de ${params.club.city} cobra reação na próxima rodada. ${clubTag(params.club)}`,
+      text: fanLossText,
       likes: fanReach.likes,
       replies: fanReach.replies,
       sentiment: 'critico',
@@ -682,6 +889,39 @@ export function buildMatchSocialPosts(params: {
       });
     }
   } else {
+    const drawCardHeadline = params.isDerby
+      ? 'TUDO IGUAL NO CLÁSSICO'
+      : climate.upsetKind === 'zebra_positiva'
+        ? 'PONTO DE PESO FORA'
+        : climate.upsetKind === 'tropeco_favorito'
+          ? 'TROPEÇO EM CASA'
+          : params.userGoals >= 2
+            ? 'EMPATE MOVIMENTADO'
+            : 'TUDO IGUAL NO PLACAR';
+
+    const mediaDrawText = params.isDerby
+      ? pickSocialVariant(seed, 31, [
+          `Clássico quente termina igual em ${venue}: ${params.club.shortName} ${score} ${params.opp.shortName}. ${tableLine}.`,
+          `Sem vencedor no clássico em ${venue} (${score}). Equipe de ${params.coachName}: ${tableLine}.`,
+        ])
+      : climate.upsetKind === 'zebra_positiva'
+        ? `Ponto valorizado longe de casa: ${params.club.shortName} segura o favorito ${params.opp.shortName} em ${score} em ${venue}. ${tableLine}.`
+        : climate.upsetKind === 'tropeco_favorito'
+          ? `Empate frustrante em ${venue}: favorito, o ${params.club.shortName} fica no ${score} com o ${params.opp.shortName} e deixa dois pontos escapar. ${tableLine}.`
+          : climate.winlessStreak >= 3
+            ? `Jejum continua em ${venue}: ${params.club.shortName} empata em ${score} com o ${params.opp.shortName} e chega a ${climate.winlessStreak} jogos sem vencer. ${tableLine}.`
+            : pickSocialVariant(seed, 32, [
+                `Tudo igual em ${venue}: ${params.club.shortName} ${score} ${params.opp.shortName}. Equipe de ${params.coachName}: ${tableLine}.`,
+                `Placar dividido em ${venue} (${params.club.shortName} ${score} ${params.opp.shortName}). ${climate.unbeatenStreak >= 4 ? `Invencibilidade chega a ${climate.unbeatenStreak} jogos.` : `${tableLine}.`}`,
+              ]);
+
+    const drawSentiment: SocialPost['sentiment'] =
+      climate.upsetKind === 'tropeco_favorito' || climate.winlessStreak >= 4
+        ? 'critico'
+        : climate.upsetKind === 'zebra_positiva'
+          ? 'positivo'
+          : 'neutro';
+
     posts.push({
       id: `soc-match-${params.fixture.id}-midia`,
       day: params.day,
@@ -690,17 +930,17 @@ export function buildMatchSocialPosts(params: {
       authorType: 'midia',
       verified: true,
       authorSeed: media.seed,
-      text: `Tudo igual em ${venue}: ${params.club.shortName} ${score} ${params.opp.shortName}. Equipe de ${params.coachName}: ${tableLine}.`,
+      text: mediaDrawText,
       likes: clubReach.likes,
       replies: clubReach.replies,
-      sentiment: 'neutro',
+      sentiment: drawSentiment,
       tag: 'Placar',
       contextLine: factLine || tableLine,
       mediaCard: matchCard({
         club: params.club,
         opp: params.opp,
         channel: media.name,
-        headline: 'TUDO IGUAL NO PLACAR',
+        headline: drawCardHeadline,
         tableLine,
         score,
         scorers: userScorerIds,
@@ -709,6 +949,27 @@ export function buildMatchSocialPosts(params: {
         venue,
       }),
     });
+
+    const fanDrawText = params.isDerby
+      ? pickSocialVariant(seed, 33, [
+          `Clássico tenso em ${venue} (${score}). Jogo brigado até o fim contra o ${params.opp.shortName}, ninguém cedeu espaço.`,
+          `Empate em ${score} no clássico. Não era o que queríamos, mas o ${params.club.shortName} competiu forte.`,
+        ])
+      : climate.upsetKind === 'zebra_positiva'
+        ? `Arrancar ${score} fora contra o ${params.opp.shortName} vale ouro! Organização do ${params.coachName} funcionou em ${venue}.`
+        : climate.upsetKind === 'tropeco_favorito'
+          ? `Empatar em casa por ${score} com o ${params.opp.shortName} tem gosto de derrota. O ${params.club.shortName} precisa matar esses jogos!`
+          : climate.winlessStreak >= 3
+            ? `Outro empate (${score}) e já são ${climate.winlessStreak} jogos sem vencer. A torcida em ${params.club.city} quer vitória urgente!`
+            : params.userGoals === 0
+              ? `Zero a zero travado contra o ${params.opp.shortName} em ${venue}. Defesa firme, mas o ataque do ${params.club.shortName} ficou devendo.`
+              : params.userGoals >= 2
+                ? `Jogaço aberto em ${venue} (${score}) contra o ${params.opp.shortName}! Ataque funcionou, mas a zaga precisa ajustar.`
+                : pickSocialVariant(seed, 34, [
+                    `Empate em ${score} com o ${params.opp.shortName}. Faltou capricho na frente, mas o ponto entra na conta do ${params.club.shortName}.`,
+                    `Jogo parelho em ${venue} (${score}). Um ponto fora da curva para manter o ${params.club.shortName} pontuando.`,
+                  ]);
+
     posts.push({
       id: `soc-match-${params.fixture.id}-fan`,
       day: params.day,
@@ -716,14 +977,25 @@ export function buildMatchSocialPosts(params: {
       handle: fan.handle,
       authorType: 'torcedor',
       authorSeed: fan.seed,
-      text: `Empate em ${score} com o ${params.opp.shortName}. Faltou capricho na frente, mas o ponto entra na conta do ${params.club.shortName}.`,
+      text: fanDrawText,
       likes: fanReach.likes,
       replies: fanReach.replies,
-      sentiment: 'neutro',
+      sentiment: drawSentiment,
       tag: 'Torcida',
       contextLine: `Torcida ${params.supporterConfidence} · ${venue}`,
     });
     if (motm) {
+      const playerDrawText = params.isDerby
+        ? `Clássico disputado em cada bola em ${venue}. Seguimos firmes pelo ${params.club.shortName}.`
+        : climate.upsetKind === 'zebra_positiva'
+          ? `Ponto suado fora de casa em ${venue}. O grupo do ${params.club.shortName} mostrou personalidade.`
+          : climate.upsetKind === 'tropeco_favorito'
+            ? `Queríamos os três pontos diante da nossa torcida em ${venue}. Vamos trabalhar forte para dar a resposta.`
+            : pickSocialVariant(seed, 35, [
+                `Ponto somado em ${venue}. O ${params.club.shortName} precisava de consistência e o grupo respondeu.`,
+                `Jogo duro contra o ${params.opp.shortName} em ${venue}. Levamos o ponto e seguimos evoluindo no ${params.club.shortName}.`,
+              ]);
+
       posts.push({
         id: `soc-match-${params.fixture.id}-plr`,
         day: params.day,
@@ -735,7 +1007,7 @@ export function buildMatchSocialPosts(params: {
         authorClubId: params.club.id,
         authorSeed: motm.id,
         relatedPlayerIds: [motm.id],
-        text: `Ponto somado em ${venue}. O ${params.club.shortName} precisava de consistência e o grupo respondeu.`,
+        text: playerDrawText,
         likes: socialReach(params.club, seed + 9, 0.95).likes,
         replies: socialReach(params.club, seed + 9, 0.95).replies,
         sentiment: 'neutro',
@@ -1035,6 +1307,14 @@ export function buildDailySocialPosts(params: {
     const opp = params.state.clubs.find((c) => c.id === oppId);
     if (opp) {
       const venue = nextFix.homeClubId === club.id ? club.stadium : opp.stadium;
+      const isUpcomingDerby =
+        (club.rivalries ?? []).includes(opp.id) || (opp.rivalries ?? []).includes(club.id);
+      const upcomingMood =
+        (club.consecutiveWins ?? 0) >= 3
+          ? `O ${club.shortName} chega embalado por ${club.consecutiveWins} vitórias seguidas.`
+          : (club.consecutiveLosses ?? 0) >= 3
+            ? `Sob cobrança após ${club.consecutiveLosses} derrotas seguidas, o ${club.shortName} busca reação.`
+            : `Reputação ${club.reputation} x ${opp.reputation}.`;
       posts.push({
         id: `soc-day-${params.state.currentDay}-vespera`,
         day: params.state.currentDay,
@@ -1043,16 +1323,18 @@ export function buildDailySocialPosts(params: {
         authorType: 'midia',
         verified: true,
         authorSeed: media.seed,
-        text: `Véspera em ${club.city}: ${club.shortName} enfrenta o ${opp.shortName} amanhã em ${venue}. Reputação ${club.reputation} x ${opp.reputation}.`,
-        likes: socialReach(club, seed, 0.8).likes,
-        replies: socialReach(club, seed, 0.8).replies,
+        text: isUpcomingDerby
+          ? `Véspera de clássico em ${club.city}: ${club.shortName} encara o rival ${opp.shortName} amanhã em ${venue}. ${upcomingMood}`
+          : `Véspera em ${club.city}: ${club.shortName} enfrenta o ${opp.shortName} amanhã em ${venue}. ${upcomingMood}`,
+        likes: socialReach(club, seed, isUpcomingDerby ? 1.1 : 0.8).likes,
+        replies: socialReach(club, seed, isUpcomingDerby ? 1.1 : 0.8).replies,
         sentiment: 'neutro',
-        tag: 'Pré-jogo',
+        tag: isUpcomingDerby ? 'Clássico' : 'Pré-jogo',
         contextLine: `${competitionContext(params.state, nextFix).label} · torcida ${params.state.supporterConfidence}`,
         mediaCard: {
           kind: 'match',
           channel: media.name,
-          headline: `${club.shortName} x ${opp.shortName}`,
+          headline: isUpcomingDerby ? `CLÁSSICO: ${club.shortName} x ${opp.shortName}` : `${club.shortName} x ${opp.shortName}`,
           subline: `${club.name} x ${opp.name} · ${venue} · reputação ${club.reputation} x ${opp.reputation}`,
           primaryColor: club.colors.primary,
           secondaryColor: opp.colors.primary,
@@ -1071,11 +1353,20 @@ export function buildDailySocialPosts(params: {
 
   const leader = formLeaders(club, 1)[0];
   const focus = TRAINING_FOCUS_PT[params.state.trainingFocus] ?? params.state.trainingFocus;
-  const moodPositive = params.state.supporterConfidence >= 65;
-  const moodCritical = params.state.supporterConfidence < 45;
-  const reach = socialReach(club, seed, moodPositive ? 0.7 : 0.45);
+  const highIntensity = params.state.trainingIntensity === 'alta';
+  const moodPositive = params.state.supporterConfidence >= 65 || (club.consecutiveWins ?? 0) >= 3;
+  const moodCritical =
+    params.state.supporterConfidence < 45 ||
+    (club.consecutiveLosses ?? 0) >= 3 ||
+    params.state.ultimatumRemaining != null;
+  const reach = socialReach(club, seed, moodPositive ? 0.7 : 0.5);
 
-  if (leader && moodPositive) {
+  if (leader && moodPositive && !moodCritical) {
+    const positiveText = pickSocialVariant(seed, 41, [
+      `CT em ${club.city}: foco em ${focus}${highIntensity ? ' em carga alta' : ''}. ${leader.shortName} lidera a forma do elenco (${Math.round(leader.form)}). Grupo fechado com ${params.state.coach.name}. ${clubTag(club)}`,
+      `Ambiente leve no CT do ${club.shortName}: treino de ${focus} com destaque para ${leader.shortName} (forma ${Math.round(leader.form)}). ${clubTag(club)}`,
+      `Preparação intensa em ${club.city} visando o próximo duelo. ${leader.shortName} vive grande momento nos trabalhos de ${focus}. ${clubTag(club)}`,
+    ]);
     posts.push({
       id: `soc-day-${params.state.currentDay}-pulse`,
       day: params.state.currentDay,
@@ -1086,7 +1377,7 @@ export function buildDailySocialPosts(params: {
       authorClubId: club.id,
       authorSeed: club.id,
       relatedPlayerIds: [leader.id],
-      text: `CT em ${club.city}: foco em ${focus}. ${leader.shortName} lidera a forma do elenco (${Math.round(leader.form)}). Grupo fechado com ${params.state.coach.name}. ${clubTag(club)}`,
+      text: positiveText,
       likes: reach.likes,
       replies: reach.replies,
       sentiment: 'positivo',
@@ -1099,19 +1390,25 @@ export function buildDailySocialPosts(params: {
   posts.push({
     id: `soc-day-${params.state.currentDay}-pulse`,
     day: params.state.currentDay,
-    authorName: moodPositive ? club.name : fan.name,
-    handle: moodPositive ? makeClubHandle(club.shortName) : fan.handle,
-    authorType: moodPositive ? 'clube' : 'torcedor',
-    verified: moodPositive,
-    authorClubId: moodPositive ? club.id : undefined,
-    authorSeed: moodPositive ? club.id : fan.seed,
+    authorName: moodPositive && !moodCritical ? club.name : fan.name,
+    handle: moodPositive && !moodCritical ? makeClubHandle(club.shortName) : fan.handle,
+    authorType: moodPositive && !moodCritical ? 'clube' : 'torcedor',
+    verified: moodPositive && !moodCritical,
+    authorClubId: moodPositive && !moodCritical ? club.id : undefined,
+    authorSeed: moodPositive && !moodCritical ? club.id : fan.seed,
     relatedPlayerIds: leader ? [leader.id] : undefined,
     text: moodCritical
-      ? `Clima tenso em ${club.city}. A torcida do ${club.shortName} espera reação já no próximo jogo. Confiança em ${params.state.supporterConfidence}.`
-      : `Treino no ${club.stadium}: foco em ${focus}.${leader ? ` ${leader.shortName} aparece com forma ${Math.round(leader.form)}.` : ''} A arquibancada quer ver isso em campo.`,
+      ? pickSocialVariant(seed, 42, [
+          `Clima tenso em ${club.city}. A torcida do ${club.shortName} espera reação já no próximo jogo. Confiança em ${params.state.supporterConfidence}.`,
+          `Semana de cobrança pesada no ${club.shortName}. Sem resposta em campo, a pressão sobre ${params.state.coach.name} só aumenta.`,
+        ])
+      : pickSocialVariant(seed, 43, [
+          `Treino no ${club.stadium}: foco em ${focus}.${leader ? ` ${leader.shortName} aparece com forma ${Math.round(leader.form)}.` : ''} A arquibancada quer ver isso em campo.`,
+          `Semana de trabalho em ${club.city} com ênfase em ${focus}${highIntensity ? ' e ritmo forte' : ''}. Olho na resposta do ${club.shortName} na rodada.`,
+        ]),
     likes: reach.likes,
     replies: reach.replies,
-    sentiment: moodPositive ? 'positivo' : moodCritical ? 'critico' : 'neutro',
+    sentiment: moodCritical ? 'critico' : moodPositive ? 'positivo' : 'neutro',
     tag: 'Dia a Dia',
     contextLine: leader ? playerContext(leader) : `Foco ${focus}`,
   });
@@ -1329,20 +1626,33 @@ export function interactSocialPost(
 }
 
 export function socialQuickReplies(post: SocialPost, club: Club, coachName: string): string[] {
+  const seed = hashDeterministic(`${post.id}-${club.id}`);
   if (post.sentiment === 'critico') {
     return [
-      `Respeito a cobrança da torcida do ${club.shortName}. Vamos dar resposta em campo.`,
-      `Grupo fechado e trabalhando forte no ${club.stadium} para o próximo jogo.`,
+      pickSocialVariant(seed, 1, [
+        `Respeito a cobrança da torcida do ${club.shortName}. Vamos dar resposta em campo.`,
+        `Assumimos a responsabilidade. O ${club.shortName} vai responder com trabalho e entrega.`,
+      ]),
+      pickSocialVariant(seed, 2, [
+        `Grupo fechado e trabalhando forte no ${club.stadium} para o próximo jogo.`,
+        `Sabemos do peso da camisa em ${club.city}. Vamos corrigir os erros para a próxima rodada.`,
+      ]),
     ];
   }
   if (post.authorType === 'jogador') {
     return [
-      `Obrigado, ${post.authorName.split(' ')[0]}. Seguimos juntos pelo ${club.shortName}.`,
+      pickSocialVariant(seed, 3, [
+        `Obrigado, ${post.authorName.split(' ')[0]}. Seguimos juntos pelo ${club.shortName}.`,
+        `Grande entrega, ${post.authorName.split(' ')[0]}! Esse é o espírito do ${club.shortName}.`,
+      ]),
       `${coachName} conta com você. Pés no chão e trabalho diário.`,
     ];
   }
   return [
-    `Obrigado pelo apoio da torcida de ${club.city}. Seguimos juntos.`,
+    pickSocialVariant(seed, 4, [
+      `Obrigado pelo apoio da torcida de ${club.city}. Seguimos juntos.`,
+      `A força da arquibancada faz diferença para o ${club.shortName}. Vamos juntos!`,
+    ]),
     `Pés no chão e trabalho diário pelo ${club.shortName}.`,
   ];
 }

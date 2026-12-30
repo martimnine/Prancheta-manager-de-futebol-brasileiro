@@ -1,74 +1,85 @@
 :root {
   /* Atmosfera Dinâmica na Cor do Clube (injetada dinamicamente pelo GameShell) */
-  --club-primary: #10B981;
-  --club-secondary: #6CC4F5;
+  --club-primary: #2E6F40;
+  --club-secondary: #A9C7FF;
 
-  /* Design System 2.0 — 4 Camadas Calmas de Superfície (Estádio Editorial) */
-  --surface-arena: #050A13;
-  --surface-panel: #0B1526;
-  --surface-hero: #101E36;
-  --surface-elevated: #152542;
+  /* Design System Prancheta Tátil & Editorial — Ardósia Noturna + Papel Tático */
+  --surface-arena: #111412;
+  --surface-panel: #191C1A;
+  --surface-hero: #1D201E;
+  --surface-elevated: #282B28;
 
-  /* Core Direção Estádio / Prancheta v3 Obsidian Broadcast (retrocompatibilidade preservada) */
+  /* Superfícies de Papel Tático e Tintas (Fichas, Prancheta de Decisões, Diário da Bola) */
+  --paper-tactical: #F4EFE6;
+  --paper-aged: #EAE3D5;
+  --paper-rule: rgba(110, 115, 111, 0.25);
+  --ink-graphite: #1C1E1C;
+  --ink-muted: #585D59;
+  --ink-tactical-blue: #2B4C7E;
+  --stamp-pitch: #2E6F40;
+  --stamp-amber: #D97706;
+  --stamp-crisis: #B91C1C;
+  --stamp-gold: #C59B27;
+
+  /* Core Mesa de Comando (retrocompatibilidade 100% preservada) */
   --color-bg-primary: var(--surface-arena);
-  --color-bg-secondary: #0A1324;
-  --color-panel: rgba(11, 21, 38, 0.94);
-  --color-panel-grad-top: rgba(14, 26, 46, 0.94);
-  --color-panel-grad-bottom: rgba(10, 19, 34, 0.96);
-  --color-panel-alt: rgba(16, 30, 54, 0.9);
-  --color-subcard: rgba(5, 10, 19, 0.62);
-  --color-subcard-border: rgba(255, 255, 255, 0.06);
+  --color-bg-secondary: #151816;
+  --color-panel: rgba(25, 28, 26, 0.96);
+  --color-panel-grad-top: rgba(31, 35, 32, 0.96);
+  --color-panel-grad-bottom: rgba(22, 25, 23, 0.98);
+  --color-panel-alt: rgba(34, 38, 35, 0.92);
+  --color-subcard: rgba(12, 15, 13, 0.72);
+  --color-subcard-border: rgba(225, 227, 223, 0.08);
   --color-surface: var(--surface-panel);
-  --color-header: #D9E2EA;
-  --color-header-text: #101828;
+  --color-header: #EAE3D5;
+  --color-header-text: #1C1E1C;
 
-  /* Stitch & semantic tokens */
-  --color-primary: #6CC4F5;
-  --color-on-primary: #0B1220;
-  --color-secondary: #D9E2EA;
-  --color-accent: #6CC4F5;
-  --color-on-accent: #0B1220;
+  /* Semantic tokens */
+  --color-primary: #A9C7FF;
+  --color-on-primary: #063061;
+  --color-secondary: #E1E3DF;
+  --color-accent: #A9C7FF;
+  --color-on-accent: #063061;
 
-  --color-confirm: #15803D;
-  --color-on-confirm: #FFFFFF;
-  --color-action: #FFC53D;
-  --color-on-action: #101828;
-  --color-danger: #DC2626;
-  --color-on-danger: #FFFFFF;
+  --color-confirm: #2E6F40;
+  --color-on-confirm: #F4EFE6;
+  --color-action: #EEC14B;
+  --color-on-action: #1C1E1C;
+  --color-danger: #B91C1C;
+  --color-on-danger: #F4EFE6;
   --color-critical: #F87171;
-  --color-low: #9B1C1C;
-  --color-info: #6CC4F5;
-  --color-on-info: #0B1220;
+  --color-low: #93000A;
+  --color-info: #A9C7FF;
+  --color-on-info: #063061;
 
-  /* Bordas calmas (menos ruído visual, maior legibilidade) */
+  /* Bordas calmas de boletim esportivo (1px sutil) */
   --border-calm-subtle: rgba(255, 255, 255, 0.05);
-  --border-calm: rgba(255, 255, 255, 0.07);
-  --border-calm-hover: rgba(255, 255, 255, 0.14);
-  --color-border: rgba(255, 255, 255, 0.07);
-  --color-border-strong: rgba(255, 255, 255, 0.15);
-  --color-panel-top-shine: rgba(255, 255, 255, 0.09);
+  --border-calm: rgba(255, 255, 255, 0.08);
+  --border-calm-hover: rgba(255, 255, 255, 0.16);
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.16);
+  --color-panel-top-shine: rgba(255, 255, 255, 0.07);
 
-  --color-text-primary: #F8FAFC;
-  --color-text-secondary: #8FA4BE;
-  --color-text-muted: #7C92AE;
+  --color-text-primary: #E9EBE7;
+  --color-text-secondary: #A6ACA7;
+  --color-text-muted: #878D88;
 
-  --color-success: #22C55E;
-  --color-warning: #FFC53D;
-  --color-win: #22C55E;
-  --color-draw: #8399B5;
+  --color-success: #4ADE80;
+  --color-warning: #EEC14B;
+  --color-win: #4ADE80;
+  --color-draw: #A6ACA7;
   --color-loss: #F87171;
-  --color-signing: #A78BFA;
+  --color-signing: #A9C7FF;
   --color-injury: #F87171;
-  --color-suspension: #FFC53D;
-  --color-board: #6CC4F5;
-  --color-fans: #F472B6;
+  --color-suspension: #EEC14B;
+  --color-board: #A9C7FF;
+  --color-fans: #EEC14B;
 
-  /* Typography */
-  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Source Sans 3", system-ui, sans-serif;
-  --font-body: "Plus Jakarta Sans", "Source Sans 3", system-ui, sans-serif;
-  --font-label: "Plus Jakarta Sans", "Source Sans 3", system-ui, sans-serif;
-  --font-mono: "Plus Jakarta Sans", system-ui, sans-serif;
+  /* Typography (estritamente 2 fontes: Plus Jakarta Sans e Barlow) */
+  --font-display: "Barlow", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-label: "Plus Jakarta Sans", system-ui, sans-serif;
 
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
@@ -83,7 +94,7 @@
   --leading-body: 1.5;
   --tracking-label: 0.04em;
 
-  /* Spacing & geometry */
+  /* Spacing & geometry (Editorial / Boletim Esportivo — cantos retos e firmes) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -91,24 +102,25 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
-  --radius-control: 9px;
-  --radius-subcard: 10px;
-  --radius-card: 14px;
-  --radius-pill: 999px;
+  --radius-control: 3px;
+  --radius-subcard: 3px;
+  --radius-card: 4px;
+  --radius-pill: 2px;
   --cut-corner: 0px;
 
-  --shadow-card: 0 10px 26px rgb(2 6 16 / 0.38), 0 1px 4px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.06);
-  --shadow-hero: 0 14px 34px rgb(2 6 16 / 0.46), 0 2px 8px rgb(0 0 0 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.09);
-  --shadow-elevated: 0 12px 28px rgb(2 6 16 / 0.44), inset 0 1px 0 rgb(255 255 255 / 0.08);
-  --shadow-hud: 0 10px 28px rgb(2 6 16 / 0.48), inset 0 1px 0 rgb(255 255 255 / 0.07);
-  --shadow-float: 0 16px 40px rgb(0 0 0 / 0.52);
+  --shadow-card: 0 2px 10px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --shadow-hero: 0 4px 16px rgb(0 0 0 / 0.30), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-paper: 0 4px 14px rgb(0 0 0 / 0.34), 0 1px 2px rgb(0 0 0 / 0.22);
+  --shadow-elevated: 0 6px 18px rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --shadow-hud: 0 4px 16px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.48);
   --z-sticky: 10;
   --z-nav: 20;
   --z-drawer: 30;
   --z-dialog: 40;
   --z-toast: 50;
 
-  /* Movimento com função (Prancheta 2.0) */
+  /* Movimento com função */
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 320ms;

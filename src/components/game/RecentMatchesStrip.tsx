@@ -40,7 +40,7 @@ function matchAriaLabel(item: RecentMatchHistoryItem, seasonYear: number): strin
 function EmptySlot({ index }: { index: number }) {
   return (
     <li
-      className="flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center rounded-[8px] border border-white/[0.06] bg-[#081222]/55 px-2 py-1.5"
+      className="flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center rounded-[4px] border border-white/[0.06] bg-[#151816]/65 px-2 py-1.5"
       style={{ borderBottom: '2px solid rgba(255, 255, 255, 0.08)' }}
       aria-hidden="true"
     >
@@ -62,7 +62,7 @@ function MatchChip({
   const style = RESULT_STYLE[item.result];
   return (
     <li
-      className="flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center rounded-[8px] border border-white/[0.09] bg-[#091426]/90 px-2 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors hover:border-white/20"
+      className="flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center rounded-[4px] border border-white/[0.09] bg-[#191C1A]/95 px-2 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors hover:border-white/20"
       style={{
         borderBottom: `2px solid ${style.accentColor}`,
       }}

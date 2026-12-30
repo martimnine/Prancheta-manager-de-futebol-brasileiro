@@ -3,9 +3,24 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sanitizeDisplayText } from './displayText';
 
 const COMPONENTS_DIR = fileURLToPath(new URL('../components', import.meta.url));
 const SRC_ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+function collectFilesByExt(dir: string, exts: readonly string[]): string[] {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const files: string[] = [];
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...collectFilesByExt(fullPath, exts));
+    } else if (entry.isFile() && exts.some((ext) => entry.name.endsWith(ext))) {
+      files.push(fullPath);
+    }
+  }
+  return files.sort();
+}
 
 function collectTsxFiles(dir: string): string[] {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -186,4 +201,69 @@ test('Anti-IA UI Guard: zero " & " em texto visível JSX em src/components/**/*.
     [],
     `Caractere " & " encontrado em texto visível JSX (substitua por " e "):\n${violations.join('\n')}`
   );
+});
+
+test('Anti-IA UI Guard: zero Source Sans 3, IBM Plex Mono ou --font-mono em src/**/*.{ts,tsx,css}', () => {
+  const files = collectFilesByExt(SRC_ROOT, ['.ts', '.tsx', '.css']).filter(
+    (file) => !file.endsWith('.test.ts') && !file.endsWith('.test.tsx')
+  );
+  const violations: string[] = [];
+
+  for (const file of files) {
+    const relPath = path.relative(SRC_ROOT, file).replace(/\\/g, '/');
+    const source = stripBlockCommentsPreserveLines(fs.readFileSync(file, 'utf8'));
+    const lines = source.split(/\r?\n/);
+    for (let idx = 0; idx < lines.length; idx += 1) {
+      const cleanLine = stripLineComment(lines[idx]);
+      if (/Source Sans 3|IBM Plex Mono|--font-mono/i.test(cleanLine)) {
+        violations.push(`${relPath}:${idx + 1}: ${lines[idx].trim()}`);
+      }
+    }
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    `Fontes legadas proibidas encontradas (use apenas Plus Jakarta Sans e Barlow Condensed):\n${violations.join('\n')}`
+  );
+});
+
+test('Anti-IA UI Guard: zero microcopy visível em inglês ("scouting" ou "shortlist") em JSX de src/components/**/*.tsx', () => {
+  const files = collectTsxFiles(COMPONENTS_DIR);
+  const violations: string[] = [];
+
+  for (const file of files) {
+    const relPath = path.relative(SRC_ROOT, file).replace(/\\/g, '/');
+    const source = stripBlockCommentsPreserveLines(fs.readFileSync(file, 'utf8'));
+    const lines = source.split(/\r?\n/);
+    for (let idx = 0; idx < lines.length; idx += 1) {
+      const cleanLine = stripLineComment(lines[idx]);
+      // Verifica texto visível entre tags JSX (>...<) ou atributos de texto visível (aria-label, ariaLabel, emptyTitle, title, placeholder)
+      const visibleTextMatch =
+        />[^<{]*\b(scouting|shortlist)\b/i.test(cleanLine) ||
+        /\b(?:aria-label|ariaLabel|emptyTitle|emptyDescription|placeholder)\s*=\s*["'`][^"'`]*\b(scouting|shortlist)\b/i.test(
+          cleanLine
+        );
+      if (visibleTextMatch) {
+        violations.push(`${relPath}:${idx + 1}: ${lines[idx].trim()}`);
+      }
+    }
+  }
+
+  assert.deepEqual(
+    violations,
+    [],
+    `Microcopy em inglês encontrado em texto visível JSX (use prospecção / olheiro / lista de observação):\n${violations.join('\n')}`
+  );
+});
+
+test('Anti-IA UI Guard: sanitizeDisplayText converte "&" textual na borda preservando URLs e entidades HTML', () => {
+  assert.equal(sanitizeDisplayText('Finanças & Obras'), 'Finanças e Obras');
+  assert.equal(sanitizeDisplayText('A&B Clube'), 'A e B Clube');
+  assert.equal(
+    sanitizeDisplayText('Veja https://exemplo.com?a=1&b=2 agora'),
+    'Veja https://exemplo.com?a=1&b=2 agora'
+  );
+  assert.equal(sanitizeDisplayText('R$ 10&nbsp;mi & bônus'), 'R$ 10&nbsp;mi e bônus');
+  assert.equal(sanitizeDisplayText(null), '');
 });

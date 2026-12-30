@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 export type BackdropScene = 'stadium' | 'ct' | 'locker' | 'press';
 
 interface StadiumBackdropProps {
@@ -12,11 +14,24 @@ const SCENE_IMAGE_MAP: Record<BackdropScene, string> = {
   press: '/assets/aistudio/fundo_sala_de_coletiva_16_9_0290355e.jpeg',
 };
 
+let backdropsPreloaded = false;
+
 export function StadiumBackdrop({
   intensity = 'ambient',
   scene = 'stadium',
 }: StadiumBackdropProps) {
+  useEffect(() => {
+    if (backdropsPreloaded || typeof window === 'undefined') return;
+    backdropsPreloaded = true;
+    for (const src of Object.values(SCENE_IMAGE_MAP)) {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+    }
+  }, []);
+
   const imageSrc = SCENE_IMAGE_MAP[scene] ?? SCENE_IMAGE_MAP.stadium;
+
   return (
     <div
       aria-hidden="true"
@@ -26,18 +41,27 @@ export function StadiumBackdrop({
       <img
         src={imageSrc}
         alt=""
-        className={`h-full w-full object-cover object-center transition-opacity duration-500 ${
-          intensity === 'hero' ? 'opacity-40 blur-[1px]' : 'opacity-25 blur-[2px]'
+        decoding="async"
+        className={`h-full w-full scale-[1.02] object-cover object-center transition-all duration-500 ${
+          intensity === 'hero'
+            ? 'opacity-45 saturate-[0.78] blur-[1px]'
+            : 'opacity-32 saturate-[0.58] blur-[2px]'
         }`}
       />
-      {/* Calibrated Estádio gradient scrim guaranteeing WCAG text contrast */}
       <div
         className="absolute inset-0"
         style={{
           background:
             intensity === 'hero'
-              ? 'linear-gradient(180deg, rgba(11,18,32,0.58) 0%, rgba(11,18,32,0.78) 55%, rgba(11,18,32,0.94) 100%)'
-              : 'linear-gradient(180deg, rgba(11,18,32,0.72) 0%, rgba(11,18,32,0.86) 55%, rgba(11,18,32,0.96) 100%)',
+              ? 'radial-gradient(ellipse 85% 65% at 50% 24%, rgba(17,20,18,0.46) 0%, rgba(17,20,18,0.80) 64%, rgba(17,20,18,0.95) 100%)'
+              : 'radial-gradient(ellipse 90% 70% at 50% 20%, rgba(17,20,18,0.56) 0%, rgba(17,20,18,0.84) 60%, rgba(17,20,18,0.95) 100%)',
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(180deg, color-mix(in srgb, var(--club-primary, #2E6F40) 10%, transparent) 0%, transparent 38%, rgba(17,20,18,0.45) 100%)',
         }}
       />
     </div>

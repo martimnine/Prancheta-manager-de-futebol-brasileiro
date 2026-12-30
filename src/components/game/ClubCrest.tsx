@@ -127,7 +127,7 @@ export function ClubCrest({
             fill="#FFFFFF"
             fontSize="10.5"
             fontWeight="700"
-            fontFamily="Barlow Condensed, Source Sans 3, sans-serif"
+            fontFamily="Barlow Condensed, Plus Jakarta Sans, sans-serif"
             letterSpacing="0.06em"
           >
             {code}

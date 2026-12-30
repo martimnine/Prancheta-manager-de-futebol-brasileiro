@@ -90,16 +90,16 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-white/10 bg-[#07111F]">
+    <div className="overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#151816]">
       <div className={`overflow-x-auto overflow-y-auto ${maxHeightClass}`}>
         <table
           aria-label={ariaLabel}
-          className="w-full border-collapse text-left text-xs text-[#E2E8F0]"
+          className="w-full border-collapse text-left text-xs text-[#E9EBE7]"
         >
-          <thead className="sticky top-0 z-20 bg-[#0B182C] text-[10px] font-bold uppercase tracking-[0.08em] text-[#9EB2C9] shadow-[inset_0_-1px_0_rgba(255,255,255,0.12)]">
+          <thead className="sticky top-0 z-20 bg-[#1D201E] text-[10px] font-bold uppercase tracking-[0.08em] text-[#A6ACA7] shadow-[inset_0_-1px_0_rgba(255,255,255,0.10)]">
             <tr>
               {onToggleMultiSelect && (
-                <th className="sticky left-0 z-30 w-8 bg-[#0B182C] px-2 py-2.5 text-center">
+                <th className="sticky left-0 z-30 w-8 bg-[#1D201E] px-2 py-2.5 text-center">
                   <span className="sr-only">Selecionar</span>
                 </th>
               )}
@@ -121,7 +121,7 @@ export function DataTable<T>({
                     title={col.headerTitle ?? col.label}
                     className={`whitespace-nowrap px-2.5 py-2.5 ${alignClass} ${col.minWidthClass ?? ''} ${
                       isSticky
-                        ? `sticky ${stickyLeft} z-30 bg-[#0B182C] shadow-[inset_-1px_0_0_rgba(255,255,255,0.08)]`
+                        ? `sticky ${stickyLeft} z-30 bg-[#1D201E] shadow-[inset_-1px_0_0_rgba(255,255,255,0.08)]`
                         : ''
                     }`}
                   >
@@ -129,7 +129,7 @@ export function DataTable<T>({
                       <button
                         type="button"
                         onClick={() => onToggleSort(col.id, col.defaultSortDir ?? 'desc')}
-                        className={`inline-flex min-h-[40px] items-center gap-1 hover:text-white transition-colors sm:min-h-0 ${
+                        className={`inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap leading-none hover:text-white transition-colors sm:min-h-0 ${
                           col.align === 'right'
                             ? 'flex-row-reverse'
                             : col.align === 'center'
@@ -162,15 +162,15 @@ export function DataTable<T>({
               const isSelected = selectedRowId === id;
               const isChecked = multiSelectIds?.has(id) ?? false;
               const rowBg = isSelected
-                ? 'bg-[#163056]'
+                ? 'bg-[color-mix(in_srgb,var(--club-primary,#2E6F40)_20%,#1D201E)]'
                 : isChecked
-                  ? 'bg-[#102542]'
-                  : 'bg-[#07111F] hover:bg-[#0D1C32]';
+                  ? 'bg-[color-mix(in_srgb,var(--club-primary,#2E6F40)_12%,#191C1A)]'
+                  : 'bg-[#151816] hover:bg-[#1E221F]';
               const stickyCellBg = isSelected
-                ? 'bg-[#163056]'
+                ? 'bg-[color-mix(in_srgb,var(--club-primary,#2E6F40)_20%,#1D201E)]'
                 : isChecked
-                  ? 'bg-[#102542]'
-                  : 'bg-[#07111F] group-hover:bg-[#0D1C32]';
+                  ? 'bg-[color-mix(in_srgb,var(--club-primary,#2E6F40)_12%,#191C1A)]'
+                  : 'bg-[#151816] group-hover:bg-[#1E221F]';
 
               return (
                 <tr
@@ -190,7 +190,7 @@ export function DataTable<T>({
                         checked={isChecked}
                         onChange={() => onToggleMultiSelect(id)}
                         aria-label={`Selecionar linha ${id}`}
-                        className="h-3.5 w-3.5 rounded border-white/25 bg-[#081222] accent-[#2E7CF6]"
+                        className="h-3.5 w-3.5 rounded border-white/25 bg-[#151816] accent-[#2E6F40]"
                       />
                     </td>
                   )}

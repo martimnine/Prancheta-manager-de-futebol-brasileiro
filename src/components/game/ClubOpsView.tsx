@@ -21,6 +21,7 @@ import {
 } from '../../game/deepSystems';
 import {
   buildDeadlineDayOpportunities,
+  computeFreeAgentSigningBonus,
   formatTransferWindowHeadline,
   getTransferWindowStatus,
 } from '../../game/marketDealsEngine';
@@ -54,6 +55,7 @@ import {
   NarrativeBanner,
   StatusPill,
   SubTabStrip,
+  TacticalPriorityStrip,
   type SubTabItem,
 } from '../ui/PranchetaUI';
 import { ClubCrest } from './ClubCrest';
@@ -725,7 +727,7 @@ export function ClubOpsView({
                   type="button"
                   disabled={maxed || stadiumBusy || userClub.budget < cost}
                   onClick={() => onUpgradeFacility(item.key)}
-                  className="btn-action focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45 sm:min-h-0"
+                  className="p-interactive focus-ring min-h-[38px] rounded-[9px] border border-[#FFC53D]/35 bg-[#FFC53D]/12 px-3 py-1.5 font-semibold text-[#FFC53D] hover:border-[#FFC53D]/60 hover:bg-[#FFC53D]/20 disabled:opacity-45 sm:min-h-0"
                 >
                   {maxed
                     ? 'Nível Máximo'
@@ -746,50 +748,79 @@ export function ClubOpsView({
       {/* Camada 1 + Camada 2: Separação Editorial por Pilar */}
       {surfaceMode === 'market' ? (
         <div className="space-y-3">
-          {/* Camada 1 — Cabeçalho Editorial de Mercado */}
-          <header className="p-surface px-4 py-3.5 sm:px-5 sm:py-4">
+          {/* Camada 1 — Cabeçalho Editorial de Mercado (alinhado ao padrão limpo de estúdio) */}
+          <header className="border-b border-white/[0.07] pb-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-stretch gap-3">
                 <span
                   aria-hidden="true"
-                  className="w-[3px] shrink-0 rounded-full"
-                  style={{ backgroundColor: 'var(--club-primary, #10B981)' }}
+                  className="w-[3px] shrink-0 rounded-[1px]"
+                  style={{
+                    backgroundColor: 'var(--club-primary, #22C55E)',
+                  }}
                 />
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="font-display text-2xl font-bold uppercase leading-none tracking-wide text-white sm:text-[28px]">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="font-display text-2xl font-extrabold leading-none tracking-[-0.02em] text-white sm:text-[32px]">
                       Mercado de Transferências
                     </h1>
-                    <StatusPill tone={narrative.market.isOpen ? 'positive' : 'neutral'} size="sm" dot>
-                      {narrative.market.windowBadge}
-                    </StatusPill>
+                    <div
+                      role="status"
+                      aria-label={`Status da janela de transferências: ${narrative.market.isOpen ? 'Aberta' : 'Fechada'}`}
+                      className="inline-flex items-center gap-2 rounded-[3px] border border-white/[0.12] border-l-2 bg-[#141716] px-3 py-1.5"
+                      style={{
+                        borderLeftColor: narrative.market.isOpen ? '#22C55E' : '#9EA6A0',
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 shrink-0 rounded-[1px]"
+                        style={{
+                          backgroundColor: narrative.market.isOpen ? '#22C55E' : '#9EA6A0',
+                        }}
+                      />
+                      <span className="inline-flex items-center gap-1.5 text-[11px] uppercase leading-none tracking-[0.12em]">
+                        <span className="font-semibold text-[#9EA6A0]">Janela:</span>
+                        <span
+                          className="font-bold"
+                          style={{
+                            color: narrative.market.isOpen ? '#4ADE80' : '#E1E3DF',
+                          }}
+                        >
+                          {narrative.market.isOpen ? 'Aberta' : 'Fechada'}
+                        </span>
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-xs leading-relaxed text-[var(--color-text-secondary)] sm:text-[13px]">
+                  <p className="text-xs leading-relaxed text-[#A8ACA8] sm:text-[13px]">
                     {narrative.market.headline}
                   </p>
                   {narrative.squad.urgentGapLabel && (
-                    <div className="pt-0.5">
-                      <button
-                        type="button"
-                        onClick={handleToggleUrgentGapFilter}
-                        aria-pressed={isGapFilterActive}
-                        className={`p-interactive focus-ring inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                          isGapFilterActive
-                            ? 'border-[#FFC53D]/70 bg-[#FFC53D]/22 text-[#FFE08A]'
-                            : 'border-[#FFC53D]/40 bg-[#FFC53D]/12 text-[#FFC53D] hover:bg-[#FFC53D]/18'
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#FFC53D]"
-                        />
-                        <span>Prioridade tática: {narrative.squad.urgentGapLabel}</span>
-                        {gapFilterPosition !== 'ALL' && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider opacity-90">
-                            {isGapFilterActive ? '· Limpar filtro' : `· Filtrar ${POSITION_LABEL_PT[gapFilterPosition]}`}
-                          </span>
-                        )}
-                      </button>
+                    <div className="pt-1">
+                      <TacticalPriorityStrip
+                        windowText={
+                          transferWindow.isOpen
+                            ? `Janela aberta: ${transferWindow.daysRemaining} dias`
+                            : 'Janela fechada'
+                        }
+                        gapLabel={narrative.squad.urgentGapLabel}
+                        actionLabel={
+                          gapFilterPosition !== 'ALL'
+                            ? `Filtrar ${POSITION_LABEL_PT[gapFilterPosition]}`
+                            : undefined
+                        }
+                        activeActionLabel={
+                          gapFilterPosition !== 'ALL'
+                            ? `Filtro: ${POSITION_LABEL_PT[gapFilterPosition]}`
+                            : undefined
+                        }
+                        active={isGapFilterActive}
+                        onAction={
+                          gapFilterPosition !== 'ALL'
+                            ? handleToggleUrgentGapFilter
+                            : undefined
+                        }
+                      />
                     </div>
                   )}
                 </div>
@@ -819,32 +850,29 @@ export function ClubOpsView({
         </div>
       ) : surfaceMode === 'club' ? (
         <div className="space-y-3">
-          {/* Camada 1 — Cabeçalho Editorial do Clube */}
-          <header className="p-surface px-4 py-3.5 sm:px-5 sm:py-4">
+          {/* Camada 1 — Cabeçalho Editorial do Clube (sem repetição de texto) */}
+          <header className="border-b border-white/[0.07] pb-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-stretch gap-3">
                 <span
                   aria-hidden="true"
-                  className="w-[3px] shrink-0 rounded-full"
-                  style={{ backgroundColor: 'var(--club-primary, #10B981)' }}
+                  className="w-[3px] shrink-0 rounded-[1px]"
+                  style={{
+                    backgroundColor: 'var(--club-primary, #22C55E)',
+                  }}
                 />
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="font-display text-2xl font-bold uppercase leading-none tracking-wide text-white sm:text-[28px]">
+                    <h1 className="font-display text-2xl font-extrabold leading-none tracking-[-0.02em] text-white sm:text-[30px]">
                       {sanitizeUiText(userClub.name)} · Gestão e Futuro
                     </h1>
                     <StatusPill tone={clubHeaderStatus.tone} size="sm" dot>
                       {clubHeaderStatus.label}
                     </StatusPill>
                   </div>
-                  <p className="text-xs font-medium leading-relaxed text-[var(--color-text-primary)]/90 sm:text-[13px]">
+                  <p className="text-xs leading-relaxed text-[#A6ACA7] sm:text-[13px]">
                     {clubHeaderStatus.headline}
                   </p>
-                  {clubHeaderStatus.detail && (
-                    <p className="text-[11px] leading-relaxed text-[var(--color-text-secondary)] sm:text-xs">
-                      {clubHeaderStatus.detail}
-                    </p>
-                  )}
                 </div>
               </div>
 
@@ -926,7 +954,7 @@ export function ClubOpsView({
 
       {/* 1. News Inbox */}
       {effectiveSectionTab === 'news' && (
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center gap-2">
               <InboxEnvelopeIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
@@ -940,7 +968,7 @@ export function ClubOpsView({
                 aria-label="Filtrar notícias por categoria"
                 value={newsFilter}
                 onChange={(e) => setNewsFilter(e.target.value as 'ALL' | NewsCategory)}
-                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-3 py-1.5 text-xs font-semibold text-white sm:min-h-0"
+                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-3 py-1.5 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value="ALL">Todas as categorias</option>
                 <option value="clube">Clube</option>
@@ -1002,13 +1030,13 @@ export function ClubOpsView({
       {/* 2. Global Transfer Market, Shortlist and Scouting Network */}
       {effectiveSectionTab === 'transfers' && (
         <div className="space-y-3.5 sm:space-y-4">
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 sm:gap-3 sm:pb-3">
             {surfaceMode === 'market' ? (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-white/60">
-                <span>Carências do elenco:</span>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#9EB2C9]">
+                <span>Diagnóstico do elenco:</span>
                 <strong className="text-white">
-                  {sanitizeUiText(squadNeeds.reasons[0] ?? 'Elenco equilibrado em todos os setores.')}
+                  {sanitizeUiText(narrative.squad.urgentGapLabel ?? narrative.squad.headline)}
                 </strong>
               </div>
             ) : (
@@ -1036,7 +1064,7 @@ export function ClubOpsView({
                     aria-label="Selecionar clube vendedor"
                     value={selectedRival?.id ?? ''}
                     onChange={(e) => setRivalClubId(e.target.value)}
-                    className="focus-ring min-h-[44px] flex-1 rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1.5 text-xs font-semibold text-white sm:min-h-0 sm:flex-initial"
+                    className="focus-ring min-h-[44px] flex-1 rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1.5 text-xs font-semibold text-white sm:min-h-0 sm:flex-initial"
                   >
                     {rivalClubs.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -1057,9 +1085,9 @@ export function ClubOpsView({
                     type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Buscar atleta, clube ou pos..."
+                    placeholder="Buscar atleta ou clube..."
                     aria-label="Filtrar atleta no mercado"
-                    className="focus-ring min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#0B1526] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:min-h-0 sm:w-52"
+                    className="focus-ring min-h-[44px] w-full rounded-[6px] border border-white/[0.1] bg-[#191C1A] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-white/40 sm:min-h-0 sm:w-60"
                   />
                 </div>
               )}
@@ -1137,7 +1165,7 @@ export function ClubOpsView({
                   return (
                     <div
                       key={deal.id}
-                      className="flex flex-col justify-between gap-2 rounded-[9px] border border-white/[0.08] bg-[#071120] p-2.5"
+                      className="flex flex-col justify-between gap-2 rounded-[9px] border border-white/[0.08] bg-[#151816] p-2.5"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-[#FFC53D]">
@@ -1182,7 +1210,7 @@ export function ClubOpsView({
                 aria-label="Filtrar por posição"
                 value={posFilter}
                 onChange={(e) => setPosFilter(e.target.value as PlayerPosition | 'ALL')}
-                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
+                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value="ALL">Todas Posições</option>
                 {(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as PlayerPosition[]).map((pos) => (
@@ -1196,7 +1224,7 @@ export function ClubOpsView({
                 aria-label="Overall mínimo"
                 value={minOvrFilter}
                 onChange={(e) => setMinOvrFilter(Number(e.target.value))}
-                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
+                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value={0}>OVR: Qualquer</option>
                 <option value={70}>OVR 70+</option>
@@ -1208,7 +1236,7 @@ export function ClubOpsView({
                 aria-label="Idade máxima"
                 value={maxAgeFilter}
                 onChange={(e) => setMaxAgeFilter(Number(e.target.value))}
-                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
+                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value={0}>Idade: Todas</option>
                 <option value={21}>Sub-21</option>
@@ -1220,7 +1248,7 @@ export function ClubOpsView({
                 aria-label="Preço máximo"
                 value={maxPriceFilter}
                 onChange={(e) => setMaxPriceFilter(Number(e.target.value))}
-                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
+                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value={0}>Valor: Qualquer</option>
                 <option value={userClub.budget}>Cabe no Caixa ({formatCurrencyShortBRL(userClub.budget)})</option>
@@ -1232,7 +1260,7 @@ export function ClubOpsView({
                 aria-label="Ordenar busca global"
                 value={globalSort}
                 onChange={(e) => setGlobalSort(e.target.value as 'overall' | 'potential' | 'price_asc' | 'age_asc')}
-                className="focus-ring col-span-2 min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#0B1526] px-2.5 py-1 text-xs font-semibold text-white sm:col-span-1 sm:min-h-0"
+                className="focus-ring col-span-2 min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:col-span-1 sm:min-h-0"
               >
                 <option value="overall">Ordenar: Maior OVR</option>
                 <option value="potential">Ordenar: Maior Potencial</option>
@@ -1290,7 +1318,7 @@ export function ClubOpsView({
               state.currentDay
             );
             return (
-              <div className="mt-3 rounded-[10px] border border-[#6CC4F5]/35 bg-[#081322] p-3.5 text-xs sm:p-4">
+              <div className="mt-3 rounded-[10px] border border-[#6CC4F5]/35 bg-[#191C1A] p-3.5 text-xs sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
                   <div>
                     <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6CC4F5]">
@@ -1309,27 +1337,27 @@ export function ClubOpsView({
                   </button>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/60 p-2.5">
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#151816]/80 p-2.5">
                     <div className="text-white/50">OVR / POT Estimado</div>
                     <div className="mt-0.5 font-bold tabular-nums text-white">
                       {report.estimatedOverallRange[0]}-{report.estimatedOverallRange[1]} /{' '}
                       {report.estimatedPotentialRange[0]}-{report.estimatedPotentialRange[1]}
                     </div>
                   </div>
-                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/60 p-2.5">
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#151816]/80 p-2.5">
                     <div className="text-white/50">Faixa de Valor</div>
                     <div className="mt-0.5 font-bold tabular-nums text-white">
                       {formatCurrencyShortBRL(report.estimatedValueRange[0])} –{' '}
                       {formatCurrencyShortBRL(report.estimatedValueRange[1])}
                     </div>
                   </div>
-                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/60 p-2.5">
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#151816]/80 p-2.5">
                     <div className="text-white/50">Encaixe e Perfil</div>
                     <div className="mt-0.5 font-semibold text-white">
                       {report.tacticalFit}% · {sanitizeUiText(report.personalityHint)}
                     </div>
                   </div>
-                  <div className="rounded-[10px] border border-white/[0.06] bg-[#060D1A]/60 p-2.5">
+                  <div className="rounded-[10px] border border-white/[0.06] bg-[#151816]/80 p-2.5">
                     <div className="text-white/50">Interesse / Risco Lesão</div>
                     <div className="mt-0.5 font-bold uppercase text-white">
                       {report.interestLevel} · {report.injuryRisk}
@@ -1674,7 +1702,7 @@ export function ClubOpsView({
                     )
                   ) : marketTab === 'free' ? (
                     freeAgentList.map((p) => {
-                      const bonus = Math.round(p.weeklyWage * 6);
+                      const bonus = computeFreeAgentSigningBonus(p);
                       const canAfford = userClub.budget >= bonus;
                       const isShort = (state.shortlistPlayerIds ?? []).includes(p.id);
                       return (
@@ -1955,7 +1983,7 @@ export function ClubOpsView({
           />
           <ScoutingDataTable state={state} userClub={userClub} />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <TrainingConeIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
@@ -1975,7 +2003,7 @@ export function ClubOpsView({
                         className="focus-ring min-h-[38px] rounded-[9px] px-2.5 py-1 font-bold uppercase transition-colors sm:min-h-0"
                         style={
                           active
-                            ? { backgroundColor: '#FFC53D', color: '#0B1220' }
+                            ? { backgroundColor: '#FFC53D', color: '#111412' }
                             : { backgroundColor: 'rgba(255, 255, 255, 0.05)', color: 'rgba(255, 255, 255, 0.7)' }
                         }
                       >
@@ -2019,7 +2047,7 @@ export function ClubOpsView({
             </div>
           </section>
 
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <AcademyCapIcon className="h-4 w-4 text-[#10B981]" aria-hidden />
@@ -2080,7 +2108,7 @@ export function ClubOpsView({
           </section>
 
           {/* BASE-01: Rede Regional de Olheiros (Base) */}
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-12">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5 lg:col-span-12">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <ScoutGlassIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
@@ -2226,7 +2254,7 @@ export function ClubOpsView({
                     return (
                       <div
                         key={report.id}
-                        className="flex items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#060D1A]/60 p-3 text-xs"
+                        className="flex items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#151816]/80 p-3 text-xs"
                       >
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5 font-semibold text-white">
@@ -2310,7 +2338,7 @@ export function ClubOpsView({
       {effectiveSectionTab === 'staff' && (
         <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3.5">
               <StaffGroupIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
@@ -2352,7 +2380,7 @@ export function ClubOpsView({
             </div>
           </section>
 
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
               <StaffBriefcaseIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">
@@ -2391,7 +2419,7 @@ export function ClubOpsView({
         </div>
 
         {onUpgradeFacility && (
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
             {renderFacilityUpgrades()}
           </section>
         )}
@@ -2400,7 +2428,7 @@ export function ClubOpsView({
 
       {/* 4. Finances */}
       {effectiveSectionTab === 'finance' && (
-        <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-4 sm:p-5">
+        <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:space-y-4 sm:p-5">
           {/* Camada 1 — Faixa Hero de Saúde Financeira Narrativa */}
           <div className="p-surface-hero space-y-3.5 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
@@ -2521,12 +2549,11 @@ export function ClubOpsView({
             <NarrativeBanner
               tone={narrative.finance.tone}
               eyebrow="Leitura da tesouraria"
-              headline={narrative.finance.headline}
-              detail={
-                narrative.finance.lastBigEventNote
-                  ? `${narrative.finance.lastBigEventNote} ${narrative.finance.detail}`
-                  : narrative.finance.detail
+              headline={
+                narrative.finance.lastBigEventNote ??
+                `Folha compromete ${narrative.finance.wageRatioPct}% da receita mensal projetada.`
               }
+              detail={narrative.finance.detail}
             />
           </div>
 
@@ -2548,7 +2575,7 @@ export function ClubOpsView({
           )}
 
           {((state.pendingInstallments?.length ?? 0) > 0 || (state.appearanceBonuses?.length ?? 0) > 0) && (
-            <div className="space-y-2 rounded-[10px] border border-[#6CC4F5]/25 bg-[#081322] p-3.5 text-xs">
+            <div className="space-y-2 rounded-[10px] border border-[#6CC4F5]/25 bg-[#191C1A] p-3.5 text-xs">
               <div className="font-bold uppercase tracking-[0.08em] text-[#6CC4F5]">
                 Compromissos de Mercado (Parcelas e Metas)
               </div>
@@ -2625,7 +2652,7 @@ export function ClubOpsView({
                       className="focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-semibold transition-colors sm:min-h-0"
                       style={
                         active
-                          ? { backgroundColor: '#6CC4F5', color: '#060D1A' }
+                          ? { backgroundColor: '#6CC4F5', color: '#111412' }
                           : { backgroundColor: 'rgba(255, 255, 255, 0.05)', color: 'rgba(255, 255, 255, 0.7)' }
                       }
                     >
@@ -2645,7 +2672,7 @@ export function ClubOpsView({
                   <HandshakeDealIcon className="h-4 w-4 shrink-0" aria-hidden />
                   <span>Revisão Orçamentária de Meio de Turno</span>
                 </div>
-                <span className="rounded-[6px] border border-[#FFC53D]/35 bg-[#081322] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#FFC53D]">
+                <span className="rounded-[6px] border border-[#FFC53D]/35 bg-[#191C1A] px-2 py-0.5 text-[11px] font-bold tabular-nums text-[#FFC53D]">
                   {activeBudgetBargain.currentRank}º lugar · Meta Top {activeBudgetBargain.currentTargetRankMax} para Top {activeBudgetBargain.proposedTargetRankMax}
                 </span>
               </div>
@@ -2691,7 +2718,7 @@ export function ClubOpsView({
           {/* Bloco 1: Naming Rights do Estádio */}
           <div
             id="club-naming-rights-section"
-            className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs sm:p-4"
+            className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#191C1A] p-3.5 text-xs sm:p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
               <div className="flex items-center gap-2">
@@ -2773,7 +2800,7 @@ export function ClubOpsView({
                   {namingRightsOffers.map((offer) => (
                     <div
                       key={offer.id}
-                      className="flex flex-col justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#0D182A] p-3"
+                      className="flex flex-col justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#1D201E] p-3"
                     >
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
@@ -2852,7 +2879,7 @@ export function ClubOpsView({
 
             const barPct = Math.min(100, Math.max(0, creditPolicy.creditUsedPct));
             return (
-              <div className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs sm:p-4">
+              <div className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#191C1A] p-3.5 text-xs sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
                   <div className="flex items-center gap-2">
                     {creditPolicy.severity === 'normal' ? (
@@ -2991,7 +3018,7 @@ export function ClubOpsView({
           })()}
 
           {/* Bloco 3: Lendas do Estádio e Bustos */}
-          <div className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#081322] p-3.5 text-xs sm:p-4">
+          <div className="space-y-3 rounded-[12px] border border-white/[0.08] bg-[#191C1A] p-3.5 text-xs sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
               <div className="flex items-center gap-2">
                 <AwardsLaurelIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden />
@@ -3038,7 +3065,7 @@ export function ClubOpsView({
                 {clubLegendsReport.legends.map((legend) => (
                   <div
                     key={legend.playerId}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#0D182A] p-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#1D201E] p-3"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -3108,7 +3135,7 @@ export function ClubOpsView({
                     ).map((cand) => (
                       <div
                         key={cand.playerId}
-                        className="rounded-[9px] border border-white/[0.07] bg-[#0D182A] p-3"
+                        className="rounded-[9px] border border-white/[0.07] bg-[#1D201E] p-3"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate font-bold text-white">{cand.playerName}</span>
@@ -3230,7 +3257,7 @@ export function ClubOpsView({
       {/* 5. Board, Supporters and Press */}
       {effectiveSectionTab === 'board_press' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:space-y-4 sm:p-5 lg:col-span-6">
+          <section className="space-y-3.5 rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:space-y-4 sm:p-5 lg:col-span-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <BoardTableIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
@@ -3393,7 +3420,7 @@ export function ClubOpsView({
             )}
           </section>
 
-          <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
+          <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5 lg:col-span-6">
             <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3.5">
               <PressMicIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
               <h2 className="font-display text-lg font-bold uppercase tracking-wide text-white">

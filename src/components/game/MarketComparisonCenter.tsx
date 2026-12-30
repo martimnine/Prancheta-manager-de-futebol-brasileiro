@@ -520,7 +520,7 @@ export function MarketComparisonCenter({
       {feedback && (
         <div
           role="status"
-          className="rounded-md border border-[#36D399]/35 bg-[#0D2B22] px-3 py-2 text-xs text-[#A7F3D0]"
+          className="rounded-md border border-[#36D399]/35 bg-[#16231C] px-3 py-2 text-xs text-[#A7F3D0]"
         >
           {feedback}
         </div>
@@ -545,7 +545,7 @@ export function MarketComparisonCenter({
           aria-label="Filtrar mercado por posição"
           value={posFilter}
           onChange={(e) => setPosFilter(e.target.value as PlayerPosition | 'ALL')}
-          className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+          className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
         >
           <option value="ALL">Posição: Todas</option>
           {ALL_POSITIONS.map((pos) => (
@@ -559,7 +559,7 @@ export function MarketComparisonCenter({
           aria-label="Filtrar mercado por modalidade"
           value={modalityFilter}
           onChange={(e) => setModalityFilter(e.target.value as MarketModality | 'ALL')}
-          className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+          className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
         >
           <option value="ALL">Modalidade: Todas</option>
           <option value="compra">Compra</option>
@@ -572,7 +572,7 @@ export function MarketComparisonCenter({
           aria-label="Filtrar mercado por idade máxima"
           value={maxAge}
           onChange={(e) => setMaxAge(Number(e.target.value))}
-          className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+          className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
         >
           <option value={0}>Idade: Todas</option>
           <option value={21}>Sub-21</option>
@@ -584,7 +584,7 @@ export function MarketComparisonCenter({
           aria-label="Filtrar mercado por OVR mínimo"
           value={minOvr}
           onChange={(e) => setMinOvr(Number(e.target.value))}
-          className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+          className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
         >
           <option value={0}>OVR: Todos</option>
           <option value={68}>OVR 68+</option>
@@ -596,7 +596,7 @@ export function MarketComparisonCenter({
           aria-label="Filtrar mercado por potencial mínimo"
           value={minPot}
           onChange={(e) => setMinPot(Number(e.target.value))}
-          className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+          className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
         >
           <option value={0}>POT: Todos</option>
           <option value={76}>POT 76+</option>
@@ -607,7 +607,7 @@ export function MarketComparisonCenter({
           aria-label="Filtrar mercado por valor máximo"
           value={maxPrice}
           onChange={(e) => setMaxPrice(Number(e.target.value))}
-          className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+          className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
         >
           <option value={0}>Valor máx.: Todos</option>
           <option value={1_000_000}>Até R$ 1M</option>
@@ -620,7 +620,7 @@ export function MarketComparisonCenter({
           aria-label="Filtrar mercado por salário máximo"
           value={maxWage}
           onChange={(e) => setMaxWage(Number(e.target.value))}
-          className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+          className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
         >
           <option value={0}>Salário máx.: Todos</option>
           <option value={25_000}>Até R$ 25k/s</option>
@@ -631,7 +631,7 @@ export function MarketComparisonCenter({
           aria-label="Filtrar mercado por nacionalidade"
           value={nationalityFilter}
           onChange={(e) => setNationalityFilter(e.target.value)}
-          className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+          className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
         >
           <option value="ALL">País: Todos</option>
           {nationalities.map((nat) => (
@@ -645,7 +645,7 @@ export function MarketComparisonCenter({
           aria-label="Filtrar mercado por liga"
           value={leagueFilter}
           onChange={(e) => setLeagueFilter(e.target.value)}
-          className="min-h-[34px] rounded-md border border-white/15 bg-[#07111F] px-2 text-[11px] text-white"
+          className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
         >
           <option value="ALL">Liga: Todas</option>
           {leagues.map((lg) => (
@@ -769,7 +769,7 @@ export function MarketComparisonCenter({
                 {previewRow.projectFitFactors.map((f) => (
                   <div
                     key={f.label}
-                    className="rounded border border-white/10 bg-[#07111F] px-2.5 py-1.5"
+                    className="rounded border border-white/10 bg-[#151816] px-2.5 py-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-white">{f.label}</span>

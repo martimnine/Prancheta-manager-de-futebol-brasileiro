@@ -150,7 +150,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
   return (
     <div className="mx-auto max-w-[1200px] space-y-3.5 sm:space-y-5">
       {/* Galeria de Troféus */}
-      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+      <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
           <div className="flex items-center gap-2">
             <AwardsLaurelIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
@@ -244,7 +244,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
 
       {/* Carreira do Técnico e Hall Histórico de Campeões */}
       <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-12">
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center gap-2.5">
               <TimeHistoryIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
@@ -324,7 +324,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
           </div>
         </section>
 
-        <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5 lg:col-span-6">
+        <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5 lg:col-span-6">
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
             <div className="flex items-center gap-2.5">
               <HistoryBookIcon className="h-4 w-4 text-[#FFC53D]" aria-hidden="true" />
@@ -378,7 +378,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
       </div>
 
       {/* Explorador Real de Competições -> Clubes -> Elencos */}
-      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+      <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
           <div className="flex items-center gap-2">
             <WorldLeagueIcon className="h-4 w-4 shrink-0 text-[#6CC4F5]" aria-hidden="true" />
@@ -643,7 +643,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
       </section>
 
       {/* Arquivo da Carreira (Fase 7.1 — fatos reais persistidos) */}
-      <section className="rounded-[14px] border border-white/[0.08] bg-[#0D182A]/95 p-3.5 sm:p-5">
+      <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">
           <div className="flex items-center gap-2">
             <HistoryBookIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden="true" />
@@ -712,7 +712,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
             value={archiveQuery}
             onChange={(e) => setArchiveQuery(e.target.value)}
             placeholder="Filtrar por clube, atleta ou evento..."
-            className="focus-ring min-h-[38px] w-full rounded-[9px] border border-white/[0.1] bg-[#091221] px-3 py-1.5 text-xs text-white placeholder:text-white/40 sm:w-64"
+            className="focus-ring min-h-[38px] w-full rounded-[3px] border border-white/[0.10] bg-[#151816] px-3 py-1.5 text-xs text-white placeholder:text-white/40 sm:w-64"
           />
         </div>
 
@@ -743,7 +743,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                       className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-xs"
                     >
                       <div className="min-w-0 flex-1">
-                        <span className="mr-2 rounded-full border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white/75">
+                        <span className="mr-2 inline-flex items-center rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#A6ACA7] bg-[#141716] px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wide text-[#D8DDD9]">
                           {entry.category}
                         </span>
                         <span className="font-semibold text-white">

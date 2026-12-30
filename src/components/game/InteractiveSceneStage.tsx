@@ -916,7 +916,7 @@ export function InteractiveSceneStage({
                     e.stopPropagation();
                     handleCutToCoach();
                   }}
-                  className="focus-ring group inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#08101E] [@media(max-height:540px)]:min-h-[36px] [@media(max-height:540px)]:px-4 [@media(max-height:540px)]:py-1.5 [@media(max-height:540px)]:text-xs"
+                  className="focus-ring group inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#111412] [@media(max-height:540px)]:min-h-[36px] [@media(max-height:540px)]:px-4 [@media(max-height:540px)]:py-1.5 [@media(max-height:540px)]:text-xs"
                 >
                   <span>Responder</span>
                   <ChevronRightIcon
@@ -1065,7 +1065,7 @@ export function InteractiveSceneStage({
                       type="button"
                       disabled={pendingSubmit}
                       onClick={opt.onSelect}
-                      className="focus-ring group flex min-h-[40px] w-full items-center justify-between gap-4 border-l-2 border-white/25 bg-[#070D18]/80 px-4 py-2.5 text-left backdrop-blur-md transition-all duration-150 hover:translate-x-1 hover:border-white hover:bg-[#0E1A2E]/95 disabled:opacity-70 sm:py-3 [@media(max-height:540px)]:min-h-[36px] [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5"
+                      className="focus-ring group flex min-h-[40px] w-full items-center justify-between gap-4 border-l-[3px] border-white/25 bg-[#151816]/85 px-4 py-2.5 text-left backdrop-blur-md transition-colors duration-150 hover:border-white hover:bg-[#222623]/95 disabled:opacity-70 sm:py-3 [@media(max-height:540px)]:min-h-[36px] [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5"
                     >
                       <div className="flex min-w-0 items-baseline gap-3">
                         <span className="text-[11px] font-semibold tabular-nums text-white/40 transition-colors group-hover:text-white/90">
@@ -1485,7 +1485,7 @@ export function TransferPresentationOverlay({
             <button
               type="button"
               onClick={handleConfirmAndContinue}
-              className="focus-ring inline-flex items-center gap-1.5 border-b-2 border-white/80 bg-white/10 px-4 py-1.5 font-display text-xs font-bold tracking-[0.14em] text-white uppercase hover:bg-white hover:text-[#08101E]"
+              className="focus-ring inline-flex items-center gap-1.5 border-b-2 border-white/80 bg-white/10 px-4 py-1.5 font-display text-xs font-bold tracking-[0.14em] text-white uppercase hover:bg-white hover:text-[#111412]"
             >
               <span>Continuar</span>
               <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1718,7 +1718,7 @@ export function TransferPresentationOverlay({
               type="button"
               disabled={isSigningContract}
               onClick={handleConfirmAndContinue}
-              className="focus-ring group inline-flex shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#08101E] disabled:opacity-75"
+              className="focus-ring group inline-flex shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#111412] disabled:opacity-75"
             >
               <span>{isSigningContract ? 'Assinando...' : 'Continuar'}</span>
               <ChevronRightIcon
@@ -1915,7 +1915,7 @@ export function PlayerFarewellOverlay({
             <button
               type="button"
               onClick={onComplete}
-              className="focus-ring inline-flex items-center gap-1.5 border-b-2 border-white/80 bg-white/10 px-4 py-1.5 font-display text-xs font-bold tracking-[0.14em] text-white uppercase hover:bg-white hover:text-[#08101E]"
+              className="focus-ring inline-flex items-center gap-1.5 border-b-2 border-white/80 bg-white/10 px-4 py-1.5 font-display text-xs font-bold tracking-[0.14em] text-white uppercase hover:bg-white hover:text-[#111412]"
             >
               <span>Continuar</span>
               <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2103,7 +2103,7 @@ export function PlayerFarewellOverlay({
             <button
               type="button"
               onClick={onComplete}
-              className="focus-ring group inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#08101E] [@media(max-height:540px)]:min-h-[36px] [@media(max-height:540px)]:px-4 [@media(max-height:540px)]:py-1.5 [@media(max-height:540px)]:text-xs"
+              className="focus-ring group inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 self-end border-b-2 border-white/80 bg-white/10 px-5 py-2 font-display text-sm font-bold tracking-[0.14em] text-white uppercase backdrop-blur-sm transition-all hover:bg-white hover:text-[#111412] [@media(max-height:540px)]:min-h-[36px] [@media(max-height:540px)]:px-4 [@media(max-height:540px)]:py-1.5 [@media(max-height:540px)]:text-xs"
             >
               <span>Continuar</span>
               <ChevronRightIcon

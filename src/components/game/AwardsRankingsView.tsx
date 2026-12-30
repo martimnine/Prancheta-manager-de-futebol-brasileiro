@@ -95,15 +95,15 @@ function AwardCard({
             {cat.title}
           </div>
           {isUserClubWinner && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#10B981]/45 bg-[#10B981]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#10B981]">
-              <AutoSparkIcon className="h-2.5 w-2.5 text-[#FFC53D]" aria-hidden />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#22C55E] bg-[#22C55E]/[0.10] px-2 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wider text-[#4ADE80]">
+              <AutoSparkIcon className="h-2.5 w-2.5 shrink-0 text-[#FFC53D]" aria-hidden />
               <span>Seu Clube</span>
             </span>
           )}
         </div>
-        <p className="mt-0.5 hidden text-[11px] text-[#9EB2C9] sm:block">{cat.subtitle}</p>
+        <p className="mt-0.5 hidden text-[11px] text-[#A6ACA7] sm:block">{cat.subtitle}</p>
         {cat.winner ? (
-          <div className="mt-2.5 rounded-lg border border-[#FFC53D]/35 bg-[#0B1220] p-2.5 sm:mt-3 sm:p-3">
+          <div className="mt-2.5 rounded-[4px] border border-[#FFC53D]/30 bg-[#151816] p-2.5 sm:mt-3 sm:p-3">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="truncate font-display text-base font-bold uppercase text-white sm:text-xl">
@@ -452,7 +452,7 @@ export function AwardsRankingsView({
         render: ({ player, club }) => (
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="rounded bg-[#0B1220] px-1.5 py-0.5 text-[10px] font-bold text-[#6CC4F5]">
+              <span className="rounded-[2px] border border-white/[0.08] bg-[#151816] px-1.5 py-0.5 text-[10px] font-bold text-[#A9C7FF]">
                 {POSITION_LABEL_PT[player.position]}
               </span>
               <strong className="text-white">{player.name}</strong>
@@ -690,7 +690,7 @@ export function AwardsRankingsView({
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="w-8 shrink-0 rounded bg-[#0B1220] py-0.5 text-center text-[10px] font-bold text-[#6CC4F5] sm:w-9">
+                        <span className="w-8 shrink-0 rounded-[2px] border border-white/[0.08] bg-[#151816] py-0.5 text-center text-[10px] font-bold text-[#A9C7FF] sm:w-9">
                           {p.position ? POSITION_LABEL_PT[p.position] : 'XI'}
                         </span>
                         <div className="min-w-0">
@@ -738,10 +738,10 @@ export function AwardsRankingsView({
                 key={key}
                 type="button"
                 onClick={() => setRankingBucket(key)}
-                className={`min-h-[36px] rounded px-2.5 py-1.5 text-[11px] font-bold sm:min-h-0 sm:text-xs ${
+                className={`min-h-[36px] rounded-[3px] px-2.5 py-1.5 text-[11px] font-bold transition-colors sm:min-h-0 sm:text-xs ${
                   rankingBucket === key
-                    ? 'bg-[#6CC4F5] text-[#0B1220]'
-                    : 'border border-[#2C4261] bg-[#172235] text-[#D9E2EA] hover:border-[#6CC4F5]'
+                    ? 'bg-[#A9C7FF] text-[#111412]'
+                    : 'border border-white/[0.10] bg-[#191C1A] text-[#D8DDD9] hover:border-white/25 hover:text-white'
                 }`}
               >
                 {RANKING_LABELS[key]}

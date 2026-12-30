@@ -102,7 +102,7 @@ export function ContextualCutsceneOverlay({
               : MedalRibbonIcon;
 
   const bannerPrimary = cutscene.primaryColor ?? accent;
-  const bannerSecondary = cutscene.secondaryColor ?? '#172235';
+  const bannerSecondary = cutscene.secondaryColor ?? '#1D201E';
 
   return (
     <div
@@ -111,11 +111,11 @@ export function ContextualCutsceneOverlay({
       aria-label={cutscene.title}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-4"
     >
-      <div className="relative max-h-[92dvh] w-full max-w-xl overflow-x-hidden overflow-y-auto rounded-[14px] border border-[#2C4261] bg-[#0B1220] shadow-2xl">
+      <div className="relative max-h-[92dvh] w-full max-w-xl overflow-x-hidden overflow-y-auto rounded-[4px] border border-white/[0.12] bg-[#151816] shadow-2xl">
         <div
           className="relative h-36 w-full [@media(max-height:540px)]:h-14 overflow-hidden border-b border-white/10"
           style={{
-            backgroundImage: `linear-gradient(135deg, ${bannerPrimary}44 0%, #0B1220 60%, ${bannerSecondary}44 100%)`,
+            backgroundImage: `linear-gradient(135deg, ${bannerPrimary}44 0%, #151816 60%, ${bannerSecondary}44 100%)`,
           }}
         >
           <svg
@@ -130,7 +130,10 @@ export function ContextualCutsceneOverlay({
             <rect x="20" y="44" width="68" height="72" fill="none" stroke="#D9E2EA" strokeWidth="1.5" />
             <rect x="512" y="44" width="68" height="72" fill="none" stroke="#D9E2EA" strokeWidth="1.5" />
           </svg>
-          <div className="absolute left-4 top-3 rounded-[9px] border border-white/15 bg-[#0B1220]/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest tabular-nums text-[#D9E2EA]">
+          <div
+            className="absolute left-4 top-3 rounded-[2px] border border-white/[0.12] border-l-[3px] bg-[#151816]/92 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest tabular-nums text-[#E9EBE7]"
+            style={{ borderLeftColor: accent }}
+          >
             {cutscene.badgeText ?? 'PRANCHETA 2026'}
           </div>
         </div>
@@ -138,7 +141,7 @@ export function ContextualCutsceneOverlay({
         <div className="flex flex-col items-center px-6 py-5 text-center [@media(max-height:540px)]:py-3">
           <div
             className="flex h-12 w-12 items-center justify-center rounded-full border-2 -mt-10 relative z-20 [@media(max-height:540px)]:-mt-7 [@media(max-height:540px)]:h-10 [@media(max-height:540px)]:w-10"
-            style={{ borderColor: accent, backgroundColor: '#0B1220', color: accent }}
+            style={{ borderColor: accent, backgroundColor: '#151816', color: accent }}
           >
             <Icon className="h-6 w-6 [@media(max-height:540px)]:h-5 [@media(max-height:540px)]:w-5" aria-hidden="true" />
           </div>

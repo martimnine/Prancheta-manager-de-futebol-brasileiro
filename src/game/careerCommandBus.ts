@@ -379,7 +379,7 @@ function validateCommandInput(state: GameState, command: CareerCommand): string[
 
     case 'toggle_shortlist': {
       if (!isNonEmptyString(command.payload?.playerId)) {
-        errors.push('ID do jogador é obrigatório para shortlist.');
+        errors.push('ID do jogador é obrigatório para a lista de observação.');
       }
       break;
     }
@@ -688,8 +688,8 @@ export function executeCareerCommand(
         entityId = builtin.payload.playerId;
         const added = (nextState.shortlistPlayerIds ?? []).includes(builtin.payload.playerId);
         consequence = added
-          ? `Jogador ${builtin.payload.playerId} adicionado à shortlist.`
-          : `Jogador ${builtin.payload.playerId} removido da shortlist.`;
+          ? `Jogador ${builtin.payload.playerId} adicionado à lista de observação.`
+          : `Jogador ${builtin.payload.playerId} removido da lista de observação.`;
         break;
       }
 
