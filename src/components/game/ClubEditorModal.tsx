@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useState } from 'react';
 import {
   CloseCrossIcon,
@@ -340,7 +341,8 @@ export function ClubEditorModal({
     onApplyState(res.state, msg);
   };
 
-  return (
+  return createPortal(
+    (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#040812]/85 p-3 backdrop-blur-sm sm:p-4"
       role="dialog"
@@ -764,5 +766,7 @@ export function ClubEditorModal({
         </div>
       </div>
     </div>
+    ),
+    document.body,
   );
 }

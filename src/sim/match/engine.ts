@@ -568,9 +568,20 @@ export function executeMatchMinuteStep(
     }
   }
 
-  // Small in-match injury probability (rises when fatigued < 60%)
-  const injuryChance = state.matchImportance === 'amistoso' ? 0.0009 : 0.0014;
-  if (state.injuredPlayerIds.length < 2 && minuteRng.chance(injuryChance)) {
+  // Risco por minuto calibrado para aproximadamente 2,6% em amistosos e 4,4%
+  // em partidas oficiais, antes do ajuste de fadiga. O teto de uma lesão por
+  // jogo evita que uma partida isolada desorganize o elenco.
+  const baseInjuryChance = state.matchImportance === 'amistoso' ? 0.00045 : 0.00075;
+  const activeOutfield = [...homeOnPitch, ...awayOnPitch].filter((p) => p.position !== 'GK');
+  const averageStamina = activeOutfield.length
+    ? activeOutfield.reduce((sum, p) => {
+        const side = state.homeSide.onPitchIds.includes(p.id) ? state.homeSide : state.awaySide;
+        return sum + (side.staminaById[p.id] ?? p.stamina);
+      }, 0) / activeOutfield.length
+    : 85;
+  const fatigueMultiplier = Math.max(0.75, Math.min(1.35, 1 + (65 - averageStamina) * 0.012));
+  const injuryChance = baseInjuryChance * fatigueMultiplier;
+  if (state.injuredPlayerIds.length < 1 && minuteRng.chance(injuryChance)) {
     const injHome = minuteRng.chance(0.5);
     const side = injHome ? state.homeSide : state.awaySide;
     const pool = (injHome ? homeOnPitch : awayOnPitch).filter(

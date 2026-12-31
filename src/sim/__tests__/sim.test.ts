@@ -282,6 +282,10 @@ test('board alerts (<35), 3-match ultimatum (<20), media 30-day dedup, morale tr
     youngster = evaluateMonthlyPlayerDevelopment(youngster, 85, 'base', rng).value;
   }
   assert.ok(youngster.overall <= youngster.potential);
+  assert.ok((youngster.developmentHistory ?? []).length <= 8);
+  if (youngster.overall > 78) {
+    assert.ok((youngster.developmentHistory ?? []).some((entry) => entry.delta > 0));
+  }
 
   // Day loop stops when user has pending decision & executes phases in order
   const stopped = runDailySimulationCycle(

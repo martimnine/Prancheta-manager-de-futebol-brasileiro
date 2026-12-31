@@ -111,7 +111,7 @@ export function buildAssistantLiveTip(
   }
 
   const subsLeft = Math.max(0, userSide.maxSubs - userSide.subsUsed);
-  const telemetry = `Fôlego médio ${avgStamina}% · ${subsLeft} ${subsLeft === 1 ? 'troca livre' : 'trocas livres'}`;
+  const telemetry = `Fôlego médio ${avgStamina}% · ${subsLeft} ${subsLeft === 1 ? 'substituição disponível' : 'substituições disponíveis'}`;
 
   if (userSide.redCardedIds.size > oppSide.redCardedIds.size) {
     return {

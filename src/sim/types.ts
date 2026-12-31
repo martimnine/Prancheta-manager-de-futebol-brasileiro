@@ -185,6 +185,14 @@ export interface SimPlayer {
   isYouthProspect?: boolean;
   moralLowDays?: number;
   loanedOut?: boolean;
+  /** Histórico curto para leitura de evolução sem inflar saves ou simulações. */
+  developmentHistory?: Array<{
+    age: number;
+    overall: number;
+    potential: number;
+    delta: number;
+    reason: string;
+  }>;
   attributes: SimPlayerAttributes;
 }
 

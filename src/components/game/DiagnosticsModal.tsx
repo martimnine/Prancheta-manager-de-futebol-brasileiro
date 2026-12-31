@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangleIcon,
@@ -77,7 +78,8 @@ export function DiagnosticsModal({
     }
   };
 
-  return (
+  return createPortal(
+    (
     <div
       role="dialog"
       aria-modal="true"
@@ -228,5 +230,7 @@ export function DiagnosticsModal({
         </div>
       </div>
     </div>
+    ),
+    document.body,
   );
 }

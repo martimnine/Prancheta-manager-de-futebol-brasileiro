@@ -82,6 +82,14 @@ const DEBT_MONTHLY_RATE = 0.011;
 const OVERDRAFT_MONTHLY_RATE = 0.022;
 const EXPECTED_HOME_MATCHES_PER_MONTH = 2;
 
+/** Limites de equilíbrio: receitas recorrentes não podem criar crédito infinito. */
+export const FINANCE_LIMITS = {
+  maxWageShareOfRecurringRevenue: 0.62,
+  maxSponsorShareOfTvRevenue: 1.5,
+  maxCreditMonthsOfRevenue: 2.5,
+  maxOverdraftInterestMonthlyRate: 0.022,
+} as const;
+
 function clampTicketPrice(price: number | undefined): number {
   return Math.max(25, Math.min(180, Math.round(price ?? 55)));
 }
@@ -126,6 +134,11 @@ export function computeTvMonthlyQuota(club: ClubFinanceSubject): number {
   if (tier === 2) return Math.round(360_000 + club.reputation * 7_500);
   if (tier === 3) return Math.round(160_000 + club.reputation * 3_500);
   return Math.round(75_000 + club.reputation * 1_800);
+}
+
+function clampSponsorIncome(monthlyIncome: number, tvMonthly: number): number {
+  const safeIncome = Math.max(0, Math.round(monthlyIncome));
+  return Math.min(safeIncome, Math.round(tvMonthly * FINANCE_LIMITS.maxSponsorShareOfTvRevenue));
 }
 
 function defaultFacilities(club: ClubFinanceSubject): ClubFinanceFacilities {
@@ -256,8 +269,8 @@ export function evaluateClubFinanceBooks(club: ClubFinanceSubject): ClubFinanceB
   const weeklyWageBill = weeklyWageBillOf(club.players);
   const monthlyWageBill = weeklyWageBill * 4;
   const staffMonthly = staffPayrollOf(club.staff);
-  const sponsorMonthly = Math.max(0, Math.round(club.sponsor?.monthlyIncome ?? 0));
   const tvMonthly = computeTvMonthlyQuota(club);
+  const sponsorMonthly = clampSponsorIncome(club.sponsor?.monthlyIncome ?? 0, tvMonthly);
   const socioMonthly = computeSocioMonthlyIncome(club);
   const gate = expectedHomeGate(club);
   const expectedGateMonthly = gate.grossRevenue * EXPECTED_HOME_MATCHES_PER_MONTH;
@@ -271,7 +284,10 @@ export function evaluateClubFinanceBooks(club: ClubFinanceSubject): ClubFinanceB
   const monthlyCosts = monthlyWageBill + staffMonthly + stadiumOpsMonthly + debtServiceMonthly;
   const operatingResult = monthlyRevenue - monthlyCosts;
   const cashRunwayMonths = monthlyCosts > 0 ? cash / monthlyCosts : 99;
-  const creditLimit = Math.max(0, Math.round(monthlyRevenue * 3 - debt));
+  // Crédito cobre no máximo 2,5 meses de receita recorrente e nunca ignora a dívida atual.
+  const liquidityCredit = Math.max(0, monthlyRevenue * FINANCE_LIMITS.maxCreditMonthsOfRevenue - debt);
+  const wageHeadroom = Math.max(0, monthlyRevenue * FINANCE_LIMITS.maxWageShareOfRecurringRevenue - monthlyWageBill);
+  const creditLimit = Math.max(0, Math.round(Math.min(liquidityCredit, wageHeadroom * 3)));
   const situation = classifySituation({
     cash,
     debt,

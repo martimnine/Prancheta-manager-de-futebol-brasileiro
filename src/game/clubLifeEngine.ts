@@ -1080,12 +1080,14 @@ export function evaluateDailyDynamicClubEvent(state: GameState): DynamicClubEven
 
     if (fatiguedCandidates.length > 0) {
       const topRisk = fatiguedCandidates[0];
-      const intensityBonus = intensity === 'alta' ? 0.11 : intensity === 'media' ? 0.03 : -0.02;
-      const focusBonus = focus === 'fisico' || focus === 'pressao' ? 0.04 : 0;
-      const dmReduction = (dmLevel - 2) * 0.02;
+      // Evento raro e auditável: carga leve permanece baixa, carga média é
+      // moderada e só a combinação de alta intensidade + fadiga eleva o risco.
+      const intensityBonus = intensity === 'alta' ? 0.045 : intensity === 'media' ? 0.012 : -0.012;
+      const focusBonus = focus === 'fisico' || focus === 'pressao' ? 0.018 : 0;
+      const dmReduction = (dmLevel - 2) * 0.012;
       const chance = Math.max(
-        0.03,
-        Math.min(0.3, 0.06 + (topRisk.riskScore / 100) * 0.14 + intensityBonus + focusBonus - dmReduction)
+        0.012,
+        Math.min(0.16, 0.025 + (topRisk.riskScore / 100) * 0.08 + intensityBonus + focusBonus - dmReduction)
       );
       const roll = deterministicRoll(`${seedPrefix}|training_injury`);
       if (roll < chance) {

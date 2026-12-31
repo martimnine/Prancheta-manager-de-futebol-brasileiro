@@ -76,6 +76,19 @@ export function evaluateMonthlyPlayerDevelopment(
       ...player,
       overall: nextOverall,
       attributes: nextAttrs,
+      developmentHistory:
+        nextOverall !== player.overall
+          ? [
+              ...(player.developmentHistory ?? []),
+              {
+                age: player.age,
+                overall: nextOverall,
+                potential: player.potential,
+                delta: nextOverall - player.overall,
+                reason: reasons[0] ?? 'Evolução mensal registrada.',
+              },
+            ].slice(-8)
+          : player.developmentHistory,
     },
     reasons,
   };

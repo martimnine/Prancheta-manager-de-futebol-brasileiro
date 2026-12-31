@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircleIcon,
@@ -125,7 +126,8 @@ export function SaveLoadSlotsModal({
 
   const isDarkVariant = mode === 'save_or_load';
 
-  return (
+  return createPortal(
+    (
     <div
       role="dialog"
       aria-modal="true"
@@ -472,5 +474,7 @@ export function SaveLoadSlotsModal({
         </div>
       </div>
     </div>
+    ),
+    document.body,
   );
 }

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import {
   AlertTriangleIcon,
@@ -323,7 +324,8 @@ export function DataPackModal({
     URL.revokeObjectURL(url);
   };
 
-  return (
+  return createPortal(
+    (
     <div
       role="dialog"
       aria-modal="true"
@@ -666,5 +668,7 @@ export function DataPackModal({
         </div>
       </div>
     </div>
+    ),
+    document.body,
   );
 }

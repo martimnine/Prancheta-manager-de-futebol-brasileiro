@@ -549,9 +549,6 @@ function buildLiveSectorAdjustments(
   );
   const hMap = homePlayerMap ?? new Map((snap.homeSide.club.players ?? []).map((p) => [p.id, p]));
   const aMap = awayPlayerMap ?? new Map((snap.awaySide.club.players ?? []).map((p) => [p.id, p]));
-  const entered = snap.enteredMinuteById ?? {};
-  const homeFresh = computeFreshSubSectorLift(snap.homeSide, snap.awaySide, hMap, aMap, entered, minute);
-  const awayFresh = computeFreshSubSectorLift(snap.awaySide, snap.homeSide, aMap, hMap, entered, minute);
   const extraHome = snap.extraSectorAdjustments?.home;
   const extraAway = snap.extraSectorAdjustments?.away;
 
@@ -559,31 +556,27 @@ function buildLiveSectorAdjustments(
     home: {
       attackBonus:
         homePartner.attackBonus +
-        homeFresh.attackBonus +
         (extraHome?.attackBonus ?? 0) -
         (!userIsHome ? oppInst.opponentAttackPenalty : 0),
-      midfieldBonus: homePartner.midfieldBonus + homeFresh.midfieldBonus + (extraHome?.midfieldBonus ?? 0),
+      midfieldBonus: homePartner.midfieldBonus + (extraHome?.midfieldBonus ?? 0),
       defenseBonus:
         homePartner.defenseBonus +
-        homeFresh.defenseBonus +
         (extraHome?.defenseBonus ?? 0) +
         (userIsHome ? oppInst.userDefenseBonus : 0),
-      cohesionBonus: homePartner.cohesionBonus + homeFresh.cohesionBonus + (extraHome?.cohesionBonus ?? 0),
+      cohesionBonus: homePartner.cohesionBonus + (extraHome?.cohesionBonus ?? 0),
       multiplier: (!userIsHome && aiDifficultyMult !== 1 ? aiDifficultyMult : 1) * (extraHome?.multiplier ?? 1),
     },
     away: {
       attackBonus:
         awayPartner.attackBonus +
-        awayFresh.attackBonus +
         (extraAway?.attackBonus ?? 0) -
         (userIsHome ? oppInst.opponentAttackPenalty : 0),
-      midfieldBonus: awayPartner.midfieldBonus + awayFresh.midfieldBonus + (extraAway?.midfieldBonus ?? 0),
+      midfieldBonus: awayPartner.midfieldBonus + (extraAway?.midfieldBonus ?? 0),
       defenseBonus:
         awayPartner.defenseBonus +
-        awayFresh.defenseBonus +
         (extraAway?.defenseBonus ?? 0) +
         (!userIsHome ? oppInst.userDefenseBonus : 0),
-      cohesionBonus: awayPartner.cohesionBonus + awayFresh.cohesionBonus + (extraAway?.cohesionBonus ?? 0),
+      cohesionBonus: awayPartner.cohesionBonus + (extraAway?.cohesionBonus ?? 0),
       multiplier: (userIsHome && aiDifficultyMult !== 1 ? aiDifficultyMult : 1) * (extraAway?.multiplier ?? 1),
     },
   });
@@ -677,30 +670,30 @@ function stepLiveMinutes(
   };
 
   refreshSideRatings(simState, sectorAdjustments);
-  const baseSeed = createSeededRng(snap.seed);
-
   for (let minute = startMinute; minute <= endMinute; minute++) {
-    // 1. Physiological halftime recovery (45' -> 46', +4 to +7 pts respecting each player's initial stamina ceiling)
-    if (minute === 46) {
-      applyPhysiologicalHalftimeRecovery(simState.homeSide, homePlayerMap, initialStaminaById, environment.id);
-      applyPhysiologicalHalftimeRecovery(simState.awaySide, awayPlayerMap, initialStaminaById, environment.id);
+    // O motor direto recalcula os ratings antes de resolver a chance nos
+    // minutos 5, 10, 15... O live precisa usar a mesma ordem para preservar
+    // a paridade determinística de xG e posse.
+    if (minute % 5 === 0) {
       sectorAdjustments = buildLiveSectorAdjustments(snap, aiDifficultyMult, minute, homePlayerMap, awayPlayerMap);
       refreshSideRatings(simState, sectorAdjustments);
     }
 
-    // Snapshot pre-minute stamina so we replace raw sim drain with calibrated age/climate/2nd-half physiology
-    const preHomeStam: Record<string, number> = { ...simState.homeSide.staminaById };
-    const preAwayStam: Record<string, number> = { ...simState.awaySide.staminaById };
     const prevHomeSubs = simState.homeSubInIds.length;
     const prevAwaySubs = simState.awaySubInIds.length;
 
     const prevEventCount = simState.events.length;
     const prevShift = simState.lastOpponentTacticalShift;
-    const minuteRng = baseSeed.fork(`m-${minute}`);
+    // O motor direto recria o RNG raiz a cada minuto antes do fork. Repetir
+    // esse padrão evita que o estado interno do RNG pai do live contamine o
+    // minuto seguinte e garante paridade bit a bit com a simulação direta.
+    const minuteRng = createSeededRng(snap.seed).fork(`m-${minute}`);
     const outcome = executeMatchMinuteStep(simState, minute, minuteRng, {
       userClubId: snap.userClubId,
       sectorAdjustments,
-      applyNaturalHalftimeRecovery: false,
+      // O mesmo recovery de intervalo do motor direto mantém a paridade quando
+      // o usuário não fez nenhuma intervenção ao vivo.
+      applyNaturalHalftimeRecovery: true,
     });
 
     // Track entry minute of any sub performed inside executeMatchMinuteStep (e.g. injury/red-card sub)
@@ -713,64 +706,9 @@ function stepLiveMinutes(
       if (enteredMinuteById[subId] === undefined) enteredMinuteById[subId] = minute;
     }
 
-    // Apply calibrated minute stamina curve (age, staminaAttr, pressing, tempo, climate, minutes on pitch)
-    const applyCalibratedDrain = (
-      side: LiveMatchSideState,
-      preStam: Record<string, number>,
-      pMap: Map<string, SimPlayer>
-    ) => {
-      for (const id of side.onPitchIds) {
-        if (side.redCardedIds.has(id)) continue;
-        const player = pMap.get(id);
-        const startVal = preStam[id] ?? side.staminaById[id] ?? player?.stamina ?? 85;
-        const enteredAt = enteredMinuteById[id] ?? 0;
-        const minsPlayed = Math.max(1, minute - enteredAt);
-        const drain = computeCalibratedMinuteDrain(player, side.tactics, environment.id, minsPlayed);
-        side.staminaById[id] = Number(clampVal(startVal - drain, 18, 100).toFixed(2));
-      }
-    };
-    applyCalibratedDrain(simState.homeSide, preHomeStam, homePlayerMap);
-    applyCalibratedDrain(simState.awaySide, preAwayStam, awayPlayerMap);
-
-    // Smart rival AI substitutions in 58'-82' window (fatigue, yellow card, scoreline)
-    let aiSubbed = false;
-    const lastHomeAiSubMin = simState.events
-      .filter((e) => e.type === 'sub' && e.clubId === simState.homeSide.club.id)
-      .reduce<number | undefined>((max, e) => (max === undefined || e.minute > max ? e.minute : max), undefined);
-    const lastAwayAiSubMin = simState.events
-      .filter((e) => e.type === 'sub' && e.clubId === simState.awaySide.club.id)
-      .reduce<number | undefined>((max, e) => (max === undefined || e.minute > max ? e.minute : max), undefined);
-    if (simState.homeSide.club.id !== snap.userClubId) {
-      aiSubbed =
-        executeSmartAiSecondHalfSubs({
-          simState,
-          side: simState.homeSide,
-          isHome: true,
-          minute,
-          playerMap: homePlayerMap,
-          enteredMinuteById,
-          initialStaminaById,
-          lastAiSubMinute: lastHomeAiSubMin,
-        }) || aiSubbed;
-    }
-    if (simState.awaySide.club.id !== snap.userClubId) {
-      aiSubbed =
-        executeSmartAiSecondHalfSubs({
-          simState,
-          side: simState.awaySide,
-          isHome: false,
-          minute,
-          playerMap: awayPlayerMap,
-          enteredMinuteById,
-          initialStaminaById,
-          lastAiSubMinute: lastAwayAiSubMin,
-        }) || aiSubbed;
-    }
-
-    // Refresh sector ratings whenever fresh subs enter or every 5 minutes so fresh-legs bonus takes effect immediately
+    // Uma substituição ocorrida durante a resolução exige refresh imediato;
+    // os minutos múltiplos de cinco já foram atualizados antes da chance.
     if (
-      aiSubbed ||
-      minute % 5 === 0 ||
       simState.homeSubInIds.length !== prevHomeSubs ||
       simState.awaySubInIds.length !== prevAwaySubs
     ) {
@@ -807,7 +745,7 @@ function stepLiveMinutes(
     }
 
     // Visual momentum and pitch ball telemetry use an isolated visual RNG branch so animation never alters match RNG
-    const visualRng = baseSeed.fork(`vis-${minute}`);
+    const visualRng = createSeededRng(snap.seed).fork(`vis-${minute}`);
     if (!snap.momentum) snap.momentum = [];
     const baseMom = outcome.attackingSide === 'home' ? 28 : -28;
     const shotBoost = outcome.hasShot
