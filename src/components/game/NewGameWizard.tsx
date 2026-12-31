@@ -11,6 +11,8 @@ import { CLUB_TEMPLATES, LEAGUE_TEMPLATES } from '../../data/seed/clubs';
 import { DATA_PROFILE_LABELS, GAME_TITLE } from '../../game/constants';
 import { FICTIONAL_NATIONAL_TEAM_SEEDS } from '../../game/nationalTeamsEngine';
 import { formatCurrencyShortBRL } from '../../game/simulationLoop';
+import { DEFAULT_COACH_APPEARANCE } from './coachAppearance';
+export { DEFAULT_COACH_APPEARANCE } from './coachAppearance';
 import type { CareerMode, CoachAppearance, CoachProfile, RegionId } from '../../game/types';
 import { ClubCrest } from './ClubCrest';
 
@@ -50,26 +52,6 @@ interface NewGameWizardProps {
 
 type ClubQuickFilter = 'all' | 'easy' | 'hard' | 'youth' | 'crisis' | 'promoted';
 type CoachCreatorTab = 'rosto' | 'cabelo' | 'acessorios' | 'traje';
-
-export const DEFAULT_COACH_APPEARANCE: CoachAppearance = {
-  skinTone: 1,
-  faceShape: 'oval',
-  hairStyle: 'curto',
-  hairColor: '#181B22',
-  beardStyle: 'curta',
-  eyeStyle: 'normal',
-  eyeColor: '#2E1D14',
-  mouthStyle: 'confiante',
-  bodyType: 'medio',
-  outfit: 'agasalho',
-  faceWidth: 1.0,
-  headHeight: 1.0,
-  shoulderWidth: 1.0,
-  glasses: 'nenhum',
-  tattooStyle: 'nenhuma',
-  outfitColor: undefined,
-  accentColor: undefined,
-};
 
 const SKIN_TONE_SWATCHES = [
   { id: 0, label: 'Muito clara', hex: '#F1C6A6' },

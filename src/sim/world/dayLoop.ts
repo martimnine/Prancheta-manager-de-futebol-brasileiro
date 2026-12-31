@@ -42,6 +42,40 @@ export interface SimDayCycleOutput {
   reasons: string[];
 }
 
+export interface RecoveryAndTrainingPhaseOutput {
+  players: SimPlayer[];
+  youthAcademy: SimPlayer[];
+}
+
+/** Applies only the deterministic recovery/training transition to one player. */
+export function recoverAndTrainPlayer(
+  player: SimPlayer,
+  trainingFocus: SimTrainingFocus,
+  isUserClub: boolean
+): SimPlayer {
+  return applyDailyFitnessAndTraining(player, trainingFocus, isUserClub).value;
+}
+
+/**
+ * Runs the recovery/training phase for one club without touching injuries,
+ * development, morale, lineups, finances, or the random stream.
+ */
+export function runRecoveryAndTrainingPhase(
+  club: SimClub,
+  userClubId: string,
+  userTrainingFocus: SimTrainingFocus
+): RecoveryAndTrainingPhaseOutput {
+  const isUser = club.id === userClubId;
+  const focus: SimTrainingFocus = isUser ? userTrainingFocus : 'tatico';
+
+  return {
+    players: club.players.map((player) => recoverAndTrainPlayer(player, focus, isUser)),
+    youthAcademy: (club.youthAcademy ?? []).map((player) =>
+      recoverAndTrainPlayer(player, isUser ? 'base' : 'tatico', false)
+    ),
+  };
+}
+
 /**
  * Canonical deterministic world-day pipeline:
  * recuperação -> treino -> lesões -> mercado -> mensagens -> partidas -> finanças -> salvar.
@@ -131,10 +165,14 @@ export function advanceWorldDay(
     const focus: SimTrainingFocus = isUser ? input.trainingFocus : 'tatico';
     const avgWage =
       club.players.reduce((s, p) => s + p.weeklyWage, 0) / Math.max(1, club.players.length);
+    const recoveryTraining = runRecoveryAndTrainingPhase(
+      club,
+      input.userClubId,
+      input.trainingFocus
+    );
 
-    const updatedPlayers = club.players.map((p) => {
-      // 1 & 2: Recovery & Training sharpness
-      let current = applyDailyFitnessAndTraining(p, focus, isUser).value;
+    const updatedPlayers = recoveryTraining.players.map((recoveredPlayer) => {
+      let current = recoveredPlayer;
 
       // 3: Injury healing & daily injury risk
       const injRes = evaluateDailyInjury(current, focus, rng);
@@ -188,8 +226,8 @@ export function advanceWorldDay(
       nextStartingIds = lineup.value.startingIds;
     }
 
-    const updatedYouth = (club.youthAcademy ?? []).map((youth) => {
-      let currentYouth = applyDailyFitnessAndTraining(youth, isUser ? 'base' : 'tatico', false).value;
+    const updatedYouth = recoveryTraining.youthAcademy.map((recoveredYouth) => {
+      let currentYouth = recoveredYouth;
       const injRes = evaluateDailyInjury(currentYouth, isUser ? 'base' : 'tatico', rng);
       currentYouth = injRes.value.player;
       if (isMonthBoundary) {

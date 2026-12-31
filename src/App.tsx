@@ -1,12 +1,26 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { ClubOpsView } from './components/game/ClubOpsView';
 import { ContextualCutsceneOverlay } from './components/game/ContextualCutsceneOverlay';
-import { DashboardView } from './components/game/DashboardView';
 import { DiagnosticsModal } from './components/game/DiagnosticsModal';
 import { EndOfSeasonModal } from './components/game/EndOfSeasonModal';
 import { DataPackModal } from './components/game/DataPackModal';
 import { GameShell, type AdvancingCalendarInfo } from './components/game/GameShell';
 import type { InteractiveSceneMode } from './components/game/InteractiveSceneStage';
+
+const LazyClubOpsView = lazy(() =>
+  import('./components/game/ClubOpsView').then((m) => ({ default: m.ClubOpsView }))
+);
+const LazyDashboardView = lazy(() =>
+  import('./components/game/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const LazyMatchdayView = lazy(() =>
+  import('./components/game/MatchdayView').then((m) => ({ default: m.MatchdayView }))
+);
+const LazyNewGameWizard = lazy(() =>
+  import('./components/game/NewGameWizard').then((m) => ({ default: m.NewGameWizard }))
+);
+const LazyTacticsView = lazy(() =>
+  import('./components/game/TacticsView').then((m) => ({ default: m.TacticsView }))
+);
 
 const LazyInteractiveSceneStage = lazy(() =>
   import('./components/game/InteractiveSceneStage').then((m) => ({
@@ -23,16 +37,11 @@ const LazyTransferPresentationOverlay = lazy(() =>
     default: m.TransferPresentationOverlay,
   }))
 );
-import { MatchdayView } from './components/game/MatchdayView';
 import { PressHubView } from './components/game/PressHubView';
 import { WorldHubView, type WorldTabId } from './components/game/WorldHubView';
-import {
-  DEFAULT_COACH_APPEARANCE,
-  NewGameWizard,
-  type WizardStepId,
-} from './components/game/NewGameWizard';
+import { DEFAULT_COACH_APPEARANCE } from './components/game/coachAppearance';
+import type { WizardStepId } from './components/game/NewGameWizard';
 import { SquadView } from './components/game/SquadView';
-import { TacticsView } from './components/game/TacticsView';
 import { TitleScreen } from './components/game/TitleScreen';
 import { createGameStateFromDataPack } from './data/packs/loader';
 import {
@@ -749,6 +758,10 @@ export default function App() {
   const handleAdvanceDay = () => {
     if (!gameState || advancingLockRef.current) return;
     let nextState = advanceDay(gameState);
+    if (nextState === gameState) {
+      commitGameState(gameState, 'Avanço bloqueado: mantenha pelo menos 18 jogadores no elenco.');
+      return;
+    }
     if (nextState.lastMatchId) {
       nextState = markOnboardingProgress(nextState, { calendarAdvancedAfterPlan: true });
     }
@@ -1752,7 +1765,8 @@ export default function App() {
 
     return (
       <>
-        <NewGameWizard
+        <Suspense fallback={null}>
+          <LazyNewGameWizard
           step={stepMap[phase]}
           careerMode={careerMode}
           regionId={regionId}
@@ -1788,7 +1802,8 @@ export default function App() {
             else if (phase === 'new_game_coach') setPhase('new_game_summary');
           }}
           onConfirmCareer={handleConfirmCareer}
-        />
+          />
+        </Suspense>
       </>
     );
   }
@@ -1875,7 +1890,8 @@ export default function App() {
         }}
       >
         {activeScreen === 'dashboard' && (
-          <DashboardView
+          <Suspense fallback={null}>
+          <LazyDashboardView
             state={gameState}
             onNavigate={navigateScreen}
             onAdvanceDay={handleAdvanceDay}
@@ -1902,6 +1918,7 @@ export default function App() {
             onOpenSeasonEnd={() => setSeasonEndModalOpen(true)}
             onInteractSocialPost={handleInteractSocialPost}
           />
+          </Suspense>
         )}
 
         {activeScreen === 'squad' && (
@@ -1929,15 +1946,18 @@ export default function App() {
         )}
 
         {activeScreen === 'tactics' && (
-          <TacticsView
+          <Suspense fallback={null}>
+          <LazyTacticsView
             state={gameState}
             onUpdateTactics={handleUpdateTactics}
             onSwapPlayers={handleSwapPlayers}
           />
+          </Suspense>
         )}
 
         {activeScreen === 'matchday' && (
-          <MatchdayView
+          <Suspense fallback={null}>
+          <LazyMatchdayView
             state={gameState}
             settings={settings}
             onCommitSimulatedState={(next) => commitGameState(next, 'Rodada salva')}
@@ -1954,6 +1974,7 @@ export default function App() {
               liveMatchActiveRef.current = active;
             }}
           />
+          </Suspense>
         )}
 
         {(activeScreen === 'world' ||
@@ -2003,7 +2024,8 @@ export default function App() {
         )}
 
         {(activeScreen === 'club_ops' || activeScreen === 'club') && (
-          <ClubOpsView
+          <Suspense fallback={null}>
+          <LazyClubOpsView
             state={gameState}
             surfaceMode={activeScreen === 'club' ? 'club' : 'market'}
             initialIntent={navIntent}
@@ -2042,6 +2064,7 @@ export default function App() {
             actionFeedback={clubOpsFeedback}
             economyMode={Boolean(settings.economyMode)}
           />
+          </Suspense>
         )}
       </GameShell>
 

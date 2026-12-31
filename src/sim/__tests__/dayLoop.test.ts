@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSeededRng } from '../rng';
-import { advanceWorldDay, runDailySimulationCycle, type SimDayWorldInput } from '../world/dayLoop';
+import { buildCalibrationClub } from './calibrate';
+import {
+  advanceWorldDay,
+  recoverAndTrainPlayer,
+  runDailySimulationCycle,
+  runRecoveryAndTrainingPhase,
+  type SimDayWorldInput,
+} from '../world/dayLoop';
 
 const baseInput: SimDayWorldInput = {
   currentDay: 10,
@@ -14,6 +21,19 @@ const baseInput: SimDayWorldInput = {
   hasPendingScene: false,
   hasUnresolvedUrgentConversation: false,
 };
+
+test('recovery and training phase is isolated from injuries and random state', () => {
+  const club = buildCalibrationClub(21, 78, 'equilibrado', 20261231);
+  const player = club.players[0];
+  const recovered = recoverAndTrainPlayer(player, 'descanso', true);
+  const phase = runRecoveryAndTrainingPhase(club, club.id, 'descanso');
+
+  assert.equal(recovered.injuredDays, player.injuredDays);
+  assert.ok(recovered.stamina >= player.stamina);
+  assert.equal(phase.players.length, club.players.length);
+  assert.equal(phase.youthAcademy.length, club.youthAcademy.length);
+  assert.deepEqual(phase.players[0], recoverAndTrainPlayer(player, 'descanso', true));
+});
 
 test('advanceWorldDay advances one deterministic day through the canonical phases', () => {
   const result = advanceWorldDay(baseInput, createSeededRng(20261231));

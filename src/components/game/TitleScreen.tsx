@@ -7,6 +7,7 @@ import {
   GAME_VERSION,
 } from '../../game/constants';
 import { formatCurrencyShortBRL, simulateQuickFriendly } from '../../game/simulationLoop';
+import { getSaveLoadWarnings, SAVE_WARNING_EVENT } from '../../game/storage';
 import type {
   AiDifficulty,
   DataProfileId,
@@ -73,6 +74,13 @@ function resolveClubTemplateForSave(save: SaveSlotSummary | null) {
   );
 }
 
+function formatSaveLoadWarnings(): string | null {
+  const warnings = getSaveLoadWarnings();
+  if (warnings.length === 0) return null;
+  const extra = warnings.length > 1 ? ` (${warnings.length - 1} outro(s) aviso(s))` : '';
+  return `${warnings[0]}${extra}`;
+}
+
 export function TitleScreen({
   saves,
   savesHydrated = true,
@@ -88,6 +96,7 @@ export function TitleScreen({
 }: TitleScreenProps) {
   const [modal, setModal] = useState<TitleModal>(null);
   const [confirmNewCareer, setConfirmNewCareer] = useState(false);
+  const [saveLoadWarning, setSaveLoadWarning] = useState<string | null>(formatSaveLoadWarnings);
   const [quickHomeId, setQuickHomeId] = useState<string>(CLUB_TEMPLATES[0].id);
   const [quickAwayId, setQuickAwayId] = useState<string>(CLUB_TEMPLATES[1].id);
   const [quickResult, setQuickResult] = useState<{
@@ -126,6 +135,13 @@ export function TitleScreen({
     );
     focusable?.focus();
   }, [modal]);
+
+  useEffect(() => {
+    const refreshWarnings = () => setSaveLoadWarning(formatSaveLoadWarnings());
+    refreshWarnings();
+    window.addEventListener(SAVE_WARNING_EVENT, refreshWarnings);
+    return () => window.removeEventListener(SAVE_WARNING_EVENT, refreshWarnings);
+  }, [saves, savesHydrated]);
 
   const requestNewGame = () => {
     if (!savesHydrated) return;
@@ -390,6 +406,15 @@ export function TitleScreen({
               </span>
             </div>
           </section>
+          {saveLoadWarning && (
+            <div
+              role="alert"
+              className="border-l-4 border-[#C0392B] bg-[#C0392B]/10 p-3 text-sm text-[#1A1A1A] md:col-span-12"
+            >
+              <strong>Aviso de carregamento ou gravação de carreira.</strong>{' '}
+              {saveLoadWarning} Confira Arquivo → Carregar antes de iniciar outra carreira.
+            </div>
+          )}
         </main>
 
         {/* 4. Rodapé de Notas Curtas (Grid 3 colunas com divisores) */}

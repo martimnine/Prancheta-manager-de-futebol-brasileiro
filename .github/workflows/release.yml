@@ -113,18 +113,29 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist-release
-          installer=$(find src-tauri/target/release/bundle -type f \( -name '*-setup.exe' -o -name '*.msi' \) | head -n 1)
-          if [ -z "$installer" ]; then
-            echo "Instalador desktop não encontrado"
+          nsis_installers=$(find src-tauri/target/release/bundle -type f -name '*-setup.exe' -print)
+          msi_installers=$(find src-tauri/target/release/bundle -type f -name '*.msi' -print)
+          if [ -z "$nsis_installers" ] || [ -z "$msi_installers" ]; then
+            echo "Bundles Windows NSIS (.exe) e MSI não encontrados"
             find src-tauri/target/release/bundle -type f || true
             exit 1
           fi
-          ext="${installer##*.}"
-          cp "$installer" "dist-release/Prancheta-windows-setup.${ext}"
+          while IFS= read -r installer; do
+            [ -n "$installer" ] || continue
+            filename=$(basename "$installer")
+            cp "$installer" "dist-release/Prancheta-windows-nsis-${filename}"
+          done <<< "$nsis_installers"
+          while IFS= read -r installer; do
+            [ -n "$installer" ] || continue
+            filename=$(basename "$installer")
+            cp "$installer" "dist-release/Prancheta-windows-msi-${filename}"
+          done <<< "$msi_installers"
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-installer
-          path: dist-release/Prancheta-windows-setup.*
+          path: |
+            dist-release/Prancheta-windows-nsis-*.exe
+            dist-release/Prancheta-windows-msi-*.msi
           if-no-files-found: error
 
   build-linux-tauri:
@@ -204,25 +215,29 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           apk=$(find artifacts -name 'Prancheta-android.apk' | head -n 1)
-          desktop=$(find artifacts -name 'Prancheta-windows-setup.*' | head -n 1)
+          mapfile -t windows_nsis < <(find artifacts -type f -name 'Prancheta-windows-nsis-*.exe' -print | sort)
+          mapfile -t windows_msi < <(find artifacts -type f -name 'Prancheta-windows-msi-*.msi' -print | sort)
           linux_appimage=$(find artifacts -name 'Prancheta-linux-x86_64.AppImage' | head -n 1)
           linux_deb=$(find artifacts -name 'Prancheta-linux-amd64.deb' | head -n 1)
           test -f "$apk"
-          test -f "$desktop"
+          test "${#windows_nsis[@]}" -gt 0
+          test "${#windows_msi[@]}" -gt 0
           test -f "$linux_appimage"
           test -f "$linux_deb"
+          assets=("$apk" "${windows_nsis[@]}" "${windows_msi[@]}" "$linux_appimage" "$linux_deb")
           notes=$(cat <<EOF
           Release do Prancheta — Manager de Futebol Brasileiro (100% offline-first).
 
-          - Instalador desktop Windows (.exe / .msi)
+          - Instalador Windows NSIS (.exe) com WebView2 offline incluído
+          - Instalador Windows MSI (.msi) com WebView2 offline incluído
           - Pacotes Linux e Steam Deck (.AppImage e .deb)
           - APK Android (universo oficial Prancheta)
           EOF
           )
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$apk" "$desktop" "$linux_appimage" "$linux_deb" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" "$apk" "$desktop" "$linux_appimage" "$linux_deb" \
+            gh release create "$TAG" "${assets[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --title "Prancheta $TAG" \
               --notes "$notes" \

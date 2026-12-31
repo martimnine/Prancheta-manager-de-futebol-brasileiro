@@ -21,6 +21,7 @@ import {
   userStartingIdsDiffer,
 } from './migration';
 import { rewriteStockCareerNews } from './careerNews';
+import { validateGameWorld } from './worldValidator';
 import type { GameSettings, GameState, SaveSlotSummary, SlotKey } from './types';
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -36,8 +37,32 @@ export const DEFAULT_SETTINGS: GameSettings = {
   crowdVolume: 70,
 };
 
+export const SAVE_WARNING_EVENT = 'prancheta:save-warning';
+
 const saveQueues = new Map<SlotKey, Promise<void>>();
 const memorySlots = new Map<SlotKey, GameState>();
+const saveLoadWarnings: string[] = [];
+
+function recordSaveLoadWarning(error: unknown, source: string): void {
+  const details =
+    error instanceof SaveMigrationError
+      ? error.issues.slice(0, 2).join(' ')
+      : 'O arquivo está ilegível ou tem estrutura inválida.';
+  const warning = `Uma carreira salva (${source}) foi ignorada: ${details}`;
+  recordSaveNotice(warning);
+}
+
+function recordSaveNotice(warning: string): void {
+  if (saveLoadWarnings.includes(warning)) return;
+  saveLoadWarnings.push(warning);
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new Event(SAVE_WARNING_EVENT));
+  }
+}
+
+export function getSaveLoadWarnings(): string[] {
+  return [...saveLoadWarnings];
+}
 
 function getLocalStorage(): Storage | null {
   try {
@@ -60,16 +85,32 @@ function forgetSlot(slotKey: SlotKey): void {
   memorySlots.delete(slotKey);
 }
 
-function queueSlotSave(slotKey: SlotKey, state: GameState): void {
+function queueSlotSave(slotKey: SlotKey, state: GameState, localDurable = true): void {
   const previous = saveQueues.get(slotKey) ?? Promise.resolve();
   const next = previous
     .catch(() => undefined)
     .then(async () => {
-      const saved = await saveSlotToIndexedDb(slotKey, state);
-      if (!saved) {
-        await saveSlotToIndexedDb(slotKey, state);
+      try {
+        let saved = await saveSlotToIndexedDb(slotKey, state);
+        if (!saved) saved = await saveSlotToIndexedDb(slotKey, state);
+        if (!saved && !localDurable) {
+          recordSaveNotice('Falha ao gravar a carreira: o armazenamento local excedeu a cota e o IndexedDB não confirmou uma cópia durável. A cópia anterior foi preservada.');
+        }
+      } catch {
+        if (!localDurable) {
+          recordSaveNotice('Falha ao gravar a carreira: o armazenamento local excedeu a cota e o IndexedDB não confirmou uma cópia durável. A cópia anterior foi preservada.');
+        }
       }
     })
+    .catch(() => undefined);
+  saveQueues.set(slotKey, next);
+}
+
+function queueSlotDelete(slotKey: SlotKey): void {
+  const previous = saveQueues.get(slotKey) ?? Promise.resolve();
+  const next = previous
+    .catch(() => undefined)
+    .then(() => deleteIndexedDbSlot(slotKey))
     .catch(() => undefined);
   saveQueues.set(slotKey, next);
 }
@@ -105,21 +146,27 @@ function readLocalFullSaves(): GameState[] {
       const raw = storage.getItem(key);
       if (!raw) continue;
       parsed = JSON.parse(raw);
-    } catch {
+    } catch (error) {
+      recordSaveLoadWarning(error, 'dados locais');
       continue;
     }
-    if (!Array.isArray(parsed)) continue;
+    if (!Array.isArray(parsed)) {
+      recordSaveLoadWarning(new Error('Lista de saves inválida.'), 'dados locais');
+      continue;
+    }
     for (const item of parsed) {
       if (item && typeof item.saveId === 'string' && !seenIds.has(item.saveId)) {
-        seenIds.add(item.saveId);
         try {
           const normalized = normalizeLoadedSave(item as GameState);
           if (normalized && Array.isArray(normalized.clubs)) {
             collected.push(normalized);
+            seenIds.add(item.saveId);
           }
-        } catch {
-          // Skip individual corrupted save instead of crashing startup
+        } catch (error) {
+          recordSaveLoadWarning(error, 'dados locais');
         }
+      } else if (item && typeof item.saveId !== 'string') {
+        recordSaveLoadWarning(new Error('Save sem identificador.'), 'dados locais');
       }
     }
   }
@@ -163,14 +210,14 @@ function persistSaveIndex(saves: GameState[]): void {
   }
 }
 
-function persistFullSavesBestEffort(saves: GameState[]): void {
+function persistFullSavesBestEffort(saves: GameState[]): boolean {
   const storage = getLocalStorage();
-  if (!storage) return;
+  if (!storage) return false;
   persistSaveIndex(saves);
   const payload = JSON.stringify(saves.slice(0, 10));
   try {
     storage.setItem(SAVE_STORAGE_KEY, payload);
-    return;
+    return true;
   } catch {
     // Quota exceeded: keep only the newest career locally if it still fits.
   }
@@ -181,16 +228,14 @@ function persistFullSavesBestEffort(saves: GameState[]): void {
     } catch {
       // ignore
     }
-    return;
+    return true;
   }
   try {
     storage.setItem(SAVE_STORAGE_KEY, JSON.stringify([newest]));
+    return true;
   } catch {
-    try {
-      storage.removeItem(SAVE_STORAGE_KEY);
-    } catch {
-      // ignore
-    }
+    // Keep the previous complete copy until another durable copy is confirmed.
+    return false;
   }
 }
 
@@ -247,7 +292,28 @@ export async function hydrateSettingsFromIndexedDb(): Promise<GameSettings | nul
 }
 
 export function normalizeLoadedSave(rawSave: GameState): GameState {
-  return rewriteStockCareerNews(migrateGameState(rawSave));
+  const migrated = repairUnavailableUserStarters(
+    rewriteStockCareerNews(migrateGameState(rawSave))
+  );
+  let criticalErrors: string[];
+  try {
+    const validation = validateGameWorld(migrated);
+    criticalErrors = validation.errors
+      .filter((error) => error.severity === 'critical')
+      .map((error) => error.message);
+    const highErrors = validation.errors
+      .filter((error) => error.severity === 'high')
+      .map((error) => error.message);
+    if (highErrors.length > 0) {
+      recordSaveNotice(`Uma carreira salva foi carregada com alertas de integridade: ${highErrors.slice(0, 2).join(' ')}`);
+    }
+  } catch {
+    throw new SaveMigrationError(['O estado migrado não pôde ser validado estruturalmente.']);
+  }
+  if (criticalErrors.length > 0) {
+    throw new SaveMigrationError(criticalErrors);
+  }
+  return migrated;
 }
 
 export function loadAllSaves(): GameState[] {
@@ -259,7 +325,8 @@ export function loadAllSaves(): GameState[] {
       rememberSlot(save);
     }
     return merged;
-  } catch {
+  } catch (error) {
+    recordSaveLoadWarning(error, 'armazenamento local');
     return [...memorySlots.values()].sort((a, b) =>
       String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? ''))
     );
@@ -277,10 +344,10 @@ export function saveGameState(state: GameState): void {
   }
 
   const saves = mergeSaves([loadAllSaves(), [updated, autoState]]);
-  persistFullSavesBestEffort(saves);
-  queueSlotSave(slotKey, updated);
+  const localDurable = persistFullSavesBestEffort(saves);
+  queueSlotSave(slotKey, updated, localDurable);
   if (slotKey !== 'auto') {
-    queueSlotSave('auto', autoState);
+    queueSlotSave('auto', autoState, localDurable);
   }
 }
 
@@ -338,8 +405,8 @@ export async function syncIndexedDbSlotsToLocal(): Promise<Record<SlotKey, GameS
           queueSlotSave(key, { ...winner, slotKey: key });
         }
       }
-    } catch {
-      // Skip corrupted IndexedDB slot
+    } catch (error) {
+      recordSaveLoadWarning(error, 'armazenamento do PC');
     }
   }
 
@@ -370,10 +437,10 @@ export function getSlotMapSync(): Record<SlotKey, GameState | null> {
 
 export function deleteSaveBySlotKey(slotKey: SlotKey): void {
   try {
-    forgetSlot(slotKey);
     const saves = loadAllSaves().filter((s) => (s.slotKey ?? 'auto') !== slotKey);
+    forgetSlot(slotKey);
     persistFullSavesBestEffort(saves);
-    void deleteIndexedDbSlot(slotKey);
+    queueSlotDelete(slotKey);
   } catch {
     // ignore
   }
@@ -388,12 +455,16 @@ export function deleteSaveSlot(saveId: string): void {
     const storage = getLocalStorage();
     if (storage) {
       for (const legacyKey of LEGACY_SAVE_STORAGE_KEYS) {
-        storage.removeItem(legacyKey);
+        try {
+          storage.removeItem(legacyKey);
+        } catch {
+          // Continue deleting the selected durable slot even if legacy cleanup fails.
+        }
       }
     }
     if (target?.slotKey) {
       forgetSlot(target.slotKey);
-      void deleteIndexedDbSlot(target.slotKey);
+      queueSlotDelete(target.slotKey);
     }
   } catch {
     // Ignore storage errors
@@ -476,4 +547,5 @@ export function getLatestSave(): GameState | null {
 export function resetCareerSaveCacheForTests(): void {
   memorySlots.clear();
   saveQueues.clear();
+  saveLoadWarnings.length = 0;
 }

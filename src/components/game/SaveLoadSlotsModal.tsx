@@ -50,6 +50,7 @@ export function SaveLoadSlotsModal({
   const [confirmDelete, setConfirmDelete] = useState<SlotKey | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [visualViewport, setVisualViewport] = useState<{ top: number; height: number } | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -57,6 +58,26 @@ export function SaveLoadSlotsModal({
     void syncIndexedDbSlotsToLocal().then((synced) => {
       setSlotMap(synced);
     });
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      setVisualViewport({
+        top: viewport?.offsetTop ?? 0,
+        height: viewport?.height ?? window.innerHeight,
+      });
+    };
+    updateViewport();
+    viewport?.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    return () => {
+      viewport?.removeEventListener('resize', updateViewport);
+      viewport?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -132,7 +153,16 @@ export function SaveLoadSlotsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="slots-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[3px] sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur-[3px] sm:p-5 sm:pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+      style={
+        visualViewport
+          ? {
+              top: `${visualViewport.top}px`,
+              bottom: 'auto',
+              height: `${visualViewport.height}px`,
+            }
+          : undefined
+      }
       onClick={onClose}
     >
       <div
@@ -140,6 +170,11 @@ export function SaveLoadSlotsModal({
           isDarkVariant
             ? 'game-scrollbar max-h-[92dvh] w-full max-w-[660px] overflow-y-auto rounded-[2px] border border-white/[0.14] border-t-[3px] border-t-[#2EA043] bg-[#161917] px-5 py-5 text-[#F3F5F4] shadow-2xl sm:px-7 sm:py-6'
             : 'newsprint-frontpage game-scrollbar max-h-[92dvh] w-full max-w-[660px] overflow-y-auto border-2 border-[#1A1A1A] px-5 py-5 text-[#1A1A1A] sm:px-7 sm:py-6'
+        }
+        style={
+          visualViewport
+            ? { maxHeight: `${Math.max(0, visualViewport.height - 24)}px` }
+            : undefined
         }
         onClick={(e) => e.stopPropagation()}
       >

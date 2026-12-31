@@ -58,7 +58,7 @@ export function DataTable<T>({
   onSelectRow,
   multiSelectIds,
   onToggleMultiSelect,
-  maxHeightClass = 'max-h-[560px]',
+  maxHeightClass = 'max-h-[45dvh] sm:max-h-[560px]',
   ariaLabel,
   emptyTitle = 'Nenhum registro encontrado',
   emptyDescription = 'Ajuste os filtros ou a busca para visualizar os dados.',
@@ -91,7 +91,7 @@ export function DataTable<T>({
 
   return (
     <div className="overflow-hidden rounded-[4px] border border-white/[0.08] bg-[#151816]">
-      <div className={`overflow-x-auto overflow-y-auto ${maxHeightClass}`}>
+      <div className={`overflow-x-auto overflow-y-auto ${maxHeightClass} max-[640px]:max-h-[45dvh]`}>
         <table
           aria-label={ariaLabel}
           className="w-full border-collapse text-left text-xs text-[#E9EBE7]"
@@ -129,7 +129,7 @@ export function DataTable<T>({
                       <button
                         type="button"
                         onClick={() => onToggleSort(col.id, col.defaultSortDir ?? 'desc')}
-                        className={`inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap leading-none hover:text-white transition-colors sm:min-h-0 ${
+                        className={`inline-flex min-h-[44px] min-w-[44px] items-center gap-1 whitespace-nowrap leading-none hover:text-white transition-colors sm:min-h-0 sm:min-w-0 ${
                           col.align === 'right'
                             ? 'flex-row-reverse'
                             : col.align === 'center'

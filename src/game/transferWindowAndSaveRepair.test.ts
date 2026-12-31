@@ -8,21 +8,30 @@ import {
   getTransferWindowStatus,
 } from './marketDealsEngine';
 import { migrateGameState, repairUnavailableUserStarters } from './migration';
+import { executeCareerCommand } from './careerCommandBus';
 import {
+  acceptLoanOffer,
+  advanceDay,
+  advanceToMatchdaySmart,
+  advanceToNextEventSmart,
   buyPlayerFromClub,
   getUserClub,
+  loanOutPlayer,
   negotiateTransferOffer,
   sellPlayerFromClub,
+  simulateCurrentRound,
 } from './simulationLoop';
 import {
   flushPendingCareerSaves,
+  getSaveLoadWarnings,
   getLatestSave,
+  loadAllSaves,
   resetCareerSaveCacheForTests,
   saveGameState,
   syncIndexedDbSlotsToLocal,
 } from './storage';
 import { createNewGameState } from './worldGenerator';
-import type { GameState } from './types';
+import type { GameState, LoanOffer } from './types';
 
 function createCareer(seed: number): GameState {
   return createNewGameState({
@@ -35,6 +44,15 @@ function createCareer(seed: number): GameState {
 
 function withClosedWindow(state: GameState): GameState {
   return { ...state, currentDay: 66 };
+}
+
+function withSquadSize(state: GameState, size: number): GameState {
+  return {
+    ...state,
+    clubs: state.clubs.map((club) =>
+      club.id === state.userClubId ? { ...club, players: club.players.slice(0, size) } : club
+    ),
+  };
 }
 
 class MemoryStorage implements Storage {
@@ -216,6 +234,122 @@ test('open window still allows a completed sale on day 1', () => {
   assert.equal(getUserClub(sold.state).players.some((player) => player.id === saleTarget.id), false);
 });
 
+test('sale cannot reduce the user squad below 18 players', () => {
+  const base = createCareer(18);
+  const withSquadSize = (size: number): GameState => ({
+    ...base,
+    clubs: base.clubs.map((club) =>
+      club.id === base.userClubId ? { ...club, players: club.players.slice(0, size) } : club
+    ),
+  });
+
+  const eighteen = withSquadSize(18);
+  const blockedTarget = getUserClub(eighteen).players.find((player) => player.position !== 'GK')!;
+  const blocked = sellPlayerFromClub(eighteen, blockedTarget.id);
+  assert.match(blocked.error ?? '', /18 jogadores/);
+  assert.equal(getUserClub(blocked.state).players.length, 18);
+
+  const nineteen = withSquadSize(19);
+  const allowedTarget = getUserClub(nineteen).players.find((player) => player.position !== 'GK')!;
+  const sold = sellPlayerFromClub(nineteen, allowedTarget.id);
+  assert.equal(sold.error, undefined);
+  assert.equal(getUserClub(sold.state).players.length, 18);
+});
+
+test('calendar advancement stops when the user squad has fewer than 18 players', () => {
+  const base = createCareer(28);
+  const shortSquad: GameState = {
+    ...base,
+    clubs: base.clubs.map((club) =>
+      club.id === base.userClubId ? { ...club, players: club.players.slice(0, 17) } : club
+    ),
+  };
+
+  assert.equal(advanceDay(shortSquad), shortSquad);
+  for (const result of [advanceToNextEventSmart(shortSquad), advanceToMatchdaySmart(shortSquad)]) {
+    assert.equal(result.state, shortSquad);
+    assert.equal(result.daysAdvanced, 0);
+    assert.match(result.stopReason ?? '', /18 jogadores/);
+  }
+});
+
+test('direct loan cannot reduce an 18-player squad, but succeeds from 19', () => {
+  const base = createCareer(81);
+  const destination = base.clubs.find((club) => club.id !== base.userClubId)!;
+  const eighteen = withSquadSize(base, 18);
+  const eighteenTarget = getUserClub(eighteen).players[0];
+  const blocked = loanOutPlayer(eighteen, eighteenTarget.id, destination.id);
+  assert.match(blocked.error ?? '', /18 jogadores/);
+  assert.equal(blocked.state, eighteen);
+  assert.equal(getUserClub(blocked.state).players.length, 18);
+
+  const nineteen = withSquadSize(base, 19);
+  const nineteenTarget = getUserClub(nineteen).players[0];
+  const allowed = loanOutPlayer(nineteen, nineteenTarget.id, destination.id);
+  assert.equal(allowed.error, undefined);
+  assert.equal(getUserClub(allowed.state).players.length, 18);
+  assert.equal(getUserClub(allowed.state).players.some((player) => player.id === nineteenTarget.id), false);
+});
+
+test('accepting a loan offer cannot reduce an 18-player squad, but succeeds from 19', () => {
+  const base = createCareer(82);
+  const destination = base.clubs.find((club) => club.id !== base.userClubId)!;
+  const makeOffer = (state: GameState): LoanOffer => {
+    const target = getUserClub(state).players[0];
+    return {
+      id: `offer-${target.id}`,
+      playerId: target.id,
+      playerName: target.name,
+      fromClubName: destination.name,
+      fromClubShort: destination.shortName,
+      country: destination.country,
+      tierLabel: 'Liga nacional',
+      wageSharePct: 50,
+      loanFee: 100_000,
+      weeks: 20,
+      expiresDay: state.currentDay + 10,
+    };
+  };
+
+  const eighteen = withSquadSize(base, 18);
+  const blocked = acceptLoanOffer({ ...eighteen, loanOffers: [makeOffer(eighteen)] }, `offer-${getUserClub(eighteen).players[0].id}`);
+  assert.match(blocked.error ?? '', /18 jogadores/);
+  assert.equal(blocked.state.loanOffers?.length, 1);
+  assert.equal(getUserClub(blocked.state).players.length, 18);
+
+  const nineteen = withSquadSize(base, 19);
+  const offer = makeOffer(nineteen);
+  const allowed = acceptLoanOffer({ ...nineteen, loanOffers: [offer] }, offer.id);
+  assert.equal(allowed.error, undefined);
+  assert.equal(getUserClub(allowed.state).players.length, 18);
+  assert.equal(getUserClub(allowed.state).players.some((player) => player.id === offer.playerId), false);
+});
+
+test('round simulation leaves a 17-player save unchanged and runs normally with 18', () => {
+  const base = createCareer(83);
+  const shortSquad = withSquadSize(base, 17);
+  assert.equal(simulateCurrentRound(shortSquad, () => 0.42), shortSquad);
+
+  const rejectedCommand = executeCareerCommand(shortSquad, { type: 'simulate_round', payload: { seed: 42 } });
+  assert.equal(rejectedCommand.ok, false);
+  assert.equal(rejectedCommand.state, shortSquad);
+  assert.equal(rejectedCommand.events.length, 0);
+  assert.match(rejectedCommand.errors.join(' '), /18 jogadores/);
+
+  const eighteen = withSquadSize(base, 18);
+  const fixture = eighteen.fixtures.find(
+    (item) => !item.played && (item.homeClubId === eighteen.userClubId || item.awayClubId === eighteen.userClubId)
+  )!;
+  const validCommand = executeCareerCommand(
+    eighteen,
+    { type: 'simulate_round', payload: { seed: 42 } }
+  );
+  assert.equal(validCommand.ok, true, validCommand.errors.join(' '));
+  assert.notEqual(validCommand.state, eighteen);
+  assert.equal(getUserClub(validCommand.state).players.length, 18);
+  assert.equal(validCommand.state.fixtures.find((item) => item.id === fixture.id)?.played, true);
+});
+
 test('reload repair removes an injured starter and the match does not use him', () => {
   const started = createCareer(19);
   const club = getUserClub(started);
@@ -268,6 +402,48 @@ test('reload repair removes an injured starter and the match does not use him', 
   const userStarters = userIsHome ? result.homeStarterIds : result.awayStarterIds;
   assert.equal(userStarters.includes(injuredStarter.id), false);
   assert.equal(userStarters.length, 11);
+});
+
+test('load normalization removes a suspended starter and reports unreadable local saves', () => {
+  const localStorage = installBrowserStorage();
+  const started = createCareer(43);
+  const club = getUserClub(started);
+  const suspendedStarter = club.players.find(
+    (player) => club.startingIds.includes(player.id) && player.position !== 'GK'
+  )!;
+  const suspendedSave: GameState = {
+    ...started,
+    slotKey: 'auto',
+    clubs: started.clubs.map((item) =>
+      item.id === started.userClubId
+        ? {
+            ...item,
+            players: item.players.map((player) =>
+              player.id === suspendedStarter.id
+                ? { ...player, suspensionMatches: 2, status: 'suspended' as const }
+                : player
+            ),
+          }
+        : item
+    ),
+  };
+  localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify([suspendedSave]));
+
+  const loaded = loadAllSaves().find((save) => save.saveId === suspendedSave.saveId);
+  assert.ok(loaded);
+  const repairedClub = getUserClub(loaded);
+  assert.equal(repairedClub.startingIds.includes(suspendedStarter.id), false);
+  assert.equal(
+    repairedClub.startingIds.every((id) => {
+      const player = repairedClub.players.find((item) => item.id === id);
+      return Boolean(player && (player.suspensionMatches ?? 0) === 0 && player.status !== 'suspended');
+    }),
+    true
+  );
+
+  installBrowserStorage().setItem(SAVE_STORAGE_KEY, '{invalid json');
+  loadAllSaves();
+  assert.match(getSaveLoadWarnings().join(' '), /carreira salva.*ignorada/i);
 });
 
 test('saving and reloading a corrupted injured lineup persists the healthy XI', async () => {

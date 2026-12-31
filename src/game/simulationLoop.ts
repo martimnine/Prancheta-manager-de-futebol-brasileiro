@@ -1482,6 +1482,7 @@ export function simulateCurrentRound(
   state: GameState,
   rng?: () => number
 ): GameState {
+  if (getMinimumSquadAdvanceError(state)) return state;
   const nextUserFix = getNextUserFixture(state);
   if (!nextUserFix) return state;
 
@@ -1637,10 +1638,22 @@ export async function simulateCurrentRoundAsync(
   );
 }
 
+const MINIMUM_SQUAD_SIZE = 18;
+const MINIMUM_SQUAD_ADVANCE_MESSAGE =
+  'Avanço bloqueado: o elenco precisa ter pelo menos 18 jogadores.';
+
+function getMinimumSquadAdvanceError(state: GameState): string | null {
+  const userClub = state.clubs.find((club) => club.id === state.userClubId);
+  return userClub && userClub.players.length < MINIMUM_SQUAD_SIZE
+    ? MINIMUM_SQUAD_ADVANCE_MESSAGE
+    : null;
+}
+
 export function advanceDay(
   state: GameState,
   rng?: () => number
 ): GameState {
+  if (getMinimumSquadAdvanceError(state)) return state;
   const defaultRngObj = rng
     ? null
     : createSeededRng(state.currentDay * 977 + state.currentRound * 31);
@@ -2321,6 +2334,8 @@ export function advanceToNextEventSmart(
   state: GameState,
   options?: SmartAdvanceOptions
 ): SmartAdvanceResult {
+  const squadError = getMinimumSquadAdvanceError(state);
+  if (squadError) return { state, stopReason: squadError, trigger: null, daysAdvanced: 0 };
   const maxDays = options?.maxDays ?? 30;
   const allowedSet = options?.stopOnTriggers ? new Set(options.stopOnTriggers) : null;
   const readyState = dropStaleSackedAlert(state);
@@ -2360,6 +2375,8 @@ export function advanceToNextEventSmart(
  * Advances days up to the next matchday, pausing early if any urgent career decision or event arises.
  */
 export function advanceToMatchdaySmart(state: GameState): SmartAdvanceResult {
+  const squadError = getMinimumSquadAdvanceError(state);
+  if (squadError) return { state, stopReason: squadError, trigger: null, daysAdvanced: 0 };
   const readyState = dropStaleSackedAlert(state);
   const baseline = collectInitialSignalSets(readyState);
   const matchdayTriggers = new Set<SmartAdvanceStopTrigger>([
@@ -2926,8 +2943,8 @@ export function sellPlayerFromClub(
   const windowError = transferWindowClosedError(state.currentDay);
   if (windowError) return { state, error: windowError };
   const userClub = getUserClub(state);
-  if (userClub.players.length <= 13) {
-    return { state, error: 'Elenco mínimo atingido para competir na liga.' };
+  if (userClub.players.length <= MINIMUM_SQUAD_SIZE) {
+    return { state, error: 'A venda não pode deixar o elenco com menos de 18 jogadores.' };
   }
   const target = userClub.players.find((p) => p.id === playerId);
   if (!target) return { state, error: 'Atleta não encontrado.' };
@@ -4389,8 +4406,8 @@ export function loanOutPlayer(
   targetClubId: string
 ): { state: GameState; error?: string } {
   const userClub = getUserClub(state);
-  if (userClub.players.length <= 15) {
-    return { state, error: 'Mantenha ao menos 15 atletas disponíveis antes de emprestar.' };
+  if (userClub.players.length <= MINIMUM_SQUAD_SIZE) {
+    return { state, error: 'O empréstimo não pode deixar o elenco com menos de 18 jogadores.' };
   }
   const target = userClub.players.find((p) => p.id === playerId);
   const destClub = state.clubs.find((c) => c.id === targetClubId);
@@ -4677,8 +4694,8 @@ export function acceptLoanOffer(
   }
 
   const userClub = getUserClub(state);
-  if (userClub.players.length <= 15) {
-    return { state, error: 'Mantenha ao menos 15 atletas disponíveis antes de emprestar.' };
+  if (userClub.players.length <= MINIMUM_SQUAD_SIZE) {
+    return { state, error: 'O empréstimo não pode deixar o elenco com menos de 18 jogadores.' };
   }
 
   const target = userClub.players.find((p) => p.id === offer.playerId);

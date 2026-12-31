@@ -1,10 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SAVE_INDEX_STORAGE_KEY, SAVE_STORAGE_KEY } from './constants';
+import {
+  LEGACY_SAVE_STORAGE_KEYS,
+  SAVE_INDEX_STORAGE_KEY,
+  SAVE_STORAGE_KEY,
+} from './constants';
 import { resetIndexedDbConnectionForTests } from './indexedDbStorage';
 import {
   flushPendingCareerSaves,
+  deleteSaveBySlotKey,
+  getSaveLoadWarnings,
   getLatestSave,
+  importSaveJson,
   listSaveSummaries,
   resetCareerSaveCacheForTests,
   saveGameState,
@@ -36,6 +43,10 @@ class MemoryStorage implements Storage {
 
   removeItem(key: string): void {
     this.data.delete(key);
+  }
+
+  setQuota(quota: number): void {
+    this.quota = quota;
   }
 
   setItem(key: string, value: string): void {
@@ -227,4 +238,65 @@ test('older IndexedDB writes do not overwrite a newer autosave', async () => {
   const stored = idb.saves.data.get('auto') as { state: GameState; updatedAt: string };
   assert.equal(stored.updatedAt >= '2026-12-28T12:00:00.000Z', true);
   assert.equal(stored.state.currentDay, newer.currentDay);
+});
+
+test('quota and IndexedDB failure preserve the previous complete local save and expose a warning', async () => {
+  const localStorage = installBrowserStorage();
+  const idb = installFakeIndexedDb();
+  const previous = createCareer(301);
+  saveGameState(previous);
+  await flushPendingCareerSaves();
+  const previousLocalCopy = localStorage.getItem(SAVE_STORAGE_KEY);
+  assert.ok(previousLocalCopy);
+
+  const indexedDb = (globalThis as { indexedDB?: IDBFactory }).indexedDB;
+  localStorage.setQuota(0);
+  (globalThis as { indexedDB?: IDBFactory }).indexedDB = undefined;
+  resetIndexedDbConnectionForTests();
+  saveGameState(advanceDay(previous));
+  await flushPendingCareerSaves();
+
+  assert.equal(localStorage.getItem(SAVE_STORAGE_KEY), previousLocalCopy);
+  assert.equal((idb.saves.data.get('auto') as { state: GameState }).state.currentDay, previous.currentDay);
+  assert.ok(getSaveLoadWarnings().some((warning) => warning.includes('Falha ao gravar a carreira')));
+
+  (globalThis as { indexedDB?: IDBFactory }).indexedDB = indexedDb;
+  resetIndexedDbConnectionForTests();
+});
+
+test('high-severity validation after import is reported without rejecting the save', async () => {
+  installBrowserStorage();
+  const imported = createCareer(302);
+  imported.userNationalTeamId = 'nat-missing-import-test';
+
+  const result = importSaveJson(JSON.stringify(imported));
+  await flushPendingCareerSaves();
+
+  assert.ok(result.state);
+  assert.equal(result.error, undefined);
+  assert.ok(getSaveLoadWarnings().some((warning) => warning.includes('alertas de integridade')));
+});
+
+test('deleting a slot waits for an already queued save so it cannot reappear', async () => {
+  installBrowserStorage();
+  const idb = installFakeIndexedDb();
+  saveGameState(createCareer(303));
+  deleteSaveBySlotKey('auto');
+  await flushPendingCareerSaves();
+
+  assert.equal(idb.saves.data.has('auto'), false);
+  assert.equal(getLatestSave(), null);
+});
+
+test('invalid canonical copy does not hide a valid legacy duplicate with the same saveId', () => {
+  const localStorage = installBrowserStorage();
+  const valid = createCareer(304);
+  localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify([{ ...valid, clubs: [] }]));
+  localStorage.setItem(LEGACY_SAVE_STORAGE_KEYS[0], JSON.stringify([valid]));
+
+  const recovered = getLatestSave();
+
+  assert.ok(recovered);
+  assert.equal(recovered.saveId, valid.saveId);
+  assert.equal(recovered.clubs.length, valid.clubs.length);
 });

@@ -35,46 +35,6 @@ const CODE_SPLITTING_GROUPS = [
     priority: 30,
   },
   {
-    name: '3d-portraits',
-    test: /(Player3DPreview|Coach3DPreview)\.tsx/,
-    priority: 28,
-  },
-  {
-    name: '3d-press',
-    test: /PressConference3DStage\.tsx/,
-    priority: 28,
-  },
-  {
-    name: '3d-ceremony',
-    test: /Ceremony3DStage\.tsx/,
-    priority: 28,
-  },
-  {
-    name: '3d-highlights',
-    test: /(MatchHighlight3DStage|MatchEntrance3DStage)\.tsx/,
-    priority: 28,
-  },
-  {
-    name: '3d-stadium',
-    test: /(Stadium3DPreview|TrophyRoom3DStage)\.tsx/,
-    priority: 28,
-  },
-  {
-    name: 'view-matchday',
-    test: /(MatchdayView|LiveMatchPitch|MatchPrepAndXRayPanels)\.tsx/,
-    priority: 25,
-  },
-  {
-    name: 'view-clubops',
-    test: /(ClubOpsView|NegotiationModal|MercadoRaizSection)\.tsx/,
-    priority: 25,
-  },
-  {
-    name: 'view-scenes',
-    test: /(NewGameWizard|InteractiveSceneStage)\.tsx/,
-    priority: 25,
-  },
-  {
     name: 'game-tables',
     test: /([\\/]src[\\/]components[\\/]data[\\/]|[\\/]src[\\/]hooks[\\/]use(Responsive)?Table|(SquadDataCenter|MarketComparisonCenter|ClubOpsDataTables|StandingsAndCalendarTables|TacticalPitchSideTable)\.tsx)/,
     priority: 22,

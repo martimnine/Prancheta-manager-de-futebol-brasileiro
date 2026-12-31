@@ -219,6 +219,9 @@ function validateCommandInput(state: GameState, command: CareerCommand): string[
       if (!getNextUserFixture(state)) {
         errors.push('Não há próxima partida pendente para o clube na temporada atual.');
       }
+      if (userClub.players.length < 18) {
+        errors.push('Avanço bloqueado: o elenco precisa ter pelo menos 18 jogadores.');
+      }
       break;
     }
 

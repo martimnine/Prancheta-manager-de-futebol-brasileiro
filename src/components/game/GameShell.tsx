@@ -23,6 +23,7 @@ import { ClubCrest } from './ClubCrest';
 import { OfflineIndicator } from './OfflineIndicator';
 import {
   AlertTriangleIcon,
+  ArrowLeftIcon,
   AutoSparkIcon,
   CalendarMatchIcon,
   CheckCircleIcon,
@@ -153,6 +154,8 @@ export function GameShell({
   settings,
   saveStatus,
   advancingInfo,
+  canGoBack,
+  onBackScreen,
   onSelectScreen,
   onAdvanceDay,
   onAdvanceToMatchday,
@@ -1042,6 +1045,20 @@ export function GameShell({
             }
           >
             <div className="mx-auto w-full max-w-[1600px]">
+            {isDesktopLayout && canGoBack && onBackScreen && (
+              <div className="mb-3 flex">
+                <button
+                  type="button"
+                  onClick={onBackScreen}
+                  aria-label="Voltar para a tela anterior"
+                  title="Voltar para a tela anterior"
+                  className="focus-ring inline-flex min-h-[32px] items-center gap-1 rounded-md px-2 text-[11px] font-medium text-[#9EA6A0] transition-colors hover:bg-white/[0.05] hover:text-white"
+                >
+                  <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden />
+                  <span>Voltar</span>
+                </button>
+              </div>
+            )}
             {state.sackedAlert &&
               activeScreen !== 'dashboard' &&
               activeScreen !== 'club_ops' &&
