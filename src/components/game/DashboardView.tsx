@@ -1597,7 +1597,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => openDeepAnalysis('calendar')}
-                className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.07] hover:text-white"
+                className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1.5 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.07] hover:text-white"
               >
                 <span>Calendário</span>
                 <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
@@ -1939,7 +1939,7 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => openDeepAnalysis('decisions')}
-                      className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-bold leading-none text-[#2B4C7E] transition-colors hover:bg-[#2B4C7E]/10"
+                      className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1.5 text-[11px] font-bold leading-none text-[#2B4C7E] transition-colors hover:bg-[#2B4C7E]/10"
                     >
                       <span>Ver Central</span>
                       <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
@@ -2072,7 +2072,7 @@ export function DashboardView({
                   <button
                     type="button"
                     onClick={() => onNavigate('press', { pressTab: 'news', clubOpsTab: 'news' })}
-                    className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-bold leading-none text-[#2B4C7E] transition-colors hover:bg-[#2B4C7E]/10"
+                    className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1.5 text-[11px] font-bold leading-none text-[#2B4C7E] transition-colors hover:bg-[#2B4C7E]/10"
                   >
                     <span>Abrir Imprensa</span>
                     <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
@@ -2115,7 +2115,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('tactics')}
-                className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-bold leading-none text-[#EEC14B] transition-colors hover:bg-white/[0.06] hover:text-white"
+                className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1.5 text-[11px] font-bold leading-none text-[#EEC14B] transition-colors hover:bg-white/[0.06] hover:text-white"
               >
                 <TacticsBoardIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>Abrir Prancheta Tática</span>
@@ -2175,10 +2175,10 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => openDeepAnalysis('social')}
-                className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-xs font-medium leading-none tabular-nums text-[#9EA6A0] transition-colors hover:bg-white/[0.06] hover:text-white"
+                className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1.5 text-xs font-medium leading-none tabular-nums text-[#9EA6A0] transition-colors hover:bg-white/[0.06] hover:text-white"
               >
                 <span>Ver tudo ({socialFeed.length})</span>
-                <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
+                <ChevronRightIcon className="h-3.5 w-3.5 shrink-0 translate-y-[0.5px]" />
               </button>
             </header>
 
@@ -2593,7 +2593,7 @@ export function DashboardView({
                         onClick={() =>
                           onNavigate('club', { clubTab: 'infrastructure', clubOpsTab: 'finance' })
                         }
-                        className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
+                        className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1.5 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
                       >
                         <span>Expandir obras</span>
                         <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
@@ -2645,7 +2645,7 @@ export function DashboardView({
                         <button
                           type="button"
                           onClick={() => onNavigate('club_ops', { clubOpsTab: 'staff' })}
-                          className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
+                          className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1.5 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
                         >
                           <span>Comissão</span>
                           <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
@@ -2694,7 +2694,7 @@ export function DashboardView({
                       <button
                         type="button"
                         onClick={() => onNavigate('standings')}
-                        className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
+                        className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1.5 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
                       >
                         <span>Tabela</span>
                         <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
@@ -2714,7 +2714,7 @@ export function DashboardView({
                       <button
                         type="button"
                         onClick={() => onNavigate('standings')}
-                        className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
+                        className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1.5 text-[11px] font-semibold leading-none text-[#CBD5E1] transition-colors hover:bg-white/[0.06] hover:text-white"
                       >
                         <span>Ver classificação</span>
                         <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />
@@ -2838,7 +2838,7 @@ export function DashboardView({
                   setExpandedNewsItem(null);
                   onNavigate('press', { pressTab: 'news', clubOpsTab: 'news' });
                 }}
-                className="focus-ring inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-[3px] py-1 pl-2 pr-1 text-xs font-bold leading-none text-[#2B4C7E] transition-colors hover:bg-[#2B4C7E]/10"
+                className="focus-ring inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[3px] px-2 py-1.5 text-xs font-bold leading-none text-[#2B4C7E] transition-colors hover:bg-[#2B4C7E]/10"
               >
                 <span>Abrir arquivo da Imprensa</span>
                 <ChevronRightIcon className="h-3.5 w-3.5 shrink-0" />

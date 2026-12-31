@@ -645,7 +645,7 @@ export function PressHubView({
             <div
               className="relative mt-3 overflow-hidden rounded-[10px] border border-white/15 p-3 shadow-md"
               style={{
-                background: `linear-gradient(135deg, ${post.mediaCard.primaryColor || userClub.colors.primary} 0%, ${post.mediaCard.secondaryColor || '#0B1220'} 68%, #060A12 100%)`,
+                background: `linear-gradient(135deg, ${post.mediaCard.primaryColor || userClub.colors.primary} 0%, ${post.mediaCard.secondaryColor || '#1C221E'} 68%, #111412 100%)`,
               }}
             >
               <div className="relative z-10 flex items-center justify-between gap-2">

@@ -29,7 +29,7 @@ const config: CapacitorOfflineConfig = {
     cleartext: false,
   },
   android: {
-    backgroundColor: '#060D1A',
+    backgroundColor: '#111412',
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: false,

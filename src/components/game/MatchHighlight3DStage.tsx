@@ -565,52 +565,102 @@ function buildFallbackLowPolyPlayer(primaryHex: string, secondaryHex: string): T
 }
 
 function buildStadiumBackdrop(scene: THREE.Scene, clubPrimary: string) {
-  // Low poly stands behind goal / sideline
-  const standMat = new THREE.MeshStandardMaterial({
-    color: '#0D1729',
-    roughness: 0.9,
-    metalness: 0.1,
-  });
-  const stand = new THREE.Mesh(new THREE.BoxGeometry(28, 4.6, 4.2), standMat);
-  stand.position.set(0, 2.2, -9.8);
-  scene.add(stand);
+  const clubCol = new THREE.Color(clubPrimary || '#2EA043');
 
-  // Crowd speckles band (low poly seats)
-  const crowdMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(clubPrimary || '#1D4ED8').lerp(new THREE.Color('#1E293B'), 0.65),
-  });
-  const crowdBand = new THREE.Mesh(new THREE.BoxGeometry(26, 1.35, 0.35), crowdMat);
-  crowdBand.position.set(0, 2.5, -7.65);
+  // 3-tier stepped low-poly stadium stands in layered dark slate
+  const tierColors = ['#141917', '#1B221E', '#222A25'];
+  for (let i = 0; i < 3; i++) {
+    const tier = new THREE.Mesh(
+      new THREE.BoxGeometry(30, 1.55, 1.65),
+      new THREE.MeshStandardMaterial({
+        color: tierColors[i],
+        roughness: 0.88,
+        metalness: 0.08,
+        flatShading: true,
+      }),
+    );
+    tier.position.set(0, 0.9 + i * 1.45, -8.3 - i * 1.35);
+    scene.add(tier);
+  }
+
+  // Stylized low-poly crowd canvas texture with club-colored + warm jersey speckles
+  const crowdCanvas = document.createElement('canvas');
+  crowdCanvas.width = 512;
+  crowdCanvas.height = 128;
+  const cctx = crowdCanvas.getContext('2d');
+  if (cctx) {
+    cctx.fillStyle = '#131816';
+    cctx.fillRect(0, 0, 512, 128);
+    const primaryHex = `#${clubCol.getHexString()}`;
+    const palette = [primaryHex, primaryHex, '#E8DFCE', '#D4A359', '#64748B', '#2A332E'];
+    for (let row = 0; row < 6; row++) {
+      const y = 12 + row * 19;
+      for (let col = 0; col < 64; col++) {
+        const idx = (row * 31 + col * 17) % palette.length;
+        cctx.fillStyle = palette[idx];
+        cctx.fillRect(col * 8 + ((row % 2) * 3), y, 5, 11);
+      }
+    }
+  }
+  const crowdTex = new THREE.CanvasTexture(crowdCanvas);
+  crowdTex.colorSpace = THREE.SRGBColorSpace;
+  const crowdBand = new THREE.Mesh(
+    new THREE.PlaneGeometry(28, 3.8),
+    new THREE.MeshBasicMaterial({ map: crowdTex }),
+  );
+  crowdBand.position.set(0, 2.75, -7.42);
+  crowdBand.rotation.x = -0.22;
   scene.add(crowdBand);
 
-  // LED Advertising boards along touchline/goal line
+  // LED Advertising boards along goal line with warm gold + club color strip
   const adBoardMat = new THREE.MeshStandardMaterial({
-    color: '#0B1324',
-    emissive: new THREE.Color(clubPrimary || '#1D4ED8'),
-    emissiveIntensity: 0.38,
-    roughness: 0.5,
+    color: '#151917',
+    emissive: clubCol,
+    emissiveIntensity: 0.45,
+    roughness: 0.45,
   });
-  const adBoard = new THREE.Mesh(new THREE.BoxGeometry(22, 0.68, 0.2), adBoardMat);
-  adBoard.position.set(0, 0.34, -7.2);
+  const adBoard = new THREE.Mesh(new THREE.BoxGeometry(24, 0.72, 0.2), adBoardMat);
+  adBoard.position.set(0, 0.36, -7.15);
   scene.add(adBoard);
 
-  // Stadium floodlight towers (left & right)
+  const adGoldTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(24, 0.08, 0.22),
+    new THREE.MeshBasicMaterial({ color: '#E5B869' }),
+  );
+  adGoldTrim.position.set(0, 0.74, -7.15);
+  scene.add(adGoldTrim);
+
+  // Stadium floodlight towers (left & right) with subtle volumetric cones
   const poleMat = new THREE.MeshStandardMaterial({
-    color: '#334155',
-    roughness: 0.6,
-    metalness: 0.5,
+    color: '#2B332F',
+    roughness: 0.58,
+    metalness: 0.48,
   });
-  const lampMat = new THREE.MeshBasicMaterial({ color: '#FFFBEB' });
+  const lampMat = new THREE.MeshBasicMaterial({ color: '#FFF8E1' });
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: '#FFF3D1',
+    transparent: true,
+    opacity: 0.048,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
 
   for (const xPos of [-9.5, 9.5]) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 10.5, 6), poleMat);
     pole.position.set(xPos, 5.25, -10.5);
     scene.add(pole);
 
-    const lampHead = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.68, 0.3), lampMat);
+    const lampHead = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.72, 0.3), lampMat);
     lampHead.position.set(xPos, 10.3, -10.2);
     lampHead.lookAt(0, 0.5, 0);
     scene.add(lampHead);
+
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(3.4, 12.5, 16, 1, true), beamMat);
+    beam.position.set(xPos * 0.58, 5.4, -6.2);
+    beam.rotation.z = xPos < 0 ? 0.52 : -0.52;
+    beam.rotation.x = 0.32;
+    scene.add(beam);
   }
 }
 
@@ -745,19 +795,19 @@ export function MatchHighlight3DStage({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#060D1C');
-    scene.fog = new THREE.FogExp2('#060D1C', 0.032);
+    scene.background = new THREE.Color('#0E1315');
+    scene.fog = new THREE.FogExp2('#0E1315', 0.025);
 
     const initialW = container.clientWidth || 640;
     const initialH = container.clientHeight || 360;
     const camera = new THREE.PerspectiveCamera(42, initialW / Math.max(1, initialH), 0.1, 60);
     renderer.setSize(initialW, initialH, false);
 
-    // ================= STADIUM LIGHTING =================
-    const hemiLight = new THREE.HemisphereLight('#DCEBFF', '#0A1E14', 0.85);
+    // ================= STADIUM LIGHTING (Warm vs Cool Contrast + Club Rim) =================
+    const hemiLight = new THREE.HemisphereLight('#E4F0FF', '#12291A', 0.92);
     scene.add(hemiLight);
 
-    const floodLeft = new THREE.SpotLight('#FFF8E7', 75, 38, Math.PI / 3.2, 0.55, 1.1);
+    const floodLeft = new THREE.SpotLight('#FFF2D6', 84, 40, Math.PI / 3.1, 0.52, 1.05);
     floodLeft.position.set(-8.5, 9.5, 4.5);
     floodLeft.target.position.set(0, 0.5, -2.5);
     floodLeft.castShadow = true;
@@ -765,15 +815,15 @@ export function MatchHighlight3DStage({
     floodLeft.shadow.bias = -0.0006;
     scene.add(floodLeft, floodLeft.target);
 
-    const floodRight = new THREE.SpotLight('#D8ECFF', 68, 38, Math.PI / 3.2, 0.55, 1.1);
+    const floodRight = new THREE.SpotLight('#CFE8FF', 72, 40, Math.PI / 3.1, 0.52, 1.05);
     floodRight.position.set(8.5, 9.5, 5.0);
     floodRight.target.position.set(0, 0.5, -2.5);
     scene.add(floodRight, floodRight.target);
 
     const clubRimLight = new THREE.PointLight(
-      new THREE.Color(highlight.clubPrimary || '#1D4ED8'),
-      16,
-      14,
+      new THREE.Color(highlight.clubPrimary || '#2EA043'),
+      20,
+      15,
     );
     clubRimLight.position.set(0, 3.2, -5.5);
     scene.add(clubRimLight);
@@ -861,7 +911,7 @@ export function MatchHighlight3DStage({
 
       const boardBody = new THREE.Mesh(
         new THREE.BoxGeometry(2.35, 1.18, 0.1),
-        new THREE.MeshStandardMaterial({ color: '#0B1220', roughness: 0.5, metalness: 0.45 }),
+        new THREE.MeshStandardMaterial({ color: '#141716', roughness: 0.5, metalness: 0.45 }),
       );
       const boardFace = new THREE.Mesh(
         new THREE.PlaneGeometry(2.26, 1.1),
@@ -1297,7 +1347,7 @@ export function MatchHighlight3DStage({
     <div
       role="dialog"
       aria-label={headline.title}
-      className={`absolute inset-0 z-30 flex flex-col justify-between overflow-hidden rounded-[6px] border border-white/20 bg-[#060D1C] transition-opacity duration-200 ${
+      className={`absolute inset-0 z-30 flex flex-col justify-between overflow-hidden rounded-[4px] border border-white/15 bg-[#0E1315] transition-opacity duration-200 ${
         fadingOut ? 'opacity-0' : 'opacity-100'
       }`}
     >
@@ -1308,11 +1358,11 @@ export function MatchHighlight3DStage({
         <div
           className="absolute inset-0 flex items-center justify-center"
           style={{
-            background: `radial-gradient(circle at 50% 35%, ${highlight.clubPrimary}55, #060D1C 72%)`,
+            background: `radial-gradient(circle at 50% 35%, ${highlight.clubPrimary}55, #0E1315 72%)`,
           }}
         >
           <div className="text-center">
-            <div className="tabular-nums text-xs font-bold uppercase tracking-widest text-[#9EB2C9]">
+            <div className="tabular-nums text-xs font-bold uppercase tracking-widest text-[#9EA6A0]">
               {highlight.clubShortName} · {highlight.minute}&apos;
             </div>
             <div className="mt-1 font-display text-3xl font-extrabold uppercase text-white">
@@ -1324,7 +1374,7 @@ export function MatchHighlight3DStage({
 
       {/* Stadium Flash Overlay (on goal / penalty net impact) */}
       <div
-        className="pointer-events-none absolute inset-0 bg-white transition-opacity duration-150"
+        className="pointer-events-none absolute inset-0 bg-[#FFF8E7] transition-opacity duration-150"
         style={{ opacity: flashOpacity }}
       />
 
@@ -1333,13 +1383,13 @@ export function MatchHighlight3DStage({
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'linear-gradient(180deg, rgba(6,13,26,0.52) 0%, rgba(6,13,26,0.02) 34%, rgba(6,13,26,0.12) 68%, rgba(6,13,26,0.88) 100%)',
+            'linear-gradient(180deg, rgba(14,19,21,0.52) 0%, rgba(14,19,21,0.02) 34%, rgba(14,19,21,0.12) 68%, rgba(14,19,21,0.88) 100%)',
         }}
       />
 
       {/* Top Broadcast Bar: Live 3D Tag + Skip Button */}
       <div className="relative z-10 flex items-center justify-between gap-2 px-3 py-2.5">
-        <div className="inline-flex items-center gap-1.5 rounded-[4px] border border-white/15 bg-[#060D1A]/85 px-2.5 py-1 tabular-nums text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
+        <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-[#141716]/90 px-2.5 py-1 tabular-nums text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
           <span
             className="inline-block h-2 w-2 rounded-full"
             style={{ backgroundColor: headline.accent }}
@@ -1350,7 +1400,7 @@ export function MatchHighlight3DStage({
         <button
           type="button"
           onClick={triggerFinish}
-          className="focus-ring inline-flex items-center gap-1 rounded-[4px] border border-white/25 bg-[#060D1A]/85 px-2.5 py-1 tabular-nums text-[11px] font-bold text-white backdrop-blur-sm transition-colors hover:border-[#FFC53D] hover:text-[#FFC53D]"
+          className="focus-ring inline-flex items-center gap-1 rounded-[2px] border border-white/20 bg-[#141716]/90 px-2.5 py-1 tabular-nums text-[11px] font-bold text-white backdrop-blur-sm transition-colors hover:border-[#E5B869] hover:text-[#E5B869]"
         >
           <span>Pular ›</span>
         </button>
@@ -1358,7 +1408,7 @@ export function MatchHighlight3DStage({
 
       {/* Bottom Broadcast Lower-Third Banner + Thin Progress Bar */}
       <div className="relative z-10">
-        <div className="mx-3 mb-2.5 overflow-hidden rounded-[5px] border border-white/15 bg-[#060D1A]/90 backdrop-blur-md">
+        <div className="mx-3 mb-2.5 overflow-hidden rounded-[2px] border border-white/15 bg-[#141716]/92 backdrop-blur-md">
           <div className="flex items-stretch">
             <div
               className="w-1.5 shrink-0"

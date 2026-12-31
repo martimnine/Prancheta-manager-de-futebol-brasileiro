@@ -828,16 +828,14 @@ export function TitleScreen({
                       Aparência visual
                     </span>
                     <select
-                      value={settings.theme}
+                      value={settings.theme === 'dark' ? 'dark' : 'stadium'}
                       onChange={(e) =>
                         onUpdateSettings({ ...settings, theme: e.target.value as ThemeMode })
                       }
                       className="focus-ring mt-1 w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] px-3 py-2 text-xs font-medium text-[#1A1A1A]"
                     >
-                      <option value="stadium">Estádio (Padrão)</option>
-                      <option value="light">Claro (Mesa da Comissão)</option>
-                      <option value="dark">Escuro (Vestiário Noturno)</option>
-                      <option value="system">Seguir Sistema</option>
+                      <option value="stadium">Estádio (Ardósia · Padrão)</option>
+                      <option value="dark">Vestiário Noturno (Contraste)</option>
                     </select>
                   </label>
 
@@ -919,9 +917,14 @@ export function TitleScreen({
                       min={0}
                       max={100}
                       value={volumePct}
-                      onChange={(e) =>
-                        onUpdateSettings({ ...settings, sfxVolume: Number(e.target.value) })
-                      }
+                      onChange={(e) => {
+                        const nextVol = Number(e.target.value);
+                        onUpdateSettings({
+                          ...settings,
+                          sfxVolume: nextVol,
+                          crowdVolume: nextVol,
+                        });
+                      }}
                       className="newsprint-range focus-ring mt-2.5 w-full"
                       style={{
                         background: `linear-gradient(to right, #C0392B 0%, #C0392B ${volumePct}%, rgba(26, 26, 26, 0.22) ${volumePct}%, rgba(26, 26, 26, 0.22) 100%)`,
@@ -939,20 +942,6 @@ export function TitleScreen({
                       checked={settings.soundEnabled}
                       onChange={(e) =>
                         onUpdateSettings({ ...settings, soundEnabled: e.target.checked })
-                      }
-                      className="newsprint-checkbox focus-ring"
-                    />
-                  </label>
-
-                  <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
-                    <span className="font-medium text-[#1A1A1A]">
-                      Modo uma mão (botões maiores no rodapé)
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(settings.oneHandMode)}
-                      onChange={(e) =>
-                        onUpdateSettings({ ...settings, oneHandMode: e.target.checked })
                       }
                       className="newsprint-checkbox focus-ring"
                     />

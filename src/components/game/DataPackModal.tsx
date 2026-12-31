@@ -577,7 +577,7 @@ export function DataPackModal({
               rows={8}
               value={openFootballTxt}
               onChange={(e) => setOpenFootballTxt(e.target.value)}
-              placeholder={'= Flamengo\n  1  Agustín Rossi, GK\n  9  Pedro, ST\n= Palmeiras\n  21 Weverton, GK\n  23 Raphael Veiga, AM'}
+              placeholder={'= Rubro-Negro Carioca\n  1  Rafael Mendes, GK\n  9  Lucas Rocha, ST\n= Alviverde Paulista\n  21 Marcos Silva, GK\n  23 Gabriel Costa, AM'}
               className="focus-ring w-full rounded-none border border-[#1A1A1A] bg-[#F4EFE6] p-3 text-xs leading-relaxed tracking-[0.01em] text-[#1A1A1A] tabular-nums placeholder:text-[#1A1A1A]/45"
             />
           </div>

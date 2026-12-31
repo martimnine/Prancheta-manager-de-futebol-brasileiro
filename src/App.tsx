@@ -286,8 +286,23 @@ export default function App() {
     };
   }, []);
 
+  const liveMatchActiveRef = useRef(false);
+
+  const confirmLeaveLiveMatch = useCallback((targetScreen?: ScreenId): boolean => {
+    if (!liveMatchActiveRef.current) return true;
+    if (targetScreen === 'matchday') return true;
+    const ok = window.confirm(
+      'Há uma partida ao vivo em andamento. Sair agora encerrará a transmissão atual sem salvar o placar. Deseja sair mesmo assim?'
+    );
+    if (ok) {
+      liveMatchActiveRef.current = false;
+    }
+    return ok;
+  }, []);
+
   const navigateScreen = useCallback(
     (next: ScreenId, intent?: ScreenNavigationIntent) => {
+      if (!confirmLeaveLiveMatch(next)) return;
       setClubOpsFeedback(null);
       setSquadFeedback(null);
       let resolvedScreen: ScreenId = next;
@@ -339,10 +354,11 @@ export default function App() {
   );
 
   const goBackScreen = useCallback(() => {
+    if (!confirmLeaveLiveMatch()) return;
     setClubOpsFeedback(null);
     setSquadFeedback(null);
     sessionGoBackScreen();
-  }, [sessionGoBackScreen]);
+  }, [confirmLeaveLiveMatch, sessionGoBackScreen]);
 
   const handleCompletePresentationEvent = useCallback(
     (eventId: string) => {
@@ -577,6 +593,97 @@ export default function App() {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  useEffect(() => {
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    if (!cap?.isNativePlatform?.()) return;
+
+    let removeListener: (() => Promise<void>) | null = null;
+    void import('@capacitor/app')
+      .then(async ({ App: CapApp }) => {
+        const handle = await CapApp.addListener('backButton', () => {
+          if (dataPackModalOpen) {
+            setDataPackModalOpen(false);
+            return;
+          }
+          if (diagnosticsOpen) {
+            setDiagnosticsOpen(false);
+            return;
+          }
+          if (seasonEndModalOpen) {
+            setSeasonEndModalOpen(false);
+            return;
+          }
+          if (paused) {
+            setPaused(false);
+            return;
+          }
+          if (phase === 'new_game_career_type') {
+            setPhase('title');
+            return;
+          }
+          if (phase === 'new_game_country') {
+            setPhase('new_game_career_type');
+            return;
+          }
+          if (phase === 'new_game_league') {
+            const skipCountry = storePublicBuild || activeDataProfile === 'fictional';
+            setPhase(skipCountry ? 'new_game_career_type' : 'new_game_country');
+            return;
+          }
+          if (phase === 'new_game_club') {
+            setPhase('new_game_league');
+            return;
+          }
+          if (phase === 'new_game_coach') {
+            setPhase('new_game_club');
+            return;
+          }
+          if (phase === 'new_game_summary') {
+            setPhase('new_game_coach');
+            return;
+          }
+          if (phase === 'playing') {
+            if (screenHistory.length > 0) {
+              goBackScreen();
+              return;
+            }
+            if (activeScreen !== 'dashboard') {
+              navigateScreen('dashboard');
+              return;
+            }
+            setPaused(true);
+            return;
+          }
+          const exitConfirmed = window.confirm('Deseja fechar o Prancheta?');
+          if (exitConfirmed) {
+            void CapApp.exitApp();
+          }
+        });
+        removeListener = () => handle.remove();
+      })
+      .catch(() => {
+        // Running outside native Capacitor runtime
+      });
+
+    return () => {
+      if (removeListener) {
+        void removeListener();
+      }
+    };
+  }, [
+    activeDataProfile,
+    activeScreen,
+    dataPackModalOpen,
+    diagnosticsOpen,
+    goBackScreen,
+    navigateScreen,
+    paused,
+    phase,
+    screenHistory.length,
+    seasonEndModalOpen,
+    storePublicBuild,
+  ]);
 
   const handleConfirmCareer = () => {
     let created: GameState | undefined;
@@ -1662,15 +1769,19 @@ export default function App() {
           onSelectNationalTeam={setSelectedNationalTeamId}
           onChangeCoach={setCoachDraft}
           onBack={() => {
+            const skipCountry = storePublicBuild || activeDataProfile === 'fictional';
             if (phase === 'new_game_career_type') setPhase('title');
             else if (phase === 'new_game_country') setPhase('new_game_career_type');
-            else if (phase === 'new_game_league') setPhase('new_game_country');
+            else if (phase === 'new_game_league')
+              setPhase(skipCountry ? 'new_game_career_type' : 'new_game_country');
             else if (phase === 'new_game_club') setPhase('new_game_league');
             else if (phase === 'new_game_coach') setPhase('new_game_club');
             else setPhase('new_game_coach');
           }}
           onNextStep={() => {
-            if (phase === 'new_game_career_type') setPhase('new_game_country');
+            const skipCountry = storePublicBuild || activeDataProfile === 'fictional';
+            if (phase === 'new_game_career_type')
+              setPhase(skipCountry ? 'new_game_league' : 'new_game_country');
             else if (phase === 'new_game_country') setPhase('new_game_league');
             else if (phase === 'new_game_league') setPhase('new_game_club');
             else if (phase === 'new_game_club') setPhase('new_game_coach');
@@ -1746,11 +1857,18 @@ export default function App() {
         onTogglePause={setPaused}
         onSaveNow={() => commitGameState(gameState, 'Salvo manualmente')}
         onLoadSaveState={handleLoadSaveState}
+        onSavedSlot={(saved) => {
+          saveGameState(saved);
+          setSaveSummaries(listSaveSummaries());
+          setGameState(saved);
+          latestGameStateRef.current = saved;
+        }}
         onOpenSeasonEnd={() => setSeasonEndModalOpen(true)}
         onOpenDiagnostics={() => setDiagnosticsOpen(true)}
         onExportCurrentSave={() => triggerJsonDownload(gameState)}
         onUpdateSettings={handleUpdateSettings}
         onExitToTitle={() => {
+          if (!confirmLeaveLiveMatch()) return;
           commitGameState(gameState);
           setPaused(false);
           setPhase('title');
@@ -1832,6 +1950,9 @@ export default function App() {
             onApplyTrainingAdjustment={handleApplyTrainingAdjustment}
             onToggleSound={() => handleUpdateSettings({ ...settings, soundEnabled: !settings.soundEnabled })}
             onNavigate={navigateScreen}
+            onLiveMatchActiveChange={(active) => {
+              liveMatchActiveRef.current = active;
+            }}
           />
         )}
 
@@ -1959,7 +2080,9 @@ export default function App() {
       )}
 
       {(() => {
-        const pendingPresentation = peekPresentationEvent(gameState);
+        const hasBlockingOverlay =
+          Boolean(gameState.pendingCutscene) || Boolean(activeStageMode) || seasonEndModalOpen;
+        const pendingPresentation = hasBlockingOverlay ? null : peekPresentationEvent(gameState);
         const activeTransferEvent =
           pendingPresentation && pendingPresentation.type === 'TransferCompleted'
             ? (pendingPresentation as PresentationEvent<TransferPresentationPayload>)
@@ -2013,7 +2136,9 @@ export default function App() {
               onDefer={handleDeferPresentationEvent}
               onComplete={(id, nav) => {
                 handleCompletePresentationEvent(id);
-                if (nav) {
+                if (nav === 'club_ops') {
+                  navigateScreen('club', { clubOpsTab: 'board_press' });
+                } else if (nav) {
                   navigateScreen(nav);
                 }
               }}

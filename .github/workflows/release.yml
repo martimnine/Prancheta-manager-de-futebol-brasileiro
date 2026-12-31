@@ -52,22 +52,36 @@ jobs:
       - run: npm ci
       - run: npm run build:store
       - run: npx cap sync android
-      - name: Gerar keystore de distribuição
+      - name: Preparar keystore de distribuição (persistente via Secrets)
+        env:
+          PRANCHETA_KEYSTORE_BASE64: ${{ secrets.PRANCHETA_KEYSTORE_BASE64 }}
+          PRANCHETA_KEYSTORE_PASSWORD: ${{ secrets.PRANCHETA_KEYSTORE_PASSWORD }}
+          PRANCHETA_KEY_ALIAS: ${{ secrets.PRANCHETA_KEY_ALIAS }}
+          PRANCHETA_KEY_PASSWORD: ${{ secrets.PRANCHETA_KEY_PASSWORD }}
         run: |
-          keytool -genkeypair -v \
-            -keystore "$RUNNER_TEMP/prancheta-release.jks" \
-            -alias prancheta \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass prancheta-release \
-            -keypass prancheta-release \
-            -dname "CN=Prancheta, OU=Release, O=Prancheta, L=Brasil, ST=BR, C=BR"
+          if [ -n "$PRANCHETA_KEYSTORE_BASE64" ]; then
+            echo "$PRANCHETA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/prancheta-release.jks"
+            echo "PRANCHETA_STORE_PASSWORD=$PRANCHETA_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "PRANCHETA_KEY_ALIAS=${PRANCHETA_KEY_ALIAS:-prancheta}" >> "$GITHUB_ENV"
+            echo "PRANCHETA_KEY_PASSWORD=${PRANCHETA_KEY_PASSWORD:-$PRANCHETA_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "Keystore persistente restaurada de GitHub Secrets."
+          else
+            echo "::warning::PRANCHETA_KEYSTORE_BASE64 não configurado nos Secrets. Usando keystore efêmera (não recomendada para upgrades públicos de Beta)."
+            keytool -genkeypair -v \
+              -keystore "$RUNNER_TEMP/prancheta-release.jks" \
+              -alias prancheta \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass prancheta-release \
+              -keypass prancheta-release \
+              -dname "CN=Prancheta, OU=Release, O=Prancheta, L=Brasil, ST=BR, C=BR"
+            echo "PRANCHETA_STORE_PASSWORD=prancheta-release" >> "$GITHUB_ENV"
+            echo "PRANCHETA_KEY_ALIAS=prancheta" >> "$GITHUB_ENV"
+            echo "PRANCHETA_KEY_PASSWORD=prancheta-release" >> "$GITHUB_ENV"
+          fi
       - name: Compilar APK
         working-directory: android
         env:
           PRANCHETA_STORE_FILE: ${{ runner.temp }}/prancheta-release.jks
-          PRANCHETA_STORE_PASSWORD: prancheta-release
-          PRANCHETA_KEY_ALIAS: prancheta
-          PRANCHETA_KEY_PASSWORD: prancheta-release
         run: ./gradlew assembleRelease --no-daemon
       - name: Preparar APK
         run: |
@@ -198,13 +212,11 @@ jobs:
           test -f "$linux_appimage"
           test -f "$linux_deb"
           notes=$(cat <<EOF
-          Release da Prancheta a partir da main após os PRs aprovados de limpeza, jogabilidade, elencos, rede social e finanças.
+          Release do Prancheta — Manager de Futebol Brasileiro (100% offline-first).
 
-          - Instalador desktop Windows
+          - Instalador desktop Windows (.exe / .msi)
           - Pacotes Linux e Steam Deck (.AppImage e .deb)
-          - APK Android do jogo no estado atual da main
-
-          A notícia dinâmica não entra nesta release.
+          - APK Android (universo oficial Prancheta)
           EOF
           )
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

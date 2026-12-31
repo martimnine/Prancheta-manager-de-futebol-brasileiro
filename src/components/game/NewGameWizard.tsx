@@ -212,26 +212,26 @@ const PRIVATE_REGION_OPTIONS: readonly RegionOption[] = [
   {
     id: 'brasil',
     title: 'Brasil',
-    desc: 'Brasileirão Série A (20 clubes reais) + Série B (12 clubes), Estaduais, Copa do Brasil e 12 Seleções.',
-    badge: '32 clubes',
+    desc: 'Brasileirão Séries A (20), B (12), C (12) e D (12), Estaduais, Copa do Brasil e 12 Seleções.',
+    badge: '56 clubes · 4 divisões',
   },
   {
     id: 'america_sul',
     title: 'América do Sul (CONMEBOL)',
-    desc: 'Clubes do Brasil + potências sul-americanas (River, Boca, Peñarol, Nacional, Olimpia, Atlético Nacional) e Libertadores.',
-    badge: '38 clubes',
+    desc: 'Clubes do Brasil + potências sul-americanas tradicionais da Argentina, Uruguai, Paraguai e Colômbia em torneios continentais.',
+    badge: '32 clubes + 12 sel.',
   },
   {
     id: 'europa',
     title: 'Europa Elite',
-    desc: 'Clubes europeus de topo (Real Madrid, Barcelona, Man City, Arsenal, Liverpool, Bayern, PSG, Inter) em liga continental.',
-    badge: '8 potências EU',
+    desc: 'Potências europeias de primeira linha reunidas em liga continental de alto nível.',
+    badge: '30 clubes EU',
   },
   {
     id: 'mundo',
     title: 'Mundo Completo',
-    desc: 'Todas as ligas carregadas simultaneamente: Brasil Série A e B, CONMEBOL, Europa Elite e 12 Seleções no Ranking FIFA.',
-    badge: '46 clubes + 12 sel.',
+    desc: 'Todas as ligas carregadas simultaneamente: Brasil Séries A–D, CONMEBOL, Europa Elite e 12 Seleções no Ranking FIFA.',
+    badge: '98 clubes + 12 sel.',
   },
 ];
 
@@ -729,19 +729,25 @@ export function NewGameWizard({
 
             <div className="grid grid-cols-1 border-t border-b border-[#1A1A1A]/25 sm:grid-cols-2">
               {careerFormatOptions.map((opt, idx) => {
-                const active = careerMode === opt.id;
+                const isComingSoon = opt.id === 'national';
+                const active = !isComingSoon && careerMode === opt.id;
                 const isLeft = idx % 2 === 0;
                 const isTop = idx < 2;
                 return (
                   <button
                     key={opt.id}
                     type="button"
+                    disabled={isComingSoon}
                     aria-pressed={active}
-                    onClick={() => onChangeCareerMode(opt.id)}
+                    onClick={() => {
+                      if (!isComingSoon) onChangeCareerMode(opt.id);
+                    }}
                     className={`focus-ring group relative flex flex-col justify-between p-5 text-left transition-colors sm:p-6 ${
-                      active
-                        ? 'z-10 bg-[#DFD3C0]/80 ring-1 ring-[#1A1A1A]'
-                        : 'bg-transparent hover:bg-[#1A1A1A]/[0.04]'
+                      isComingSoon
+                        ? 'cursor-not-allowed bg-[#1A1A1A]/[0.03] opacity-60'
+                        : active
+                          ? 'z-10 bg-[#DFD3C0]/80 ring-1 ring-[#1A1A1A]'
+                          : 'bg-transparent hover:bg-[#1A1A1A]/[0.04]'
                     } ${!active && isLeft ? 'sm:border-r sm:border-[#1A1A1A]/20' : ''} ${
                       !active && isTop ? 'border-b border-[#1A1A1A]/20' : ''
                     } ${!active && !isTop ? 'border-t border-[#1A1A1A]/20 sm:border-t-0' : ''}`}
@@ -750,9 +756,15 @@ export function NewGameWizard({
                       <div className="flex items-start justify-between gap-3">
                         <span
                           className="text-[10px] font-bold uppercase tracking-[0.14em]"
-                          style={{ color: opt.tagHighlight ? '#C0392B' : 'rgba(26, 26, 26, 0.62)' }}
+                          style={{
+                            color: isComingSoon
+                              ? 'rgba(26, 26, 26, 0.52)'
+                              : opt.tagHighlight
+                                ? '#C0392B'
+                                : 'rgba(26, 26, 26, 0.62)',
+                          }}
                         >
-                          {opt.tag}
+                          {isComingSoon ? 'EM BREVE · USE CARREIRA DUPLA' : opt.tag}
                         </span>
                         {active && (
                           <span

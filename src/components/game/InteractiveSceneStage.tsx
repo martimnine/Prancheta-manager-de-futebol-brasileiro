@@ -552,9 +552,9 @@ export function InteractiveSceneStage({
             interlocutorSeed,
           )
         : { outfit: 'polo', mouthStyle: 'confiante' };
-  const studioDeep = mixHex(clubPrimary, '#060A12', 0.42);
-  const studioMid = mixHex(clubPrimary, '#0B1220', 0.62);
-  const studioLit = mixHex(clubPrimary, '#172338', 0.74);
+  const studioDeep = mixHex(clubPrimary, '#0E110F', 0.44);
+  const studioMid = mixHex(clubPrimary, '#171C19', 0.64);
+  const studioLit = mixHex(clubPrimary, '#262E29', 0.76);
 
   const isCoachPresentation =
     mode.kind === 'scene' && mode.scene.trigger === 'presentation';
@@ -1498,9 +1498,9 @@ export function TransferPresentationOverlay({
 
   /* ================= MODO CINEMATOGRÁFICO 3D 16:9 PES 2021 MASTER LEAGUE ================= */
   const use3DStage = !webglFailed && isWebGLAvailable();
-  const studioDeep = mixHex(clubPrimary, '#060A12', 0.42);
-  const studioMid = mixHex(clubPrimary, '#0B1220', 0.62);
-  const studioLit = mixHex(clubPrimary, '#172338', 0.74);
+  const studioDeep = mixHex(clubPrimary, '#0E110F', 0.44);
+  const studioMid = mixHex(clubPrimary, '#171C19', 0.64);
+  const studioLit = mixHex(clubPrimary, '#262E29', 0.76);
 
   return (
     <div
@@ -1928,9 +1928,9 @@ export function PlayerFarewellOverlay({
 
   /* ================= MODO CINEMATOGRÁFICO 3D 16:9 PES 2021 MASTER LEAGUE ================= */
   const use3DStage = !webglFailed && isWebGLAvailable();
-  const studioDeep = mixHex(clubPrimary, '#060A12', 0.42);
-  const studioMid = mixHex(clubPrimary, '#0B1220', 0.62);
-  const studioLit = mixHex(clubPrimary, '#172338', 0.74);
+  const studioDeep = mixHex(clubPrimary, '#0E110F', 0.44);
+  const studioMid = mixHex(clubPrimary, '#171C19', 0.64);
+  const studioLit = mixHex(clubPrimary, '#262E29', 0.76);
 
   return (
     <div

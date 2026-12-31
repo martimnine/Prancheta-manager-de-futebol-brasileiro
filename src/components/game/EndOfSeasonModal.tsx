@@ -54,8 +54,9 @@ export function EndOfSeasonModal({
     : { title: `Campeão da ${state.leagueName}`, competition: state.leagueName };
   const otherOffers = state.clubs
     .filter((c) => c.id !== userClub.id)
-    .sort((a, b) => Math.abs(b.reputation - userClub.reputation) - Math.abs(a.reputation - userClub.reputation))
+    .sort((a, b) => Math.abs(a.reputation - userClub.reputation) - Math.abs(b.reputation - userClub.reputation))
     .slice(0, 3);
+  const isSacked = Boolean(state.sackedAlert);
   const userTier = getLeagueTierFromId(state.leagueId);
   const inheritedDebt = Math.max(0, Math.round(userClub.debt ?? 0));
   const inheritedSquad = userClub.players.length;
@@ -211,19 +212,26 @@ export function EndOfSeasonModal({
         </div>
 
         <div className="mt-5 space-y-3">
-          <button
-            type="button"
-            onClick={() => onStartNextSeason()}
-            className="btn-confirm focus-ring touch-target flex w-full items-center justify-between rounded-[6px] px-5 py-3 text-sm font-bold"
-          >
-            <span className="inline-flex items-center gap-2">
-              <RefreshCycleIcon className="h-4 w-4" aria-hidden="true" />
-              <span>
-                Renovar Contrato e Iniciar Temporada {state.seasonYear + 1} no {userClub.shortName}
+          {isSacked ? (
+            <div className="rounded-[4px] border border-[#EF4444]/40 border-l-[3px] border-l-[#EF4444] bg-[#EF4444]/10 px-4 py-3 text-xs text-[#FCA5A5]">
+              <strong className="uppercase tracking-wider text-white">Vínculo encerrado no {userClub.shortName}:</strong>{' '}
+              a diretoria não ofereceu renovação. Escolha abaixo uma proposta de outro clube para seguir carreira em {state.seasonYear + 1}.
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onStartNextSeason()}
+              className="btn-confirm focus-ring touch-target flex w-full items-center justify-between rounded-[6px] px-5 py-3 text-sm font-bold"
+            >
+              <span className="inline-flex items-center gap-2">
+                <RefreshCycleIcon className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  Renovar Contrato e Iniciar Temporada {state.seasonYear + 1} no {userClub.shortName}
+                </span>
               </span>
-            </span>
-            <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
-          </button>
+              <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
 
           <div>
             <div className="mb-2 text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-secondary)' }}>

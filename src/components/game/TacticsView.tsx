@@ -116,42 +116,6 @@ const ALL_FORMATIONS: FormationId[] = [
   '4-3-2-1',
 ];
 
-type DefenseBuildUpMode = 'curto' | 'equilibrado' | 'direto';
-type FullbackSupportMode = 'ficar_atras' | 'equilibrado' | 'subir_juntos';
-type SetPiecePostureMode = 'mista' | 'zona' | 'individual';
-type OffensiveTransitionMode = 'contra_rapido' | 'equilibrada' | 'armacao_lenta';
-
-interface ExtraGameInstructions {
-  defenseBuildUp: DefenseBuildUpMode;
-  fullbackSupport: FullbackSupportMode;
-  setPiecePosture: SetPiecePostureMode;
-  offensiveTransition: OffensiveTransitionMode;
-}
-
-const DEFAULT_EXTRA_GAME_INSTRUCTIONS: ExtraGameInstructions = {
-  defenseBuildUp: 'curto',
-  fullbackSupport: 'equilibrado',
-  setPiecePosture: 'mista',
-  offensiveTransition: 'equilibrada',
-};
-
-function loadExtraGameInstructions(clubId: string): ExtraGameInstructions {
-  try {
-    const raw = window.localStorage.getItem(`prancheta_extra_tactics_${clubId}`);
-    if (!raw) return DEFAULT_EXTRA_GAME_INSTRUCTIONS;
-    const parsed = JSON.parse(raw) as Partial<ExtraGameInstructions>;
-    return {
-      defenseBuildUp: parsed.defenseBuildUp ?? DEFAULT_EXTRA_GAME_INSTRUCTIONS.defenseBuildUp,
-      fullbackSupport: parsed.fullbackSupport ?? DEFAULT_EXTRA_GAME_INSTRUCTIONS.fullbackSupport,
-      setPiecePosture: parsed.setPiecePosture ?? DEFAULT_EXTRA_GAME_INSTRUCTIONS.setPiecePosture,
-      offensiveTransition:
-        parsed.offensiveTransition ?? DEFAULT_EXTRA_GAME_INSTRUCTIONS.offensiveTransition,
-    };
-  } catch {
-    return DEFAULT_EXTRA_GAME_INSTRUCTIONS;
-  }
-}
-
 function clampSvgX(x: number): number {
   return Math.max(48, Math.min(712, Math.round(x)));
 }
@@ -241,9 +205,6 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
   const [showInstructionsDrawer, setShowInstructionsDrawer] = useState<boolean>(false);
   const [showZones, setShowZones] = useState<boolean>(true);
   const [selectedZoneId, setSelectedZoneId] = useState<PitchZoneId | null>(null);
-  const [extraInstructions, setExtraInstructions] = useState<ExtraGameInstructions>(() =>
-    loadExtraGameInstructions(userClub.id)
-  );
 
   useEffect(() => {
     const updateViewport = () => {
@@ -258,24 +219,6 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
     };
   }, []);
 
-  useEffect(() => {
-    setExtraInstructions(loadExtraGameInstructions(userClub.id));
-  }, [userClub.id]);
-
-  const updateExtraInstructions = (patch: Partial<ExtraGameInstructions>) => {
-    setExtraInstructions((prev) => {
-      const next = { ...prev, ...patch };
-      try {
-        window.localStorage.setItem(
-          `prancheta_extra_tactics_${userClub.id}`,
-          JSON.stringify(next)
-        );
-      } catch {
-        // ignore storage quota or private mode errors
-      }
-      return next;
-    });
-  };
   const [draftCustomSlots, setDraftCustomSlots] = useState<CustomTacticSlot[] | null>(null);
   const [pitchDragState, setPitchDragState] = useState<{
     pointerId: number;
@@ -2225,22 +2168,6 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                         ))}
                       </select>
                     </label>
-                    <label className="block">
-                      <span className="text-[9px] uppercase text-white/50">Saída de Bola</span>
-                      <select
-                        value={extraInstructions.defenseBuildUp}
-                        onChange={(e) =>
-                          updateExtraInstructions({
-                            defenseBuildUp: e.target.value as DefenseBuildUpMode,
-                          })
-                        }
-                        className="focus-ring mt-0.5 h-7 w-full rounded-[6px] border border-white/[0.1] bg-[#1D201E] px-1.5 text-[11px] text-white"
-                      >
-                        <option value="curto">Saída curta</option>
-                        <option value="equilibrado">Equilibrada</option>
-                        <option value="direto">Ligação direta</option>
-                      </select>
-                    </label>
                   </div>
                 </div>
               )}
@@ -2306,7 +2233,7 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
 
           <div className="game-scrollbar min-h-0 flex-1 overflow-y-auto">
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-[#0A1426]">
+              <thead className="sticky top-0 z-10 bg-[#151816]">
                 <tr className="border-b border-white/[0.08] text-[10px] font-bold uppercase tracking-[0.1em] text-white/45">
                   <th scope="col" className="w-12 py-2 pl-3 pr-1.5">Slot</th>
                   <th scope="col" className="w-12 px-1.5 py-2 text-right">Fam%</th>
@@ -3402,108 +3329,6 @@ export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsVi
                     />
                   </div>
                 </div>
-              </div>
-            </div>
-
-            {/* Instruções Extras de Jogo */}
-            <div className="border-t border-white/[0.08] pt-3">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6CC4F5]">
-                  Instruções Extras de Jogo
-                </span>
-                <span className="text-[11px] text-white/50">
-                  {extraInstructions.defenseBuildUp === 'curto'
-                    ? 'Saída curta'
-                    : extraInstructions.defenseBuildUp === 'direto'
-                      ? 'Ligação direta'
-                      : 'Saída equilibrada'}{' '}
-                  ·{' '}
-                  {extraInstructions.fullbackSupport === 'subir_juntos'
-                    ? 'Laterais avançados'
-                    : extraInstructions.fullbackSupport === 'ficar_atras'
-                      ? 'Laterais presos'
-                      : 'Laterais equilibrados'}{' '}
-                  ·{' '}
-                  {extraInstructions.setPiecePosture === 'mista'
-                    ? 'Bola parada mista'
-                    : extraInstructions.setPiecePosture === 'zona'
-                      ? 'Bola parada em zona'
-                      : 'Bola parada individual'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <label className="block text-xs">
-                  <span className="text-white/55">Construção desde a Defesa</span>
-                  <select
-                    aria-label="Construção desde a defesa"
-                    value={extraInstructions.defenseBuildUp}
-                    onChange={(e) =>
-                      updateExtraInstructions({
-                        defenseBuildUp: e.target.value as DefenseBuildUpMode,
-                      })
-                    }
-                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
-                  >
-                    <option value="curto">Sair jogando curto</option>
-                    <option value="equilibrado">Equilibrada</option>
-                    <option value="direto">Ligação direta</option>
-                  </select>
-                </label>
-
-                <label className="block text-xs">
-                  <span className="text-white/55">Apoio dos Laterais</span>
-                  <select
-                    aria-label="Apoio dos laterais"
-                    value={extraInstructions.fullbackSupport}
-                    onChange={(e) =>
-                      updateExtraInstructions({
-                        fullbackSupport: e.target.value as FullbackSupportMode,
-                      })
-                    }
-                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
-                  >
-                    <option value="equilibrado">Equilibrado</option>
-                    <option value="subir_juntos">Subir juntos</option>
-                    <option value="ficar_atras">Ficar atrás</option>
-                  </select>
-                </label>
-
-                <label className="block text-xs">
-                  <span className="text-white/55">Postura nas Bolas Paradas</span>
-                  <select
-                    aria-label="Postura nas bolas paradas"
-                    value={extraInstructions.setPiecePosture}
-                    onChange={(e) =>
-                      updateExtraInstructions({
-                        setPiecePosture: e.target.value as SetPiecePostureMode,
-                      })
-                    }
-                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
-                  >
-                    <option value="mista">Marcação mista</option>
-                    <option value="zona">Zona</option>
-                    <option value="individual">Individual</option>
-                  </select>
-                </label>
-
-                <label className="block text-xs">
-                  <span className="text-white/55">Transição Ofensiva</span>
-                  <select
-                    aria-label="Transição ofensiva"
-                    value={extraInstructions.offensiveTransition}
-                    onChange={(e) =>
-                      updateExtraInstructions({
-                        offensiveTransition: e.target.value as OffensiveTransitionMode,
-                      })
-                    }
-                    className="focus-ring mt-1 min-h-[44px] w-full rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2 py-1.5 text-xs font-semibold text-white sm:min-h-0"
-                  >
-                    <option value="equilibrada">Equilibrada</option>
-                    <option value="contra_rapido">Contra-ataque rápido</option>
-                    <option value="armacao_lenta">Armação paciente</option>
-                  </select>
-                </label>
               </div>
             </div>
 

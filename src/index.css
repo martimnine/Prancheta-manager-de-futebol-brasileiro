@@ -11,8 +11,8 @@
 @import "./styles/components.css";
 
 @theme {
-  --color-neutral: #050A14;
-  --color-surface: #101C30;
+  --color-neutral: #111412;
+  --color-surface: #191C1A;
   --color-primary: #6CC4F5;
   --color-secondary: #8399B5;
   --color-tertiary: #FFC53D;

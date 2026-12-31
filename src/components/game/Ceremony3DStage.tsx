@@ -449,8 +449,8 @@ export function Ceremony3DStage({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#050A14');
-    scene.fog = new THREE.FogExp2('#050A14', 0.068);
+    scene.background = new THREE.Color('#0E110F');
+    scene.fog = new THREE.FogExp2('#0E110F', 0.056);
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 45);
     camera.position.set(0.25, 1.32, 3.65);
@@ -458,13 +458,13 @@ export function Ceremony3DStage({
 
     const primaryColor = new THREE.Color(clubPrimary || '#1D4ED8');
     const secondaryColor = new THREE.Color(clubSecondary || '#FFFFFF');
-    const goldColor = new THREE.Color('#FFC53D');
+    const goldColor = new THREE.Color('#F5C451');
 
-    // --- Lighting ---
-    const ambient = new THREE.HemisphereLight('#DCEBFF', '#0A1222', 0.9);
+    // --- 3-Point Gala Lighting (warm key + cool fill + vibrant club rim) ---
+    const ambient = new THREE.HemisphereLight('#E6F0FF', '#191D1A', 0.96);
     scene.add(ambient);
 
-    const keyGoldSpot = new THREE.SpotLight('#FFE39E', 7.2, 16, Math.PI / 4.2, 0.52, 1.2);
+    const keyGoldSpot = new THREE.SpotLight('#FFE4A8', 8.4, 16, Math.PI / 4.0, 0.48, 1.15);
     keyGoldSpot.position.set(0.35, 4.9, 2.35);
     keyGoldSpot.target.position.set(0, 1.05, 0);
     keyGoldSpot.castShadow = true;
@@ -524,20 +524,20 @@ export function Ceremony3DStage({
     const floorMesh = new THREE.Mesh(
       new THREE.CircleGeometry(7.5, 48),
       new THREE.MeshStandardMaterial({
-        color: '#08101E',
-        roughness: 0.16,
-        metalness: 0.68,
+        color: '#141816',
+        roughness: 0.22,
+        metalness: 0.56,
       }),
     );
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.receiveShadow = true;
     stageGroup.add(floorMesh);
 
-    // Reflective podium disc
+    // Reflective podium disc with warm slate contrast
     const podiumMat = new THREE.MeshStandardMaterial({
-      color: '#0D182C',
-      roughness: 0.22,
-      metalness: 0.62,
+      color: '#202622',
+      roughness: 0.28,
+      metalness: 0.52,
     });
     const podiumBase = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.38, 0.12, 32), podiumMat);
     podiumBase.position.y = 0.06;

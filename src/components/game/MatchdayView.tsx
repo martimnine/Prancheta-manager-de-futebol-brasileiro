@@ -88,11 +88,16 @@ import { POSITION_LABEL_PT, formatCareerDate } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
 import { LiveMatchPitch } from './LiveMatchPitch';
 import type { MatchHighlight3DData } from './MatchHighlight3DStage';
+import type { MatchEntrance3DData } from './MatchEntrance3DStage';
 import { PostMatchXRayPanel, PreMatchDossierCard } from './MatchPrepAndXRayPanels';
 import { DeepAnalysisSection, StateButton, StatusPill } from '../ui/PranchetaUI';
 
 const LazyMatchHighlight3DStage = React.lazy(() =>
   import('./MatchHighlight3DStage').then((m) => ({ default: m.MatchHighlight3DStage }))
+);
+
+const LazyMatchEntrance3DStage = React.lazy(() =>
+  import('./MatchEntrance3DStage').then((m) => ({ default: m.MatchEntrance3DStage }))
 );
 
 interface MatchdayViewProps {
@@ -118,6 +123,7 @@ interface MatchdayViewProps {
     intensity?: 'leve' | 'media' | 'alta';
   }) => void;
   onToggleSound?: () => void;
+  onLiveMatchActiveChange?: (active: boolean) => void;
 }
 
 type BroadcastTab = 'geral' | 'numeros' | 'notas' | 'subs' | 'tabela';
@@ -231,6 +237,7 @@ export function MatchdayView({
   onApplyCounterTactic,
   onApplyTrainingAdjustment,
   onToggleSound,
+  onLiveMatchActiveChange,
 }: MatchdayViewProps) {
   const userClub = getUserClub(state);
   const nextFix = getNextUserFixture(state);
@@ -253,6 +260,7 @@ export function MatchdayView({
   );
   const [show3DHighlights, setShow3DHighlights] = useState<boolean>(() => !settings.economyMode);
   const [active3DHighlight, setActive3DHighlight] = useState<MatchHighlight3DData | null>(null);
+  const [activeEntrance3D, setActiveEntrance3D] = useState<MatchEntrance3DData | null>(null);
   const lastShownHighlightKeyRef = useRef<string>('');
   const lastChance3DMinuteRef = useRef<number>(-99);
 
@@ -273,6 +281,7 @@ export function MatchdayView({
     if (settings.economyMode) {
       setShow3DHighlights(false);
       setActive3DHighlight(null);
+      setActiveEntrance3D(null);
       return;
     }
     void import('./MatchHighlight3DStage')
@@ -325,7 +334,31 @@ export function MatchdayView({
   const [liveSubFeedback, setLiveSubFeedback] = useState<string | null>(null);
 
   const [broadcastTab, setBroadcastTab] = useState<BroadcastTab>('geral');
-  const [preMatchPace, setPreMatchPace] = useState<'1x' | 'highlights' | 'summary' | 'instant'>('1x');
+  const [preMatchPace, setPreMatchPace] = useState<'1x' | 'highlights' | 'summary' | 'instant'>(
+    () =>
+      settings.matchSpeed === 'highlights' ||
+      settings.matchSpeed === 'summary' ||
+      settings.matchSpeed === 'instant'
+        ? settings.matchSpeed
+        : '1x'
+  );
+
+  useEffect(() => {
+    onLiveMatchActiveChange?.(Boolean(liveSim));
+    return () => {
+      onLiveMatchActiveChange?.(false);
+    };
+  }, [liveSim, onLiveMatchActiveChange]);
+
+  // Preload player_3d.glb in RAM as soon as the user enters Matchday so 3D goal/penalty replays open with zero pop-in delay
+  useEffect(() => {
+    if (settings.economyMode || settings.reduceMotion || settings.videosEnabled === false) return;
+    void import('./MatchHighlight3DStage')
+      .then((m) => m.preloadMatchHighlightPlayerModel())
+      .catch(() => {
+        // Fallback will handle gracefully if WebGL/GLB is unavailable
+      });
+  }, [settings.economyMode, settings.reduceMotion, settings.videosEnabled]);
   const [isStartingSim, setIsStartingSim] = useState(false);
   const [calendarFilter, setCalendarFilter] = useState<string>('all');
   const [friendlyOppId, setFriendlyOppId] = useState<string>(
@@ -397,7 +430,7 @@ export function MatchdayView({
 
   useEffect(() => {
     if (!liveSim) return;
-    if (liveSim.phase === 'halftime' || liveSim.paused || active3DHighlight) return;
+    if (liveSim.phase === 'halftime' || liveSim.paused || active3DHighlight || activeEntrance3D) return;
 
     if (liveSim.phase === 'first_half' && liveSim.minute >= 45) {
       setActive3DHighlight(null);
@@ -547,7 +580,7 @@ export function MatchdayView({
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [liveSim, state, userClub.id, aiDifficultyMult, onCommitSimulatedState, settings.soundEnabled, active3DHighlight, pauseOnDecisiveMoments, userPMap]);
+  }, [liveSim, state, userClub.id, aiDifficultyMult, onCommitSimulatedState, settings.soundEnabled, active3DHighlight, activeEntrance3D, pauseOnDecisiveMoments, userPMap]);
 
   // Trigger 3D micro-scenes for key live match events (goal, penalty, highlighted chance)
   useEffect(() => {
@@ -607,7 +640,33 @@ export function MatchdayView({
     try {
       const roundSeed = state.currentDay * 1000 + nextFix.round * 17;
       if (mode === 'instant') {
-        const simulated = await simulateCurrentRoundAsync(state, roundSeed);
+        let simulated: GameState;
+        if (aiDifficultyMult !== 1.0) {
+          const homeClubInstant = state.clubs.find((c) => c.id === nextFix.homeClubId);
+          const awayClubInstant = state.clubs.find((c) => c.id === nextFix.awayClubId);
+          if (homeClubInstant && awayClubInstant) {
+            const matchSeedInstant = deriveFixtureMatchSeed(roundSeed, nextFix.id);
+            const snapInstant = createLiveMatchState(
+              nextFix,
+              homeClubInstant,
+              awayClubInstant,
+              state.userClubId,
+              matchSeedInstant,
+              state.opponentInstruction ?? null
+            );
+            const finalInstant = finalizeLiveMatch(snapInstant, aiDifficultyMult);
+            simulated = commitLiveUserMatchResult(
+              state,
+              finalInstant,
+              matchSeedInstant + 99,
+              aiDifficultyMult
+            );
+          } else {
+            simulated = await simulateCurrentRoundAsync(state, roundSeed);
+          }
+        } else {
+          simulated = await simulateCurrentRoundAsync(state, roundSeed);
+        }
         const instantCue = resolveLiveMatchAudioCue([], 'fulltime');
         if (settings.soundEnabled && instantCue) {
           soundEngine.play(instantCue);
@@ -642,6 +701,38 @@ export function MatchdayView({
       setActive3DHighlight(null);
       lastShownHighlightKeyRef.current = '';
       lastChance3DMinuteRef.current = -99;
+
+      const stageStr = String(nextFix.stageLabel ?? '').toLowerCase();
+      const isFinalOrKnockout =
+        stageStr.includes('final') ||
+        stageStr.includes('semi') ||
+        stageStr.includes('quart') ||
+        stageStr.includes('oitav') ||
+        stageStr.includes('mata');
+      const isDerbyMatch =
+        homeClub.state === awayClub.state ||
+        (homeClub.reputation >= 80 && awayClub.reputation >= 80);
+
+      if (mode !== 'summary' && canShow3DHighlights && (isDerbyMatch || isFinalOrKnockout)) {
+        if (settings.soundEnabled) {
+          triggerCrowdTensionSafe(0.88);
+        }
+        setActiveEntrance3D({
+          homeName: homeClub.name,
+          homeShortName: homeClub.shortName,
+          awayName: awayClub.name,
+          awayShortName: awayClub.shortName,
+          stadiumName: getDisplayStadiumName(homeClub, state.currentDay),
+          competitionLabel: getCompLabel(nextFix.competitionId),
+          homePrimary: homeClub.colors.primary,
+          homeSecondary: homeClub.colors.secondary,
+          isDerby: isDerbyMatch,
+          isFinalOrKnockout,
+        });
+      } else {
+        setActiveEntrance3D(null);
+      }
+
       window.scrollTo({ top: 0, behavior: 'auto' });
 
       const kickoffCue = resolveLiveMatchAudioCue([], 'kickoff');
@@ -710,6 +801,7 @@ export function MatchdayView({
   const handleSkipLive = () => {
     if (!liveSim) return;
     setActive3DHighlight(null);
+    setActiveEntrance3D(null);
     const endCue = resolveLiveMatchAudioCue([], 'fulltime');
     if (settings.soundEnabled && endCue) soundEngine.play(endCue);
     let baseSnap = liveSim.snapshot;
@@ -1963,7 +2055,10 @@ export function MatchdayView({
                 onClick={() => {
                   setShow3DHighlights((prev) => {
                     const next = !prev;
-                    if (!next) setActive3DHighlight(null);
+                    if (!next) {
+                      setActive3DHighlight(null);
+                      setActiveEntrance3D(null);
+                    }
                     return next;
                   });
                 }}
@@ -2170,7 +2265,26 @@ export function MatchdayView({
                     }
                   }}
                 />
-                {active3DHighlight && (
+                {activeEntrance3D && (
+                  <React.Suspense
+                    fallback={
+                      <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/75 text-xs font-semibold text-white">
+                        Preparando mosaico da arquibancada...
+                      </div>
+                    }
+                  >
+                    <LazyMatchEntrance3DStage
+                      entrance={activeEntrance3D}
+                      onFinish={() => {
+                        setActiveEntrance3D(null);
+                        if (settings.soundEnabled) {
+                          triggerCrowdTensionSafe(0.45);
+                        }
+                      }}
+                    />
+                  </React.Suspense>
+                )}
+                {active3DHighlight && !activeEntrance3D && (
                   <React.Suspense
                     fallback={
                       <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/70 text-xs font-semibold text-white">

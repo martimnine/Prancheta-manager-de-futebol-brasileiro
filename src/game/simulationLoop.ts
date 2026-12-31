@@ -2101,11 +2101,12 @@ export function advanceDay(
         ? {
             clubName: currentUserClub.name,
             reason:
-              'A diretoria comunicou rompimento de confiança. Acesse Mercado > Técnicos para aceitar uma proposta e continuar a carreira.',
+              'A diretoria comunicou rompimento de confiança. Acesse Clube > Diretoria e Carreira para aceitar uma proposta e continuar a carreira.',
             day: advancedState.currentDay,
           }
         : advancedState.sackedAlert ?? null;
-    const sackedGuidance = 'Acesse Mercado > Técnicos para aceitar uma proposta e continuar a carreira.';
+    const sackedGuidance =
+      'Acesse Clube > Diretoria e Carreira para aceitar uma proposta e continuar a carreira.';
     advancedState = {
       ...advancedState,
       managerJobOpenings: refreshedOpenings,

@@ -72,6 +72,7 @@ interface GameShellProps {
   onTogglePause: (paused: boolean) => void;
   onSaveNow: () => void;
   onLoadSaveState: (loaded: GameState) => void;
+  onSavedSlot?: (saved: GameState) => void;
   onOpenSeasonEnd?: () => void;
   onOpenAssetLibrary?: () => void;
   onOpenDiagnostics?: () => void;
@@ -158,6 +159,7 @@ export function GameShell({
   onTogglePause,
   onSaveNow,
   onLoadSaveState,
+  onSavedSlot,
   onOpenSeasonEnd,
   onOpenAssetLibrary,
   onOpenDiagnostics,
@@ -316,10 +318,7 @@ export function GameShell({
   } as React.CSSProperties;
   const matchToday = isMatchDay(state);
   const unreadCount =
-    state.news.filter((n) => !n.read).length +
-    (state.pendingPress ? 1 : 0) +
-    (state.pendingScene ? 1 : 0) +
-    (state.conversations ?? []).filter((c) => !c.resolved).length;
+    state.news.filter((n) => !n.read).length + (state.pendingPress ? 1 : 0);
   const hasClubAlert = Boolean(state.sackedAlert || state.boardAlertActive);
   const clubAlertColor = state.sackedAlert ? '#EF4444' : '#F59E0B';
 
@@ -1252,16 +1251,14 @@ export function GameShell({
                 <label className="flex items-center justify-between gap-2">
                   <span>Tema</span>
                   <select
-                    value={settings.theme}
+                    value={settings.theme === 'dark' ? 'dark' : 'stadium'}
                     onChange={(e) =>
                       onUpdateSettings({ ...settings, theme: e.target.value as ThemeMode })
                     }
                     className="stadium-panel min-h-[44px] px-2.5 py-1 text-xs sm:min-h-0"
                   >
-                    <option value="stadium">Estádio</option>
-                    <option value="light">Claro</option>
-                    <option value="dark">Escuro</option>
-                    <option value="system">Sistema</option>
+                    <option value="stadium">Estádio (Ardósia · Padrão)</option>
+                    <option value="dark">Vestiário Noturno (Contraste)</option>
                   </select>
                 </label>
 
@@ -1298,15 +1295,27 @@ export function GameShell({
                   </select>
                 </label>
 
-                <label className="flex items-center justify-between">
-                  <span>Modo uma mão</span>
+                <label className="block space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between">
+                    <span>Volume de campo (apito e torcida)</span>
+                    <span className="font-bold tabular-nums text-[#6CC4F5]">
+                      {settings.sfxVolume ?? 80}%
+                    </span>
+                  </div>
                   <input
-                    type="checkbox"
-                    checked={Boolean(settings.oneHandMode)}
-                    onChange={(e) =>
-                      onUpdateSettings({ ...settings, oneHandMode: e.target.checked })
-                    }
-                    className="h-5 w-5 accent-[#157A3A]"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={settings.sfxVolume ?? 80}
+                    onChange={(e) => {
+                      const nextVol = Number(e.target.value);
+                      onUpdateSettings({
+                        ...settings,
+                        sfxVolume: nextVol,
+                        crowdVolume: nextVol,
+                      });
+                    }}
+                    className="w-full accent-[#2EA043]"
                   />
                 </label>
 
@@ -1380,7 +1389,7 @@ export function GameShell({
           setSlotsOpen(false);
           onLoadSaveState(st);
         }}
-        onSavedSlot={(saved) => onLoadSaveState(saved)}
+        onSavedSlot={(saved) => (onSavedSlot ? onSavedSlot(saved) : onLoadSaveState(saved))}
       />
     </div>
   );

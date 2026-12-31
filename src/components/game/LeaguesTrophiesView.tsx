@@ -24,6 +24,10 @@ const LazyCeremony3DStage = React.lazy(() =>
   import('./Ceremony3DStage').then((m) => ({ default: m.Ceremony3DStage }))
 );
 
+const LazyTrophyRoom3DStage = React.lazy(() =>
+  import('./TrophyRoom3DStage').then((m) => ({ default: m.TrophyRoom3DStage }))
+);
+
 interface LeaguesTrophiesViewProps {
   state: GameState;
 }
@@ -147,8 +151,30 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
       (c.type === 'state' && c.clubIds.includes(state.userClubId))
   );
 
+  const userClub = clubMap.get(state.userClubId) ?? state.clubs[0];
+
   return (
     <div className="mx-auto max-w-[1200px] space-y-3.5 sm:space-y-5">
+      {/* Sala de Troféus 3D Interativa */}
+      {userClub && (
+        <Suspense
+          fallback={
+            <div className="p-surface flex h-[280px] items-center justify-center text-xs text-[#9EA6A0]">
+              Carregando Sala de Troféus 3D...
+            </div>
+          }
+        >
+          <LazyTrophyRoom3DStage
+            clubName={userClub.name}
+            clubShortName={userClub.shortName}
+            clubPrimary={userClub.colors.primary}
+            clubSecondary={userClub.colors.secondary}
+            trophies={trophies}
+            onReplayCeremony={(trophy) => setActiveTrophyCeremony(trophy)}
+          />
+        </Suspense>
+      )}
+
       {/* Galeria de Troféus */}
       <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3 sm:pb-3.5">

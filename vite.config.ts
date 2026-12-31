@@ -51,7 +51,12 @@ const CODE_SPLITTING_GROUPS = [
   },
   {
     name: '3d-highlights',
-    test: /MatchHighlight3DStage\.tsx/,
+    test: /(MatchHighlight3DStage|MatchEntrance3DStage)\.tsx/,
+    priority: 28,
+  },
+  {
+    name: '3d-stadium',
+    test: /(Stadium3DPreview|TrophyRoom3DStage)\.tsx/,
     priority: 28,
   },
   {
@@ -82,17 +87,17 @@ const CODE_SPLITTING_GROUPS = [
 ];
 
 export default defineConfig(({ mode }) => {
+  const isStoreBuild = mode === 'store' || process.env.VITE_STORE_PUBLIC_BUILD === 'true';
   return {
-    define:
-      mode === 'store'
-        ? { 'import.meta.env.VITE_STORE_PUBLIC_BUILD': JSON.stringify('true') }
-        : undefined,
+    define: isStoreBuild
+      ? { 'import.meta.env.VITE_STORE_PUBLIC_BUILD': JSON.stringify('true') }
+      : undefined,
     plugins: [
       react(),
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        injectRegister: 'auto',
+        injectRegister: isStoreBuild ? null : 'auto',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -100,6 +105,7 @@ export default defineConfig(({ mode }) => {
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
           'assets/aistudio/*.jpeg',
+          'assets/aistudio/*.jpg',
         ],
         manifest: {
           id: '/',
@@ -107,8 +113,8 @@ export default defineConfig(({ mode }) => {
           short_name: 'Prancheta',
           description:
             'Gerenciador de futebol brasileiro offline-first: tática, elenco, mercado, finanças e simulação rodada a rodada.',
-          theme_color: '#D9E2EA',
-          background_color: '#0B1220',
+          theme_color: '#111412',
+          background_color: '#111412',
           display: 'standalone',
           orientation: 'any',
           scope: '/',
@@ -134,8 +140,21 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,jpeg}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,jpg,jpeg}'],
           globIgnores: ['**/*.glb', '**/*.map'],
+          runtimeCaching: [
+            {
+              urlPattern: /\.glb$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'prancheta-3d-models-v1',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 60,
+                },
+              },
+            },
+          ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: '/index.html',
           skipWaiting: true,
@@ -182,9 +201,30 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       dedupe: ['react', 'react-dom'],
-      alias: {
-        '@': path.resolve(ROOT_DIR, '.'),
-      },
+      alias: [
+        ...(isStoreBuild
+          ? [
+              {
+                find: /^(\.\.?\/)+data\/packs\/privateRealCatalog(\.ts)?$/,
+                replacement: path.resolve(
+                  ROOT_DIR,
+                  'src/data/packs/privateRealCatalog.storeStub.ts'
+                ),
+              },
+              {
+                find: /^\.\/privateRealCatalog(\.ts)?$/,
+                replacement: path.resolve(
+                  ROOT_DIR,
+                  'src/data/packs/privateRealCatalog.storeStub.ts'
+                ),
+              },
+            ]
+          : []),
+        {
+          find: '@',
+          replacement: path.resolve(ROOT_DIR, '.'),
+        },
+      ],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

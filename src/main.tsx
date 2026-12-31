@@ -36,7 +36,31 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
     window.location.reload();
   };
 
-  handleResetCacheAndReload = async (): Promise<void> => {
+  handleClearAppCacheOnly = async (): Promise<void> => {
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      window.sessionStorage.clear();
+      if (window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    } catch {
+      // ignore
+    }
+    window.location.reload();
+  };
+
+  handleResetLocalDataAndReload = async (): Promise<void> => {
+    const confirmed = window.confirm(
+      'Isso vai apagar as gravações locais e redefinir o Prancheta. Deseja continuar?'
+    );
+    if (!confirmed) return;
     try {
       if ('serviceWorker' in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations();
@@ -50,11 +74,23 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
       // ignore
     }
     try {
-      window.localStorage.removeItem('prancheta_saves_v1');
-      window.localStorage.removeItem('prancheta_settings_v1');
-      window.localStorage.removeItem('prancheta_private_datapack_v1');
-      window.localStorage.removeItem('prancheta_active_dataprofile_v1');
+      const realKeys = [
+        'prancheta:saves:v1',
+        'prancheta:saves:index:v1',
+        'prancheta:settings:v1',
+        'prancheta:private_pack:v1',
+        'prancheta:active_profile:v1',
+        'prancheta_saves_v1',
+        'prancheta_settings_v1',
+      ];
+      for (const key of realKeys) {
+        window.localStorage.removeItem(key);
+      }
       window.sessionStorage.clear();
+      if ('indexedDB' in window) {
+        window.indexedDB.deleteDatabase('prancheta_saves_db');
+        window.indexedDB.deleteDatabase('prancheta_db');
+      }
       if (window.location.hash) {
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
       }
@@ -73,8 +109,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
       <div
         style={{
           minHeight: '100vh',
-          backgroundColor: '#0B1220',
-          color: '#F5F7FA',
+          backgroundColor: '#111412',
+          color: '#F3F5F4',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -84,21 +120,22 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
       >
         <div
           style={{
-            maxWidth: '480px',
+            maxWidth: '500px',
             width: '100%',
-            backgroundColor: '#172235',
-            border: '1px solid rgba(108, 196, 245, 0.35)',
-            borderRadius: '10px',
+            backgroundColor: '#191C1A',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            borderTop: '3px solid #C0392B',
+            borderRadius: '4px',
             padding: '24px',
-            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.45)',
+            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.55)',
           }}
         >
           <div
             style={{
-              fontSize: '12px',
-              letterSpacing: '0.12em',
+              fontSize: '11px',
+              letterSpacing: '0.14em',
               textTransform: 'uppercase',
-              color: '#FFC53D',
+              color: '#F59E0B',
               fontWeight: 700,
               marginBottom: '8px',
             }}
@@ -107,7 +144,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
           </div>
           <h1
             style={{
-              fontSize: '24px',
+              fontSize: '22px',
               fontWeight: 800,
               margin: '0 0 10px 0',
               color: '#FFFFFF',
@@ -117,24 +154,24 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
           </h1>
           <p
             style={{
-              fontSize: '14px',
-              lineHeight: 1.5,
-              color: '#D9E2EA',
+              fontSize: '13px',
+              lineHeight: 1.55,
+              color: '#B6BEB8',
               margin: '0 0 14px 0',
             }}
           >
-            Isso costuma acontecer após uma atualização com cache antigo ou dados locais
-            incompatíveis no navegador.
+            Isso costuma acontecer após uma atualização com cache antigo no navegador. Tente
+            recarregar ou limpar apenas o cache — suas carreiras salvas serão preservadas.
           </p>
           {this.state.message && (
             <pre
               style={{
-                backgroundColor: '#0B1220',
-                border: '1px solid rgba(214, 102, 102, 0.4)',
-                borderRadius: '6px',
+                backgroundColor: '#111412',
+                border: '1px solid rgba(239, 68, 68, 0.35)',
+                borderRadius: '2px',
                 padding: '10px 12px',
                 fontSize: '12px',
-                color: '#F8B4B4',
+                color: '#FCA5A5',
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word',
                 margin: '0 0 18px 0',
@@ -148,13 +185,13 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
               type="button"
               onClick={this.handleReload}
               style={{
-                backgroundColor: '#157A3A',
+                backgroundColor: '#2EA043',
                 color: '#FFFFFF',
                 border: 'none',
-                borderRadius: '6px',
+                borderRadius: '3px',
                 padding: '10px 16px',
                 fontWeight: 700,
-                fontSize: '14px',
+                fontSize: '13px',
                 cursor: 'pointer',
               }}
             >
@@ -163,20 +200,38 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, BoundaryState>
             <button
               type="button"
               onClick={() => {
-                void this.handleResetCacheAndReload();
+                void this.handleClearAppCacheOnly();
               }}
               style={{
-                backgroundColor: '#1E293B',
-                color: '#6CC4F5',
-                border: '1px solid rgba(108, 196, 245, 0.4)',
-                borderRadius: '6px',
+                backgroundColor: '#232825',
+                color: '#F3F5F4',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                borderRadius: '3px',
                 padding: '10px 16px',
                 fontWeight: 700,
-                fontSize: '14px',
+                fontSize: '13px',
                 cursor: 'pointer',
               }}
             >
-              Limpar cache local e reiniciar
+              Limpar cache (mantém saves)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void this.handleResetLocalDataAndReload();
+              }}
+              style={{
+                backgroundColor: 'transparent',
+                color: '#FCA5A5',
+                border: '1px solid rgba(239, 68, 68, 0.45)',
+                borderRadius: '3px',
+                padding: '10px 14px',
+                fontWeight: 700,
+                fontSize: '12px',
+                cursor: 'pointer',
+              }}
+            >
+              Resetar dados locais
             </button>
           </div>
         </div>
@@ -198,8 +253,15 @@ window.addEventListener('vite:preloadError', (event) => {
   }
 });
 
-// Ensure stale dev Service Workers never linger in development/preview sessions
-if (import.meta.env.DEV && 'serviceWorker' in navigator) {
+// Ensure stale Service Workers never linger in dev or inside native Capacitor/Tauri shells
+const isNativeShell =
+  typeof window !== 'undefined' &&
+  ('__TAURI_INTERNALS__' in window ||
+    Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
+    ));
+
+if ((import.meta.env.DEV || isNativeShell) && 'serviceWorker' in navigator) {
   void navigator.serviceWorker
     .getRegistrations()
     .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))

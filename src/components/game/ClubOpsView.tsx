@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { computeMatchdayGateRevenue, evaluateSquadNeeds, type SimClub } from '../../sim';
 import { evaluateCareerClubFinances } from '../../game/clubFinanceCycle';
 import {
@@ -156,6 +156,10 @@ interface ClubOpsViewProps {
   actionFeedback: string | null;
   economyMode?: boolean;
 }
+
+const LazyStadium3DPreview = React.lazy(() =>
+  import('./Stadium3DPreview').then((m) => ({ default: m.Stadium3DPreview }))
+);
 
 function sanitizeUiText(value?: string | null): string {
   if (!value) return '';
@@ -677,8 +681,47 @@ export function ClubOpsView({
 
   const renderFacilityUpgrades = () => {
     if (!onUpgradeFacility) return null;
+    const facForStadium = userClub.facilities ?? {
+      stadiumLevel: 2,
+      ctLevel: 2,
+      medicalLevel: 2,
+      youthLevel: 2,
+    };
+    const stadiumCost = getFacilityUpgradeCost(facForStadium.stadiumLevel);
     return (
-      <div className="space-y-2.5">
+      <div className="space-y-3.5">
+        {/* Maquete 3D Low-Poly do Estádio do Clube */}
+        <Suspense
+          fallback={
+            <div className="p-surface flex h-[280px] items-center justify-center text-xs text-[#9EA6A0]">
+              Carregando maquete 3D do estádio...
+            </div>
+          }
+        >
+          <LazyStadium3DPreview
+            clubId={userClub.id}
+            clubName={userClub.name}
+            clubShortName={userClub.shortName}
+            stadiumName={originalStadiumName}
+            displayStadiumName={displayStadiumName}
+            stadiumCapacity={userClub.stadiumCapacity}
+            stadiumLevel={facForStadium.stadiumLevel}
+            clubPrimary={userClub.colors.primary}
+            clubSecondary={userClub.colors.secondary}
+            tier={userClub.tier}
+            hasNamingRights={Boolean(activeNamingRights)}
+            underConstruction={Boolean(userClub.stadiumWork)}
+            workRemainingDays={userClub.stadiumWork?.remainingDays ?? 0}
+            workDurationDays={userClub.stadiumWork?.durationDays ?? 14}
+            hasLegendBust={(userClub.legendBusts ?? []).length > 0}
+            nextUpgradeCostLabel={
+              facForStadium.stadiumLevel < 5 ? formatCurrencyShortBRL(stadiumCost) : null
+            }
+            canAffordUpgrade={userClub.budget >= stadiumCost}
+            onUpgradeStadium={() => onUpgradeFacility('stadiumLevel')}
+          />
+        </Suspense>
+
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.1em] text-white/55">
           <ClubOfficeIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
           <span>Infraestrutura e Ampliação do Clube</span>

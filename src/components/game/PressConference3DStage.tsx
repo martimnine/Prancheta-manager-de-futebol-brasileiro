@@ -2011,8 +2011,8 @@ export function PressConference3DStage({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#060A12');
-    scene.fog = new THREE.FogExp2('#060A12', 0.065);
+    scene.background = new THREE.Color('#0F1311');
+    scene.fog = new THREE.FogExp2('#0F1311', 0.058);
 
     const initialW = container.clientWidth || 1200;
     const initialH = container.clientHeight || 675;
@@ -2034,11 +2034,11 @@ export function PressConference3DStage({
     camera.lookAt(currentLookAt);
 
     // ================= 1. STUDIO LIGHTING (3-POINT + PHOTOGRAPHER FLASHES) =================
-    const hemiLight = new THREE.HemisphereLight('#DCEBFF', '#1A130D', 0.62);
+    const hemiLight = new THREE.HemisphereLight('#E4F0FF', '#1C1712', 0.72);
     scene.add(hemiLight);
 
     // Warm Key Light (top-front-left)
-    const keyLight = new THREE.SpotLight('#FFF2DC', 42, 14, Math.PI / 3.2, 0.55, 1.4);
+    const keyLight = new THREE.SpotLight('#FFF0D4', 46, 14, Math.PI / 3.1, 0.52, 1.35);
     keyLight.position.set(-1.35, 3.35, 2.55);
     keyLight.target.position.set(-0.25, 1.15, -0.45);
     keyLight.castShadow = true;
@@ -2058,7 +2058,7 @@ export function PressConference3DStage({
     scene.add(rimLight, rimLight.target);
 
     // Soft Cool Fill Light (front-right)
-    const fillLight = new THREE.DirectionalLight('#BCD6FF', 0.85);
+    const fillLight = new THREE.DirectionalLight('#93C5FD', 0.95);
     fillLight.position.set(2.4, 1.85, 2.1);
     scene.add(fillLight);
 
@@ -2696,8 +2696,8 @@ export function Negotiation3DStage({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0B101A');
-    scene.fog = new THREE.FogExp2('#0B101A', 0.085);
+    scene.background = new THREE.Color('#131614');
+    scene.fog = new THREE.FogExp2('#131614', 0.072);
 
     const initialW = container.clientWidth || 560;
     const initialH = container.clientHeight || 220;
