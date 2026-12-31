@@ -98,6 +98,13 @@ export interface MatchSimulationMutableState {
   } | null;
 }
 
+export interface MatchMinuteExecutionOptions {
+  userClubId?: string;
+  manageUserSubsByAi?: boolean;
+  sectorAdjustments?: MatchSectorAdjustments;
+  applyNaturalHalftimeRecovery?: boolean;
+}
+
 export function deriveFixtureMatchSeed(roundSeed: number, fixtureId: string): number {
   return ((hashSeed(roundSeed) ^ hashSeed(fixtureId)) >>> 0) || 1;
 }
@@ -106,6 +113,17 @@ function normalizeRng(rng?: SeededRng | (() => number), seed = 2026): SeededRng 
   if (!rng) return createSeededRng(seed);
   if (typeof rng === 'function') return wrapRng(rng);
   return rng;
+}
+
+/**
+ * Creates the deterministic RNG branch for one logical match minute.
+ * A numeric seed recreates the root for every minute, matching the direct
+ * simulation contract; a SeededRng preserves the caller's custom stream.
+ */
+export function createMatchMinuteRng(source: number | SeededRng, minute: number): SeededRng {
+  return typeof source === 'number'
+    ? createSeededRng(source).fork(`m-${minute}`)
+    : source.fork(`m-${minute}`);
 }
 
 function pickInitialOnPitchAndBench(
@@ -306,12 +324,7 @@ export function executeMatchMinuteStep(
   state: MatchSimulationMutableState,
   minute: number,
   minuteRng: SeededRng,
-  options?: {
-    userClubId?: string;
-    manageUserSubsByAi?: boolean;
-    sectorAdjustments?: MatchSectorAdjustments;
-    applyNaturalHalftimeRecovery?: boolean;
-  }
+  options?: MatchMinuteExecutionOptions
 ): MinuteChanceEvaluation {
   const homeClub = state.homeSide.club;
   const awayClub = state.awaySide.club;
@@ -620,6 +633,20 @@ export function executeMatchMinuteStep(
 }
 
 /**
+ * Single public transition for one logical match minute.
+ * Direct simulation and interactive live mode must call this function instead
+ * of assembling their own RNG/execute sequence.
+ */
+export function advanceMatchMinute(
+  state: MatchSimulationMutableState,
+  minute: number,
+  rngSource: number | SeededRng,
+  options?: MatchMinuteExecutionOptions
+): MinuteChanceEvaluation {
+  return executeMatchMinuteStep(state, minute, createMatchMinuteRng(rngSource, minute), options);
+}
+
+/**
  * Full 90-minute deterministic match simulation with minute-by-minute xG,
  * live coach tactical adaptation & substitutions (5 subs / 3 stops), cards,
  * injuries, and transparent explanation reasons.
@@ -720,11 +747,8 @@ export function runMatchSimulation(
   };
 
   for (let minute = 1; minute <= 90; minute++) {
-    const minuteRng =
-      options?.seed !== undefined && !options?.rng
-        ? createSeededRng(options.seed).fork(`m-${minute}`)
-        : baseRng.fork(`m-${minute}`);
-    executeMatchMinuteStep(simState, minute, minuteRng, {
+    const rngSource = options?.seed !== undefined && !options?.rng ? options.seed : baseRng;
+    advanceMatchMinute(simState, minute, rngSource, {
       userClubId: options?.userClubId,
       manageUserSubsByAi: options?.manageUserSubsByAi,
       sectorAdjustments,

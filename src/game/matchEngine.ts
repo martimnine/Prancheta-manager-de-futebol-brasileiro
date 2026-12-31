@@ -29,7 +29,7 @@ import {
   computePlayerEffective,
   computeTeamSectorRatings,
   createSeededRng,
-  executeMatchMinuteStep,
+  advanceMatchMinute,
   getSimPositionFit,
   getSimPositionGroup,
   isPlayerAvailableForMatch,
@@ -684,11 +684,9 @@ function stepLiveMinutes(
 
     const prevEventCount = simState.events.length;
     const prevShift = simState.lastOpponentTacticalShift;
-    // O motor direto recria o RNG raiz a cada minuto antes do fork. Repetir
-    // esse padrão evita que o estado interno do RNG pai do live contamine o
-    // minuto seguinte e garante paridade bit a bit com a simulação direta.
-    const minuteRng = createSeededRng(snap.seed).fork(`m-${minute}`);
-    const outcome = executeMatchMinuteStep(simState, minute, minuteRng, {
+    // A transição lógica e a derivação do RNG são as mesmas do motor direto;
+    // o live só acrescenta telemetria visual depois desta etapa.
+    const outcome = advanceMatchMinute(simState, minute, snap.seed, {
       userClubId: snap.userClubId,
       sectorAdjustments,
       // O mesmo recovery de intervalo do motor direto mantém a paridade quando

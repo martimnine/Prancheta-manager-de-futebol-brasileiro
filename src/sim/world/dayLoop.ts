@@ -43,11 +43,15 @@ export interface SimDayCycleOutput {
 }
 
 /**
- * Executes the ordered day loop specified in IA_DO_GAME.md:
+ * Canonical deterministic world-day pipeline:
  * recuperação -> treino -> lesões -> mercado -> mensagens -> partidas -> finanças -> salvar.
- * Halts multi-day auto-advance immediately whenever a user decision is pending.
+ *
+ * Every caller that advances the simulation by one calendar day should use
+ * this transition. The game layer may still translate the returned simulation
+ * state to its richer UI state, but it must not reimplement these phases.
+ * Multi-day auto-advance halts immediately whenever a user decision is pending.
  */
-export function runDailySimulationCycle(
+export function advanceWorldDay(
   input: SimDayWorldInput,
   rng: SeededRng
 ): DecisionResult<SimDayCycleOutput> {
@@ -276,4 +280,15 @@ export function runDailySimulationCycle(
     },
     reasons,
   };
+}
+
+/**
+ * Backwards-compatible name used by the existing career loop.
+ * Keep this wrapper while callers migrate to advanceWorldDay.
+ */
+export function runDailySimulationCycle(
+  input: SimDayWorldInput,
+  rng: SeededRng
+): DecisionResult<SimDayCycleOutput> {
+  return advanceWorldDay(input, rng);
 }

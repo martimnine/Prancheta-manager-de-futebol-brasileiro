@@ -116,7 +116,7 @@ import {
   evaluateFanSaleReaction,
   evaluateTransferNegotiation,
   generateContextualMediaStory,
-  runDailySimulationCycle,
+  advanceWorldDay,
   selectOpponentLineup,
   simulateRoundAsync,
   updateTeamCohesion,
@@ -1650,7 +1650,7 @@ export function advanceDay(
   const nextFinances = [...state.finances];
   const nextNews = [...state.news];
 
-  const simOut = runDailySimulationCycle(
+  const simOut = advanceWorldDay(
     {
       currentDay: state.currentDay,
       userClubId: state.userClubId,
