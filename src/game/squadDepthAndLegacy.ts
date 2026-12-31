@@ -8,11 +8,17 @@ import {
 } from './clubEconomyDepth';
 import { computePlayerPersonality } from './deepSystems';
 import { appendWorldMemory } from './historyEngine';
+import { computeSeasonOverallDelta } from './playerRollover';
 import {
   deriveGlobalSeedFromSource,
   deriveSubsystemSeed,
   fnv1a32,
 } from './saveMetadata';
+import {
+  describeAcademyPotentialTier,
+  formatAcademyPotentialObservation,
+  observeAcademyPotentialRange,
+} from './youthScoutingNetwork';
 import type {
   Club,
   ClubAmbassador,
@@ -1595,5 +1601,459 @@ export function observeExternalMatch(
       awayReport,
       tacticalTakeaway,
     },
+  };
+}
+
+// ============================================================================
+// 4.6 DIAGNÓSTICO VISÍVEL DE EVOLUÇÃO DO ELENCO E DA BASE SUB-20
+// ============================================================================
+
+export type SquadProgressionRisingTag =
+  | 'salto_jovem'
+  | 'em_ascensao'
+  | 'destaque_treino';
+
+export interface SquadProgressionRisingPlayer {
+  playerId: string;
+  playerName: string;
+  shortName: string;
+  position: PlayerPosition;
+  age: number;
+  overall: number;
+  appearances: number;
+  minutesPlayed: number;
+  goals: number;
+  assists: number;
+  averageRating: number;
+  form: number;
+  morale: number;
+  projectedSeasonDelta: number;
+  tag: SquadProgressionRisingTag;
+  reason: string;
+}
+
+export type SquadProgressionStagnationCause =
+  | 'jovem_sem_minutos'
+  | 'oscilacao_rendimento'
+  | 'veterano_em_queda';
+
+export interface SquadProgressionStagnatingPlayer {
+  playerId: string;
+  playerName: string;
+  shortName: string;
+  position: PlayerPosition;
+  age: number;
+  overall: number;
+  appearances: number;
+  minutesPlayed: number;
+  averageRating: number;
+  form: number;
+  morale: number;
+  cause: SquadProgressionStagnationCause;
+  reason: string;
+  recommendation: string;
+}
+
+export interface SquadProgressionAcademyCandidate {
+  playerId: string;
+  playerName: string;
+  shortName: string;
+  position: PlayerPosition;
+  age: number;
+  overall: number;
+  estimatedPotentialRange: [number, number];
+  potentialObservationLabel: string;
+  potentialTierLabel: string;
+  readinessLabel: string;
+  reason: string;
+  recommendation: string;
+}
+
+export interface SquadProgressionReport {
+  clubId: string;
+  currentDay: number;
+  risingPlayers: SquadProgressionRisingPlayer[];
+  stagnatingPlayers: SquadProgressionStagnatingPlayer[];
+  academyReady: SquadProgressionAcademyCandidate[];
+  headline: string;
+  activeYouthCount: number;
+  youthWithMinutesCount: number;
+}
+
+function formatGoalContributionsPt(goals: number, assists: number): string {
+  const parts: string[] = [];
+  if (goals > 0) parts.push(`${goals} ${goals === 1 ? 'gol' : 'gols'}`);
+  if (assists > 0) parts.push(`${assists} ${assists === 1 ? 'assistência' : 'assistências'}`);
+  return parts.join(' e ');
+}
+
+function computeCoreAttributesAvg(player: Player): number {
+  const a = player.attributes;
+  if (player.position === 'GK') {
+    return (a.gk * 2 + a.dec + a.phy + a.pas) / 5;
+  }
+  return (a.pac + a.sho + a.pas + a.dri + a.def + a.phy + a.vis + a.dec) / 8;
+}
+
+function resolveEffectiveMatches(player: Player): number {
+  const apps = Math.max(0, Math.floor(player.appearances ?? 0));
+  const mins = Math.max(0, Math.floor(player.minutesPlayed ?? 0));
+  return Math.max(apps, Math.floor(mins / 70));
+}
+
+export function buildSquadProgressionReport(
+  club: Club,
+  currentDay: number
+): SquadProgressionReport {
+  const safeDay = Number.isFinite(currentDay) ? Math.max(1, Math.floor(currentDay)) : 1;
+  const starterSet = new Set(club.startingIds ?? []);
+  const activeSeniors = club.players.filter((p) => !p.loanedOut && p.status !== 'free_agent');
+  const academyPlayers = club.youthAcademy ?? [];
+
+  const maxSquadApps = activeSeniors.reduce(
+    (max, p) => Math.max(max, resolveEffectiveMatches(p)),
+    0
+  );
+  const seasonUnderway = safeDay >= 20 || maxSquadApps >= 5;
+
+  const activeYouth = activeSeniors.filter((p) => p.age <= 21 || Boolean(p.isYouthProspect));
+  const youthWithMinutesCount = activeYouth.filter((p) => resolveEffectiveMatches(p) >= 4).length;
+
+  // 1) Atletas em curva ascendente (até 4)
+  const risingCandidates: Array<{ score: number; item: SquadProgressionRisingPlayer }> = [];
+
+  for (const player of activeSeniors) {
+    if (player.age >= 31 || player.injuredDays > 14) continue;
+    const appearances = Math.max(0, Math.floor(player.appearances ?? 0));
+    const minutesPlayed = Math.max(0, Math.floor(player.minutesPlayed ?? 0));
+    const effectiveMatches = resolveEffectiveMatches(player);
+    const rating = Number.isFinite(player.averageRating) ? Number(player.averageRating.toFixed(2)) : 6.7;
+    const goals = Math.max(0, Math.floor(player.goals ?? 0));
+    const assists = Math.max(0, Math.floor(player.assists ?? 0));
+    const contributions = goals + assists;
+    const isYouth = player.age <= 22 || Boolean(player.isYouthProspect);
+    const headroom = Math.max(0, Math.min(94, player.potential) - player.overall);
+    const projectedSeasonDelta = computeSeasonOverallDelta(player);
+    const baselineRating =
+      player.ratingProvenance && Number.isFinite(player.ratingProvenance.finalRating)
+        ? Math.round(player.ratingProvenance.finalRating)
+        : null;
+    const baselineJump = baselineRating !== null ? Math.max(0, player.overall - baselineRating) : 0;
+    const attrSurplus = Math.max(0, computeCoreAttributesAvg(player) - player.overall);
+
+    if (player.form < 56 || player.morale < 50) continue;
+    if (effectiveMatches >= 4 && rating < 6.5) continue;
+
+    let tag: SquadProgressionRisingTag | null = null;
+    let reason = '';
+    const ratingLabel = rating.toFixed(1);
+    const contribLabel = formatGoalContributionsPt(goals, assists);
+    const gamesCount = appearances > 0 ? appearances : effectiveMatches;
+
+    if (
+      isYouth &&
+      effectiveMatches >= 8 &&
+      (rating >= 6.8 || contributions >= 4 || projectedSeasonDelta >= 2)
+    ) {
+      tag = 'salto_jovem';
+      reason = contribLabel
+        ? `Ganhou ritmo com ${gamesCount} jogos, ${contribLabel} e média ${ratingLabel} — em curva de salto técnico.`
+        : `Ganhou ritmo com ${gamesCount} jogos e média ${ratingLabel} — em curva de salto técnico.`;
+    } else if (isYouth && effectiveMatches >= 3 && (rating >= 6.85 || contributions >= 2)) {
+      tag = 'salto_jovem';
+      reason = contribLabel
+        ? `Aproveitando a sequência (${gamesCount} jogos, ${contribLabel} e média ${ratingLabel}) com evolução acelerada.`
+        : `Aproveitando a sequência (${gamesCount} jogos e média ${ratingLabel}) com clara margem de evolução.`;
+    } else if (
+      player.age <= 27 &&
+      ((effectiveMatches >= 6 && rating >= 7.15) ||
+        (effectiveMatches >= 5 && contributions >= 4 && rating >= 6.85) ||
+        (baselineJump >= 2 && rating >= 6.8) ||
+        (projectedSeasonDelta >= 2 && effectiveMatches >= 6))
+    ) {
+      tag = 'em_ascensao';
+      if (baselineJump >= 2) {
+        reason = `Subiu +${baselineJump} de nota geral com média ${ratingLabel} em ${gamesCount} jogos e consolida novo patamar.`;
+      } else if (contribLabel && contributions >= 3) {
+        reason = `Em forte ascensão com ${contribLabel} e média ${ratingLabel} em ${gamesCount} jogos.`;
+      } else {
+        reason = `Regularidade alta em ${gamesCount} jogos (média ${ratingLabel}, forma ${player.form}) em clara curva ascendente.`;
+      }
+    } else if (
+      isYouth &&
+      safeDay <= 28 &&
+      effectiveMatches < 3 &&
+      headroom >= 5 &&
+      (player.form >= 72 ||
+        player.morale >= 75 ||
+        starterSet.has(player.id) ||
+        (Boolean(player.individualTraining) && player.individualTraining !== 'equilibrado'))
+    ) {
+      tag = 'destaque_treino';
+      reason =
+        gamesCount > 0
+          ? `Início promissor com ${gamesCount} jogo(s) (média ${ratingLabel}) e resposta forte nos treinos do CT.`
+          : `Destaque nos treinos iniciais (forma ${player.form}, moral ${player.morale}) pronto para ganhar sequência na temporada.`;
+    }
+
+    if (!tag) continue;
+
+    const score =
+      (tag === 'salto_jovem' ? 42 : tag === 'em_ascensao' ? 28 : 16) +
+      projectedSeasonDelta * 9 +
+      baselineJump * 6 +
+      (player.age <= 21 ? 12 : player.age <= 23 ? 5 : 0) +
+      (player.isYouthProspect ? 6 : 0) +
+      Math.min(18, effectiveMatches * 1.1) +
+      (effectiveMatches > 0 ? Math.max(0, (rating - 6.6) * 20) : 0) +
+      Math.min(14, contributions * 2.2) +
+      Math.min(12, headroom * 0.9) +
+      Math.max(0, (player.form - 68) * 0.35) +
+      Math.max(0, (player.morale - 68) * 0.2) +
+      Math.min(5, attrSurplus * 0.5);
+
+    risingCandidates.push({
+      score,
+      item: {
+        playerId: player.id,
+        playerName: player.name,
+        shortName: player.shortName,
+        position: player.position,
+        age: player.age,
+        overall: player.overall,
+        appearances,
+        minutesPlayed,
+        goals,
+        assists,
+        averageRating: rating,
+        form: player.form,
+        morale: player.morale,
+        projectedSeasonDelta,
+        tag,
+        reason,
+      },
+    });
+  }
+
+  risingCandidates.sort(
+    (a, b) =>
+      b.score - a.score ||
+      b.item.projectedSeasonDelta - a.item.projectedSeasonDelta ||
+      b.item.averageRating - a.item.averageRating ||
+      b.item.appearances - a.item.appearances ||
+      a.item.playerId.localeCompare(b.item.playerId)
+  );
+  const risingPlayers = risingCandidates.slice(0, 4).map((entry) => entry.item);
+  const risingIds = new Set(risingPlayers.map((p) => p.playerId));
+
+  // 2) Atletas estagnados ou em risco de perda de valor (até 3; disjunto de risingPlayers)
+  const stagnatingCandidates: Array<{ score: number; item: SquadProgressionStagnatingPlayer }> = [];
+
+  for (const player of activeSeniors) {
+    if (risingIds.has(player.id)) continue;
+
+    const appearances = Math.max(0, Math.floor(player.appearances ?? 0));
+    const minutesPlayed = Math.max(0, Math.floor(player.minutesPlayed ?? 0));
+    const effectiveMatches = resolveEffectiveMatches(player);
+    const rating = Number.isFinite(player.averageRating) ? Number(player.averageRating.toFixed(2)) : 6.7;
+    const ratingLabel = rating.toFixed(1);
+    const isYouth = player.age <= 22 || Boolean(player.isYouthProspect);
+    const headroom = Math.max(0, Math.min(94, player.potential) - player.overall);
+    const unusedStreak = Math.max(0, Math.floor(player.consecutiveUnusedMatches ?? 0));
+
+    let cause: SquadProgressionStagnationCause | null = null;
+    let reason = '';
+    let recommendation = '';
+    let score = 0;
+
+    const lowMinutesForYouth =
+      isYouth &&
+      player.injuredDays <= 0 &&
+      !starterSet.has(player.id) &&
+      ((seasonUnderway && effectiveMatches <= 2) ||
+        unusedStreak >= 3 ||
+        (maxSquadApps >= 8 && effectiveMatches <= Math.floor(maxSquadApps * 0.2)));
+
+    if (lowMinutesForYouth && (headroom >= 3 || player.morale <= 66 || player.form <= 65 || effectiveMatches === 0)) {
+      cause = 'jovem_sem_minutos';
+      reason =
+        appearances === 0
+          ? `Sem minutos oficiais até aqui (forma ${player.form}, moral ${player.morale}) — risco real de travar a evolução.`
+          : `Apenas ${appearances} jogo(s) disputado(s) e pouco ritmo competitivo para transformar potencial em campo.`;
+      recommendation = 'Dar minutos em jogos menos pesados ou emprestar para ganhar rodagem.';
+      score =
+        55 +
+        (appearances === 0 ? 18 : 8) +
+        Math.min(18, headroom * 1.2) +
+        Math.min(12, unusedStreak * 3) +
+        Math.max(0, 68 - player.morale) * 0.5;
+    } else if (
+      player.age >= 32 &&
+      ((player.age >= 33 &&
+        (rating < 6.8 || player.form <= 68 || player.stamina <= 72 || (seasonUnderway && effectiveMatches <= 3))) ||
+        (player.age === 32 &&
+          (rating < 6.55 || player.form <= 60 || (seasonUnderway && effectiveMatches <= 2))))
+    ) {
+      cause = 'veterano_em_queda';
+      reason =
+        appearances >= 3 && rating < 6.6
+          ? `Aos ${player.age} anos, mostra desgaste e média ${ratingLabel} — tendência de queda técnica e de mercado.`
+          : `Aos ${player.age} anos, entra na curva natural de declínio físico e perde valor de mercado.`;
+      recommendation =
+        player.contractYears <= 1
+          ? 'Preparar sucessão pela base ou definir saída ao fim do contrato.'
+          : 'Gerir carga física como opção experiente ou avaliar venda enquanto ainda preserva valor.';
+      score =
+        40 +
+        (player.age - 31) * 7 +
+        Math.max(0, (6.8 - rating) * 18) +
+        Math.max(0, 72 - player.form) * 0.4;
+    } else if (
+      player.age <= 26 &&
+      player.injuredDays <= 0 &&
+      ((effectiveMatches >= 4 && rating < 6.45) || (player.form <= 52 && player.morale <= 58))
+    ) {
+      cause = 'oscilacao_rendimento';
+      reason =
+        effectiveMatches >= 4 && rating < 6.45
+          ? `Rendimento abaixo do esperado em ${appearances} jogos (média ${ratingLabel}) travando o ganho técnico.`
+          : `Queda de forma (${player.form}) e moral (${player.morale}) reduzindo o aproveitamento nos treinos.`;
+      recommendation = 'Ajustar foco do treino individual e conversar no vestiário para recuperar confiança.';
+      score =
+        34 +
+        (isYouth ? 10 : 0) +
+        Math.max(0, (6.6 - rating) * 20) +
+        Math.max(0, 62 - player.form) * 0.5 +
+        Math.max(0, 62 - player.morale) * 0.4;
+    }
+
+    if (!cause) continue;
+
+    stagnatingCandidates.push({
+      score,
+      item: {
+        playerId: player.id,
+        playerName: player.name,
+        shortName: player.shortName,
+        position: player.position,
+        age: player.age,
+        overall: player.overall,
+        appearances,
+        minutesPlayed,
+        averageRating: rating,
+        form: player.form,
+        morale: player.morale,
+        cause,
+        reason,
+        recommendation,
+      },
+    });
+  }
+
+  stagnatingCandidates.sort(
+    (a, b) =>
+      b.score - a.score ||
+      a.item.appearances - b.item.appearances ||
+      a.item.playerId.localeCompare(b.item.playerId)
+  );
+  const stagnatingPlayers = stagnatingCandidates.slice(0, 3).map((entry) => entry.item);
+
+  // 3) Promessas do Sub-20 mais próximas de estrear (até 3; NUNCA expõe nem ordena pelo potencial exato)
+  const depthPlan = evaluateSquadDepthPlan(club);
+  const alertSectors = new Set(depthPlan.alerts.map((a) => a.sector));
+
+  const academyCandidates: Array<{ score: number; item: SquadProgressionAcademyCandidate }> = [];
+
+  for (const youth of academyPlayers) {
+    const range = observeAcademyPotentialRange(youth, club);
+    const potentialObservationLabel = formatAcademyPotentialObservation(range);
+    const potentialTierLabel = describeAcademyPotentialTier(range);
+    const observedMidpoint = (range[0] + range[1]) / 2;
+    const sector = mapPositionToDepthSector(youth.position);
+    const sectorNeedsHelp = alertSectors.has(sector);
+
+    const ageReadinessBonus =
+      youth.age >= 19 ? 16 : youth.age === 18 ? 11 : youth.age === 17 ? 5 : 1;
+    const readinessScore =
+      youth.overall * 1.45 +
+      ageReadinessBonus +
+      (observedMidpoint - 65) * 0.9 +
+      (youth.form - 60) * 0.2 +
+      (youth.morale - 60) * 0.15 +
+      (sectorNeedsHelp ? 10 : 0);
+
+    const readinessLabel =
+      youth.overall >= 65 || (youth.age >= 19 && youth.overall >= 61)
+        ? 'Pronto para estrear'
+        : youth.overall >= 60 || youth.age >= 18
+          ? 'Próximo do profissional'
+          : 'Em maturação no Sub-20';
+
+    const reason = sectorNeedsHelp
+      ? `${youth.age} anos, nota atual ${youth.overall} e perfil de ${potentialTierLabel.toLowerCase()} (faixa estimada ${potentialObservationLabel}); ajuda a cobrir ${SQUAD_SECTOR_LABELS[sector]}.`
+      : `${youth.age} anos, nota atual ${youth.overall} e perfil de ${potentialTierLabel.toLowerCase()} (faixa estimada ${potentialObservationLabel}) no Sub-20.`;
+
+    const recommendation =
+      readinessLabel === 'Pronto para estrear'
+        ? 'Promover ao profissional para ganhar minutos graduais na rotação.'
+        : readinessLabel === 'Próximo do profissional'
+          ? 'Integrar aos treinos do profissional e preparar estreia em jogos mais controlados.'
+          : 'Manter sequência no Sub-20 até ganhar corpo competitivo para subir.';
+
+    academyCandidates.push({
+      score: readinessScore,
+      item: {
+        playerId: youth.id,
+        playerName: youth.name,
+        shortName: youth.shortName,
+        position: youth.position,
+        age: youth.age,
+        overall: youth.overall,
+        estimatedPotentialRange: range,
+        potentialObservationLabel,
+        potentialTierLabel,
+        readinessLabel,
+        reason,
+        recommendation,
+      },
+    });
+  }
+
+  academyCandidates.sort(
+    (a, b) =>
+      b.score - a.score ||
+      b.item.overall - a.item.overall ||
+      b.item.age - a.item.age ||
+      a.item.playerId.localeCompare(b.item.playerId)
+  );
+  const academyReady = academyCandidates.slice(0, 3).map((entry) => entry.item);
+
+  // 4) Resumo editorial em 1 frase (100% PT-BR, zero " & ")
+  let headline: string;
+  if (risingPlayers.length > 0 && stagnatingPlayers.length > 0) {
+    headline = `${risingPlayers[0].shortName} puxa a evolução do ${club.shortName} com ${risingPlayers.length} atleta(s) em alta, mas ${stagnatingPlayers.length} nome(s) pedem atenção por risco de estagnação.`;
+  } else if (risingPlayers.length > 0 && academyReady.length > 0) {
+    headline = `Desenvolvimento em alta no ${club.shortName}: ${risingPlayers.length} atleta(s) em curva ascendente, liderados por ${risingPlayers[0].shortName}, e ${academyReady[0].shortName} pronto para subir do Sub-20.`;
+  } else if (risingPlayers.length > 0) {
+    headline = `Momento positivo no ${club.shortName}: ${risingPlayers.length} atleta(s) em evolução consistente, com destaque para ${risingPlayers[0].shortName}.`;
+  } else if (stagnatingPlayers.length > 0 && academyReady.length > 0) {
+    headline = `Alerta de estagnação no ${club.shortName}: ${stagnatingPlayers.length} atleta(s) precisam de ritmo ou definição, enquanto ${academyReady[0].shortName} pede passagem no Sub-20.`;
+  } else if (stagnatingPlayers.length > 0) {
+    headline = `Elenco do ${club.shortName} exige gestão de minutos: ${stagnatingPlayers.length} atleta(s) correm risco de estagnação ou perda de valor.`;
+  } else if (academyReady.length > 0) {
+    headline = `Elenco principal estável no ${club.shortName}, com ${academyReady.length} promessa(s) do Sub-20 próximas da transição ao profissional.`;
+  } else {
+    headline = `Elenco do ${club.shortName} segue em ritmo estável de evolução na temporada.`;
+  }
+
+  return {
+    clubId: club.id,
+    currentDay: safeDay,
+    risingPlayers,
+    stagnatingPlayers,
+    academyReady,
+    headline,
+    activeYouthCount: activeYouth.length,
+    youthWithMinutesCount,
   };
 }

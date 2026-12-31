@@ -460,6 +460,14 @@ export function formatAcademyPotentialObservation(range: [number, number]): stri
   return `${range[0]}–${range[1]}`;
 }
 
+export function describeAcademyPotentialTier(range: [number, number]): string {
+  const midpoint = (range[0] + range[1]) / 2;
+  if (midpoint >= 84) return 'Joia de teto elite';
+  if (midpoint >= 78) return 'Grande promessa da base';
+  if (midpoint >= 72) return 'Projeto sólido de elenco';
+  return 'Aposta em maturação';
+}
+
 export function academyPotentialLabel(
   player: Pick<Player, 'id' | 'name' | 'overall' | 'potential'>,
   club: Club

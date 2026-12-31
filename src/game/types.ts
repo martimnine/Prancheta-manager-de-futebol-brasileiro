@@ -1063,6 +1063,7 @@ export interface GameState {
   staffMarket?: StaffMember[];
   loans?: LoanAgreement[];
   loanOffers?: LoanOffer[];
+  incomingTransferOffers?: IncomingTransferOffer[];
   objectives: BoardObjective[];
   finances: FinanceEntry[];
   news: NewsItem[];
@@ -1614,4 +1615,25 @@ export interface ClubAmbassador {
   scoutingRepBonus: number;
   reason: string;
 }
+
+export interface IncomingTransferOffer {
+  id: string;
+  playerId: string;
+  playerName: string;
+  playerPosition: PlayerPosition;
+  playerOverall: number;
+  playerAge: number;
+  buyerClubId: string;
+  buyerClubName: string;
+  buyerClubShortName: string;
+  isForeignBuyer: boolean;
+  offerAmount: number;
+  marketValueSnapshot: number;
+  dayReceived: number;
+  expiresOnDay: number;
+  status: 'pending' | 'accepted' | 'rejected' | 'expired' | 'countered';
+  counterAmount?: number;
+  reason: string;
+}
+
 

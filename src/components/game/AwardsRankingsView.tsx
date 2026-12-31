@@ -85,48 +85,50 @@ function AwardCard({
 }) {
   return (
     <div
-      className={`stadium-panel flex flex-col justify-between p-3 sm:p-4 ${
-        isUserClubWinner ? 'border border-[#10B981]/45 ring-1 ring-[#FFC53D]/25' : ''
+      className={`flex flex-col justify-between rounded-[4px] border border-white/[0.08] border-t-2 bg-[#1B201D] p-3.5 sm:p-4 ${
+        isUserClubWinner
+          ? 'border-t-[#2EA043] shadow-[inset_0_0_0_1px_rgba(46,160,67,0.22)]'
+          : 'border-t-[#E5B869]/60'
       }`}
     >
       <div>
         <div className="flex items-center justify-between gap-2">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#FFC53D]">
+          <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#E5B869]">
             {cat.title}
           </div>
           {isUserClubWinner && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#22C55E] bg-[#22C55E]/[0.10] px-2 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wider text-[#4ADE80]">
-              <AutoSparkIcon className="h-2.5 w-2.5 shrink-0 text-[#FFC53D]" aria-hidden />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#2EA043] bg-[#2EA043]/[0.14] px-2 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wider text-[#4ADE80]">
+              <AutoSparkIcon className="h-2.5 w-2.5 shrink-0 text-[#E5B869]" aria-hidden />
               <span>Seu Clube</span>
             </span>
           )}
         </div>
-        <p className="mt-0.5 hidden text-[11px] text-[#A6ACA7] sm:block">{cat.subtitle}</p>
+        <p className="mt-0.5 hidden text-[11px] text-[#9EA6A0] sm:block">{cat.subtitle}</p>
         {cat.winner ? (
-          <div className="mt-2.5 rounded-[4px] border border-[#FFC53D]/30 bg-[#151816] p-2.5 sm:mt-3 sm:p-3">
+          <div className="mt-2.5 rounded-[3px] border border-white/[0.08] border-l-[3px] border-l-[#E5B869] bg-[#141816] p-2.5 sm:mt-3 sm:p-3">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="truncate font-display text-base font-bold uppercase text-white sm:text-xl">
+                <div className="truncate font-display text-base font-extrabold uppercase text-white sm:text-xl">
                   {cat.winner.name}
                 </div>
-                <div className="truncate text-xs text-[#6CC4F5]">
+                <div className="truncate text-xs font-medium text-[#6CC4F5]">
                   {cat.winner.clubName}
                   {cat.winner.position ? ` · ${POSITION_LABEL_PT[cat.winner.position]}` : ''}
                 </div>
               </div>
               <div className="shrink-0 text-right tabular-nums">
-                <div className="text-sm font-bold text-[#FFC53D]">{cat.winner.voteShare ?? 38}%</div>
-                <div className="text-[10px] text-[#9EB2C9]">votos</div>
+                <div className="text-sm font-extrabold text-[#E5B869]">{cat.winner.voteShare ?? 38}%</div>
+                <div className="text-[10px] uppercase tracking-wider text-[#8B948E]">votos</div>
               </div>
             </div>
-            <div className="mt-1 text-[11px] tabular-nums text-[#D9E2EA] sm:mt-1.5">
+            <div className="mt-1.5 text-[11px] tabular-nums text-[#D8DDD9]">
               {cat.winner.statsSummary}
             </div>
             {isUserClubWinner && onOpenCeremony && (
               <button
                 type="button"
                 onClick={onOpenCeremony}
-                className="focus-ring mt-2 inline-flex min-h-[38px] items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/40 bg-[#FFC53D]/15 px-3 py-1.5 text-[11px] font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/25 sm:mt-2.5 sm:min-h-0"
+                className="focus-ring mt-2.5 inline-flex min-h-[36px] items-center gap-1.5 rounded-[2px] border border-[#E5B869]/45 bg-[#E5B869]/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#FDE68A] transition-colors hover:bg-[#E5B869] hover:text-[#111412] sm:min-h-0"
               >
                 <AutoSparkIcon className="h-3.5 w-3.5" aria-hidden />
                 <span>Assistir cerimônia 3D</span>
@@ -134,21 +136,23 @@ function AwardCard({
             )}
           </div>
         ) : (
-          <p className="mt-2.5 text-xs text-[#9EB2C9] sm:mt-3">Os favoritos aparecem assim que a bola rolar nos jogos oficiais.</p>
+          <p className="mt-2.5 text-xs text-[#9EA6A0] sm:mt-3">Os favoritos aparecem assim que a bola rolar nos jogos oficiais.</p>
         )}
       </div>
 
       {cat.candidates.length > 1 && (
-        <div className="mt-2.5 space-y-1 border-t border-white/10 pt-2 text-[11px] sm:mt-3 sm:pt-2.5">
+        <div className="mt-2.5 space-y-1 border-t border-white/[0.07] pt-2 text-[11px] sm:mt-3 sm:pt-2.5">
           {cat.candidates.slice(1, 4).map((cand, idx) => (
             <div
               key={cand.entityId}
               className={`${idx > 0 ? 'hidden sm:flex' : 'flex'} items-center justify-between gap-2`}
             >
-              <span className="truncate text-[#D9E2EA]">
-                {idx + 2}º <strong>{cand.name}</strong> ({cand.clubName})
+              <span className="truncate text-[#C6CEC8]">
+                <span className="mr-1 font-bold tabular-nums text-[#8B948E]">{idx + 2}º</span>
+                <strong className="text-white">{cand.name}</strong>{' '}
+                <span className="text-[#8B948E]">({cand.clubName})</span>
               </span>
-              <span className="shrink-0 tabular-nums text-[#9EB2C9]">{cand.voteShare ?? 18}%</span>
+              <span className="shrink-0 font-semibold tabular-nums text-[#9EA6A0]">{cand.voteShare ?? 18}%</span>
             </div>
           ))}
         </div>
@@ -376,7 +380,15 @@ export function AwardsRankingsView({
         label: 'Pos',
         essential: true,
         sortable: false,
-        render: (e) => <span className="font-display text-sm font-bold tabular-nums text-[#FFC53D]">{e.rank}º</span>,
+        render: (e) => (
+          <span
+            className={`font-display text-sm font-extrabold tabular-nums ${
+              e.rank <= 3 ? 'text-[#E5B869]' : 'text-[#C6CEC8]'
+            }`}
+          >
+            {e.rank}º
+          </span>
+        ),
       },
       {
         id: 'trend',
@@ -385,16 +397,16 @@ export function AwardsRankingsView({
         sortable: false,
         render: (e) =>
           e.trend === 'up' ? (
-            <span className="inline-flex items-center gap-0.5 tabular-nums text-[#4ADE80]">
+            <span className="inline-flex items-center gap-0.5 font-semibold tabular-nums text-[#4ADE80]">
               <TrendUpIcon className="h-3 w-3" aria-hidden />+{e.delta}
             </span>
           ) : e.trend === 'down' ? (
-            <span className="inline-flex items-center gap-0.5 tabular-nums text-[#D66666]">
+            <span className="inline-flex items-center gap-0.5 font-semibold tabular-nums text-[#F87171]">
               <TrendDownIcon className="h-3 w-3" aria-hidden />
               {e.delta}
             </span>
           ) : (
-            <span className="text-[#9EB2C9]">—</span>
+            <span className="text-[#8B948E]">—</span>
           ),
       },
       {
@@ -403,19 +415,25 @@ export function AwardsRankingsView({
         sticky: true,
         essential: true,
         sortable: false,
-        render: (e) => (
-          <div>
-            <div className="font-bold text-white">{e.name}</div>
-            <div className="text-[10px] text-[#9EB2C9]">{e.subtitle}</div>
-          </div>
-        ),
+        render: (e) => {
+          const isUser = Boolean(
+            userClub &&
+              (e.id === userClub.id || e.name === userClub.name || e.subtitle.includes(userClub.shortName))
+          );
+          return (
+            <div className={isUser ? 'border-l-[3px] border-l-[var(--club-primary,#2EA043)] pl-2' : ''}>
+              <div className="font-bold text-white">{e.name}</div>
+              <div className="text-[10px] text-[#9EA6A0]">{e.subtitle}</div>
+            </div>
+          );
+        },
       },
       {
         id: 'reason',
         label: 'Motivo / Destaque',
         essential: false,
         sortable: false,
-        render: (e) => <span className="text-[#D9E2EA]">{e.reason}</span>,
+        render: (e) => <span className="text-[#D8DDD9]">{e.reason}</span>,
       },
       {
         id: 'range',
@@ -424,7 +442,7 @@ export function AwardsRankingsView({
         align: 'right',
         sortable: false,
         render: (e) => (
-          <span className="tabular-nums text-[#9EB2C9]">
+          <span className="tabular-nums text-[#9EA6A0]">
             #{e.bestRank} / #{e.worstRank}
           </span>
         ),
@@ -435,10 +453,10 @@ export function AwardsRankingsView({
         essential: true,
         align: 'right',
         sortable: false,
-        render: (e) => <span className="font-bold tabular-nums text-[#6CC4F5]">{e.score.toFixed(1)}</span>,
+        render: (e) => <span className="font-extrabold tabular-nums text-[#6CC4F5]">{e.score.toFixed(1)}</span>,
       },
     ],
-    []
+    [userClub]
   );
 
   const deepStatsColumns = useMemo<DataTableColumn<{ player: Player; club: Club }>[]>(
@@ -449,17 +467,20 @@ export function AwardsRankingsView({
         sticky: true,
         essential: true,
         sortable: false,
-        render: ({ player, club }) => (
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="rounded-[2px] border border-white/[0.08] bg-[#151816] px-1.5 py-0.5 text-[10px] font-bold text-[#A9C7FF]">
-                {POSITION_LABEL_PT[player.position]}
-              </span>
-              <strong className="text-white">{player.name}</strong>
+        render: ({ player, club }) => {
+          const isUserClub = club.id === userClub?.id;
+          return (
+            <div className={isUserClub ? 'border-l-[3px] border-l-[var(--club-primary,#2EA043)] pl-2' : ''}>
+              <div className="flex items-center gap-1.5">
+                <span className="rounded-[2px] border border-white/[0.08] bg-[#141816] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#6CC4F5]">
+                  {POSITION_LABEL_PT[player.position]}
+                </span>
+                <strong className="text-white">{player.name}</strong>
+              </div>
+              <div className="text-[10px] text-[#9EA6A0]">{club.shortName}</div>
             </div>
-            <div className="text-[10px] text-[#9EB2C9]">{club.shortName}</div>
-          </div>
-        ),
+          );
+        },
       },
       {
         id: 'ovr',
@@ -467,7 +488,7 @@ export function AwardsRankingsView({
         essential: true,
         align: 'right',
         sortable: false,
-        render: ({ player }) => <span className="font-display text-sm font-bold tabular-nums text-[#FFC53D]">{player.overall}</span>,
+        render: ({ player }) => <span className="font-display text-sm font-extrabold tabular-nums text-[#E5B869]">{player.overall}</span>,
       },
       {
         id: 'apps',
@@ -476,7 +497,7 @@ export function AwardsRankingsView({
         align: 'right',
         sortable: false,
         render: ({ player }) => (
-          <span className="tabular-nums text-[#C6D4E5]">
+          <span className="tabular-nums text-[#C6CEC8]">
             {player.appearances} ({player.minutesPlayed ?? 0}&apos;)
           </span>
         ),
@@ -488,7 +509,7 @@ export function AwardsRankingsView({
         align: 'right',
         sortable: false,
         render: ({ player }) => (
-          <span className="tabular-nums text-white">
+          <span className="font-semibold tabular-nums text-white">
             {player.goals} / {player.assists}
           </span>
         ),
@@ -512,7 +533,7 @@ export function AwardsRankingsView({
         align: 'right',
         sortable: false,
         render: ({ player }) => (
-          <span className="font-bold tabular-nums text-[#4ADE80]">{player.averageRating.toFixed(1)}</span>
+          <span className="font-extrabold tabular-nums text-[#4ADE80]">{player.averageRating.toFixed(1)}</span>
         ),
       },
       {
@@ -528,66 +549,68 @@ export function AwardsRankingsView({
         },
       },
     ],
-    []
+    [userClub]
   );
 
   return (
     <div className="space-y-3.5 sm:space-y-5">
-      {/* Header Banner */}
-      <section className="stadium-panel cut-corner-card p-3.5 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#FFC53D] sm:text-xs">
-              <ChampionCrownIcon className="h-4 w-4 shrink-0" aria-hidden />
-              <span>Central de Prêmios · {state.seasonYear}</span>
-            </div>
-            <h2 className="mt-1 font-display text-lg font-bold uppercase text-white sm:text-2xl">
-              Bola de Ouro, Seleções e Índices
-            </h2>
-            <p className="mt-1 hidden text-xs text-[#B8C7D9] sm:block">
-              Premiação definida pelo que acontece em campo: nota média, gols, assistências, xG/xA, títulos e jogos grandes.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={openMainGalaCeremony}
-            className="btn-action focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[9px] px-4 py-2 text-xs font-bold sm:min-h-0 sm:w-auto sm:py-2.5"
-          >
-            <GalaTrophyIcon className="h-4 w-4" />
-            <span>Abrir Gala de Premiação</span>
-          </button>
-        </div>
-
-        {primaryGalaHonoree && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] border border-[#10B981]/35 bg-[#10B981]/10 px-3 py-2.5 sm:mt-4 sm:gap-3 sm:px-4 sm:py-3">
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FFC53D]/20 text-[#FFC53D] sm:h-9 sm:w-9">
-                <AutoSparkIcon className="h-4 w-4" aria-hidden />
-              </span>
-              <div className="min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#10B981] sm:text-[11px] sm:tracking-[0.12em]">
-                  Destaque do Clube · {userClubHonorees.length} premiação(ões)
-                </div>
-                <div className="truncate text-xs font-bold text-white sm:text-sm">
-                  {primaryGalaHonoree.cand.name} — {primaryGalaHonoree.title}
-                </div>
+      {/* Header Banner Editorial */}
+      <section className="overflow-hidden rounded-[4px] border border-white/[0.08] border-t-2 border-t-[#E5B869] bg-[#1B201D]">
+        <div className="bg-[#141816] px-3.5 py-3.5 sm:px-5 sm:py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#E5B869]">
+                <ChampionCrownIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span>BOLETIM DE GALA · TEMPORADA {state.seasonYear}</span>
               </div>
+              <h2 className="mt-1 font-display text-lg font-extrabold uppercase tracking-tight text-white sm:text-2xl">
+                Bola de Ouro, Seleções e Índices
+              </h2>
+              <p className="mt-1 hidden text-xs text-[#9EA6A0] sm:block">
+                Premiação definida pelo que acontece em campo: nota média, gols, assistências, xG/xA, títulos e jogos grandes.
+              </p>
             </div>
             <button
               type="button"
               onClick={openMainGalaCeremony}
-              className="focus-ring inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-[9px] border border-[#FFC53D]/45 bg-[#FFC53D]/15 px-3 py-1.5 text-xs font-bold text-[#FFC53D] transition-colors hover:bg-[#FFC53D]/25 sm:min-h-0 sm:px-3.5 sm:py-2"
+              className="btn-action focus-ring inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-[3px] px-4 py-2 text-xs font-extrabold uppercase tracking-wider sm:min-h-0 sm:w-auto sm:py-2.5"
             >
-              <AutoSparkIcon className="h-3.5 w-3.5" aria-hidden />
-              <span>Ver cerimônia 3D</span>
+              <GalaTrophyIcon className="h-4 w-4" />
+              <span>Abrir Gala de Premiação</span>
             </button>
           </div>
-        )}
+
+          {primaryGalaHonoree && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-[3px] border border-white/[0.08] border-l-[3px] border-l-[#2EA043] bg-[#1B201D] px-3 py-2.5 sm:mt-4 sm:gap-3 sm:px-4 sm:py-3">
+              <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E5B869]/20 text-[#E5B869] sm:h-9 sm:w-9">
+                  <AutoSparkIcon className="h-4 w-4" aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#4ADE80]">
+                    Destaque do Clube · {userClubHonorees.length} premiação(ões)
+                  </div>
+                  <div className="truncate text-xs font-bold text-white sm:text-sm">
+                    {primaryGalaHonoree.cand.name} — {primaryGalaHonoree.title}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={openMainGalaCeremony}
+                className="focus-ring inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-[2px] border border-[#E5B869]/45 bg-[#E5B869]/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#FDE68A] transition-colors hover:bg-[#E5B869] hover:text-[#111412] sm:min-h-0 sm:px-3.5 sm:py-2"
+              >
+                <AutoSparkIcon className="h-3.5 w-3.5" aria-hidden />
+                <span>Ver cerimônia 3D</span>
+              </button>
+            </div>
+          )}
+        </div>
 
         <div
           role="tablist"
           aria-label="Seções de prêmios e estatísticas"
-          className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/10 pt-1 sm:mt-4 sm:flex-nowrap sm:gap-6 sm:overflow-x-auto sm:pt-2"
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/[0.08] bg-[#1B201D] px-3.5 pt-1 sm:flex-nowrap sm:gap-6 sm:overflow-x-auto sm:px-5 sm:pt-1.5"
         >
           {(
             [
@@ -605,14 +628,14 @@ export function AwardsRankingsView({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setTab(id)}
-                className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center gap-1.5 border-b-2 pb-2 pt-1 text-xs font-bold uppercase tracking-[0.06em] transition-colors duration-150 sm:min-h-0 sm:gap-2 sm:pb-2.5 ${
+                className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center gap-1.5 border-b-2 py-2 text-[11px] font-bold uppercase tracking-[0.1em] transition-colors duration-150 sm:min-h-0 sm:gap-2 sm:py-2.5 ${
                   isActive
-                    ? 'border-[#FFC53D] text-white'
-                    : 'border-transparent text-[#9EB2C9] hover:border-white/25 hover:text-white'
+                    ? 'border-[#E5B869] text-white'
+                    : 'border-transparent text-[#8B948E] hover:border-white/25 hover:text-white'
                 }`}
               >
                 <Icon
-                  className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-[#FFC53D]' : 'text-current'}`}
+                  className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-[#E5B869]' : 'text-current'}`}
                   aria-hidden={true}
                 />
                 <span className="whitespace-nowrap sm:hidden">{shortLabel}</span>
@@ -660,12 +683,14 @@ export function AwardsRankingsView({
           </div>
 
           {liveReport.goalOfTheYear && (
-            <section className="stadium-panel p-4">
-              <div className="text-xs font-bold uppercase text-[#FFC53D]">Prêmio Gol do Ano</div>
-              <div className="mt-1 font-display text-lg font-bold uppercase text-white">
+            <section className="rounded-[4px] border border-white/[0.08] border-l-[3px] border-l-[#E5B869] bg-[#1B201D] p-4">
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#E5B869]">
+                Prêmio Gol do Ano
+              </div>
+              <div className="mt-1 font-display text-lg font-extrabold uppercase text-white">
                 {liveReport.goalOfTheYear.playerName} ({liveReport.goalOfTheYear.clubName}) — {liveReport.goalOfTheYear.matchLabel} ({liveReport.goalOfTheYear.minute}&apos;)
               </div>
-              <p className="mt-0.5 text-xs text-[#D9E2EA]">{liveReport.goalOfTheYear.description}</p>
+              <p className="mt-0.5 text-xs text-[#C6CEC8]">{liveReport.goalOfTheYear.description}</p>
             </section>
           )}
         </div>
@@ -674,32 +699,56 @@ export function AwardsRankingsView({
       {tab === 'best_xi' && (
         <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-2">
           {[
-            { title: `Seleção da ${state.leagueName}`, list: liveReport.teamOfSeason },
-            { title: `Seleção Mundial da Temporada ${state.seasonYear}`, list: liveReport.worldXI },
+            {
+              kicker: 'ONZE IDEAL DO CAMPEONATO',
+              accent: 'border-t-[#2EA043]',
+              kickerColor: 'text-[#4ADE80]',
+              title: `Seleção da ${state.leagueName}`,
+              list: liveReport.teamOfSeason,
+            },
+            {
+              kicker: 'ELITE GLOBAL FIFA',
+              accent: 'border-t-[#E5B869]',
+              kickerColor: 'text-[#E5B869]',
+              title: `Seleção Mundial da Temporada ${state.seasonYear}`,
+              list: liveReport.worldXI,
+            },
           ].map((block) => (
-            <section key={block.title} className="stadium-panel p-3.5 sm:p-5">
-              <h3 className="font-display text-base font-bold uppercase text-[#FFC53D] sm:text-lg">{block.title}</h3>
-              <div className="mt-2.5 space-y-2 sm:mt-3">
+            <section
+              key={block.title}
+              className={`overflow-hidden rounded-[4px] border border-white/[0.08] border-t-2 ${block.accent} bg-[#1B201D]`}
+            >
+              <header className="border-b border-white/[0.08] bg-[#141816] px-3.5 py-3 sm:px-5">
+                <span className={`block text-[10px] font-bold uppercase tracking-[0.14em] ${block.kickerColor}`}>
+                  {block.kicker}
+                </span>
+                <h3 className="font-display text-base font-extrabold uppercase text-white sm:text-lg">
+                  {block.title}
+                </h3>
+              </header>
+              <div className="space-y-1.5 p-3 sm:p-4">
                 {block.list.map((p, idx) => {
                   const fromUser = isCandidateFromUserClub(p);
                   return (
                     <div
                       key={`${block.title}-${p.entityId}-${idx}`}
-                      className={`stadium-panel-alt flex items-center justify-between gap-2 px-2.5 py-2 text-xs sm:px-3 ${
-                        fromUser ? 'border border-[#10B981]/40 bg-[#10B981]/10' : ''
+                      className={`flex items-center justify-between gap-2 rounded-[2px] border border-white/[0.06] px-2.5 py-2 text-xs sm:px-3 ${
+                        fromUser
+                          ? 'border-l-[3px] border-l-[var(--club-primary,#2EA043)] bg-[color-mix(in_srgb,var(--club-primary,#2EA043)_15%,#141816)]'
+                          : 'bg-[#141816]'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="w-8 shrink-0 rounded-[2px] border border-white/[0.08] bg-[#151816] py-0.5 text-center text-[10px] font-bold text-[#A9C7FF] sm:w-9">
+                        <span className="w-9 shrink-0 rounded-[2px] border border-white/[0.08] border-l-2 border-l-[#6CC4F5] bg-[#1B201D] py-0.5 text-center text-[10px] font-bold uppercase text-[#6CC4F5]">
                           {p.position ? POSITION_LABEL_PT[p.position] : 'XI'}
                         </span>
                         <div className="min-w-0">
                           <div className="truncate font-bold text-white">{p.name}</div>
-                          <div className="truncate text-[11px] text-[#9EB2C9]">{p.clubName}</div>
+                          <div className="truncate text-[11px] text-[#9EA6A0]">{p.clubName}</div>
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        <div className="max-w-[115px] truncate text-right text-[11px] tabular-nums text-[#D9E2EA] sm:max-w-none">
+                        <div className="max-w-[115px] truncate text-right text-[11px] tabular-nums text-[#D8DDD9] sm:max-w-none">
                           {p.statsSummary}
                         </div>
                         {fromUser && (
@@ -714,7 +763,7 @@ export function AwardsRankingsView({
                                 )
                               )
                             }
-                            className="focus-ring inline-flex min-h-[36px] items-center gap-1 rounded-[9px] border border-[#FFC53D]/40 bg-[#FFC53D]/15 px-2 py-1 text-[10px] font-bold text-[#FFC53D] hover:bg-[#FFC53D]/25 sm:min-h-0"
+                            className="focus-ring inline-flex min-h-[34px] items-center gap-1 rounded-[2px] border border-[#E5B869]/45 bg-[#E5B869]/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#FDE68A] hover:bg-[#E5B869] hover:text-[#111412] sm:min-h-0"
                           >
                             <AutoSparkIcon className="h-3 w-3" aria-hidden />
                             <span>3D</span>
@@ -731,25 +780,30 @@ export function AwardsRankingsView({
       )}
 
       {tab === 'rankings' && (
-        <section className="stadium-panel p-3.5 sm:p-5">
-          <div className="flex flex-wrap gap-1.5 border-b border-white/10 pb-3">
-            {(Object.keys(RANKING_LABELS) as RankingBucket[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setRankingBucket(key)}
-                className={`min-h-[36px] rounded-[3px] px-2.5 py-1.5 text-[11px] font-bold transition-colors sm:min-h-0 sm:text-xs ${
-                  rankingBucket === key
-                    ? 'bg-[#A9C7FF] text-[#111412]'
-                    : 'border border-white/[0.10] bg-[#191C1A] text-[#D8DDD9] hover:border-white/25 hover:text-white'
-                }`}
-              >
-                {RANKING_LABELS[key]}
-              </button>
-            ))}
+        <section className="overflow-hidden rounded-[4px] border border-white/[0.08] border-t-2 border-t-[#6CC4F5] bg-[#1B201D]">
+          <div className="border-b border-white/[0.08] bg-[#141816] px-3.5 py-3 sm:px-5">
+            <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-[#6CC4F5]">
+              ÍNDICES HISTÓRICOS E CLASSIFICAÇÃO GLOBAL
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(Object.keys(RANKING_LABELS) as RankingBucket[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setRankingBucket(key)}
+                  className={`focus-ring min-h-[34px] rounded-[2px] border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider transition-colors sm:min-h-0 sm:text-[11px] ${
+                    rankingBucket === key
+                      ? 'border-[#6CC4F5] bg-[#6CC4F5]/20 text-[#6CC4F5]'
+                      : 'border-white/[0.08] bg-[#1B201D] text-[#C6CEC8] hover:border-white/25 hover:text-white'
+                  }`}
+                >
+                  {RANKING_LABELS[key]}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="mt-3 space-y-2.5">
+          <div className="space-y-2.5 p-3.5 sm:p-5">
             <TableToolbar
               searchValue={rankingSearch}
               onSearchChange={setRankingSearch}
@@ -773,20 +827,23 @@ export function AwardsRankingsView({
       )}
 
       {tab === 'deep_stats' && (
-        <section className="stadium-panel space-y-3 p-3.5 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10 pb-3 sm:gap-3">
+        <section className="overflow-hidden rounded-[4px] border border-white/[0.08] border-t-2 border-t-[#2EA043] bg-[#1B201D]">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.08] bg-[#141816] px-3.5 py-3 sm:gap-3 sm:px-5">
             <div>
-              <h3 className="font-display text-base font-bold uppercase text-white sm:text-lg">
+              <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#4ADE80]">
+                TELEMETRIA DE CAMPO · TEMPORADA {state.seasonYear}
+              </span>
+              <h3 className="font-display text-base font-extrabold uppercase text-white sm:text-lg">
                 Estatísticas Avançadas da Temporada
               </h3>
-              <p className="text-xs text-[#9EB2C9]">
+              <p className="text-xs text-[#9EA6A0]">
                 Desempenho em campo: gols, assistências, xG/xA e nota média.
               </p>
             </div>
             <select
               value={statsSort}
               onChange={(e) => setStatsSort(e.target.value as typeof statsSort)}
-              className="stadium-panel-alt min-h-[40px] w-full px-3 py-1.5 text-xs font-semibold sm:min-h-0 sm:w-auto"
+              className="focus-ring min-h-[38px] w-full rounded-[2px] border border-white/[0.10] bg-[#1B201D] px-3 py-1.5 text-xs font-semibold text-white sm:min-h-0 sm:w-auto"
             >
               <option value="rating">Ordenar por Nota Média</option>
               <option value="goals">Ordenar por Gols</option>
@@ -796,25 +853,27 @@ export function AwardsRankingsView({
             </select>
           </div>
 
-          <TableToolbar
-            searchValue={statsSearch}
-            onSearchChange={setStatsSearch}
-            searchPlaceholder="Filtrar atleta, clube ou posição..."
-            totalCount={deepPlayers.length}
-            filteredCount={filteredDeepPlayers.length}
-          />
+          <div className="space-y-3 p-3.5 sm:p-5">
+            <TableToolbar
+              searchValue={statsSearch}
+              onSearchChange={setStatsSearch}
+              searchPlaceholder="Filtrar atleta, clube ou posição..."
+              totalCount={deepPlayers.length}
+              filteredCount={filteredDeepPlayers.length}
+            />
 
-          <DataTable
-            ariaLabel="Tabela de estatísticas avançadas da temporada"
-            rows={filteredDeepPlayers.slice(0, 50)}
-            columns={deepStatsColumns}
-            getRowId={({ player }) => player.id}
-            densityMode={responsive.isLandscapeMobile ? 'essencial' : 'completo'}
-            compact={responsive.isLandscapeMobile}
-            maxHeightClass="max-h-[460px]"
-            emptyTitle="Nenhum atleta encontrado"
-            emptyDescription="Ajuste a busca para listar estatísticas individuais."
-          />
+            <DataTable
+              ariaLabel="Tabela de estatísticas avançadas da temporada"
+              rows={filteredDeepPlayers.slice(0, 50)}
+              columns={deepStatsColumns}
+              getRowId={({ player }) => player.id}
+              densityMode={responsive.isLandscapeMobile ? 'essencial' : 'completo'}
+              compact={responsive.isLandscapeMobile}
+              maxHeightClass="max-h-[460px]"
+              emptyTitle="Nenhum atleta encontrado"
+              emptyDescription="Ajuste a busca para listar estatísticas individuais."
+            />
+          </div>
         </section>
       )}
 

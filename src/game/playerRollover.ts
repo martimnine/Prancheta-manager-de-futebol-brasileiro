@@ -72,20 +72,87 @@ export function shouldRetirePlayer(player: Player, rng: SeededRng): boolean {
   return false;
 }
 
+export function computeSeasonOverallDelta(player: Player): number {
+  const nextAge = player.age + 1;
+  const appearances = Math.max(0, Math.floor(player.appearances ?? 0));
+  const minutesPlayed = Math.max(0, Math.floor(player.minutesPlayed ?? 0));
+  const effectiveMatches = Math.max(appearances, Math.floor(minutesPlayed / 70));
+  const rating = Number.isFinite(player.averageRating) ? player.averageRating : 6.7;
+  const goalContributions =
+    Math.max(0, Math.floor(player.goals ?? 0)) + Math.max(0, Math.floor(player.assists ?? 0));
+  const maxCeiling = Math.min(94, player.potential);
+  const headroom = Math.max(0, maxCeiling - player.overall);
+
+  if (player.age <= 21) {
+    if (headroom <= 0) return 0;
+
+    // Jovem emprestado sem estatísticas locais ainda recebe ganho moderado pela rodagem externa
+    if (player.loanedOut && effectiveMatches === 0) {
+      return Math.min(headroom, 2);
+    }
+
+    let rawDelta = 0;
+    if (effectiveMatches >= 15) {
+      rawDelta = 3;
+      if (rating >= 6.85 || goalContributions >= 6) rawDelta += 1;
+      if (
+        (rating >= 7.15 && (effectiveMatches >= 18 || goalContributions >= 8)) ||
+        rating >= 7.35
+      ) {
+        rawDelta += 1;
+      }
+    } else if (effectiveMatches >= 8) {
+      rawDelta = 2;
+      if (rating >= 6.85 || goalContributions >= 4) rawDelta += 1;
+      if (rating >= 7.2 || goalContributions >= 7) rawDelta += 1;
+    } else if (effectiveMatches >= 4) {
+      rawDelta = 1;
+      if (rating >= 6.95 || goalContributions >= 3) rawDelta += 1;
+    } else if (effectiveMatches >= 1) {
+      rawDelta = rating >= 7.1 && headroom >= 6 ? 1 : 0;
+    } else {
+      rawDelta = 0;
+    }
+
+    return Math.min(headroom, Math.min(5, rawDelta));
+  }
+
+  if (nextAge <= 23) {
+    if (headroom <= 0) return 0;
+    if (player.loanedOut && effectiveMatches === 0) {
+      return Math.min(headroom, 1);
+    }
+
+    let rawDelta = 0;
+    if (effectiveMatches >= 15 && rating >= 7.0) rawDelta = 3;
+    else if (effectiveMatches >= 8 && rating >= 6.7) rawDelta = 2;
+    else if (effectiveMatches >= 4) rawDelta = 1;
+
+    return Math.min(headroom, rawDelta);
+  }
+
+  if (player.age <= 24 && headroom >= 2 && effectiveMatches >= 15 && rating >= 7.1) {
+    return 1;
+  }
+
+  if (nextAge >= 32) {
+    const decline = nextAge >= 35 && effectiveMatches < 6 ? -2 : -1;
+    return Math.max(50 - player.overall, decline);
+  }
+
+  return 0;
+}
+
 function ageSeniorPlayer(player: Player): Player {
   const nextAge = player.age + 1;
-  let nextOvr = player.overall;
-  if (nextAge <= 23) {
-    nextOvr = Math.min(player.potential, Math.min(94, player.overall + 2));
-  } else if (nextAge >= 32) {
-    nextOvr = Math.max(50, player.overall - 1);
-  }
-  const delta = nextOvr - player.overall;
+  const delta = computeSeasonOverallDelta(player);
+  const nextOvr = Math.max(50, Math.min(94, player.overall + delta));
+  const appliedDelta = nextOvr - player.overall;
   const aged: Player = {
     ...resetSeasonCounters(player),
     age: nextAge,
     overall: nextOvr,
-    attributes: scaleAttributes(player.attributes, delta),
+    attributes: scaleAttributes(player.attributes, appliedDelta),
     contractYears: Math.max(0, player.contractYears - 1),
   };
   aged.marketValue = recomputeMarketValue(aged);
