@@ -3098,6 +3098,9 @@ export function buildPrivateRealBlueprintPack(
   region: RegionId = 'brasil',
   season = 2026
 ): DataPack {
+  if (season !== 2026) {
+    throw new Error(`Não há catálogo privado verificado para ${season}; importe um DataPack dessa temporada.`);
+  }
   const selectedBlueprints: RealClubBlueprint[] =
     region === 'brasil'
       ? [...BRAZIL_SERIE_A_CLUBS, ...BRAZIL_SERIE_B_CLUBS, ...BRAZIL_SERIE_C_CLUBS, ...BRAZIL_SERIE_D_CLUBS]

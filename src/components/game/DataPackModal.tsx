@@ -19,8 +19,10 @@ import {
   buildSamplePrivateDataPackTemplate,
   clearPrivateDataPack,
   hasCustomUploadedPrivatePack,
+  listAvailablePacksForProfile,
   loadPrivateDataPack,
   savePrivateDataPack,
+  setActivePrivateDataPack,
   setActiveDataProfile,
 } from '../../data/packs/storage';
 import type { DataPack, DataPackValidationResult, DataProfileId } from '../../data/packs/types';
@@ -71,7 +73,8 @@ export function DataPackModal({
   if (!isOpen) return null;
 
   const existingPrivate = loadPrivateDataPack(regionPreset);
-  const hasCustom = hasCustomUploadedPrivatePack();
+  const privatePacks = listAvailablePacksForProfile('private-real', regionPreset);
+  const hasCustom = hasCustomUploadedPrivatePack(existingPrivate.id, existingPrivate.season);
 
   const inspectJsonText = (text: string, fallbackAllowed = allowFallback) => {
     setRawJson(text);
@@ -119,6 +122,16 @@ export function DataPackModal({
     onProfileUpdated('private-real');
     setStatusMsg(
       `Base Privada "${pack.name}" ativada (${pack.clubs.length} clubes, ${pack.players.length} atletas nomeados, ${pack.nationalTeams?.length ?? 0} seleções).`
+    );
+  };
+
+  const handleSelectPrivatePack = (pack: DataPack) => {
+    setActivePrivateDataPack(pack.id, pack.season);
+    setActiveDataProfile('private-real');
+    onProfileUpdated('private-real');
+    if (pack.region) setRegionPreset(pack.region);
+    setStatusMsg(
+      `Edição ${pack.season} — "${pack.name}" — selecionada para novas carreiras. Saves existentes foram preservados.`
     );
   };
 
@@ -305,7 +318,7 @@ export function DataPackModal({
   };
 
   const handleClearPrivate = () => {
-    clearPrivateDataPack();
+    clearPrivateDataPack(existingPrivate.id, existingPrivate.season);
     onProfileUpdated('fictional');
     setValidation(null);
     setParsedPack(null);
@@ -491,6 +504,54 @@ export function DataPackModal({
                   );
                 })}
               </div>
+              <div className="mt-4 border-t border-[#1A1A1A]/20 pt-3">
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1A1A1A]">
+                  EDIÇÕES DISPONÍVEIS · NOVAS CARREIRAS
+                </div>
+                <p className="mt-1 leading-relaxed text-[#1A1A1A]/70">
+                  Cada carreira mantém sua própria base. Importar ou selecionar outra edição não altera saves existentes.
+                </p>
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {privatePacks.map((pack) => {
+                    const selected =
+                      activeProfile === 'private-real' &&
+                      existingPrivate.id === pack.id &&
+                      existingPrivate.season === pack.season;
+                    return (
+                      <button
+                        key={`${pack.id}:${pack.season}`}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => handleSelectPrivatePack(pack)}
+                        className={`focus-ring min-h-[48px] rounded-none border p-2.5 text-left transition-colors ${
+                          selected
+                            ? 'border-[#1A1A1A] bg-[#1A1A1A] text-[#E8DFCE]'
+                            : 'border-[#1A1A1A]/40 bg-[#E8DFCE]/65 text-[#1A1A1A] hover:border-[#1A1A1A] hover:bg-[#DFD3C0]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 font-bold">
+                          <span>Temporada {pack.season}</span>
+                          {selected && <span className="text-[10px] uppercase tracking-wider">Ativa</span>}
+                        </div>
+                        <div className="mt-0.5 truncate text-[11px] opacity-75">
+                          {pack.name} · {pack.clubs.length} clubes
+                        </div>
+                      </button>
+                    );
+                  })}
+                  {!privatePacks.some((pack) => pack.season === 2027) && (
+                    <div
+                      aria-disabled="true"
+                      className="min-h-[48px] border border-dashed border-[#1A1A1A]/35 bg-[#F4EFE6]/45 p-2.5 text-[11px] text-[#1A1A1A]/70"
+                    >
+                      <div className="font-bold">Temporada 2027 · em preparação</div>
+                      <div className="mt-0.5 leading-relaxed">
+                        Ainda indisponível: os elencos reais precisam ser verificados. A base 2026 não será renomeada como 2027.
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -653,7 +714,7 @@ export function DataPackModal({
                 className="focus-ring inline-flex min-h-[38px] items-center gap-1.5 rounded-none border border-[#C0392B] bg-transparent px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#C0392B] transition-colors hover:bg-[#C0392B] hover:text-[#E8DFCE]"
               >
                 <TrashBinIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Restaurar base privada padrão</span>
+                <span>Remover edição privada selecionada</span>
               </button>
             )}
           </div>

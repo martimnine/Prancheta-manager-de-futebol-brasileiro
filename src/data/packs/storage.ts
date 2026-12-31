@@ -7,6 +7,9 @@ import { buildFictionalDataPack } from './fictionalPack';
 import { buildPrivateRealBlueprintPack } from './privateRealCatalog';
 import type { DataPack, DataProfileId } from './types';
 
+const PRIVATE_DATAPACKS_STORAGE_KEY = `${PRIVATE_DATAPACK_STORAGE_KEY}:editions:v1`;
+const ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY = `${PRIVATE_DATAPACK_STORAGE_KEY}:active:v1`;
+
 function isNativeCapacitorRuntime(): boolean {
   try {
     const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
@@ -66,58 +69,134 @@ export function setActiveDataProfile(profile: DataProfileId): void {
 
 const privatePackCache = new Map<string, DataPack>();
 
+function privatePackIdentity(pack: Pick<DataPack, 'id' | 'season'>): string {
+  return `${pack.id}::${pack.season}`;
+}
+
+function isUsablePrivatePack(value: unknown): value is DataPack {
+  if (!value || typeof value !== 'object') return false;
+  const pack = value as Partial<DataPack>;
+  return Boolean(
+    pack.profile === 'private-real' &&
+      typeof pack.id === 'string' &&
+      pack.id.length > 0 &&
+      typeof pack.name === 'string' &&
+      Number.isFinite(pack.season) &&
+      Array.isArray(pack.clubs) &&
+      pack.clubs.length > 0 &&
+      Array.isArray(pack.competitions) &&
+      pack.competitions.length > 0
+  );
+}
+
+function isAvailableInRegion(pack: DataPack, region: RegionId): boolean {
+  return !pack.region || pack.region === region || pack.region === 'mundo';
+}
+
+/**
+ * Lê as edições privadas e migra, na primeira leitura, o pacote do slot legado.
+ * O slot antigo só é removido depois que a cópia para a nova chave foi gravada.
+ */
+function readPrivateDataPacks(): DataPack[] {
+  if (isStorePublicBuild()) return [];
+
+  let packs: DataPack[] = [];
+  try {
+    const raw = window.localStorage.getItem(PRIVATE_DATAPACKS_STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) packs = parsed.filter(isUsablePrivatePack);
+    }
+  } catch {
+    // Recover from the legacy slot below when possible.
+  }
+
+  let legacyPack: DataPack | null = null;
+  let legacyRaw: string | null = null;
+  try {
+    legacyRaw = window.localStorage.getItem(PRIVATE_DATAPACK_STORAGE_KEY);
+    if (legacyRaw) {
+      const parsed: unknown = JSON.parse(legacyRaw);
+      if (isUsablePrivatePack(parsed)) legacyPack = parsed;
+    }
+  } catch {
+    // Ignore malformed legacy data and fall back to the built-in private blueprint.
+  }
+
+  let migrated = false;
+  if (legacyPack && !packs.some((pack) => privatePackIdentity(pack) === privatePackIdentity(legacyPack!))) {
+    packs.push(legacyPack);
+    migrated = true;
+  }
+
+  if (legacyPack && legacyRaw) {
+    try {
+      if (migrated) {
+        window.localStorage.setItem(PRIVATE_DATAPACKS_STORAGE_KEY, JSON.stringify(packs));
+      }
+      const activeIdentity = window.localStorage.getItem(ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY);
+      if (!activeIdentity) {
+        window.localStorage.setItem(
+          ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY,
+          privatePackIdentity(legacyPack)
+        );
+      }
+      // The new registry now contains the legacy pack; removing the duplicate is safe.
+      window.localStorage.removeItem(PRIVATE_DATAPACK_STORAGE_KEY);
+    } catch {
+      // Keep returning the in-memory merged list if storage is unavailable or full.
+    }
+  }
+
+  return packs;
+}
+
+function getActivePrivatePackIdentity(): string | null {
+  try {
+    return window.localStorage.getItem(ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function getBuiltInPrivatePack(region: RegionId): DataPack {
+  return buildPrivateRealBlueprintPack(region, 2026);
+}
+
 export function loadPrivateDataPack(region: RegionId = 'brasil'): DataPack {
   if (isStorePublicBuild()) {
     return buildFictionalDataPack(2026);
   }
-  let raw: string | null = null;
-  try {
-    raw = window.localStorage.getItem(PRIVATE_DATAPACK_STORAGE_KEY);
-  } catch {
-    raw = null;
+
+  const packs = readPrivateDataPacks();
+  const activeIdentity = getActivePrivatePackIdentity();
+  const selected = packs.find(
+    (pack) => privatePackIdentity(pack) === activeIdentity && isAvailableInRegion(pack, region)
+  );
+  if (selected) {
+    const cacheKey = `${region}:${privatePackIdentity(selected)}:${selected.players.length}`;
+    const cached = privatePackCache.get(cacheKey);
+    if (cached) return cached;
+    privatePackCache.set(cacheKey, selected);
+    return selected;
   }
-  const cacheKey = `${region}:${raw ? raw.length : 'builtin'}`;
+
+  const built = getBuiltInPrivatePack(region);
+  if (activeIdentity === privatePackIdentity(built)) return built;
+  const cacheKey = `${region}:builtin:${built.id}`;
   const cached = privatePackCache.get(cacheKey);
-  if (cached) {
-    return cached;
-  }
-  try {
-    if (raw) {
-      const parsed = JSON.parse(raw) as DataPack;
-      if (
-        parsed &&
-        parsed.profile === 'private-real' &&
-        Array.isArray(parsed.clubs) &&
-        parsed.clubs.length > 0 &&
-        Array.isArray(parsed.competitions) &&
-        parsed.competitions.length > 0
-      ) {
-        if (!region || !parsed.region || parsed.region === region || parsed.region === 'mundo') {
-          privatePackCache.set(cacheKey, parsed);
-          return parsed;
-        }
-      }
-    }
-  } catch {
-    // fallback to built-in local private blueprint
-  }
-  const built = buildPrivateRealBlueprintPack(region, 2026);
+  if (cached) return cached;
   privatePackCache.set(cacheKey, built);
   return built;
 }
 
-export function hasCustomUploadedPrivatePack(): boolean {
+export function hasCustomUploadedPrivatePack(id?: string, season?: number): boolean {
   if (isStorePublicBuild()) {
     return false;
   }
-  try {
-    const raw = window.localStorage.getItem(PRIVATE_DATAPACK_STORAGE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as DataPack;
-    return Boolean(parsed && parsed.profile === 'private-real');
-  } catch {
-    return false;
-  }
+  const packs = readPrivateDataPacks();
+  if (id === undefined) return packs.length > 0;
+  return packs.some((pack) => pack.id === id && (season === undefined || pack.season === season));
 }
 
 export function savePrivateDataPack(pack: DataPack): void {
@@ -126,18 +205,73 @@ export function savePrivateDataPack(pack: DataPack): void {
     setActiveDataProfile('fictional');
     return;
   }
+  if (!isUsablePrivatePack(pack)) return;
+
   try {
-    window.localStorage.setItem(PRIVATE_DATAPACK_STORAGE_KEY, JSON.stringify(pack));
+    const packs = readPrivateDataPacks();
+    const identity = privatePackIdentity(pack);
+    const existingIndex = packs.findIndex((candidate) => privatePackIdentity(candidate) === identity);
+    if (existingIndex >= 0) packs[existingIndex] = pack;
+    else packs.push(pack);
+    window.localStorage.setItem(PRIVATE_DATAPACKS_STORAGE_KEY, JSON.stringify(packs));
+    window.localStorage.setItem(ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY, identity);
     window.localStorage.setItem(ACTIVE_DATAPROFILE_STORAGE_KEY, 'private-real');
+    window.localStorage.removeItem(PRIVATE_DATAPACK_STORAGE_KEY);
   } catch {
-    // ignore
+    // ignore storage errors; do not disturb existing save data
   }
 }
 
-export function clearPrivateDataPack(): void {
+/** Ativa uma edição já listada sem alterar o conteúdo de nenhum pacote ou carreira salva. */
+export function setActivePrivateDataPack(id: string, season: number): void {
+  if (isStorePublicBuild()) {
+    setActiveDataProfile('fictional');
+    return;
+  }
+  try {
+    window.localStorage.setItem(ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY, `${id}::${season}`);
+    window.localStorage.setItem(ACTIVE_DATAPROFILE_STORAGE_KEY, 'private-real');
+    privatePackCache.clear();
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearPrivateDataPack(id?: string, season?: number): void {
   privatePackCache.clear();
   try {
-    window.localStorage.removeItem(PRIVATE_DATAPACK_STORAGE_KEY);
+    if (id === undefined) {
+      window.localStorage.removeItem(PRIVATE_DATAPACKS_STORAGE_KEY);
+      window.localStorage.removeItem(PRIVATE_DATAPACK_STORAGE_KEY);
+      window.localStorage.removeItem(ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY);
+    } else {
+      const packs = readPrivateDataPacks().filter(
+        (pack) => !(pack.id === id && (season === undefined || pack.season === season))
+      );
+      window.localStorage.setItem(PRIVATE_DATAPACKS_STORAGE_KEY, JSON.stringify(packs));
+      if (getActivePrivatePackIdentity() === `${id}::${season}` || season === undefined) {
+        const replacement = packs[packs.length - 1];
+        if (replacement) {
+          window.localStorage.setItem(
+            ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY,
+            privatePackIdentity(replacement)
+          );
+        } else {
+          window.localStorage.removeItem(ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY);
+        }
+      }
+      const legacyRaw = window.localStorage.getItem(PRIVATE_DATAPACK_STORAGE_KEY);
+      if (legacyRaw) {
+        try {
+          const legacy = JSON.parse(legacyRaw) as DataPack;
+          if (legacy.id === id && (season === undefined || legacy.season === season)) {
+            window.localStorage.removeItem(PRIVATE_DATAPACK_STORAGE_KEY);
+          }
+        } catch {
+          // Keep malformed legacy data untouched.
+        }
+      }
+    }
     window.localStorage.setItem(ACTIVE_DATAPROFILE_STORAGE_KEY, 'fictional');
   } catch {
     // ignore
@@ -149,8 +283,7 @@ export function getActiveDataPack(region: RegionId = 'brasil'): DataPack {
     return buildFictionalDataPack(2026);
   }
   if (getActiveDataProfile() === 'private-real') {
-    const priv = loadPrivateDataPack(region);
-    if (priv) return priv;
+    return loadPrivateDataPack(region);
   }
   return buildFictionalDataPack(2026);
 }
@@ -162,22 +295,16 @@ export function listAvailablePacksForProfile(
   if (isStorePublicBuild() || profile === 'fictional') {
     return [buildFictionalDataPack(2026)];
   }
-  const uploaded = (() => {
-    try {
-      const raw = window.localStorage.getItem(PRIVATE_DATAPACK_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as DataPack;
-      return parsed && parsed.profile === 'private-real' ? parsed : null;
-    } catch {
-      return null;
-    }
-  })();
 
-  const builtin = buildPrivateRealBlueprintPack(region, 2026);
-  if (uploaded && uploaded.id !== builtin.id) {
-    return [uploaded, builtin];
+  const available = new Map<string, DataPack>();
+  const builtin = getBuiltInPrivatePack(region);
+  available.set(privatePackIdentity(builtin), builtin);
+  for (const pack of readPrivateDataPacks()) {
+    if (isAvailableInRegion(pack, region)) {
+      available.set(privatePackIdentity(pack), pack);
+    }
   }
-  return [builtin];
+  return [...available.values()].sort((a, b) => b.season - a.season || a.name.localeCompare(b.name));
 }
 
 /**
@@ -209,4 +336,3 @@ export function buildSamplePrivateDataPackTemplate(): string {
   };
   return JSON.stringify(template, null, 2);
 }
-
