@@ -49,6 +49,7 @@
         "sidebarImage": "icons/installer/nsis-sidebar.bmp"
       },
       "wix": {
+        "version": "0.3.0",
         "bannerPath": "icons/installer/msi-banner.bmp",
         "dialogImagePath": "icons/installer/msi-dialog.bmp"
       }

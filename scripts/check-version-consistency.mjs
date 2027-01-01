@@ -67,6 +67,21 @@ if (releaseTag !== undefined) {
   }
 }
 
+const bundleTargets = tauriJson.bundle?.targets;
+const wantsMsi = Array.isArray(bundleTargets) && bundleTargets.includes('msi');
+if (wantsMsi) {
+  const wixVersion = tauriJson.bundle?.windows?.wix?.version;
+  const wixPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?$/;
+  if (typeof wixVersion !== 'string' || !wixPattern.test(wixVersion)) {
+    errors.push('src-tauri/tauri.conf.json bundle.windows.wix.version must be a numeric MSI version (major.minor.patch[.build]) because WiX rejects non-numeric pre-release identifiers.');
+  } else {
+    const [major, minor, patch, build] = wixVersion.split('.').map(Number);
+    if (major > 255 || minor > 255 || patch > 65535 || (build !== undefined && build > 65535)) {
+      errors.push(`src-tauri/tauri.conf.json bundle.windows.wix.version exceeds MSI limits: ${wixVersion}.`);
+    }
+  }
+}
+
 const versionCodeText = requireMatch(androidGradle, /^\s*versionCode\s+(\d+)\s*$/m, 'Android versionCode');
 if (versionCodeText !== undefined) {
   const versionCode = Number(versionCodeText);
