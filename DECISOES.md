@@ -35,3 +35,19 @@
 - Indicador de vidro deslizante (desktop+mobile), entrada em cascata, tick de data, pulso no CONTINUAR e wash por estado derivado de dados reais (matchToday, aba Mercado, alerta de diretoria, último resultado via lastMatchId).
 - CSS escopado em `src/styles/topbar-ps5.css`; fontes Barlow Condensed/JetBrains Mono via @fontsource (offline-first) em index.css. Badge de imprensa usa `ps5-mono` (guard anti-IA proíbe font-mono em TSX).
 - Validado: tsc, build de produção e uiAntiAiGuard 7/7.
+
+## 2027-01-01 — TopBar: troca total pelo frontend da Nova TopBar
+- Substituicao total: header antigo (desktop+mobile, NAV_PILLARS visual, refs/indicador fundidos) removido do GameShell; entra o componente real Ps5TopBarHud/HudIcons/hudTopBarSpec do pacote Nova TopBar.
+- Backend dele adaptado ao save: HUD_TAB_TO_SCREEN/screenToHudTab (abas do conceito <-> telas reais), cores do clube (clubPrimary/clubSecondary) no estado neutro, estado visual derivado de matchToday/alerta/ultimo resultado, badge real de imprensa, alerta de diretoria, CTA com 3 modos reais (DIA DE JOGO/CONTINUAR/FECHAR ano), +1d, delta de caixa e slots de utilidade (offline/PWA/salvar/pausa) preservados como props.
+- Validado: tsc, build e uiAntiAiGuard 7/7.
+## 2027-01-01 — TopBar PS5: utilidades fora da barra
+- Dentro do TopBar PS5 ficam apenas clube à esquerda, as 7 abas no centro e dinheiro + data + +1d + CTA à direita. Os dois botões circulares antigos (salvar/ajustes) foram removidos de dentro da barra (utilitySlot nulo nas 3 montagens).
+- Gravações e Ajustes/Pausa ganharam o dock flutuante ShellUtilityDock no canto inferior direito, fora do TopBar, com ícones no mesmo traço do HudIcons; o menu de pausa (Esc/P) continua com salvar, gravações, exportar, auditoria e configurações.
+- Encoding: passadas em massa anteriores corromperam acentos em 20 arquivos; eles foram restaurados do HEAD (git limpo) e só o GameShell recebeu correções cirúrgicas de texto visível (AVANÇANDO, Gravações, Estádio (Ardósia · Padrão), Auto · PC/Celular). Auditoria final de mojibake real: 0 ocorrências em src.
+## 2027-01-01 — TopBar PS5 compacta e centralizada
+- Barra desktop reduzida de h-14 para h-11 (44px): abas h-8/texto 12px, data e CTA h-8, clube em nome 13px + subline 10px e escudo xs (22px) nas 3 montagens do GameShell. Objetivo: devolver espaço de tela ao Gabinete sem perder legibilidade.
+- Centralização real: o container virou grid de 3 zonas (1fr/auto/1fr) em todo desktop, com a navegação justify-self-center; antes o grid só existia em 2xl e as abas ficavam empurradas para a esquerda. Indicador deslizante ajustado para top/bottom 0 na nova altura.
+- Modo compacto (mobile) inalterado. Validado: tsc, build e uiAntiAiGuard 7/7.
+## 2027-01-01 — Utilidades sem overlay
+- O dock flutuante fixo no canto inferior direito sobrepunha cards e textos ao rolar; foi removido. Gravações e Ajustes agora vivem numa faixa no rodapé do conteúdo principal, dentro do fluxo de rolagem, com ícone + rótulo, separada por filete discreto.
+- Nenhum elemento fixed/absolute das utilidades resta sobre a tela; o CSS do dock flutuante (.ps5-utility-dock) foi removido de topbar-ps5.css.

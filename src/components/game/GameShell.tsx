@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import { GAME_TITLE } from '../../game/constants';
@@ -20,12 +20,10 @@ import type {
   ThemeMode,
 } from '../../game/types';
 import { ClubCrest } from './ClubCrest';
-import { OfflineIndicator } from './OfflineIndicator';
 import {
   AlertTriangleIcon,
   ArrowLeftIcon,
   AutoSparkIcon,
-  CalendarMatchIcon,
   CheckCircleIcon,
   ChevronRightIcon,
   CloseCrossIcon,
@@ -35,19 +33,19 @@ import {
   DiagnosticsPulseIcon,
   DriveSyncIcon,
   ExportFileIcon,
-  MatchWhistleIcon,
   MobilePhoneIcon,
   PressMicIcon,
   SaveDiskIcon,
   SaveSlotsIcon,
-  SlidersControlIcon,
   SquadJerseyIcon,
   TacticsBoardIcon,
   TransferArrowsIcon,
   WorldLeagueIcon,
   type PranchetaIconProps,
 } from './PranchetaIcons';
-import { PWAInstallButton } from './PWAInstallButton';
+import { Ps5TopBarHud } from './Ps5TopBarHud';
+import { ShellUtilityDock } from './ShellUtilityDock';
+import type { HudVisualStateId, TopBarTabId } from './hudTopBarSpec';
 import { SaveLoadSlotsModal } from './SaveLoadSlotsModal';
 import { StadiumBackdrop, type BackdropScene } from './StadiumBackdrop';
 
@@ -112,6 +110,43 @@ const NAV_PILLARS: NavItemDef[] = [
 const SHORTCUT_TO_PILLAR: Record<string, NavItemDef> = Object.fromEntries(
   NAV_PILLARS.map((item) => [item.shortcut, item])
 );
+
+// Backend da Nova TopBar: abas do conceito (gabinete/elenco/...) -> telas reais do save.
+const HUD_TAB_TO_SCREEN: Record<
+  TopBarTabId,
+  { id: ScreenId; intent?: ScreenNavigationIntent }
+> = {
+  gabinete: { id: 'dashboard' },
+  elenco: { id: 'squad' },
+  tatica: { id: 'tactics' },
+  mercado: { id: 'club_ops', intent: { clubOpsTab: 'transfers' } },
+  clube: { id: 'club' },
+  imprensa: { id: 'press' },
+  mundo: { id: 'world' },
+};
+
+function screenToHudTab(screen: ScreenId): TopBarTabId {
+  switch (screen) {
+    case 'squad':
+      return 'elenco';
+    case 'tactics':
+      return 'tatica';
+    case 'club_ops':
+      return 'mercado';
+    case 'club':
+      return 'clube';
+    case 'press':
+      return 'imprensa';
+    case 'world':
+    case 'standings':
+    case 'awards':
+    case 'leagues':
+    case 'national_team':
+      return 'mundo';
+    default:
+      return 'gabinete';
+  }
+}
 
 function resolveActivePillar(screen: ScreenId): ScreenId {
   if (
@@ -183,12 +218,6 @@ export function GameShell({
   const [datePulse, setDatePulse] = useState(false);
   const [budgetDelta, setBudgetDelta] = useState<{ amount: number; key: number } | null>(null);
   const prevDayKeyRef = useRef(`${state.seasonYear}-${state.currentDay}`);
-  const mobileTabRefs = useRef<Partial<Record<ScreenId, HTMLButtonElement | null>>>({});
-  const mobileNavRef = useRef<HTMLElement | null>(null);
-  const desktopNavRef = useRef<HTMLElement | null>(null);
-  const desktopTabRefs = useRef<Partial<Record<ScreenId, HTMLButtonElement | null>>>({});
-  const [mobileIndicator, setMobileIndicator] = useState({ left: 0, width: 0, ready: false });
-  const [desktopIndicator, setDesktopIndicator] = useState({ left: 0, width: 0, ready: false });
 
   const userClub = getUserClub(state);
   const prevBudgetRef = useRef<{ saveId: string; clubId: string; budget: number }>({
@@ -202,20 +231,7 @@ export function GameShell({
   }, [activeScreen]);
 
   const activePillar = resolveActivePillar(optimisticTab);
-
-  const updateDesktopIndicator = useCallback(() => {
-    const navEl = desktopNavRef.current;
-    const activeEl = desktopTabRefs.current[activePillar];
-    if (!navEl || !activeEl) return;
-    setDesktopIndicator({ left: activeEl.offsetLeft, width: activeEl.offsetWidth, ready: true });
-  }, [activePillar]);
-
-  const updateMobileIndicator = useCallback(() => {
-    const navEl = mobileNavRef.current;
-    const activeEl = mobileTabRefs.current[activePillar];
-    if (!navEl || !activeEl) return;
-    setMobileIndicator({ left: activeEl.offsetLeft, width: activeEl.offsetWidth, ready: true });
-  }, [activePillar]);
+  const hudActiveTab = screenToHudTab(optimisticTab);
 
   useEffect(() => {
     soundEngine.setMuted(!settings.soundEnabled);
@@ -300,50 +316,12 @@ export function GameShell({
         : detectedLayout;
   const isDesktopLayout = effectiveLayout === 'desktop';
 
-  useLayoutEffect(() => {
-    if (isDesktopLayout) updateDesktopIndicator();
-    else updateMobileIndicator();
-  }, [activePillar, isDesktopLayout, updateDesktopIndicator, updateMobileIndicator]);
-
-  useEffect(() => {
-    const onResize = () => {
-      if (isDesktopLayout) updateDesktopIndicator();
-      else updateMobileIndicator();
-    };
-    window.addEventListener('resize', onResize);
-    let observer: ResizeObserver | undefined;
-    const navEl = isDesktopLayout ? desktopNavRef.current : mobileNavRef.current;
-    if (typeof ResizeObserver !== 'undefined' && navEl) {
-      observer = new ResizeObserver(onResize);
-      observer.observe(navEl);
-    }
-    let cancelled = false;
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        if (!cancelled) onResize();
-      });
-    }
-    return () => {
-      cancelled = true;
-      window.removeEventListener('resize', onResize);
-      observer?.disconnect();
-    };
-  }, [isDesktopLayout, updateDesktopIndicator, updateMobileIndicator]);
-
   useEffect(() => {
     document.documentElement.setAttribute('data-layout-mode', effectiveLayout);
     return () => {
       document.documentElement.removeAttribute('data-layout-mode');
     };
   }, [effectiveLayout]);
-
-  useEffect(() => {
-    if (isDesktopLayout) return;
-    const activeEl = mobileTabRefs.current[activePillar];
-    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
-      activeEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-  }, [activePillar, isDesktopLayout]);
 
   const clubStandingLabel = useMemo(() => {
     const standings = computeStandings(
@@ -374,9 +352,9 @@ export function GameShell({
   const hasClubAlert = Boolean(state.sackedAlert || state.boardAlertActive);
   const clubAlertColor = state.sackedAlert ? '#EF4444' : '#F59E0B';
 
-  // Estado visual da HUD derivado apenas de dados reais já existentes
+// Estado visual da HUD derivado apenas de dados reais já existentes
   // (dia de jogo, aba ativa, alerta da diretoria e último resultado).
-  const hudVisualState: 'aba-selecionada' | 'pre-jogo' | 'vitoria' | 'derrota' | 'mercado' =
+  const hudVisualState: HudVisualStateId =
     (() => {
       if (matchToday && !state.seasonFinished) return 'pre-jogo';
       if (activePillar === 'club_ops') return 'mercado';
@@ -402,32 +380,6 @@ export function GameShell({
       }
       return 'aba-selecionada';
     })();
-  const hudWash =
-    hudVisualState === 'pre-jogo'
-      ? 'radial-gradient(ellipse 70% 55% at 75% 0%, rgba(245, 158, 11, 0.20) 0%, rgba(220, 38, 38, 0.08) 50%, transparent 80%)'
-      : hudVisualState === 'vitoria'
-        ? 'radial-gradient(ellipse 75% 60% at 50% 0%, rgba(16, 185, 129, 0.24) 0%, rgba(52, 211, 153, 0.08) 48%, transparent 80%)'
-        : hudVisualState === 'derrota'
-          ? 'radial-gradient(ellipse 75% 55% at 55% 0%, rgba(220, 38, 38, 0.24) 0%, rgba(15, 23, 42, 0.14) 55%, transparent 82%)'
-          : hudVisualState === 'mercado'
-            ? 'radial-gradient(ellipse 70% 55% at 62% 0%, rgba(16, 185, 129, 0.20) 0%, rgba(56, 189, 248, 0.08) 50%, transparent 80%)'
-            : 'radial-gradient(ellipse 70% 55% at 35% 0%, rgba(220, 38, 38, 0.16) 0%, rgba(16, 185, 129, 0.08) 45%, transparent 78%)';
-  const hudAccent =
-    hudVisualState === 'pre-jogo'
-      ? '#FCD34D'
-      : hudVisualState === 'vitoria' || hudVisualState === 'mercado'
-        ? '#6EE7B7'
-        : hudVisualState === 'derrota'
-          ? '#FCA5A5'
-          : '#F4F6F5';
-  const hudGlow =
-    hudVisualState === 'pre-jogo'
-      ? 'rgba(251, 191, 36, 0.45)'
-      : hudVisualState === 'vitoria' || hudVisualState === 'mercado'
-        ? 'rgba(52, 211, 153, 0.45)'
-        : hudVisualState === 'derrota'
-          ? 'rgba(248, 113, 113, 0.42)'
-          : 'rgba(244, 246, 245, 0.35)';
 
   const floatingAlert = useMemo<{
     id: string;
@@ -455,7 +407,7 @@ export function GameShell({
         id: `board-alert-${state.seasonYear}-${state.ultimatumRemaining ?? 'active'}`,
         eyebrow: 'Alerta da Diretoria',
         title: state.ultimatumRemaining
-          ? `Ultimato ativo · ${state.ultimatumRemaining} jogo(s)`
+          ? `Ultimato ativo ? ? ${state.ultimatumRemaining} jogo(s)`
           : 'Diretoria monitorando desempenho',
         detail: 'Consulte metas e respaldo em Diretoria e Imprensa.',
         actionLabel: 'Abrir Diretoria e Imprensa',
@@ -496,8 +448,8 @@ export function GameShell({
       return {
         id: `job-${priorityJob.id}-${priorityJob.applicationStatus ?? 'open'}`,
         eyebrow: 'Mercado de Técnicos',
-        title: `${titlePrefix} · ${priorityJob.clubName}`,
-        detail: `${priorityJob.leagueName} · 1 clique para ver detalhes.`,
+        title: `${titlePrefix} ? ? ${priorityJob.clubName}`,
+        detail: `${priorityJob.leagueName} ? ? 1 clique para ver detalhes.`,
         actionLabel: 'Abrir Mercado de Técnicos',
         accentColor: '#6CC4F5',
         kind: 'job',
@@ -584,457 +536,146 @@ export function GameShell({
         Pular para o conteúdo
       </a>
 
-      {/* Barra Superior: Desktop (h-14) ou Barra Única Compacta Mobile Paisagem (44px, sem dock inferior) */}
-      <header
-        className={`broadcast-topbar topbar-premium ps5-hud safe-area-x safe-area-top z-30 shrink-0 ${
-          isDesktopLayout
-            ? 'relative h-14'
-            : isShortLandscape
-              ? 'sticky top-0 h-11'
-              : 'sticky top-0 h-12'
-        }`}
-        data-match-day={matchToday && !state.seasonFinished ? 'true' : undefined}
-        data-hud-state={hudVisualState}
-        style={
-          {
-            '--hud-accent': hudAccent,
-            '--hud-glow': hudGlow,
-          } as React.CSSProperties
-        }
-      >
-        <div aria-hidden="true" className="ps5-hud-scrim" />
-        <div aria-hidden="true" className="ps5-hud-wash" style={{ background: hudWash }} />
-        {isDesktopLayout ? (
-          <div className="topbar-hud-content topbar-hud-content--desktop relative z-10 mx-auto flex h-full max-w-[1600px] items-center justify-between gap-2 px-3 xl:px-4 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-            {/* Esquerda: Bloco de Identidade do Clube clicável (leva ao Gabinete) */}
-            <div className="ps5-enter-1 flex min-w-0 shrink items-center 2xl:justify-self-start">
-              <button
-                type="button"
-                onClick={() => handleSelectScreen('dashboard')}
-                aria-label={`${userClub.name} — ${clubStandingLabel}. Voltar ao Gabinete`}
-                title={`${userClub.name} · ${clubStandingLabel}`}
-                className="topbar-club-identity focus-ring group flex min-w-0 items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-left transition-colors hover:bg-white/[0.06] active:scale-[0.98]"
-              >
-                <span className="ps5-club-crest">
-                  <span
-                    aria-hidden="true"
-                    className="ps5-club-crest-glow"
-                    style={{ backgroundColor: hudGlow }}
-                  />
-                  <ClubCrest
-                    shortName={userClub.shortName}
-                    colors={userClub.colors}
-                    pattern={userClub.badgePattern}
-                    shape={userClub.badgeShape}
-                    tier={userClub.tier}
-                    reputation={userClub.reputation}
-                    size="sm"
-                  />
-                </span>
-                <span className="min-w-0">
-                  <span className="ps5-club-name block max-w-[120px] truncate text-[15px] font-bold uppercase leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] transition-colors group-hover:text-white lg:max-w-[160px] xl:max-w-[200px]">
-                    {userClub.name}
-                  </span>
-                  <span className="block truncate text-[11px] font-medium leading-tight tabular-nums text-[#A6ACA7]">
-                    {clubStandingLabel}
-                  </span>
-                </span>
-              </button>
-            </div>
-
-            {/* Centro: Pílula Glass Central com os 7 pilares claros e rótulos sempre visíveis */}
-            <nav
-              ref={desktopNavRef}
-              aria-label="Navegação principal do clube"
-              className="topbar-nav topbar-nav--desktop ps5-enter-2 no-scrollbar relative flex h-10 min-w-0 max-w-full shrink items-center gap-0.5 overflow-x-auto rounded-full px-1.5 2xl:justify-self-center"
-            >
-              {desktopIndicator.ready && (
-                <span
-                  aria-hidden="true"
-                  className="ps5-hud-indicator"
-                  style={{
-                    transform: `translate3d(${desktopIndicator.left}px, 0, 0)`,
-                    width: `${desktopIndicator.width}px`,
-                  }}
-                />
-              )}
-              {NAV_PILLARS.map((item) => {
-                const Icon = item.icon;
-                const active = activePillar === item.id;
-                const showPressBadge = item.id === 'press' && unreadCount > 0;
-                const showClubBadge = item.id === 'club' && hasClubAlert;
-                return (
-                  <button
-                    key={item.id}
-                    ref={(el) => {
-                      desktopTabRefs.current[item.id] = el;
-                    }}
-                    type="button"
-                    aria-current={active ? 'page' : undefined}
-                    aria-label={`${item.label} (Atalho ${item.shortcut})`}
-                    title={`${item.label} (${item.shortcut})`}
-                    onClick={() => handleSelectScreen(item.id, item.intent)}
-                    className={`topbar-nav-tab focus-ring relative flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] transition-all duration-150 active:scale-[0.97] xl:px-2.5 xl:text-xs ${
-                      active
-                        ? 'font-bold text-white scale-[1.03]'
-                        : 'font-medium text-[#A6ACA7] hover:bg-white/[0.08] hover:text-white'
-                    }`}
-                  >
-                    <Icon
-                      className={`h-3.5 w-3.5 shrink-0 transition-opacity duration-200 xl:h-4 xl:w-4 ${
-                        active ? 'opacity-100' : 'opacity-70'
-                      }`}
-                      style={active ? { color: '#FFFFFF' } : undefined}
-                      aria-hidden={true}
-                    />
-                    <span className="whitespace-nowrap tracking-wide">{item.label}</span>
-                    {showPressBadge && (
-                      <span
-                        className="topbar-press-badge ps5-mono inline-flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full bg-[#5AB4EC] px-1 text-[10px] font-bold leading-none text-[#04121E]"
-                        aria-label={`${unreadCount} pendências`}
-                      >
-                        {unreadCount > 9 ? '9+' : unreadCount}
-                      </span>
-                    )}
-                    {showClubBadge && (
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full ring-2 ring-[#191C1A]"
-                        style={{
-                          backgroundColor: clubAlertColor,
-                          boxShadow: `0 0 8px ${clubAlertColor}`,
-                        }}
-                        aria-label="Alerta da diretoria"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Direita: Caixa + Delta Animado + Ações | separador | Data + CTA Único */}
-            <div className="ps5-enter-3 flex shrink-0 items-center justify-end gap-1.5 xl:gap-2 2xl:justify-self-end">
-              <OfflineIndicator />
-
-              <div className="hidden 2xl:block">
-                <PWAInstallButton compact />
-              </div>
-
-              {/* Pílula de Saldo + Delta Animado (Desktop) */}
-              <div className="relative hidden shrink-0 items-center gap-1.5 lg:inline-flex">
-                <div
-                  className="glass-pill topbar-value-chip inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[11px]"
-                  title="Saldo disponível em caixa"
-                >
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: userClub.budget < 0 ? '#F87171' : '#22C55E' }}
-                    aria-hidden="true"
-                  />
-                  <strong className="ps5-mono whitespace-nowrap font-semibold leading-none text-white">
-                    {formatCurrencyShortBRL(userClub.budget)}
-                  </strong>
-                </div>
-                {budgetDelta && budgetDeltaLabel && (
-                  <span
-                    key={budgetDelta.key}
-                    role="status"
-                    aria-live="polite"
-                    className={`prancheta-screen-enter pointer-events-none inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-[2px] border border-white/[0.08] border-l-[3px] px-2 text-[11px] font-bold leading-none tabular-nums ${
-                      budgetDelta.amount > 0
-                        ? 'border-l-emerald-400 bg-emerald-500/18 text-emerald-300 shadow-[0_0_12px_rgba(34,197,94,0.22)]'
-                        : 'border-l-rose-400 bg-rose-500/18 text-rose-300 shadow-[0_0_12px_rgba(248,113,113,0.22)]'
-                    }`}
-                  >
-                    {budgetDeltaLabel}
-                  </span>
-                )}
-              </div>
-
-              {/* Ícone Gravações (Salvar e Carregar) */}
-              <button
-                type="button"
-                onClick={() => setSlotsOpen(true)}
-                aria-label="Abrir gravações da carreira"
-                title="Salvar e carregar carreira"
-                className="glass-pill focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:border-white/25 hover:text-white active:scale-[0.97]"
-              >
-                <SaveSlotsIcon className="h-4 w-4 text-[#6CC4F5]" aria-hidden />
-              </button>
-
-              {/* Ícone discreto de Menu de Pausa */}
-              <button
-                type="button"
-                aria-label="Abrir menu de pausa"
-                title="Menu de pausa (Esc)"
-                onClick={() => onTogglePause(true)}
-                className="glass-pill focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:border-white/25 hover:text-white active:scale-[0.97]"
-              >
-                <SlidersControlIcon className="h-4 w-4" aria-hidden />
-              </button>
-
-              <span className="hud-divider" aria-hidden="true" />
-
-              {/* Pílula compacta de Data Atual */}
-              <div
-                title={`Data atual: ${fullCareerDate}`}
+      {/* TopBar HUD PS5 (Nova TopBar): frontend novo, backend ligado ao save real */}
+      {matchToday && !state.seasonFinished ? (
+        <Ps5TopBarHud
+          compact={!isDesktopLayout}
+          activeTab={hudActiveTab}
+          onSelectTab={(tab) => {
+            const target = HUD_TAB_TO_SCREEN[tab];
+            handleSelectScreen(target.id, target.intent);
+          }}
+          stateId="pre-jogo"
+          clubName={userClub.name}
+          clubSubline={clubStandingLabel}
+          budgetText={formatCurrencyShortBRL(userClub.budget)}
+          dateText={compactCareerDate}
+          pressCount={unreadCount}
+          continueLabel="DIA DE JOGO"
+          crestSlot={
+            <ClubCrest
+              shortName={userClub.shortName}
+              colors={userClub.colors}
+              pattern={userClub.badgePattern}
+              shape={userClub.badgeShape}
+              tier={userClub.tier}
+              reputation={userClub.reputation}
+              size="xs"
+            />
+          }
+          clubPrimary={clubPrimary}
+          clubSecondary={clubSecondary}
+          clubAlert={hasClubAlert ? { color: clubAlertColor } : null}
+          continueDisabled={isAdvancing}
+          onClubClick={() => handleSelectScreen('dashboard')}
+          onAdvanceDay={onAdvanceDay}
+          onContinue={() => handleSelectScreen('matchday')}
+          budgetDeltaSlot={
+            budgetDelta && budgetDeltaLabel ? (
+              <span
+                key={budgetDelta.key}
+                role="status"
                 aria-live="polite"
-                className={`glass-pill topbar-date-chip inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold tabular-nums transition-colors duration-200 xl:px-3 ${
-                  datePulse
-                    ? 'border-[#22C55E]/80 bg-[#22C55E]/20 text-emerald-100 shadow-[0_0_16px_rgba(34,197,94,0.42)]'
-                    : 'text-white/95'
+                className={`prancheta-screen-enter pointer-events-none inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-[2px] border border-white/[0.08] border-l-[3px] px-2 text-[11px] font-bold leading-none tabular-nums ${
+                  budgetDelta.amount > 0
+                    ? 'border-l-emerald-400 bg-emerald-500/18 text-emerald-300 shadow-[0_0_12px_rgba(34,197,94,0.22)]'
+                    : 'border-l-rose-400 bg-rose-500/18 text-rose-300 shadow-[0_0_12px_rgba(248,113,113,0.22)]'
                 }`}
               >
-                <CalendarMatchIcon
-                  className={`h-3.5 w-3.5 shrink-0 transition-colors duration-300 ${
-                    datePulse ? 'text-[#22C55E]' : 'text-[#6CC4F5]'
-                  }`}
-                  aria-hidden
-                />
-                <span
-                  key={`${state.seasonYear}-${state.currentDay}`}
-                  className="ps5-day-tick whitespace-nowrap"
-                >
-                  {compactCareerDate}
-                </span>
-              </div>
-
-              {/* Botão pílula principal: DIA DE JOGO › ou CONTINUAR › */}
-              {matchToday && !state.seasonFinished ? (
-                <button
-                  type="button"
-                  onClick={() => handleSelectScreen('matchday')}
-                  className="topbar-cta topbar-cta--matchday focus-ring inline-flex h-9 items-center gap-1 rounded-full bg-[#22C55E] px-3.5 text-xs font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_20px_rgba(34,197,94,0.42),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-150 hover:brightness-110 active:scale-[0.97] whitespace-nowrap xl:px-4"
-                >
-                  <MatchWhistleIcon className="h-3.5 w-3.5" aria-hidden={true} />
-                  <span>DIA DE JOGO</span>
-                  <ChevronRightIcon className="h-4 w-4 -mr-1" aria-hidden />
-                </button>
-              ) : !state.seasonFinished ? (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={isAdvancing}
-                    onClick={onAdvanceDay}
-                    className="glass-pill focus-ring hidden h-9 items-center rounded-full px-2.5 text-[11px] font-semibold tabular-nums text-[#C6D4E5] transition-colors duration-150 hover:border-white/25 hover:text-white active:scale-[0.97] disabled:cursor-wait disabled:opacity-55 2xl:inline-flex whitespace-nowrap"
-                    title="Avançar exatamente 1 dia"
-                  >
-                    +1d
-                  </button>
-                <button
-                  type="button"
-                  disabled={isAdvancing}
-                  onClick={onAdvanceToMatchday ?? onAdvanceDay}
-                  className="topbar-cta topbar-cta--advance btn-action focus-ring relative inline-flex h-9 items-center gap-1 overflow-hidden rounded-full px-3.5 text-xs font-bold uppercase tracking-wider shadow-[0_4px_18px_rgba(255,197,61,0.32)] transition-all duration-150 hover:scale-[1.03] active:scale-[0.97] disabled:cursor-wait disabled:opacity-80 whitespace-nowrap xl:px-4"
-                >
-                  {datePulse && (
-                    <span
-                      aria-hidden="true"
-                      className="ps5-continue-pulse pointer-events-none absolute inset-0 rounded-full ring-2 ring-white/70"
-                    />
-                  )}
-                  <span>{isAdvancing ? 'AVANÇANDO' : 'CONTINUAR'}</span>
-                  <ChevronRightIcon
-                    className={`h-4 w-4 -mr-1 ${isAdvancing ? 'animate-pulse' : ''}`}
-                    aria-hidden
-                  />
-                </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onOpenSeasonEnd?.()}
-                  className="topbar-cta topbar-cta--season-end focus-ring inline-flex h-9 items-center gap-1 rounded-full bg-[#22C55E] px-4 text-xs font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_20px_rgba(34,197,94,0.42),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-150 hover:brightness-110 active:scale-[0.97] whitespace-nowrap"
-                >
-                  <span>FECHAR {state.seasonYear}</span>
-                  <ChevronRightIcon className="h-4 w-4 -mr-1" aria-hidden />
-                </button>
-              )}
-            </div>
-          </div>
-        ) : (
-          /* MOBILE / MOBILE PAISAGEM: UMA ÚNICA BARRA COMPACTA NO TOPO (44px, sem dock inferior) */
-          <div className="topbar-hud-content topbar-hud-content--mobile relative z-10 mx-auto flex h-full w-full max-w-[1600px] items-center gap-1.5 px-2">
-            {/* Esquerda: Pausa + Mini Escudo do Clube + Saldo compacto */}
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                aria-label="Abrir menu de pausa"
-                title="Menu de pausa"
-                onClick={() => onTogglePause(true)}
-                className="glass-pill focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/85 active:scale-[0.97]"
-              >
-                <SlidersControlIcon className="h-3.5 w-3.5" aria-hidden />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectScreen('dashboard')}
-                aria-label={`${userClub.name} — voltar ao Gabinete`}
-                title={`${userClub.name} · ${clubStandingLabel}`}
-                className="glass-pill focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full p-1 active:scale-[0.97]"
-              >
-                <ClubCrest
-                  shortName={userClub.shortName}
-                  colors={userClub.colors}
-                  pattern={userClub.badgePattern}
-                  shape={userClub.badgeShape}
-                  tier={userClub.tier}
-                  reputation={userClub.reputation}
-                  size="xs"
-                />
-              </button>
-
-              <div
-                className="glass-pill topbar-value-chip inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] tabular-nums"
-                title="Saldo disponível em caixa"
-              >
-                <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: userClub.budget < 0 ? '#F87171' : '#22C55E' }}
-                  aria-hidden="true"
-                />
-                <strong className="whitespace-nowrap font-bold text-white">
-                  {formatCurrencyShortBRL(userClub.budget)}
-                </strong>
-              </div>
-
-              {budgetDelta && budgetDeltaLabel && (
-                <span
-                  key={budgetDelta.key}
-                  role="status"
-                  aria-live="polite"
-                  className={`prancheta-screen-enter pointer-events-none hidden h-6 shrink-0 items-center whitespace-nowrap rounded-[2px] border border-white/[0.08] border-l-[3px] px-1.5 text-[10px] font-bold leading-none tabular-nums min-[700px]:inline-flex ${
-                    budgetDelta.amount > 0
-                      ? 'border-l-emerald-400 bg-emerald-500/18 text-emerald-300'
-                      : 'border-l-rose-400 bg-rose-500/18 text-rose-300'
-                  }`}
-                >
-                  {budgetDeltaLabel}
-                </span>
-              )}
-            </div>
-
-            {/* Centro: 7 Pilares deslizáveis (rótulo no ativo, ícones limpos nos demais) */}
-            <nav
-              ref={mobileNavRef}
-              aria-label="Navegação principal do clube"
-              className="topbar-nav topbar-nav--mobile mobile-nav-strip ps5-enter-2 relative flex h-9 min-w-0 flex-1 items-center overflow-x-auto rounded-full px-1"
-            >
-              {mobileIndicator.ready && (
-                <span
-                  aria-hidden="true"
-                  className="ps5-hud-indicator"
-                  style={{
-                    transform: `translate3d(${mobileIndicator.left}px, 0, 0)`,
-                    width: `${mobileIndicator.width}px`,
-                  }}
-                />
-              )}
-              {NAV_PILLARS.map((item) => {
-                const Icon = item.icon;
-                const active = activePillar === item.id;
-                const showPressBadge = item.id === 'press' && unreadCount > 0;
-                const showClubBadge = item.id === 'club' && hasClubAlert;
-                return (
-                  <button
-                    key={item.id}
-                    ref={(el) => {
-                      mobileTabRefs.current[item.id] = el;
-                    }}
-                    type="button"
-                    aria-current={active ? 'page' : undefined}
-                    aria-label={item.label}
-                    title={item.label}
-                    onClick={() => handleSelectScreen(item.id, item.intent)}
-                    className={`topbar-nav-tab focus-ring relative inline-flex h-[30px] shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-full text-[11px] transition-all active:scale-[0.97] ${
-                      active
-                        ? 'gap-1 px-2.5 font-bold text-white scale-[1.03]'
-                        : 'w-8 px-0 font-semibold text-[#A6ACA7] hover:text-white'
-                    }`}
-                  >
-                    <Icon
-                      className={`h-3.5 w-3.5 shrink-0 transition-opacity duration-200 ${
-                        active ? 'opacity-100' : 'opacity-70'
-                      }`}
-                      style={active ? { color: '#FFFFFF' } : undefined}
-                      aria-hidden={true}
-                    />
-                    {active && <span>{item.shortLabel}</span>}
-                    {showPressBadge && (
-                      <span
-                        className={`topbar-press-badge h-1.5 w-1.5 shrink-0 rounded-full bg-[#5AB4EC] ${
-                          active ? '' : 'absolute right-1 top-1 ring-1 ring-[#191C1A]'
-                        }`}
-                        aria-label={`${unreadCount} pendências`}
-                      />
-                    )}
-                    {showClubBadge && (
-                      <span
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                          active ? '' : 'absolute right-1 top-1 ring-1 ring-[#191C1A]'
-                        }`}
-                        style={{ backgroundColor: clubAlertColor }}
-                        aria-label="Alerta da diretoria"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-
-            <span className="hud-divider hidden min-[560px]:block" aria-hidden="true" />
-
-            {/* Direita: Data curta + JOGO / CONTINUAR sempre firme no polegar direito */}
-            <div className="flex shrink-0 items-center gap-1">
-              <div
-                title={`Data atual: ${fullCareerDate}`}
+                {budgetDeltaLabel}
+              </span>
+            ) : undefined
+          }
+          utilitySlot={null}
+        />
+      ) : !state.seasonFinished ? (
+        <Ps5TopBarHud
+          compact={!isDesktopLayout}
+          activeTab={hudActiveTab}
+          onSelectTab={(tab) => {
+            const target = HUD_TAB_TO_SCREEN[tab];
+            handleSelectScreen(target.id, target.intent);
+          }}
+          stateId={hudVisualState}
+          clubName={userClub.name}
+          clubSubline={clubStandingLabel}
+          budgetText={formatCurrencyShortBRL(userClub.budget)}
+          dateText={compactCareerDate}
+          pressCount={unreadCount}
+          continueLabel={isAdvancing ? 'AVANÇANDO' : 'CONTINUAR'}
+          crestSlot={
+            <ClubCrest
+              shortName={userClub.shortName}
+              colors={userClub.colors}
+              pattern={userClub.badgePattern}
+              shape={userClub.badgeShape}
+              tier={userClub.tier}
+              reputation={userClub.reputation}
+              size="xs"
+            />
+          }
+          introKey={1}
+          dayTickKey={datePulse ? state.currentDay : 0}
+          clubPrimary={clubPrimary}
+          clubSecondary={clubSecondary}
+          clubAlert={hasClubAlert ? { color: clubAlertColor } : null}
+          continueDisabled={isAdvancing}
+          onClubClick={() => handleSelectScreen('dashboard')}
+          onAdvanceDay={onAdvanceDay}
+          onContinue={onAdvanceToMatchday ?? onAdvanceDay}
+          budgetDeltaSlot={
+            budgetDelta && budgetDeltaLabel ? (
+              <span
+                key={budgetDelta.key}
+                role="status"
                 aria-live="polite"
-                className={`glass-pill topbar-date-chip hidden h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-semibold tabular-nums min-[560px]:inline-flex ${
-                  datePulse
-                    ? 'border-[#22C55E]/80 bg-[#22C55E]/20 text-emerald-100'
-                    : 'text-white/90'
+                className={`prancheta-screen-enter pointer-events-none inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-[2px] border border-white/[0.08] border-l-[3px] px-2 text-[11px] font-bold leading-none tabular-nums ${
+                  budgetDelta.amount > 0
+                    ? 'border-l-emerald-400 bg-emerald-500/18 text-emerald-300 shadow-[0_0_12px_rgba(34,197,94,0.22)]'
+                    : 'border-l-rose-400 bg-rose-500/18 text-rose-300 shadow-[0_0_12px_rgba(248,113,113,0.22)]'
                 }`}
               >
-                <span className="whitespace-nowrap">{compactCareerDate}</span>
-              </div>
-
-              {matchToday && !state.seasonFinished ? (
-                <button
-                  type="button"
-                  onClick={() => handleSelectScreen('matchday')}
-                  className="topbar-cta topbar-cta--matchday focus-ring inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#22C55E] px-3 text-[11px] font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_16px_rgba(34,197,94,0.45),inset_0_1px_0_rgba(255,255,255,0.3)] active:scale-[0.97]"
-                >
-                  <MatchWhistleIcon className="h-3.5 w-3.5" aria-hidden={true} />
-                  <span>JOGO</span>
-                  <ChevronRightIcon className="h-3.5 w-3.5 -mr-0.5" aria-hidden />
-                </button>
-              ) : !state.seasonFinished ? (
-                <button
-                  type="button"
-                  disabled={isAdvancing}
-                  onClick={onAdvanceToMatchday ?? onAdvanceDay}
-                  className="topbar-cta topbar-cta--advance btn-action focus-ring inline-flex h-9 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-3 text-[11px] font-bold uppercase tracking-wider shadow-[0_4px_14px_rgba(255,197,61,0.32)] active:scale-[0.97] disabled:cursor-wait disabled:opacity-80"
-                >
-                  <span>{isAdvancing ? 'AVANÇANDO' : 'CONTINUAR'}</span>
-                  <ChevronRightIcon
-                    className={`h-3.5 w-3.5 -mr-0.5 ${isAdvancing ? 'animate-pulse' : ''}`}
-                    aria-hidden
-                  />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onOpenSeasonEnd?.()}
-                  className="topbar-cta topbar-cta--season-end focus-ring inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#22C55E] px-3 text-[11px] font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_16px_rgba(34,197,94,0.45),inset_0_1px_0_rgba(255,255,255,0.3)] active:scale-[0.97]"
-                >
-                  <span>FECHAR {state.seasonYear}</span>
-                  <ChevronRightIcon className="h-3.5 w-3.5 -mr-0.5" aria-hidden />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </header>
+                {budgetDeltaLabel}
+              </span>
+            ) : undefined
+          }
+          utilitySlot={null}
+        />
+      ) : (
+        <Ps5TopBarHud
+          compact={!isDesktopLayout}
+          activeTab={hudActiveTab}
+          onSelectTab={(tab) => {
+            const target = HUD_TAB_TO_SCREEN[tab];
+            handleSelectScreen(target.id, target.intent);
+          }}
+          stateId="aba-selecionada"
+          clubName={userClub.name}
+          clubSubline={clubStandingLabel}
+          budgetText={formatCurrencyShortBRL(userClub.budget)}
+          dateText={compactCareerDate}
+          pressCount={unreadCount}
+          continueLabel={`FECHAR ${state.seasonYear}`}
+          crestSlot={
+            <ClubCrest
+              shortName={userClub.shortName}
+              colors={userClub.colors}
+              pattern={userClub.badgePattern}
+              shape={userClub.badgeShape}
+              tier={userClub.tier}
+              reputation={userClub.reputation}
+              size="xs"
+            />
+          }
+          clubPrimary={clubPrimary}
+          clubSecondary={clubSecondary}
+          clubAlert={hasClubAlert ? { color: clubAlertColor } : null}
+          onClubClick={() => handleSelectScreen('dashboard')}
+          onAdvanceDay={onAdvanceDay}
+          onContinue={() => onOpenSeasonEnd?.()}
+          utilitySlot={null}
+        />
+      )}
 
       {/* Faixa/Overlay Cinematográfica de Avanço de Calendário (estilo Champman 16 / FM) */}
       {advancingInfo && (
@@ -1232,6 +873,12 @@ export function GameShell({
             <div key={activeScreen} className="prancheta-screen-enter">
               {children}
             </div>
+            {!paused && !slotsOpen && (
+              <ShellUtilityDock
+                onOpenSaves={() => setSlotsOpen(true)}
+                onOpenPause={() => onTogglePause(true)}
+              />
+            )}
             </div>
           </main>
         </div>
@@ -1251,7 +898,7 @@ export function GameShell({
           >
             <div className="flex shrink-0 items-center justify-between border-b border-white/10 pb-2.5 sm:pb-3">
               <h2 id="pause-modal-title" className="font-display text-lg font-bold uppercase">
-                {GAME_TITLE} — Pausa
+                {GAME_TITLE} PAUSA
               </h2>
               <button
                 type="button"
@@ -1550,3 +1197,5 @@ export function GameShell({
     </div>
   );
 }
+
+
