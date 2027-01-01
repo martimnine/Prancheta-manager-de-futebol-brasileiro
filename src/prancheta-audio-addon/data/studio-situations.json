@@ -1,0 +1,254 @@
+[
+  {
+    "id": "sit_coach_pressure_crisis",
+    "triggerCode": "TEAM_CRISIS_COACH_PRESSURE",
+    "voiceRole": "comentarista_tatico",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_coach_pressure_crisis.wav",
+    "ptBrScript": "O clima nos bastidores está pesadíssimo. São semanas sem convencer e a arquibancada já dá sinais claros de impaciência com o trabalho do treinador.",
+    "cooldownSec": 240
+  },
+  {
+    "id": "sit_unbeaten_momentum",
+    "triggerCode": "TEAM_UNBEATEN_STREAK",
+    "voiceRole": "narrador_principal",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_unbeaten_momentum.wav",
+    "ptBrScript": "Que fase vive essa equipe! Entra em campo confiante, jogando leve, carregando uma sequência invicta que impõe respeito em qualquer estádio do país.",
+    "cooldownSec": 300
+  },
+  {
+    "id": "sit_relegation_z4_drama",
+    "triggerCode": "TEAM_RELEGATION_DRAMA",
+    "voiceRole": "narrador_principal",
+    "priority": "P1",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_relegation_z4_drama.wav",
+    "ptBrScript": "A calculadora está ligada na beira do campo! Cada bola dividida hoje vale permanência na divisão — perder pontos aqui pode custar uma temporada inteira.",
+    "cooldownSec": 180
+  },
+  {
+    "id": "sit_promotion_fight",
+    "triggerCode": "TEAM_PROMOTION_PUSH",
+    "voiceRole": "reporter_torcida",
+    "priority": "P1",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_promotion_fight.wav",
+    "ptBrScript": "Dá pra sentir o arrepio na arquibancada! O torcedor sabe que mais noventa minutos de entrega colocam o clube de volta na elite do futebol brasileiro.",
+    "cooldownSec": 180
+  },
+  {
+    "id": "sit_cup_giant_killing",
+    "triggerCode": "CUP_GIANT_KILLING_UPSET",
+    "voiceRole": "narrador_principal",
+    "priority": "P0",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_cup_giant_killing.wav",
+    "ptBrScript": "Olha a história sendo escrita diante dos nossos olhos! O time de menor orçamento joga sem medo nenhum e coloca um gigante nacional contra as cordas na Copa!",
+    "cooldownSec": 120
+  },
+  {
+    "id": "sit_derby_pre_match_fire",
+    "triggerCode": "DERBY_HOT_CLIMATE",
+    "voiceRole": "reporter_torcida",
+    "priority": "P1",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_derby_pre_match_fire.wav",
+    "ptBrScript": "Não existe jogo comum quando esses dois rivais se encontram. Estádio tomado, provocações dos dois lados e uma atmosfera elétrica que faz o gramado tremer!",
+    "cooldownSec": 360
+  },
+  {
+    "id": "sit_new_manager_debut",
+    "triggerCode": "NEW_MANAGER_DEBUT",
+    "voiceRole": "reporter_campo",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_new_manager_debut.wav",
+    "ptBrScript": "Primeiro teste oficial do novo comandante na beira do gramado. Ele gesticula muito, pede linha compacta e tenta mudar a postura do time logo na estreia.",
+    "cooldownSec": 360
+  },
+  {
+    "id": "sit_star_signing_debut",
+    "triggerCode": "STAR_SIGNING_DEBUT",
+    "voiceRole": "narrador_principal",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_star_signing_debut.wav",
+    "ptBrScript": "Todos os holofotes voltados para a grande contratação da temporada! A torcida aplaude cada toque na bola esperando que ele já decida na estreia.",
+    "cooldownSec": 300
+  },
+  {
+    "id": "sit_youth_academy_gem",
+    "triggerCode": "YOUTH_ACADEMY_SPOTLIGHT",
+    "voiceRole": "comentarista_tatico",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_youth_academy_gem.wav",
+    "ptBrScript": "Olha a personalidade desse garoto criado na base! Sem sentir o peso da camisa, pede a bola no setor mais apertado do campo e chama o drible pra cima da marcação.",
+    "cooldownSec": 240
+  },
+  {
+    "id": "sit_ex_player_law",
+    "triggerCode": "EX_PLAYER_FACING_OLD_CLUB",
+    "voiceRole": "narrador_principal",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_ex_player_law.wav",
+    "ptBrScript": "Atenção nele! Enfrenta hoje o clube onde foi revelado — e no futebol brasileiro todo mundo sabe o perigo que a famosa lei do ex carrega nesses jogos.",
+    "cooldownSec": 300
+  },
+  {
+    "id": "sit_rotated_squad_cup",
+    "triggerCode": "ROTATED_SQUAD_PRIORITIZING_CUP",
+    "voiceRole": "comentarista_tatico",
+    "priority": "P3",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_rotated_squad_cup.wav",
+    "ptBrScript": "A escalação mista deixa clara a prioridade da comissão técnica nesta semana. É chance de ouro para os reservas mostrarem serviço e brigarem por vaga.",
+    "cooldownSec": 360
+  },
+  {
+    "id": "sit_taboo_broken",
+    "triggerCode": "STADIUM_TABOO_BROKEN",
+    "voiceRole": "apresentador_pos_jogo",
+    "priority": "P0",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_taboo_broken.wav",
+    "ptBrScript": "Cai um tabu histórico nesta noite! Depois de anos de jejum neste estádio, a equipe quebra a escrita com autoridade e leva três pontos com sabor de título.",
+    "cooldownSec": 60
+  },
+  {
+    "id": "sit_penalty_shootout_tension",
+    "triggerCode": "PENALTY_SHOOTOUT_TENSION",
+    "voiceRole": "narrador_principal",
+    "priority": "P0",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_penalty_shootout_tension.wav",
+    "ptBrScript": "Coração na boca, silêncio pesado no estádio! Vai para a marca da cal na cobrança decisiva — tudo o que foi feito na temporada se resume a onze metros.",
+    "cooldownSec": 20
+  },
+  {
+    "id": "sit_extra_time_fatigue",
+    "triggerCode": "EXTRA_TIME_FATIGUE",
+    "voiceRole": "reporter_campo",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_extra_time_fatigue.wav",
+    "ptBrScript": "Na prorrogação já não existe perna inteira em campo. Vários jogadores alongam nos cantos do gramado enquanto os técnicos gritam pedindo concentração pura.",
+    "cooldownSec": 180
+  },
+  {
+    "id": "sit_champions_libertadores_night",
+    "triggerCode": "CONTINENTAL_KNOCKOUT_NIGHT",
+    "voiceRole": "narrador_principal",
+    "priority": "P1",
+    "audioUrl": "/assets/audio/studio/vo/situations/sit_champions_libertadores_night.wav",
+    "ptBrScript": "Noite de mata-mata continental tem cheiro diferente! Estádio lotado, luzes acesas e noventa minutos onde qualquer erro defensivo pode significar adeus ao torneio.",
+    "cooldownSec": 360
+  },
+  {
+    "id": "com_halftime_tactical_shift",
+    "triggerCode": "TACTICAL_HALFTIME_ADJUSTMENT",
+    "voiceRole": "comentarista_tatico",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_halftime_tactical_shift.wav",
+    "ptBrScript": "Mudança inteligente no vestiário: o time voltou com um meia a mais por dentro, fechou o corredor central e finalmente começou a ganhar a segunda bola.",
+    "cooldownSec": 240
+  },
+  {
+    "id": "com_park_the_bus",
+    "triggerCode": "PARK_THE_BUS_ANALYSIS",
+    "voiceRole": "comentarista_tatico",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_park_the_bus.wav",
+    "ptBrScript": "Duas linhas bem baixas na entrada da área, todo mundo atrás da linha da bola. É o famoso ferrolho: chama o adversário pro campo ofensivo, mas qualquer desvio vira perigo.",
+    "cooldownSec": 180
+  },
+  {
+    "id": "com_high_press_sufoco",
+    "triggerCode": "HIGH_PRESS_ANALYSIS",
+    "voiceRole": "comentarista_tatico",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_high_press_sufoco.wav",
+    "ptBrScript": "Olha o encaixe da marcação alta! Os atacantes não deixam o zagueiro respirar um segundo, forçando o chutão e recuperando a posse já perto da área rival.",
+    "cooldownSec": 150
+  },
+  {
+    "id": "com_midfield_disconnected",
+    "triggerCode": "MIDFIELD_DISCONNECTED_CRITIQUE",
+    "voiceRole": "comentarista_tatico",
+    "priority": "P3",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_midfield_disconnected.wav",
+    "ptBrScript": "O time está partido em campo. Falta aproximação entre os volantes e os atacantes — a bola chega quadrada lá na frente e a defesa adversária agradece.",
+    "cooldownSec": 210
+  },
+  {
+    "id": "com_late_fatigue_cramps",
+    "triggerCode": "LATE_FATIGUE_CRAMPS",
+    "voiceRole": "reporter_campo",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_late_fatigue_cramps.wav",
+    "ptBrScript": "Aqui de perto dá pra ver o desgaste extremo: os dois laterais já colocaram a mão na cintura e o preparador físico chamou três reservas às pressas no aquecimento.",
+    "cooldownSec": 180
+  },
+  {
+    "id": "com_time_wasting_stoppage",
+    "triggerCode": "TIME_WASTING_STOPPAGE",
+    "voiceRole": "reporter_campo",
+    "priority": "P2",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_time_wasting_stoppage.wav",
+    "ptBrScript": "O quarto árbitro está cercado pela comissão técnica! Muita reclamação pela demora nas reposições de bola — vem uma placa bem generosa de acréscimos por aí.",
+    "cooldownSec": 160
+  },
+  {
+    "id": "com_crowd_protest_board",
+    "triggerCode": "CROWD_PROTEST_BOARD",
+    "voiceRole": "reporter_torcida",
+    "priority": "P1",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_crowd_protest_board.wav",
+    "ptBrScript": "A paciência acabou na arquibancada! Sobem as vaias e os cantos de cobrança forte exigindo mais entrega em campo — o ambiente ficou pesado contra o próprio time.",
+    "cooldownSec": 200
+  },
+  {
+    "id": "com_crowd_believing_comeback",
+    "triggerCode": "CROWD_BELIEVING_COMEBACK",
+    "voiceRole": "reporter_torcida",
+    "priority": "P1",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_crowd_believing_comeback.wav",
+    "ptBrScript": "O estádio inteiro levantou de uma vez só! A bateria acelerou o compasso, ninguém mais senta — a torcida sentiu que o gol da virada está maduro!",
+    "cooldownSec": 150
+  },
+  {
+    "id": "com_heavy_rain_pitch",
+    "triggerCode": "HEAVY_RAIN_PITCH_IMPACT",
+    "voiceRole": "comentarista_tatico",
+    "priority": "P3",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_heavy_rain_pitch.wav",
+    "ptBrScript": "Com essa chuva pesada o gramado fica imprevisível: a bola corre demais onde não tem poça e trava onde acumula água. Arriscar chute de média distância vira arma mortal.",
+    "cooldownSec": 300
+  },
+  {
+    "id": "com_var_controversy",
+    "triggerCode": "VAR_CONTROVERSY_ANALYSIS",
+    "voiceRole": "comentarista_tatico",
+    "priority": "P1",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_var_controversy.wav",
+    "ptBrScript": "Lance ajustadíssimo na cabine do VAR! O árbitro aguarda o traçado das linhas com o dedo no ouvido — seja qual for a decisão, esse lance vai render debate a semana toda.",
+    "cooldownSec": 40
+  },
+  {
+    "id": "com_post_match_dominant_win",
+    "triggerCode": "POST_MATCH_DOMINANT_WIN",
+    "voiceRole": "apresentador_pos_jogo",
+    "priority": "P1",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_post_match_dominant_win.wav",
+    "ptBrScript": "Fechamos a transmissão com uma atuação de gala! Vitória convincente, controle total das ações e um recado direto para todos os concorrentes na briga pela taça.",
+    "cooldownSec": 60
+  },
+  {
+    "id": "com_post_match_home_upset_loss",
+    "triggerCode": "POST_MATCH_HOME_UPSET_LOSS",
+    "voiceRole": "apresentador_pos_jogo",
+    "priority": "P1",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_post_match_home_upset_loss.wav",
+    "ptBrScript": "Noite amarga para o torcedor que lotou o estádio. Derrota dura em casa que liga o sinal de alerta e aumenta a cobrança para uma resposta imediata já na próxima rodada.",
+    "cooldownSec": 60
+  },
+  {
+    "id": "com_post_match_title_wrap",
+    "triggerCode": "POST_MATCH_TITLE_WRAP",
+    "voiceRole": "apresentador_pos_jogo",
+    "priority": "P0",
+    "audioUrl": "/assets/audio/studio/vo/commentary/com_post_match_title_wrap.wav",
+    "ptBrScript": "Uma página dourada que entra definitivamente para a história do clube! Festa sem hora para acabar nas arquibancadas celebrando um título conquistado com alma e futebol.",
+    "cooldownSec": 60
+  }
+]

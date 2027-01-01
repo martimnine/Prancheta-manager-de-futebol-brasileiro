@@ -69,6 +69,7 @@ import {
 import { MarketComparisonCenter } from './MarketComparisonCenter';
 import { MercadoRaizSection } from './MercadoRaizSection';
 import { NegotiationModal } from './NegotiationModal';
+import { TransferHubView } from './transferHub/TransferHubView';
 import {
   AcademyCapIcon,
   AddPlayerIcon,
@@ -386,6 +387,7 @@ export function ClubOpsView({
     return 'news';
   });
   const [newsFilter, setNewsFilter] = useState<'ALL' | NewsCategory>('ALL');
+  const [legacyMarketMode, setLegacyMarketMode] = useState<boolean>(false);
   const [marketTab, setMarketTab] = useState<MarketSurfaceTab>(
     initialIntent?.clubOpsMarketTab ?? 'global'
   );
@@ -1194,11 +1196,44 @@ export function ClubOpsView({
     );
   };
 
+  if (surfaceMode === 'market' && !legacyMarketMode) {
+    return (
+      <TransferHubView
+        state={state}
+        userClub={userClub}
+        actionFeedback={actionFeedback}
+        economyMode={economyMode}
+        onSignFreeAgent={onSignFreeAgent}
+        onBuyPlayer={onBuyPlayer}
+        onNegotiateTransfer={onNegotiateTransfer}
+        onToggleShortlist={onToggleShortlist}
+        onAcceptIncomingOffer={onAcceptIncomingOffer}
+        onRejectIncomingOffer={onRejectIncomingOffer}
+        onCounterIncomingOffer={onCounterIncomingOffer}
+        onSignLoanWithOption={onSignLoanWithOption}
+        onRenewOwnPlayer={onRenewOwnPlayer}
+        onOpenLegacyMarket={() => setLegacyMarketMode(true)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-3.5 sm:space-y-5">
       {/* Camada 1 + Camada 2: Separação Editorial por Pilar */}
       {surfaceMode === 'market' ? (
         <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setLegacyMarketMode(false)}
+              className="focus-ring inline-flex items-center gap-1.5 rounded-[8px] border border-[#DC2626]/40 bg-[#DC2626]/12 px-3 py-1.5 text-xs font-bold text-[#FECACA] transition-colors hover:bg-[#DC2626]/22 hover:text-white"
+            >
+              <span>← Voltar à Central de Transferências</span>
+            </button>
+            <span className="text-[11px] font-semibold text-[#8E9691]">
+              Modo Clássico · Olheiros e Relatórios
+            </span>
+          </div>
           {/* Camada 1 — Cabeçalho Editorial de Mercado (alinhado ao padrão limpo de estúdio) */}
           <header className="border-b border-white/[0.07] pb-3">
             <div className="flex flex-wrap items-start justify-between gap-3">

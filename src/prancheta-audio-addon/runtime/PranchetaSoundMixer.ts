@@ -24,9 +24,28 @@ export type SoundPresetId =
   | 'whistle'
   | 'player_shout';
 
+const STUDIO_SFX_URLS: Record<SoundPresetId, string> = {
+  crowd_roar: '/assets/audio/studio/sfx/estadio/amb_explosao_gol.wav',
+  crowd_chant: '/assets/audio/studio/sfx/estadio/amb_torcida_cantando.wav',
+  crowd_drums: '/assets/audio/studio/sfx/estadio/amb_bateria.wav',
+  crowd_applause: '/assets/audio/studio/sfx/estadio/amb_palmas.wav',
+  crowd_boo: '/assets/audio/studio/sfx/estadio/amb_vaias.wav',
+  crowd_silence: '/assets/audio/studio/sfx/estadio/amb_silencio_gol_sofrido.wav',
+  crowd_tension: '/assets/audio/studio/sfx/estadio/amb_momento_decisivo.wav',
+  weather_rain: '/assets/audio/studio/sfx/estadio/amb_chuva.wav',
+  weather_wind: '/assets/audio/studio/sfx/estadio/amb_vento.wav',
+  kick_hard: '/assets/audio/studio/sfx/jogo/sfx_chute_bola.wav',
+  pass_soft: '/assets/audio/studio/sfx/jogo/sfx_passe_curto.wav',
+  tackle: '/assets/audio/studio/sfx/jogo/sfx_dividida.wav',
+  woodwork: '/assets/audio/studio/sfx/jogo/sfx_trave.wav',
+  net_swish: '/assets/audio/studio/sfx/jogo/sfx_rede_balancando.wav',
+  whistle: '/assets/audio/studio/sfx/jogo/sfx_apito.wav',
+  player_shout: '/assets/audio/studio/sfx/jogo/sfx_comunicacao_jogadores.wav',
+};
+
 /**
  * Zero-dependency Web Audio API 6-bus broadcast mixer for Prancheta.
- * Synthesizes stadium beds, drums, rain/wind, 11 pitch foley sounds, and performs automatic VO->Crowd ducking.
+ * Plays pre-recorded studio WAV SFX when available and falls back smoothly to procedural synthesis.
  */
 export class PranchetaSoundMixer {
   private ctx: AudioContext | null = null;
@@ -37,6 +56,8 @@ export class PranchetaSoundMixer {
   private muted = false;
   private ambienceActive = false;
   private baseCrowdLevel = 0.22;
+  private sfxBuffers = new Map<SoundPresetId, AudioBuffer>();
+  private sfxLoading = new Set<SoundPresetId>();
   private busVolumes: Record<AudioBusName, number> = {
     vozes: 1.0,
     torcida: 0.72,
@@ -64,7 +85,26 @@ export class PranchetaSoundMixer {
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
+    this.preloadStudioSfx();
     return true;
+  }
+
+  private preloadStudioSfx(): void {
+    if (!this.ctx || typeof window === 'undefined') return;
+    const ctx = this.ctx;
+    for (const [preset, url] of Object.entries(STUDIO_SFX_URLS) as Array<[SoundPresetId, string]>) {
+      if (this.sfxBuffers.has(preset) || this.sfxLoading.has(preset)) continue;
+      this.sfxLoading.add(preset);
+      void fetch(url)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
+        .then((decoded) => {
+          if (decoded) this.sfxBuffers.set(preset, decoded);
+        })
+        .catch(() => {
+          // Fallback procedural permanece ativo
+        });
+    }
   }
 
   private initContinuousCrowdBed(): void {
@@ -216,6 +256,28 @@ export class PranchetaSoundMixer {
       preset === 'whistle' ||
       preset === 'player_shout';
     const busGain = isFoley ? this.busVolumes.gramado : this.busVolumes.torcida;
+
+    // Toca o sample WAV real de estúdio quando já estiver decodificado
+    const studioBuf = this.sfxBuffers.get(preset);
+    if (studioBuf && preset !== 'crowd_silence') {
+      const src = this.ctx.createBufferSource();
+      src.buffer = studioBuf;
+      src.playbackRate.value = jitter;
+      const g = this.ctx.createGain();
+      const presetGain =
+        preset === 'weather_rain' || preset === 'weather_wind'
+          ? this.busVolumes.clima * 0.65
+          : preset === 'crowd_drums'
+            ? this.busVolumes.hinosBateria * 0.85
+            : isFoley
+              ? busGain * 0.9
+              : busGain * 0.72;
+      g.gain.value = Math.max(0.01, Math.min(1, presetGain));
+      src.connect(g);
+      g.connect(panner);
+      src.start(now);
+      return;
+    }
 
     const noiseBurst = (
       duration: number,

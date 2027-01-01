@@ -1095,3 +1095,12 @@ select option {
     scroll-behavior: auto;
   }
 }
+
+/* Central de Transferências (FIFA 19 Career Mode) — cortes chanfrados */
+.fifa-chamfer-header {
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 100%, 0 100%);
+}
+
+.fifa-chamfer-panel {
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%);
+}

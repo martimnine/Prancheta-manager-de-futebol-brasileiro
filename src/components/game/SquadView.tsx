@@ -63,8 +63,6 @@ type DeepSquadTab = 'data_center' | 'dressing_room';
 const HEADER_TABS: Array<{ id: SquadHubTab; label: string }> = [
   { id: 'status', label: 'Situação' },
   { id: 'stats', label: 'Estatísticas' },
-  { id: 'attributes', label: 'Atributos' },
-  { id: 'financial', label: 'Contrato e Finanças' },
 ];
 
 export function SquadView({
@@ -417,7 +415,10 @@ export function SquadView({
               >
                 <div className="flex items-center gap-4 lg:gap-6" role="tablist">
                   {HEADER_TABS.map((tab) => {
-                    const isActive = tab.id === activeTab;
+                    const isActive =
+                      tab.id === 'stats'
+                        ? activeTab === 'stats'
+                        : activeTab !== 'stats';
                     return (
                       <button
                         key={tab.id}
@@ -589,6 +590,7 @@ export function SquadView({
                   state={state}
                   marketOpen={marketOpen}
                   activeTab={activeTab}
+                  onSelectTab={setActiveTab}
                   onRenewContract={onRenewContract}
                   onSellPlayer={onSellPlayer}
                   onLoanPlayer={onLoanPlayer}

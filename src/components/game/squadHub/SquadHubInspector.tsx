@@ -37,6 +37,12 @@ import {
   type SquadHubPlayerRow,
   type SquadHubTab,
 } from './squadHubAdapter';
+import {
+  deriveSummary,
+  deriveTraits,
+  getSummaryBoxClass,
+  type HubTraitItem,
+} from '../transferHub/transferHubAdapter';
 
 // PRESERVAÇÃO INEGOCIÁVEL DO NOSSO MODELO 3D LOW-POLY (player_3d.glb)
 const Player3DPreview = lazy(() =>
@@ -49,6 +55,7 @@ export interface SquadHubInspectorProps {
   state: GameState;
   marketOpen: boolean;
   activeTab: SquadHubTab;
+  onSelectTab?: (tab: SquadHubTab) => void;
   onRenewContract: (playerId: string, extraYears?: number, weeklyWage?: number) => void;
   onSellPlayer: (playerId: string) => void;
   onLoanPlayer?: (playerId: string, targetClubId: string) => void;
@@ -75,6 +82,7 @@ export function SquadHubInspector({
   state,
   marketOpen,
   activeTab,
+  onSelectTab,
   onRenewContract,
   onSellPlayer,
   onLoanPlayer,
@@ -186,6 +194,58 @@ export function SquadHubInspector({
 
   const currentFocus: IndividualTrainingFocus = player.individualTraining ?? 'equilibrado';
 
+  const unifiedSummary = useMemo(() => deriveSummary(player), [player]);
+  const unifiedTraits = useMemo(() => deriveTraits(player), [player]);
+  const skillMoves = useMemo(
+    () => Math.max(1, Math.min(5, Math.round((player.attributes.dri - 45) / 10))),
+    [player.attributes.dri]
+  );
+  const weakFoot = useMemo(
+    () => (player.preferredFoot === 'both' ? 5 : Math.max(2, Math.min(4, Math.round((player.attributes.pas - 50) / 12) + 2))),
+    [player.preferredFoot, player.attributes.pas]
+  );
+  const attackWorkRate = player.attributes.pac + player.attributes.sho >= 150 ? 'Alta' : player.attributes.pac + player.attributes.sho >= 120 ? 'Média' : 'Baixa';
+  const defenseWorkRate = player.attributes.def + player.attributes.phy >= 148 ? 'Alta' : player.attributes.def + player.attributes.phy >= 118 ? 'Média' : 'Baixa';
+
+  const INSPECTOR_PAGES: Array<{ id: SquadHubTab; label: string }> = [
+    { id: 'status', label: 'Situação' },
+    { id: 'attributes', label: 'Visão Geral' },
+    { id: 'financial', label: 'Contrato e Valor' },
+    { id: 'stats', label: 'Estatísticas' },
+  ];
+  const currentPageIndex = Math.max(0, INSPECTOR_PAGES.findIndex((p) => p.id === activeTab));
+
+  const renderTraitGlyph = (icon: HubTraitItem['icon']) => {
+    switch (icon) {
+      case 'zap':
+        return (
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-white" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+            <path d="M9 1.5L3.5 9h4.2L7 14.5 12.5 7H8.3L9 1.5z" />
+          </svg>
+        );
+      case 'shield':
+        return (
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-white" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <path d="M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4l5-2z" />
+          </svg>
+        );
+      case 'target':
+      case 'crosshair':
+        return (
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-white" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <circle cx="8" cy="8" r="5" />
+            <circle cx="8" cy="8" r="1.8" />
+          </svg>
+        );
+      default:
+        return (
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-white" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <path d="M8 2l1.6 3.7L13.5 7l-3.2 2.4.9 3.9L8 11.3 4.8 13.3l.9-3.9L2.5 7l3.9-1.3L8 2z" />
+          </svg>
+        );
+    }
+  };
+
   return (
     <section
       aria-label={`Inspetor do atleta ${player.name}`}
@@ -206,8 +266,9 @@ export function SquadHubInspector({
         </div>
       )}
 
-      {/* COLUNA 2 (CENTRO): Card do PlayerInspector harmonizado em Ardósia Noturna */}
-      <div className="no-scrollbar relative z-10 flex min-h-0 min-w-0 flex-1 flex-col justify-between overflow-y-auto rounded-[12px] border border-white/[0.08] bg-[#161917]/92 px-5 py-4 lg:px-6 lg:py-5">
+      {/* COLUNA 2 (CENTRO): Card do PlayerInspector harmonizado em Ardósia Noturna (rodapé de setas fixo sem sobreposição) */}
+      <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-white/[0.08] bg-[#161917]/92">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-3 lg:px-6 lg:pt-5">
         {/* Cabeçalho de Identidade idêntico ao PlayerInspector.tsx */}
         <div>
           <div className="flex items-baseline justify-between gap-2">
@@ -562,30 +623,124 @@ export function SquadHubInspector({
           </div>
         )}
 
-        {/* ===================== SUB-ABA 3: ATRIBUTOS ===================== */}
+        {/* ===================== SUB-ABA 3: VISÃO GERAL E ATRIBUTOS (UNIFICADO COM MERCADO) ===================== */}
         {activeTab === 'attributes' && (
           <div className="flex min-h-0 flex-1 flex-col justify-between pt-3">
             <div>
-              <h3 className="mb-2.5 text-[13.5px] font-semibold text-white">Perfil Técnico</h3>
-              <div className="grid grid-cols-3 gap-x-4 gap-y-2.5 border-b border-white/[0.08] pb-3 tabular-nums">
-                {[
-                  { label: 'RIT', value: row.sixAttributes.ritmo },
-                  { label: 'FIN', value: row.sixAttributes.finalizacao },
-                  { label: 'PAS', value: row.sixAttributes.passe },
-                  { label: 'DRI', value: row.sixAttributes.drible },
-                  { label: 'DEF', value: row.sixAttributes.defesa },
-                  { label: 'FIS', value: row.sixAttributes.fisico },
-                ].map((stat) => (
-                  <div key={stat.label} className="flex items-center justify-between text-[13px]">
-                    <span className="font-medium text-[#8e929a]">{stat.label}</span>
-                    <span
-                      className="font-bold"
-                      style={{ color: getOvrAccentHex(stat.value) }}
-                    >
-                      {stat.value}
+              {/* Fintas / Perna ruim / Valor / Dedicação (idêntico ao Mercado) */}
+              <div className="grid grid-cols-3 gap-2 border-b border-white/[0.08] pb-3 text-[11px]">
+                <div className="space-y-1.5">
+                  <div>
+                    <div className="text-[#8e929a]">Fintas</div>
+                    <div className="mt-0.5 tracking-tight text-[#EAB308]" aria-label={`Fintas: ${skillMoves} de 5`}>
+                      {'★'.repeat(skillMoves)}
+                      <span className="text-white/20">{'★'.repeat(5 - skillMoves)}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[#8e929a]">Perna ruim</div>
+                    <div className="mt-0.5 tracking-tight text-[#EAB308]" aria-label={`Perna ruim: ${weakFoot} de 5`}>
+                      {'★'.repeat(weakFoot)}
+                      <span className="text-white/20">{'★'.repeat(5 - weakFoot)}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <div>
+                    <div className="text-[#8e929a]">Valor de Mercado</div>
+                    <div className="mt-0.5 text-[12px] font-bold tabular-nums text-[#22C55E]">
+                      {formatCurrencyShortBRL(player.marketValue)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[#8e929a]">Salário</div>
+                    <div className="mt-0.5 text-[12px] font-semibold tabular-nums text-white">
+                      {formatCurrencyShortBRL(player.weeklyWage)}/sem
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <div>
+                    <div className="text-[#8e929a]">Dedicação Ataque</div>
+                    <div className="mt-0.5 text-[12px] font-semibold text-white">{attackWorkRate}</div>
+                  </div>
+                  <div>
+                    <div className="text-[#8e929a]">Dedicação Defesa</div>
+                    <div className="mt-0.5 text-[12px] font-semibold text-white">{defenseWorkRate}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Resumo (6 caixas) + Características Hexagonais (fonte única com o Mercado) */}
+              <div className="mt-3 grid grid-cols-12 gap-3 border-b border-white/[0.08] pb-3">
+                <div className="col-span-7">
+                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9b9fa7]">
+                    Resumo
+                  </div>
+                  <div className="space-y-1.5">
+                    {[
+                      { label: 'Cap. atlética', value: unifiedSummary.capAtletica },
+                      { label: 'Hab. técnica', value: unifiedSummary.habTecnica },
+                      { label: 'Finalizações', value: unifiedSummary.finalizacoes },
+                      { label: 'Passes', value: unifiedSummary.passes },
+                      { label: 'Defesa', value: unifiedSummary.defesa },
+                      { label: 'Mentalidade', value: unifiedSummary.mentalidade },
+                    ].map((item) => (
+                      <div key={item.label} className="flex items-center justify-between gap-2 text-[12px]">
+                        <span className="truncate text-[#d8dbe2]">{item.label}</span>
+                        <span
+                          className={`inline-flex w-8 justify-center rounded-[2px] py-0.5 text-[11px] font-extrabold tabular-nums ${getSummaryBoxClass(
+                            item.value
+                          )}`}
+                        >
+                          {item.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="col-span-5">
+                  <div className="mb-1.5 flex items-center gap-1.5">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9b9fa7]">
+                      Características
+                    </span>
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-[2px] bg-white/90 text-[10px] font-extrabold tabular-nums text-[#111412]">
+                      {unifiedTraits.length}
                     </span>
                   </div>
-                ))}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[0, 1, 2, 3, 4, 5].map((slot) => {
+                      const trait = unifiedTraits[slot];
+                      return (
+                        <div
+                          key={slot}
+                          title={trait ? `${trait.label}: ${trait.shortDesc}` : 'Slot vazio'}
+                          className="relative flex h-10 w-9 items-center justify-center"
+                        >
+                          <svg viewBox="0 0 40 44" className="h-full w-full" aria-hidden="true">
+                            <polygon
+                              points="20,2 38,12 38,32 20,42 2,32 2,12"
+                              fill={trait ? 'rgba(220,38,38,0.28)' : 'rgba(255,255,255,0.08)'}
+                              stroke={trait ? '#FCA5A5' : 'rgba(255,255,255,0.14)'}
+                              strokeWidth={trait ? '1.6' : '1'}
+                            />
+                          </svg>
+                          {trait && (
+                            <div className="pointer-events-none absolute flex items-center justify-center">
+                              {renderTraitGlyph(trait.icon)}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {unifiedTraits.length > 0 && (
+                    <p className="mt-1.5 text-[10px] leading-snug text-[#c4cbc7]">
+                      <strong className="text-white">{unifiedTraits.map((t) => t.label).join(' · ')}</strong>
+                    </p>
+                  )}
+                </div>
               </div>
 
               <h3 className="mt-3.5 mb-2 text-[13.5px] font-semibold text-white">
@@ -1097,6 +1252,58 @@ export function SquadHubInspector({
                   )}
                 </div>
               )}
+            </div>
+          </div>
+        )}
+        </div>
+
+        {/* Rodapé fixo de paginação estilo Mercado (< ● ○ ○ ○ >) — nunca sobrepõe conteúdo */}
+        {onSelectTab && (
+          <div className="flex shrink-0 items-center justify-between border-t border-white/[0.08] bg-[#121513]/95 px-5 py-2.5 text-[11px] lg:px-6">
+            <span className="font-semibold uppercase tracking-wider text-[#9b9fa7]">
+              {INSPECTOR_PAGES[currentPageIndex]?.label ?? 'Situação'}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Página anterior da ficha"
+                onClick={() =>
+                  onSelectTab(
+                    INSPECTOR_PAGES[(currentPageIndex + INSPECTOR_PAGES.length - 1) % INSPECTOR_PAGES.length].id
+                  )
+                }
+                className="focus-ring flex h-6 w-6 items-center justify-center rounded-[3px] border border-white/12 bg-white/[0.04] text-[#c8cbd2] hover:bg-white/12 hover:text-white"
+              >
+                ‹
+              </button>
+              <div className="flex items-center gap-1.5" role="tablist" aria-label="Páginas da ficha do atleta">
+                {INSPECTOR_PAGES.map((pg, idx) => (
+                  <button
+                    key={pg.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={idx === currentPageIndex}
+                    aria-label={pg.label}
+                    title={pg.label}
+                    onClick={() => onSelectTab(pg.id)}
+                    className={`h-2 w-2 rounded-full transition-colors ${
+                      idx === currentPageIndex
+                        ? 'bg-[#DC2626] shadow-[0_0_6px_rgba(220,38,38,0.8)]'
+                        : 'bg-white/30 hover:bg-white/65'
+                    }`}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-label="Próxima página da ficha"
+                onClick={() =>
+                  onSelectTab(INSPECTOR_PAGES[(currentPageIndex + 1) % INSPECTOR_PAGES.length].id)
+                }
+                className="focus-ring flex h-6 w-6 items-center justify-center rounded-[3px] border border-white/12 bg-white/[0.04] text-[#c8cbd2] hover:bg-white/12 hover:text-white"
+              >
+                ›
+              </button>
             </div>
           </div>
         )}

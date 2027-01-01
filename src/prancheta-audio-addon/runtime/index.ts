@@ -5,6 +5,10 @@ import {
   type SoundUniverseData,
 } from './PranchetaCommentaryEngine';
 import { PranchetaCrowdEngine, type CrowdStateSnapshot } from './PranchetaCrowdEngine';
+import {
+  PranchetaSituationsEngine,
+  type LiveSituationContext,
+} from './PranchetaSituationsEngine';
 import { PranchetaSoundMixer, type AudioBusName } from './PranchetaSoundMixer';
 import { PranchetaVoicePlayer, type QueuedSpeechTurn } from './PranchetaVoicePlayer';
 
@@ -45,6 +49,7 @@ export function createPranchetaAudioAddon(options: PranchetaAddonOptions) {
   const mixer = new PranchetaSoundMixer();
   const memory = new PranchetaCareerMemory(options.universe.memory_database);
   const crowdEngine = new PranchetaCrowdEngine();
+  const situationsEngine = new PranchetaSituationsEngine();
   const commentaryEngine = new PranchetaCommentaryEngine(options.universe, memory);
   const voicePlayer = new PranchetaVoicePlayer(mixer, {
     offlineManifestUrl: options.offlineManifestUrl,
@@ -148,6 +153,19 @@ export function createPranchetaAudioAddon(options: PranchetaAddonOptions) {
       return snapshot;
     },
 
+    /** Avalia e dispara automaticamente um dos 28 áudios de estúdio WAV conforme o contexto tático/temporada */
+    evaluateSituations(ctx: LiveSituationContext): QueuedSpeechTurn | null {
+      const turn = situationsEngine.evaluate(ctx);
+      if (turn) {
+        voicePlayer.enqueue([turn]);
+      }
+      return turn;
+    },
+
+    resetSituations(matchId: string): void {
+      situationsEngine.resetMatch(matchId);
+    },
+
     /** Emit any of the 22 match events — plays pitch SFX + stadium reaction + sequential 5-voice commentary */
     emitEvent(event: LiveMatchEventInput): QueuedSpeechTurn[] {
       const isHomeConcededGoal = event.teamSide === 'away' && (event.type === 'gol' || event.type === 'gol_acrescimos' || event.type === 'virada');
@@ -211,6 +229,9 @@ export function createPranchetaAudioAddon(options: PranchetaAddonOptions) {
 
     setBusVolume(bus: AudioBusName, volume01: number): void {
       mixer.setBusVolume(bus, volume01);
+      if (bus === 'vozes') {
+        voicePlayer.setVolume(volume01);
+      }
     },
 
     destroy(): void {

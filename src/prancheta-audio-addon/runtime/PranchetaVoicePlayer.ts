@@ -18,6 +18,8 @@ export interface QueuedSpeechTurn {
   broadcastState?: BroadcastStateId;
   voiceSeed?: GeminiVoiceSeed;
   eventType?: string;
+  /** Direct pre-recorded studio WAV/MP3 URL (takes highest priority, 100% offline) */
+  directAudioUrl?: string;
 }
 
 export interface OfflineNarrationManifest {
@@ -69,35 +71,37 @@ export class PranchetaVoicePlayer {
     }
   }
 
+  public setVolume(volume01: number): void {
+    const clamped = Math.max(0, Math.min(1, volume01));
+    if (this.activeAudio) {
+      this.activeAudio.volume = clamped;
+    }
+  }
+
   public enqueue(turns: QueuedSpeechTurn[]): void {
     if (this.muted || turns.length === 0) return;
-    const incomingPriority = turns[0].priority;
-    const isCritical = incomingPriority === 'P0';
+    const firstTurn = turns[0];
+    const hasRealAudio = Boolean(firstTurn.directAudioUrl);
+    const hasPlayingRealAudio = Boolean(this.activeAudio && !this.activeAudio.paused);
 
-    if (isCritical) {
-      // Só interrompe fala ativa se for um P0 (gol/expulsão) interrompendo fala de menor prioridade;
-      // nunca corta um gol no meio de outro gol
-      if (this.isSpeaking && this.activeTurnPriority !== 'P0') {
-        this.fadeOutAndInterrupt();
-      } else if (this.isSpeaking) {
-        this.queue = turns.slice(0, 2);
-        return;
-      }
-      this.queue = [...turns.slice(0, 2)];
-      void this.flush();
-      return;
-    }
-
-    // Em ritmo rápido de partida: nunca interrompe quem está falando e limita a fila a 1 turno pendente
-    // para evitar acúmulo de falas atrasadas e cortes bruscos
-    if (this.isSpeaking) {
-      if (incomingPriority === 'P1' && this.queue.length === 0) {
-        this.queue.push(turns[0]);
+    // NUNCA corta um áudio real de estúdio no meio da frase — nem por legenda sem áudio, nem por outro evento rápido
+    if (hasPlayingRealAudio) {
+      if (hasRealAudio && this.queue.length === 0) {
+        // Guarda no máximo 1 fala real de estúdio na fila para tocar logo que a atual terminar inteira
+        this.queue.push(firstTurn);
       }
       return;
     }
 
-    this.queue.push(...turns.slice(0, 2));
+    // Se for apenas legenda sem áudio (ex.: lance rápido sem WAV gravado) e já há fila, não interrompe
+    if (!hasRealAudio) {
+      if (!this.isSpeaking && this.queue.length === 0) {
+        this.options.onTurnStart?.(firstTurn);
+      }
+      return;
+    }
+
+    this.queue.push(firstTurn);
     void this.flush();
   }
 
@@ -146,16 +150,20 @@ export class PranchetaVoicePlayer {
     this.mixer.setVoiceDucking(true, turn.emotionScore);
 
     try {
-      const playedOffline = this.options.offlineManifestUrl
-        ? await this.tryPlayOfflineClip(turn)
+      const playedDirect = turn.directAudioUrl
+        ? await this.tryPlayDirectAudioUrl(turn.directAudioUrl)
         : false;
+      const playedOffline =
+        !playedDirect && this.options.offlineManifestUrl
+          ? await this.tryPlayOfflineClip(turn)
+          : false;
       const playedStudio =
-        !playedOffline && this.options.ttsEndpoint && !this.studioTtsUnavailable
+        !playedDirect && !playedOffline && this.options.ttsEndpoint && !this.studioTtsUnavailable
           ? await this.tryPlayStudioTts(turn)
           : false;
-      if (!playedOffline && !playedStudio && this.options.allowBrowserFallback) {
+      if (!playedDirect && !playedOffline && !playedStudio && this.options.allowBrowserFallback) {
         await this.playBrowserPtBr(turn);
-      } else if (!playedOffline && !playedStudio) {
+      } else if (!playedDirect && !playedOffline && !playedStudio) {
         // 100% offline sem voz robótica: mantém legenda editorial legível no ritmo natural da cabine
         await new Promise<void>((resolve) => window.setTimeout(resolve, 1400));
       }
@@ -170,6 +178,30 @@ export class PranchetaVoicePlayer {
         }, turn.handoffGapMs);
       }
     }
+  }
+
+  private tryPlayDirectAudioUrl(url: string): Promise<boolean> {
+    return new Promise<boolean>((resolve) => {
+      if (typeof window === 'undefined') {
+        resolve(false);
+        return;
+      }
+      const audio = new Audio(url);
+      audio.volume = this.mixer.getBusVolume('vozes');
+      this.activeAudio = audio;
+      audio.onended = () => {
+        if (this.activeAudio === audio) this.activeAudio = null;
+        resolve(true);
+      };
+      audio.onerror = () => {
+        if (this.activeAudio === audio) this.activeAudio = null;
+        resolve(false);
+      };
+      void audio.play().catch(() => {
+        if (this.activeAudio === audio) this.activeAudio = null;
+        resolve(false);
+      });
+    });
   }
 
   private async ensureOfflineManifest(): Promise<OfflineNarrationManifest | null> {

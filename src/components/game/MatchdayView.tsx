@@ -497,6 +497,7 @@ export function MatchdayView({
     if (liveSim.phase === 'first_half' && liveSim.minute >= 45) {
       setActive3DHighlight(null);
       lastTensionPeakMinRef.current = -99;
+      pranchetaBroadcastAddon.pauseAmbience();
       if (settings.soundEnabled) {
         triggerCrowdTensionSafe(0.25);
       }
@@ -542,10 +543,20 @@ export function MatchdayView({
                   ? ('classificacao' as const)
                   : ('eliminacao' as const)
                 : undefined;
+        pranchetaBroadcastAddon.stopSpeech();
         pranchetaBroadcastAddon.endMatch({
           scoreHome: liveSim.snapshot.homeGoals,
           scoreAway: liveSim.snapshot.awayGoals,
           outcomeType,
+        });
+        pranchetaBroadcastAddon.evaluateSituations({
+          matchId: liveSim.fixture.id,
+          minute: 90,
+          scoreHome: liveSim.snapshot.homeGoals,
+          scoreAway: liveSim.snapshot.awayGoals,
+          isFullTime: true,
+          decidedTitle: isFinalMatch,
+          seasonRound: liveSim.fixture.round,
         });
         const finalRes = finalizeLiveMatch(liveSim.snapshot, aiDifficultyMult);
         const nextState = commitLiveUserMatchResult(
@@ -594,6 +605,35 @@ export function MatchdayView({
         scoreAway: nextSnap.awayGoals,
         homePerformance: Math.max(15, Math.min(95, homePerf)),
         seasonPhase,
+      });
+
+      const homeStamVals = Object.values(nextSnap.homeSide.staminaById);
+      const avgHomeStamina =
+        homeStamVals.length > 0
+          ? Math.round(homeStamVals.reduce((acc, v) => acc + v, 0) / homeStamVals.length)
+          : 85;
+      const hadPenaltyThisTick = justOccurred.some((ev) => ev.type === 'penalty');
+      const stageLowerTick = String(liveSim.fixture.stageLabel ?? '').toLowerCase();
+      pranchetaBroadcastAddon.evaluateSituations({
+        matchId: liveSim.fixture.id,
+        minute: nextMin,
+        scoreHome: nextSnap.homeGoals,
+        scoreAway: nextSnap.awayGoals,
+        isDerby: nextSnap.homeClub.state === nextSnap.awayClub.state,
+        isKnockout:
+          stageLowerTick.includes('final') ||
+          stageLowerTick.includes('semi') ||
+          stageLowerTick.includes('quart') ||
+          stageLowerTick.includes('oitav') ||
+          stageLowerTick.includes('mata'),
+        isContinental: /libertadores|sul-americana|champions|conmebol/i.test(
+          getCompLabel(liveSim.fixture.competitionId)
+        ),
+        homeMentality: nextSnap.homeSide.tactics.mentality,
+        homePressing: nextSnap.homeSide.tactics.pressing,
+        avgStamina: avgHomeStamina,
+        seasonRound: liveSim.fixture.round,
+        hadVarOrPenalty: hadPenaltyThisTick,
       });
 
       if (justOccurred.length > 0 && liveSim.speed !== 'summary') {
@@ -870,6 +910,7 @@ export function MatchdayView({
 
       hadFirstAttackRef.current = false;
       clearBroadcastDisplay();
+      pranchetaBroadcastAddon.resetSituations(nextFix.id);
       pranchetaBroadcastAddon.unlockAudio();
       const importance: 'normal' | 'classico' | 'final' | 'rebaixamento' =
         stageStr.includes('final') && !stageStr.includes('semi') && !stageStr.includes('quart') && !stageStr.includes('oitav')
@@ -925,15 +966,25 @@ export function MatchdayView({
     });
     const kickoffCue = resolveLiveMatchAudioCue([], 'kickoff');
     if (settings.soundEnabled && kickoffCue) soundEngine.play(kickoffCue);
+    pranchetaBroadcastAddon.stopSpeech();
     pranchetaBroadcastAddon.unlockAudio();
     pranchetaBroadcastAddon.resumeAmbience();
-    pranchetaBroadcastAddon.emitEvent({
-      type: 'saida_de_bola',
-      minute: 46,
-      scoreHome: updatedSnap.homeGoals,
-      scoreAway: updatedSnap.awayGoals,
-      teamSide: 'away',
-    });
+    const uSidePrev = liveSim.snapshot.homeClub.id === userClub.id ? liveSim.snapshot.homeSide : liveSim.snapshot.awaySide;
+    const madeHalftimeChanges =
+      halftimeSubs.length > 0 ||
+      halftimeFormation !== uSidePrev.tactics.formation ||
+      halftimeMentality !== uSidePrev.tactics.mentality ||
+      halftimePressing !== uSidePrev.tactics.pressing;
+    if (madeHalftimeChanges) {
+      pranchetaBroadcastAddon.evaluateSituations({
+        matchId: liveSim.fixture.id,
+        minute: 46,
+        scoreHome: updatedSnap.homeGoals,
+        scoreAway: updatedSnap.awayGoals,
+        changedFormationAtHalftime: true,
+        seasonRound: liveSim.fixture.round,
+      });
+    }
     const uSide = updatedSnap.homeClub.id === userClub.id ? updatedSnap.homeSide : updatedSnap.awaySide;
     const smartPair = pickSmartLiveSubPair(uSide, userClub);
     setLiveSubOutId(smartPair.outPlayerId);
