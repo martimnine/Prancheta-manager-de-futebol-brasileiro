@@ -51,3 +51,7 @@
 ## 2027-01-01 — Utilidades sem overlay
 - O dock flutuante fixo no canto inferior direito sobrepunha cards e textos ao rolar; foi removido. Gravações e Ajustes agora vivem numa faixa no rodapé do conteúdo principal, dentro do fluxo de rolagem, com ícone + rótulo, separada por filete discreto.
 - Nenhum elemento fixed/absolute das utilidades resta sobre a tela; o CSS do dock flutuante (.ps5-utility-dock) foi removido de topbar-ps5.css.
+## 2027-01-01 — Validação visual da TopBar (1600/1366/1280/1024)
+- Medição em navegador real (Chrome headless via DevTools): centro da navegação com offset 0px em todas as larguras; header 46px; sem overflow nas abas e sem corte no nome do clube.
+- Modal de configurações validado ponta a ponta: botão Ajustes do rodapé (position static, no fluxo) abre o PRANCHETA PAUSA com Modo de Tela, Tema, Texto, nível dos rivais, volume e toggles.
+- Reforço: nome/subline do clube usam truncate (elipse) em vez de nowrap para clubes longos em telas menores.

@@ -148,10 +148,10 @@ export const Ps5TopBarHud: React.FC<Ps5TopBarHudProps> = ({
       </div>
 
       <div className="min-w-0">
-        <p className="ps5-club-name whitespace-nowrap text-[13px] font-bold uppercase leading-[1.1] text-[#F4F6F5] drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
+        <p className="ps5-club-name truncate text-[13px] font-bold uppercase leading-[1.1] text-[#F4F6F5] drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
           {clubName}
         </p>
-        <p className="whitespace-nowrap text-[10px] font-normal leading-[1.15] text-white/60">
+        <p className="truncate text-[10px] font-normal leading-[1.15] text-white/60">
           {resolvedSubline}
         </p>
       </div>
