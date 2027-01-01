@@ -28,9 +28,16 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: '.nvmrc'
           cache: npm
+      - name: Conferir Node e npm
+        run: |
+          set -euo pipefail
+          node -e "const [maj,min]=process.versions.node.split('.').map(Number); if (maj<24 || (maj===24 && min<12)) { console.error('Node >=24.12.0 é obrigatório (Capacitor 9 e Firebase). Encontrado: '+process.version); process.exit(1);} console.log('Node', process.version);"
+          npm -v
       - run: npm ci
+      - name: Conferir binário do esbuild
+        run: node -e "const esbuild=require('esbuild'); console.log('esbuild', esbuild.version);"
       - run: npm run check:versions
       - name: Validar tag da release antes dos builds
         env:
@@ -85,8 +92,13 @@ jobs:
           ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: '.nvmrc'
           cache: npm
+      - name: Conferir Node e npm
+        run: |
+          set -euo pipefail
+          node -e "const [maj,min]=process.versions.node.split('.').map(Number); if (maj<24 || (maj===24 && min<12)) { console.error('Node >=24.12.0 é obrigatório (Capacitor 9 e Firebase). Encontrado: '+process.version); process.exit(1);} console.log('Node', process.version);"
+          npm -v
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -112,6 +124,8 @@ jobs:
             exit 1
           fi
       - run: npm ci
+      - name: Conferir binário do esbuild
+        run: node -e "const esbuild=require('esbuild'); console.log('esbuild', esbuild.version);"
       - run: npm run build:store
       - run: npx cap sync android
       - name: Compilar APK
@@ -179,13 +193,21 @@ jobs:
           ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: '.nvmrc'
           cache: npm
+      - name: Conferir Node e npm
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e "const [maj,min]=process.versions.node.split('.').map(Number); if (maj<24 || (maj===24 && min<12)) { console.error('Node >=24.12.0 é obrigatório (Capacitor 9 e Firebase). Encontrado: '+process.version); process.exit(1);} console.log('Node', process.version);"
+          npm -v
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
       - run: npm ci
+      - name: Conferir binário do esbuild
+        run: node -e "const esbuild=require('esbuild'); console.log('esbuild', esbuild.version);"
       - run: npm run tauri:build
       - name: Preparar instalador
         shell: bash
@@ -229,7 +251,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: '.nvmrc'
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
