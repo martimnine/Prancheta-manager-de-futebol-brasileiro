@@ -179,8 +179,8 @@ test('recortes regionais mantêm a separação e só mostram novas seleções co
     (europa.nationalTeams ?? []).filter((team) => APPROVED_COUNTRIES.has(team.country)).map((team) => team.country),
     europeApproved
   );
-  assert.equal((americaSul.nationalTeams ?? []).some((team) => team.country === 'Paraguai'), false,
-    'Paraguai não entra no recorte América do Sul com apenas um goleiro elegível');
+  assert.equal((americaSul.nationalTeams ?? []).some((team) => team.country === 'Paraguai'), true,
+    'Paraguai entra no recorte América do Sul após a correção forte que completa a cobertura');
   assert.deepEqual(
     (mundo.nationalTeams ?? []).filter((team) => APPROVED_COUNTRIES.has(team.country)).map((team) => team.country),
     APPROVED_NATIONAL_TEAMS.map((team) => team.country)

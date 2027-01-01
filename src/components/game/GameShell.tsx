@@ -495,9 +495,9 @@ export function GameShell({
         }}
       >
         {isDesktopLayout ? (
-          <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-2 px-3 xl:px-4">
+          <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-2 px-3 xl:px-4 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
             {/* Esquerda: Bloco de Identidade do Clube clicável (leva ao Gabinete) */}
-            <div className="flex min-w-0 shrink items-center">
+            <div className="flex min-w-0 shrink items-center 2xl:justify-self-start">
               <button
                 type="button"
                 onClick={() => handleSelectScreen('dashboard')}
@@ -528,7 +528,7 @@ export function GameShell({
             {/* Centro: Pílula Glass Central com os 7 pilares claros e rótulos sempre visíveis */}
             <nav
               aria-label="Navegação principal do clube"
-              className="glass-pill no-scrollbar flex h-10 max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-[#151816]/95 px-1.5"
+              className="glass-pill no-scrollbar flex h-10 max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-[#151816]/95 px-1.5 2xl:justify-self-center"
             >
               {NAV_PILLARS.map((item) => {
                 const Icon = item.icon;
@@ -588,7 +588,7 @@ export function GameShell({
             </nav>
 
             {/* Direita: Caixa + Delta Animado + Ações | separador | Data + CTA Único */}
-            <div className="flex shrink-0 items-center justify-end gap-1.5 xl:gap-2">
+            <div className="flex shrink-0 items-center justify-end gap-1.5 xl:gap-2 2xl:justify-self-end">
               <OfflineIndicator />
 
               <div className="hidden 2xl:block">
