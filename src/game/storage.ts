@@ -33,6 +33,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   reduceMotion: false,
   oneHandMode: false,
   aiDifficulty: 'equilibrada',
+  masterVolume: 75,
+  uiVolume: 65,
   sfxVolume: 80,
   crowdVolume: 70,
 };

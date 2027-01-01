@@ -216,7 +216,7 @@ const BRAZIL_SERIE_A_CLUBS: RealClubBlueprint[] = [
     stars: [
       ['Rafael Pires', 'GK', 36, 'Brasil', 77, 78],
       ['Robert Arboleda', 'CB', 34, 'Equador', 78, 79],
-      ['Alan Franco SP', 'CB', 29, 'Argentina', 77, 78],
+      ['Alan Franco', 'CB', 29, 'Argentina', 77, 78],
       ['Pablo Maia', 'DM', 24, 'Brasil', 78, 79],
       ['Alisson Castro', 'CM', 32, 'Brasil', 77, 78],
       ['Oscar Emboaba', 'AM', 34, 'Brasil', 80, 80],
@@ -288,7 +288,7 @@ const BRAZIL_SERIE_A_CLUBS: RealClubBlueprint[] = [
       ['José Martínez', 'DM', 31, 'Venezuela', 76, 77],
       ['Rodrigo Garro', 'AM', 28, 'Argentina', 80, 82],
       ['André Carrillo', 'CM', 34, 'Peru', 77, 78],
-      ['Memphis Depay', 'ST', 32, 'Holanda', 81, 82],
+      ['Memphis Depay', 'ST', 32, 'Países Baixos', 81, 82],
       ['Yuri Alberto', 'ST', 25, 'Brasil', 79, 81],
     ],
   },
@@ -2185,7 +2185,7 @@ const EUROPE_ELITE_CLUBS: RealClubBlueprint[] = [
     titlesCount: 19,
     stars: [
       ['Alisson Becker', 'GK', 33, 'Brasil', 89, 89],
-      ['Virgil van Dijk', 'CB', 34, 'Holanda', 88, 89],
+      ['Virgil van Dijk', 'CB', 34, 'Países Baixos', 88, 89],
       ['Alexis Mac Allister', 'CM', 27, 'Argentina', 86, 87],
       ['Luis Díaz', 'LW', 29, 'Colômbia', 85, 86],
       ['Mohamed Salah', 'RW', 33, 'Egito', 89, 90],
@@ -2544,7 +2544,7 @@ const EUROPE_ELITE_CLUBS: RealClubBlueprint[] = [
     titlesCount: 1,
     stars: [
       ['Piero Hincapié', 'CB', 24, 'Equador', 82, 84],
-      ['Jeremie Frimpong', 'RB', 25, 'Holanda', 84, 85],
+      ['Jeremie Frimpong', 'RB', 25, 'Países Baixos', 84, 85],
       ['Granit Xhaka', 'DM', 33, 'Suíça', 85, 86],
       ['Florian Wirtz', 'AM', 22, 'Alemanha', 88, 90],
     ],
@@ -2601,7 +2601,7 @@ const EUROPE_ELITE_CLUBS: RealClubBlueprint[] = [
     youthStrength: 88,
     titlesCount: 0,
     stars: [
-      ['Xavi Simons', 'AM', 22, 'Holanda', 84, 86],
+      ['Xavi Simons', 'AM', 22, 'Países Baixos', 84, 86],
       ['Loïs Openda', 'ST', 26, 'Bélgica', 84, 85],
       ['Benjamin Šeško', 'ST', 22, 'Eslovênia', 82, 85],
     ],
@@ -3371,7 +3371,7 @@ export function buildPrivateRealBlueprintPack(
   const faCountriesByRegion: Record<RegionId, string[]> = {
     brasil: ['Brasil', 'Brasil', 'Brasil', 'Brasil', 'Argentina', 'Uruguai', 'Colômbia', 'Paraguai'],
     america_sul: ['Brasil', 'Argentina', 'Uruguai', 'Colômbia', 'Paraguai', 'Equador', 'Chile'],
-    europa: ['Espanha', 'Inglaterra', 'Itália', 'Alemanha', 'França', 'Portugal', 'Holanda', 'Brasil'],
+    europa: ['Espanha', 'Inglaterra', 'Itália', 'Alemanha', 'França', 'Portugal', 'Países Baixos', 'Brasil'],
     mundo: ['Brasil', 'Argentina', 'Uruguai', 'Espanha', 'França', 'Itália', 'Portugal', 'Inglaterra'],
   };
   const faBandByRegion: Record<RegionId, { min: number; max: number }> = {

@@ -85,6 +85,81 @@ export function NationalTeamView({
   const [posFilter, setPosFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'CALLED' | 'AVAILABLE' | 'UNAVAILABLE'>('ALL');
   const [tab, setTab] = useState<'callup' | 'calendar' | 'ranking'>('callup');
+  type FifaRankSortKey =
+    | 'fifaRank'
+    | 'name'
+    | 'confederation'
+    | 'coachName'
+    | 'rankingPoints'
+    | 'reputation'
+    | 'fanConfidence';
+  const [rankingSort, setRankingSort] = useState<{
+    key: FifaRankSortKey;
+    dir: 'asc' | 'desc';
+  }>({ key: 'fifaRank', dir: 'asc' });
+
+  const toggleRankingSort = (key: FifaRankSortKey, defaultDir: 'asc' | 'desc' = 'desc') => {
+    setRankingSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: defaultDir }
+    );
+  };
+
+  const sortedNationalTeams = useMemo(() => {
+    const mult = rankingSort.dir === 'asc' ? 1 : -1;
+    return [...nationalTeams].sort((a, b) => {
+      let cmp = 0;
+      switch (rankingSort.key) {
+        case 'fifaRank':
+          cmp = a.fifaRank - b.fifaRank;
+          break;
+        case 'name':
+          cmp = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+          break;
+        case 'confederation':
+          cmp = a.confederation.localeCompare(b.confederation, 'pt-BR', { sensitivity: 'base' });
+          break;
+        case 'coachName':
+          cmp = a.coachName.localeCompare(b.coachName, 'pt-BR', { sensitivity: 'base' });
+          break;
+        case 'rankingPoints':
+          cmp = a.rankingPoints - b.rankingPoints;
+          break;
+        case 'reputation':
+          cmp = a.reputation - b.reputation;
+          break;
+        case 'fanConfidence':
+          cmp = a.fanConfidence - b.fanConfidence;
+          break;
+      }
+      return cmp !== 0 ? cmp * mult : a.fifaRank - b.fifaRank;
+    });
+  }, [nationalTeams, rankingSort]);
+
+  const renderRankingSortButton = (
+    key: FifaRankSortKey,
+    label: string,
+    defaultDir: 'asc' | 'desc',
+    align: 'left' | 'right' = 'left',
+    extraClass = ''
+  ) => {
+    const active = rankingSort.key === key;
+    return (
+      <button
+        type="button"
+        onClick={() => toggleRankingSort(key, defaultDir)}
+        className={`focus-ring inline-flex items-center gap-1 uppercase tracking-[0.14em] transition-colors hover:text-white ${
+          align === 'right' ? 'flex-row-reverse' : ''
+        } ${active ? 'text-[#E5B869]' : ''} ${extraClass}`}
+      >
+        <span>{label}</span>
+        <span aria-hidden="true" className={active ? 'text-[9px] text-[#E5B869]' : 'text-[9px] opacity-35'}>
+          {active ? (rankingSort.dir === 'asc' ? '▲' : '▼') : '⇅'}
+        </span>
+      </button>
+    );
+  };
 
   const activeTeam =
     nationalTeams.find((t) => t.id === viewingTeamId) ??
@@ -126,10 +201,16 @@ export function NationalTeamView({
   type EligibleRow = (typeof eligiblePool)[number];
   const poolAccessors = useMemo<Record<string, (r: EligibleRow) => SortValue>>(
     () => ({
+      pos: (r) => POSITION_LABEL_PT[r.player.position],
       name: (r) => r.player.name,
       age: (r) => r.player.age,
       overall: (r) => r.player.overall,
       potential: (r) => r.player.potential,
+      appearances: (r) => r.player.appearances,
+      goals: (r) => r.player.goals,
+      assists: (r) => r.player.assists,
+      cards: (r) => r.player.redCards * 3 + r.player.yellowCards,
+      morale: (r) => r.player.morale,
       stamina: (r) => r.player.stamina,
       rating: (r) => r.player.averageRating,
       caps: (r) => r.player.internationalCaps ?? 0,
@@ -151,7 +232,7 @@ export function NationalTeamView({
         id: 'pos',
         label: 'Pos',
         essential: true,
-        sortable: false,
+        defaultSortDir: 'asc',
         render: (e) => (
           <span className="font-semibold tabular-nums text-[#6CC4F5]">
             {POSITION_LABEL_PT[e.player.position]}
@@ -176,7 +257,7 @@ export function NationalTeamView({
       },
       {
         id: 'age',
-        label: 'Id.',
+        label: 'Idade',
         essential: false,
         align: 'right',
         defaultSortDir: 'asc',
@@ -197,6 +278,63 @@ export function NationalTeamView({
         essential: false,
         align: 'right',
         render: (e) => <span className="tabular-nums text-[#36D399]">{e.player.potential}</span>,
+      },
+      {
+        id: 'appearances',
+        label: 'J',
+        essential: true,
+        align: 'right',
+        render: (e) => <span className="tabular-nums text-white/85">{e.player.appearances}</span>,
+      },
+      {
+        id: 'goals',
+        label: 'G',
+        essential: true,
+        align: 'right',
+        render: (e) => (
+          <span className="font-bold tabular-nums text-[#E5B869]">{e.player.goals}</span>
+        ),
+      },
+      {
+        id: 'assists',
+        label: 'A',
+        essential: false,
+        align: 'right',
+        render: (e) => (
+          <span className="font-semibold tabular-nums text-[#6CC4F5]">{e.player.assists}</span>
+        ),
+      },
+      {
+        id: 'cards',
+        label: 'CA/CV',
+        essential: false,
+        align: 'right',
+        render: (e) => (
+          <span className="tabular-nums text-xs">
+            <span className="text-[#FCD34D]">{e.player.yellowCards}</span>
+            <span className="mx-0.5 text-white/30">/</span>
+            <span className="text-[#F87171]">{e.player.redCards}</span>
+          </span>
+        ),
+      },
+      {
+        id: 'morale',
+        label: 'Moral',
+        essential: false,
+        align: 'right',
+        render: (e) => (
+          <span
+            className={`tabular-nums ${
+              e.player.morale >= 75
+                ? 'text-[#36D399]'
+                : e.player.morale >= 55
+                  ? 'text-white/80'
+                  : 'text-[#F87171]'
+            }`}
+          >
+            {Math.round(e.player.morale)}%
+          </span>
+        ),
       },
       {
         id: 'stamina',
@@ -223,12 +361,16 @@ export function NationalTeamView({
         essential: true,
         align: 'right',
         render: (e) => (
-          <span className="tabular-nums text-white/80">{e.player.averageRating.toFixed(1)}</span>
+          <span className="font-semibold tabular-nums text-white/90">
+            {e.player.appearances > 0 && e.player.averageRating > 0
+              ? e.player.averageRating.toFixed(1)
+              : '—'}
+          </span>
         ),
       },
       {
         id: 'caps',
-        label: 'J / G Int.',
+        label: 'Sel. (J/G)',
         essential: false,
         align: 'right',
         render: (e) => (
@@ -630,16 +772,52 @@ export function NationalTeamView({
               <table className="w-full border-collapse text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-white/[0.10] bg-[#141816] text-[10px] font-bold uppercase tracking-[0.14em] text-[#9EA6A0]">
-                    <th className="py-2.5 pr-1.5 pl-3.5 sm:py-3 sm:pr-2 sm:pl-5">#</th>
-                    <th className="px-2 py-2.5 sm:px-3 sm:py-3">Seleção</th>
-                    <th className="hidden px-3 py-3 sm:table-cell">Confederação</th>
-                    <th className="hidden px-3 py-3 sm:table-cell">Técnico</th>
-                    <th className="py-2.5 pr-3.5 pl-2 text-right text-[#6CC4F5] sm:py-3 sm:pr-5 sm:pl-3">Pts FIFA</th>
+                    <th
+                      scope="col"
+                      aria-sort={rankingSort.key === 'fifaRank' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="py-2.5 pr-1.5 pl-3.5 sm:py-3 sm:pr-2 sm:pl-5"
+                    >
+                      {renderRankingSortButton('fifaRank', '#', 'asc')}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={rankingSort.key === 'name' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="px-2 py-2.5 sm:px-3 sm:py-3"
+                    >
+                      {renderRankingSortButton('name', 'Seleção', 'asc')}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={rankingSort.key === 'confederation' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-3 py-3 sm:table-cell"
+                    >
+                      {renderRankingSortButton('confederation', 'Confederação', 'asc')}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={rankingSort.key === 'coachName' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-3 py-3 sm:table-cell"
+                    >
+                      {renderRankingSortButton('coachName', 'Técnico', 'asc')}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={rankingSort.key === 'reputation' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-3 py-3 text-right md:table-cell"
+                    >
+                      {renderRankingSortButton('reputation', 'Força', 'desc', 'right')}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={rankingSort.key === 'rankingPoints' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="py-2.5 pr-3.5 pl-2 text-right text-[#6CC4F5] sm:py-3 sm:pr-5 sm:pl-3"
+                    >
+                      {renderRankingSortButton('rankingPoints', 'Pts FIFA', 'desc', 'right', 'text-[#6CC4F5]')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
-                  {[...nationalTeams]
-                    .sort((a, b) => a.fifaRank - b.fifaRank)
+                  {sortedNationalTeams
                     .slice(0, 12)
                     .map((nt) => (
                       <tr
@@ -665,6 +843,7 @@ export function NationalTeamView({
                         </td>
                         <td className="hidden px-3 py-2 text-[#9EA6A0] sm:table-cell">{nt.confederation}</td>
                         <td className="hidden px-3 py-2 text-[#C6CEC8] sm:table-cell">{nt.coachName}</td>
+                        <td className="hidden px-3 py-2 text-right font-semibold text-[#E5B869] md:table-cell">{nt.reputation}</td>
                         <td className="py-2 pr-3.5 pl-2 text-right font-extrabold whitespace-nowrap text-[#6CC4F5] sm:pr-5 sm:pl-3">
                           {nt.rankingPoints}
                         </td>
@@ -688,7 +867,7 @@ export function NationalTeamView({
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-3.5 sm:space-y-5">
+    <div className="mx-auto max-w-[1520px] space-y-4 sm:space-y-5">
       {/* Hero Header Card Editorial */}
       <section
         className="overflow-hidden rounded-[4px] border border-white/[0.08] border-t-2 bg-[#1B201D]"
@@ -834,15 +1013,15 @@ export function NationalTeamView({
       </nav>
 
       {tab === 'callup' && (
-        <div className="grid grid-cols-1 gap-3.5 sm:gap-5 lg:grid-cols-12">
-          {/* Left: Current 23-Man Called-Up Squad */}
-          <section className="overflow-hidden rounded-[4px] border border-white/[0.08] border-t-2 border-t-[#2EA043] bg-[#1B201D] lg:col-span-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#141816] px-3.5 py-3 sm:px-4">
+        <div className="space-y-4 sm:space-y-5">
+          {/* Top Full-Width: Current 23-Man Called-Up Squad in spacious multi-column grid */}
+          <section className="overflow-hidden rounded-[4px] border border-white/[0.08] border-t-2 border-t-[#2EA043] bg-[#1B201D]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#141816] px-4 py-3 sm:px-5">
               <div>
                 <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#4ADE80]">
                   CONVOCAÇÃO ATUAL
                 </span>
-                <h3 className="flex items-center gap-1.5 font-display text-base font-extrabold uppercase tracking-wide text-white">
+                <h3 className="flex items-center gap-1.5 font-display text-base font-extrabold uppercase tracking-wide text-white sm:text-lg">
                   <PlayerCallupIcon className="h-4 w-4 text-[#4ADE80]" />
                   <span>Lista Oficial ({calledList.length}/23)</span>
                 </h3>
@@ -850,60 +1029,95 @@ export function NationalTeamView({
               <button
                 type="button"
                 onClick={() => onAutoPickSquad(activeTeam.id)}
-                className="focus-ring inline-flex min-h-[36px] items-center gap-1 rounded-[2px] border border-[#E5B869]/40 bg-[#E5B869]/12 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#FDE68A] transition-colors hover:bg-[#E5B869] hover:text-[#111412] sm:min-h-0"
+                className="focus-ring inline-flex min-h-[36px] items-center gap-1 rounded-[2px] border border-[#E5B869]/40 bg-[#E5B869]/12 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#FDE68A] transition-colors hover:bg-[#E5B869] hover:text-[#111412] sm:min-h-0"
               >
                 <AutoSparkIcon className="h-3.5 w-3.5" />
                 <span>Auto-Convocar 23</span>
               </button>
             </div>
 
-            <div className="max-h-[460px] divide-y divide-white/[0.06] overflow-y-auto px-3.5 py-1 sm:px-4">
-              {calledList.map((entry) => (
-                <div
-                  key={entry.player.id}
-                  className="flex items-center justify-between gap-2 py-2.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#6CC4F5] bg-[#141816] px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-[#6CC4F5]">
-                        {POSITION_LABEL_PT[entry.player.position]}
-                      </span>
-                      <span className="truncate font-semibold text-white">{entry.player.name}</span>
-                      {activeTeam.captainId === entry.player.id && (
-                        <span className="rounded-[2px] bg-[#E5B869]/20 px-1 py-0.5 text-[9px] font-extrabold text-[#E5B869]">
-                          C
-                        </span>
-                      )}
+            {calledList.length === 0 ? (
+              <p className="px-4 py-5 text-xs text-[#9EA6A0] sm:px-5">
+                Nenhum atleta convocado ainda. Use Auto-Convocar 23 ou selecione na lista de elegíveis abaixo.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 p-3.5 sm:grid-cols-2 sm:p-4 lg:grid-cols-3">
+                {calledList.map((entry) => {
+                  const ratingText =
+                    entry.player.appearances > 0 && entry.player.averageRating > 0
+                      ? entry.player.averageRating.toFixed(1)
+                      : '—';
+                  return (
+                    <div
+                      key={entry.player.id}
+                      className="flex items-center justify-between gap-2.5 rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#2EA043] bg-[#141816] px-3 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="shrink-0 rounded-[2px] border border-white/[0.08] bg-[#1B201D] px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-[#6CC4F5]">
+                            {POSITION_LABEL_PT[entry.player.position]}
+                          </span>
+                          <span className="truncate font-semibold text-white">{entry.player.name}</span>
+                          {activeTeam.captainId === entry.player.id && (
+                            <span className="shrink-0 rounded-[2px] bg-[#E5B869]/20 px-1 py-0.5 text-[9px] font-extrabold text-[#E5B869]">
+                              C
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-[#9EA6A0]">
+                          <span className="font-semibold text-white/80">{entry.clubShortName}</span>
+                          <span>{entry.player.age}a</span>
+                          <span>
+                            OVR <strong className="text-[#E5B869]">{entry.player.overall}</strong>
+                          </span>
+                          <span>
+                            {entry.player.appearances}J · {entry.player.goals}G · {entry.player.assists}A
+                          </span>
+                          <span>
+                            Nota <strong className="text-[#4ADE80]">{ratingText}</strong>
+                          </span>
+                          <span>
+                            Cond.{' '}
+                            <strong
+                              className={
+                                entry.player.injuredDays > 0
+                                  ? 'text-[#F87171]'
+                                  : entry.player.stamina >= 80
+                                    ? 'text-[#36D399]'
+                                    : 'text-[#FFC53D]'
+                              }
+                            >
+                              {entry.player.injuredDays > 0
+                                ? `DM`
+                                : `${Math.round(entry.player.stamina)}%`}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Cortar ${entry.player.name} da convocação`}
+                        onClick={() => onToggleCallUp(activeTeam.id, entry.player.id)}
+                        className="focus-ring inline-flex min-h-[34px] min-w-[34px] shrink-0 items-center justify-center rounded-[2px] border border-[#EF4444]/40 bg-[#EF4444]/10 px-2 py-1.5 text-[11px] font-semibold text-[#FCA5A5] hover:bg-[#EF4444]/20"
+                        title="Cortar da convocação"
+                      >
+                        <PlayerRemoveIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
                     </div>
-                    <div className="mt-0.5 text-[11px] tabular-nums text-[#9EA6A0]">
-                      {entry.clubShortName} · {entry.player.age}a · OVR{' '}
-                      <span className="font-bold text-[#E5B869]">{entry.player.overall}</span> ·{' '}
-                      {entry.player.internationalCaps ?? 0} jogos /{' '}
-                      {entry.player.internationalGoals ?? 0}G
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Cortar ${entry.player.name} da convocação`}
-                    onClick={() => onToggleCallUp(activeTeam.id, entry.player.id)}
-                    className="focus-ring inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-[2px] border border-[#EF4444]/40 bg-[#EF4444]/10 px-2 py-1.5 text-[11px] font-semibold text-[#FCA5A5] hover:bg-[#EF4444]/20 sm:min-h-0 sm:min-w-0"
-                    title="Cortar da convocação"
-                  >
-                    <PlayerRemoveIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
-          {/* Right: Eligible Player Pool Browser */}
-          <section className="overflow-hidden rounded-[4px] border border-white/[0.08] border-t-2 border-t-[#6CC4F5] bg-[#1B201D] lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#141816] px-3.5 py-3 sm:px-4">
+          {/* Bottom Full-Width: Spacious Eligible Player Pool Browser */}
+          <section className="overflow-hidden rounded-[4px] border border-white/[0.08] border-t-2 border-t-[#6CC4F5] bg-[#1B201D]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#141816] px-4 py-3 sm:px-5">
               <div>
                 <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#6CC4F5]">
                   BANCO DE OBSERVAÇÃO
                 </span>
-                <h3 className="flex items-center gap-1.5 font-display text-base font-extrabold uppercase tracking-wide text-white">
+                <h3 className="flex items-center gap-1.5 font-display text-base font-extrabold uppercase tracking-wide text-white sm:text-lg">
                   <NationalCrestIcon className="h-4 w-4 text-[#6CC4F5]" />
                   <span>Atletas Elegíveis ({filteredPool.length})</span>
                 </h3>
@@ -925,9 +1139,9 @@ export function NationalTeamView({
               </div>
             </div>
 
-            <div className="p-3.5 sm:p-4">
+            <div className="p-3.5 sm:p-5">
               <div className="flex flex-wrap gap-2">
-                <label className="relative min-w-[160px] flex-1">
+                <label className="relative min-w-[200px] flex-1">
                   <ScoutGlassIcon className="pointer-events-none absolute top-3 left-3 h-3.5 w-3.5 text-[#8B948E] sm:top-2.5" />
                   <input
                     type="search"
@@ -969,17 +1183,17 @@ export function NationalTeamView({
                 ))}
               </div>
 
-              <div className="mt-3">
+              <div className="mt-3.5">
                 <DataTable
                   ariaLabel="Tabela de atletas elegíveis para a seleção"
-                  rows={sortedPool.slice(0, 80)}
+                  rows={sortedPool.slice(0, 100)}
                   columns={poolColumns}
                   getRowId={(e) => e.player.id}
                   sort={poolSort}
                   onToggleSort={togglePoolSort}
                   densityMode={responsive.isLandscapeMobile ? 'essencial' : 'completo'}
                   compact={responsive.isLandscapeMobile}
-                  maxHeightClass="max-h-[410px]"
+                  maxHeightClass="max-h-[640px]"
                   emptyTitle="Nenhum atleta encontrado"
                   emptyDescription="Ajuste os filtros de posição, situação ou busca."
                 />
@@ -1066,18 +1280,59 @@ export function NationalTeamView({
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-white/[0.10] bg-[#141816] text-[10px] font-bold uppercase tracking-[0.14em] text-[#9EA6A0]">
-                  <th className="py-2.5 pr-1.5 pl-3.5 sm:py-3 sm:pr-2 sm:pl-5">#</th>
-                  <th className="px-2 py-2.5 sm:px-3 sm:py-3">Seleção</th>
-                  <th className="hidden px-3 py-3 sm:table-cell">Confederação</th>
-                  <th className="hidden px-3 py-3 sm:table-cell">Técnico</th>
-                  <th className="py-2.5 pr-3.5 pl-2 text-right text-[#6CC4F5] sm:px-3 sm:py-3">Pts FIFA</th>
-                  <th className="hidden py-3 pr-5 pl-3 text-right text-[#4ADE80] sm:table-cell">Torcida</th>
+                  <th
+                    scope="col"
+                    aria-sort={rankingSort.key === 'fifaRank' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="py-2.5 pr-1.5 pl-3.5 sm:py-3 sm:pr-2 sm:pl-5"
+                  >
+                    {renderRankingSortButton('fifaRank', '#', 'asc')}
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={rankingSort.key === 'name' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="px-2 py-2.5 sm:px-3 sm:py-3"
+                  >
+                    {renderRankingSortButton('name', 'Seleção', 'asc')}
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={rankingSort.key === 'confederation' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="hidden px-3 py-3 sm:table-cell"
+                  >
+                    {renderRankingSortButton('confederation', 'Confederação', 'asc')}
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={rankingSort.key === 'coachName' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="hidden px-3 py-3 sm:table-cell"
+                  >
+                    {renderRankingSortButton('coachName', 'Técnico', 'asc')}
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={rankingSort.key === 'reputation' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="hidden px-3 py-3 text-right md:table-cell"
+                  >
+                    {renderRankingSortButton('reputation', 'Força', 'desc', 'right')}
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={rankingSort.key === 'rankingPoints' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="py-2.5 pr-3.5 pl-2 text-right text-[#6CC4F5] sm:px-3 sm:py-3"
+                  >
+                    {renderRankingSortButton('rankingPoints', 'Pts FIFA', 'desc', 'right', 'text-[#6CC4F5]')}
+                  </th>
+                  <th
+                    scope="col"
+                    aria-sort={rankingSort.key === 'fanConfidence' ? (rankingSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="hidden py-3 pr-5 pl-3 text-right text-[#4ADE80] sm:table-cell"
+                  >
+                    {renderRankingSortButton('fanConfidence', 'Confiança', 'desc', 'right', 'text-[#4ADE80]')}
+                  </th>
                 </tr>
               </thead>
               <tbody className="tabular-nums">
-                {[...nationalTeams]
-                  .sort((a, b) => a.fifaRank - b.fifaRank)
-                  .map((nt) => {
+                {sortedNationalTeams.map((nt) => {
                     const isUserNt = nt.id === state.userNationalTeamId;
                     return (
                       <tr
@@ -1117,6 +1372,9 @@ export function NationalTeamView({
                         </td>
                         <td className="hidden px-3 py-2 text-[#9EA6A0] sm:table-cell">{nt.confederation}</td>
                         <td className="hidden px-3 py-2 text-[#C6CEC8] sm:table-cell">{nt.coachName}</td>
+                        <td className="hidden px-3 py-2 text-right font-semibold text-[#E5B869] md:table-cell">
+                          {nt.reputation}
+                        </td>
                         <td className="py-2 pr-3.5 pl-2 text-right font-extrabold whitespace-nowrap text-[#6CC4F5] sm:px-3">
                           {nt.rankingPoints}
                         </td>

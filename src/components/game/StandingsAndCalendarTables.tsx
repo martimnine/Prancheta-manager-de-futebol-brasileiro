@@ -69,6 +69,15 @@ export function EnrichedStandingsAnalyticsPanel({
       xgAgainst: (r) => r.xgAgainst,
       squadValue: (r) => r.squadValue,
       expectedRank: (r) => r.expectedRank,
+      zone: (r) => r.zoneLabel,
+      nextThree: (r) =>
+        r.nextThreeDifficulty === 'Difícil'
+          ? 3
+          : r.nextThreeDifficulty === 'Médio'
+            ? 2
+            : r.nextThreeDifficulty === 'Fácil'
+              ? 1
+              : null,
       remainingGames: (r) => r.remainingGames,
     }),
     []
@@ -204,7 +213,7 @@ export function EnrichedStandingsAnalyticsPanel({
         id: 'zone',
         label: 'Zona',
         essential: true,
-        sortable: false,
+        defaultSortDir: 'asc',
         render: (r) => (
           <span
             className={`text-[11px] font-semibold ${
@@ -223,7 +232,6 @@ export function EnrichedStandingsAnalyticsPanel({
         id: 'nextThree',
         label: 'Próx. 3',
         essential: false,
-        sortable: false,
         render: (r) => (
           <span
             className={
@@ -364,10 +372,15 @@ export function CalendarCongestionTable({
   const accessors = useMemo<Record<string, (r: CalendarTableRow) => SortValue>>(
     () => ({
       day: (r) => r.day,
+      comp: (r) => r.competitionLabel,
       opponentName: (r) => r.opponentName,
+      venue: (r) => r.venue,
       restDays: (r) => r.restDays,
       difficulty: (r) => (r.difficulty === 'Difícil' ? 3 : r.difficulty === 'Médio' ? 2 : 1),
+      conflict: (r) =>
+        r.conflictLabel.includes('Conflito') ? 3 : r.conflictLabel.includes('Maratona') ? 2 : 1,
       rotationNeed: (r) => (r.rotationNeed === 'Alta' ? 3 : r.rotationNeed === 'Moderada' ? 2 : 1),
+      status: (r) => r.statusLabel,
     }),
     []
   );
@@ -391,7 +404,7 @@ export function CalendarCongestionTable({
         id: 'comp',
         label: 'Competição',
         essential: true,
-        sortable: false,
+        defaultSortDir: 'asc',
         render: (r) => <span className="text-[#6CC4F5] font-semibold">{r.competitionLabel}</span>,
       },
       {
@@ -428,7 +441,7 @@ export function CalendarCongestionTable({
         label: 'Mando',
         essential: true,
         align: 'center',
-        sortable: false,
+        defaultSortDir: 'asc',
         render: (r) => (
           <span
             className={`font-semibold ${
@@ -479,7 +492,6 @@ export function CalendarCongestionTable({
         id: 'conflict',
         label: 'Conflito / Sequência',
         essential: false,
-        sortable: false,
         render: (r) => (
           <span
             className={
@@ -517,7 +529,7 @@ export function CalendarCongestionTable({
         label: 'Situação',
         essential: true,
         align: 'right',
-        sortable: false,
+        defaultSortDir: 'asc',
         render: (r) => <span className="tabular-nums font-bold text-white">{r.statusLabel}</span>,
       },
     ],

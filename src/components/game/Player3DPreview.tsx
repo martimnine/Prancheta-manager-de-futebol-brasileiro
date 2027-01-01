@@ -23,6 +23,7 @@ export interface Player3DPreviewProps {
   clubSecondary?: string;
   isCaptain?: boolean;
   economyMode?: boolean;
+  fullBodyBorderless?: boolean;
   className?: string;
 }
 
@@ -152,6 +153,7 @@ export function Player3DPreview({
   clubSecondary = '#FFFFFF',
   isCaptain = false,
   economyMode,
+  fullBodyBorderless = false,
   className = '',
 }: Player3DPreviewProps) {
   const isEconomyMode = economyMode ?? Boolean(loadSettings().economyMode);
@@ -258,7 +260,7 @@ export function Player3DPreview({
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
-        alpha: false,
+        alpha: fullBodyBorderless,
         powerPreference: 'high-performance',
       });
     } catch {
@@ -272,8 +274,11 @@ export function Player3DPreview({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.14;
+    renderer.toneMappingExposure = fullBodyBorderless ? 1.18 : 1.14;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    if (fullBodyBorderless) {
+      renderer.setClearColor(0x000000, 0);
+    }
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -281,19 +286,34 @@ export function Player3DPreview({
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#08111F');
-    scene.fog = new THREE.FogExp2('#08111F', 0.13);
+    if (!fullBodyBorderless) {
+      scene.background = new THREE.Color('#08111F');
+      scene.fog = new THREE.FogExp2('#08111F', 0.13);
+    }
 
     const initialW = container.clientWidth || 320;
-    const initialH = container.clientHeight || 190;
+    const initialH = container.clientHeight || (fullBodyBorderless ? 540 : 190);
+    const initialAspect = initialW / Math.max(1, initialH);
     const camera = new THREE.PerspectiveCamera(
-      30,
-      initialW / Math.max(1, initialH),
+      fullBodyBorderless ? 26 : 30,
+      initialAspect,
       0.1,
       25,
     );
-    camera.position.set(0, 1.32, 1.88);
-    camera.lookAt(0, 1.18, 0);
+    const applyCameraFraming = (aspect: number) => {
+      if (fullBodyBorderless) {
+        const halfFovRad = THREE.MathUtils.degToRad(13);
+        const zForHeight = 0.96 / Math.tan(halfFovRad);
+        const zForWidth = 0.44 / (Math.tan(halfFovRad) * Math.max(0.32, aspect));
+        const camZ = Math.max(zForHeight, zForWidth);
+        camera.position.set(0, 0.92, camZ);
+        camera.lookAt(0, 0.85, 0);
+      } else {
+        camera.position.set(0, 1.32, 1.88);
+        camera.lookAt(0, 1.18, 0);
+      }
+    };
+    applyCameraFraming(initialAspect);
     renderer.setSize(initialW, initialH, false);
 
     // ================= STUDIO LIGHTING =================
@@ -334,17 +354,19 @@ export function Player3DPreview({
     scene.add(fillLight);
 
     // ================= STUDIO FLOOR & PEDESTAL RING =================
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(4.0, 48),
-      new THREE.MeshStandardMaterial({
-        color: '#151816',
-        roughness: 0.78,
-        metalness: 0.14,
-      }),
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
+    if (!fullBodyBorderless) {
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(4.0, 48),
+        new THREE.MeshStandardMaterial({
+          color: '#151816',
+          roughness: 0.78,
+          metalness: 0.14,
+        }),
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+    }
 
     const contactCanvas = document.createElement('canvas');
     contactCanvas.width = 256;
@@ -352,15 +374,15 @@ export function Player3DPreview({
     const cctx = contactCanvas.getContext('2d');
     if (cctx) {
       const grad = cctx.createRadialGradient(128, 128, 14, 128, 128, 124);
-      grad.addColorStop(0, 'rgba(0, 0, 0, 0.65)');
-      grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.25)');
+      grad.addColorStop(0, fullBodyBorderless ? 'rgba(0, 0, 0, 0.52)' : 'rgba(0, 0, 0, 0.65)');
+      grad.addColorStop(0.55, fullBodyBorderless ? 'rgba(0, 0, 0, 0.18)' : 'rgba(0, 0, 0, 0.25)');
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       cctx.fillStyle = grad;
       cctx.fillRect(0, 0, 256, 256);
     }
     const contactTex = new THREE.CanvasTexture(contactCanvas);
     const contactShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.2, 1.2),
+      new THREE.PlaneGeometry(fullBodyBorderless ? 1.05 : 1.2, fullBodyBorderless ? 0.75 : 1.2),
       new THREE.MeshBasicMaterial({
         map: contactTex,
         transparent: true,
@@ -371,20 +393,22 @@ export function Player3DPreview({
     contactShadow.position.y = 0.004;
     scene.add(contactShadow);
 
-    const pedestalRingMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(activeKitPrimaryRef.current),
-      transparent: true,
-      opacity: 0.3,
-      side: THREE.DoubleSide,
-    });
-    pedestalRingMatRef.current = pedestalRingMat;
-    const pedestalRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.44, 0.47, 48),
-      pedestalRingMat,
-    );
-    pedestalRing.rotation.x = -Math.PI / 2;
-    pedestalRing.position.y = 0.006;
-    scene.add(pedestalRing);
+    if (!fullBodyBorderless) {
+      const pedestalRingMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(activeKitPrimaryRef.current),
+        transparent: true,
+        opacity: 0.3,
+        side: THREE.DoubleSide,
+      });
+      pedestalRingMatRef.current = pedestalRingMat;
+      const pedestalRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.44, 0.47, 48),
+        pedestalRingMat,
+      );
+      pedestalRing.rotation.x = -Math.PI / 2;
+      pedestalRing.position.y = 0.006;
+      scene.add(pedestalRing);
+    }
 
     // ================= PLAYER 3D PIVOT & GLB LOADER =================
     const playerPivot = new THREE.Group();
@@ -449,7 +473,9 @@ export function Player3DPreview({
       for (const entry of entries) {
         const w = Math.max(1, Math.round(entry.contentRect.width));
         const h = Math.max(1, Math.round(entry.contentRect.height));
-        camera.aspect = w / h;
+        const nextAspect = w / h;
+        camera.aspect = nextAspect;
+        applyCameraFraming(nextAspect);
         camera.updateProjectionMatrix();
         renderer.setSize(w, h, false);
       }
@@ -512,7 +538,7 @@ export function Player3DPreview({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [isEconomyMode, webglFailed]);
+  }, [isEconomyMode, webglFailed, fullBodyBorderless]);
 
   const handleToggleRotate = () => {
     setAutoRotate((prev) => {
@@ -623,7 +649,11 @@ export function Player3DPreview({
 
   return (
     <div
-      className={`relative h-[180px] w-full overflow-hidden rounded-[6px] border border-white/10 bg-[#08111F] select-none sm:h-[200px] ${className}`}
+      className={
+        fullBodyBorderless
+          ? `relative h-full w-full overflow-hidden bg-transparent select-none ${className}`
+          : `relative h-[180px] w-full overflow-hidden rounded-[6px] border border-white/10 bg-[#08111F] select-none sm:h-[200px] ${className}`
+      }
     >
       {/* Interactive 360° 3D Viewport */}
       <div
@@ -640,8 +670,12 @@ export function Player3DPreview({
 
       {/* Loading overlay while player_3d.glb streams in */}
       {isLoading && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#08111F]/70">
-          <span className="tabular-nums text-[10px] font-semibold uppercase tracking-wider text-[#6CC4F5]">
+        <div
+          className={`pointer-events-none absolute inset-0 flex items-center justify-center ${
+            fullBodyBorderless ? 'bg-transparent' : 'bg-[#08111F]/70'
+          }`}
+        >
+          <span className="tabular-nums text-[10px] font-semibold uppercase tracking-wider text-white/60">
             Carregando 3D...
           </span>
         </div>
@@ -653,13 +687,13 @@ export function Player3DPreview({
         onClick={handleToggleRotate}
         aria-pressed={autoRotate}
         title={autoRotate ? 'Parar rotação 360°' : 'Girar modelo 360°'}
-        className={`focus-ring absolute bottom-2 right-2 inline-flex min-h-[30px] items-center gap-1 rounded-[9px] px-2.5 py-1 text-[10px] font-semibold tabular-nums transition-colors ${
+        className={`focus-ring absolute bottom-2 right-2 inline-flex min-h-[28px] items-center gap-1 rounded-[8px] px-2.5 py-1 text-[10px] font-semibold tabular-nums transition-colors ${
           autoRotate
-            ? 'bg-[#6CC4F5] text-[#08111F]'
-            : 'border border-white/15 bg-[#08111F]/75 text-[#D9E2EA] backdrop-blur-sm hover:border-[#6CC4F5]/60 hover:text-white'
+            ? 'bg-white text-[#121316]'
+            : 'border border-white/12 bg-[#141517]/70 text-[#D9E2EA] hover:border-white/30 hover:text-white'
         }`}
       >
-        <RotateOrbitIcon className={`h-3.5 w-3.5 ${autoRotate ? 'animate-spin' : ''}`} aria-hidden="true" />
+        <RotateOrbitIcon className={`h-3 w-3 ${autoRotate ? 'animate-spin' : ''}`} aria-hidden="true" />
         <span>Girar</span>
       </button>
     </div>

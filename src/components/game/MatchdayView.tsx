@@ -407,6 +407,8 @@ export function MatchdayView({
     const presentationAudioScale = settings.economyMode || settings.reduceMotion ? 0.55 : 1;
     soundEngine.configure({
       enabled: settings.soundEnabled,
+      masterVolume: (settings.masterVolume ?? 75) / 100,
+      uiVolume: (settings.uiVolume ?? 65) / 100,
       sfxVolume: ((settings.sfxVolume ?? 80) / 100) * presentationAudioScale,
       ambienceVolume: ((settings.crowdVolume ?? 70) / 100) * presentationAudioScale,
     });
@@ -422,6 +424,8 @@ export function MatchdayView({
     liveSim?.phase,
     liveSim?.paused,
     settings.soundEnabled,
+    settings.masterVolume,
+    settings.uiVolume,
     settings.sfxVolume,
     settings.crowdVolume,
     settings.economyMode,

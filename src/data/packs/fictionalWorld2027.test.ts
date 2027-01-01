@@ -106,7 +106,7 @@ test('aliases genéricos de clubes cobrem Brasil, América do Sul e Europa com v
   }
 });
 
-test('nacionalidades genéricas usam países canônicos das seleções sem inventar país para desconhecidos', () => {
+test('nacionalidades genéricas usam países canônicos das seleções sem nacionalidades desconhecidas', () => {
   const pack = buildFictional2027DataPack('mundo');
   const countries = new Set((pack.nationalTeams ?? []).map((team) => team.country));
   const countForCountry = (country: string) => pack.players.filter((player) => player.nationality === country).length;
@@ -124,7 +124,7 @@ test('nacionalidades genéricas usam países canônicos das seleções sem inven
   assert.equal(countForCountry('Moçambique'), 1);
   assert.equal(countForCountry('Benin'), 0);
   assert.equal(countForCountry('Mozambique'), 0);
-  assert.ok(countForCountry('Desconhecida') > 0, 'nacionalidade desconhecida não deve ser inferida pelo clube');
+  assert.equal(countForCountry('Desconhecida'), 0, 'nenhum jogador deve ficar com nacionalidade desconhecida');
   assert.ok((pack.nationalTeams ?? []).every((team) => countForCountry(team.country) >= 16));
 });
 

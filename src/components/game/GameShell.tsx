@@ -226,17 +226,40 @@ export function GameShell({
     budget: userClub.budget,
   });
 
+  const mainScrollRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     setOptimisticTab(activeScreen);
+  }, [activeScreen]);
+
+  useEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
   }, [activeScreen]);
 
   const activePillar = resolveActivePillar(optimisticTab);
   const hudActiveTab = screenToHudTab(optimisticTab);
 
   useEffect(() => {
+    soundEngine.configure({
+      enabled: settings.soundEnabled,
+      masterVolume: (settings.masterVolume ?? 75) / 100,
+      uiVolume: (settings.uiVolume ?? 65) / 100,
+      sfxVolume: (settings.sfxVolume ?? 80) / 100,
+      crowdVolume: (settings.crowdVolume ?? 70) / 100,
+      economyMode: Boolean(settings.economyMode),
+    });
     soundEngine.setMuted(!settings.soundEnabled);
     soundEngine.setEconomyMode(Boolean(settings.economyMode));
-  }, [settings.soundEnabled, settings.economyMode]);
+  }, [
+    settings.soundEnabled,
+    settings.masterVolume,
+    settings.uiVolume,
+    settings.sfxVolume,
+    settings.crowdVolume,
+    settings.economyMode,
+  ]);
 
   const handleSelectScreen = useCallback(
     (nextScreen: ScreenId, intent?: ScreenNavigationIntent) => {
@@ -388,7 +411,7 @@ export function GameShell({
     detail: string;
     actionLabel: string;
     accentColor: string;
-    kind: 'board' | 'press' | 'job';
+    kind: 'board' | 'press' | 'job' | 'market';
   } | null>(() => {
     if (state.sackedAlert) {
       return {
@@ -407,7 +430,7 @@ export function GameShell({
         id: `board-alert-${state.seasonYear}-${state.ultimatumRemaining ?? 'active'}`,
         eyebrow: 'Alerta da Diretoria',
         title: state.ultimatumRemaining
-          ? `Ultimato ativo ? ? ${state.ultimatumRemaining} jogo(s)`
+          ? `Ultimato ativo · ${state.ultimatumRemaining} jogo(s)`
           : 'Diretoria monitorando desempenho',
         detail: 'Consulte metas e respaldo em Diretoria e Imprensa.',
         actionLabel: 'Abrir Diretoria e Imprensa',
@@ -425,6 +448,22 @@ export function GameShell({
         actionLabel: 'Responder coletiva',
         accentColor: '#F59E0B',
         kind: 'press',
+      };
+    }
+
+    const activeIncomingOffers = (state.incomingTransferOffers ?? []).filter(
+      (o) => o.status === 'pending' || o.status === 'countered'
+    );
+    if (activeIncomingOffers.length > 0) {
+      const topBid = [...activeIncomingOffers].sort((a, b) => b.feeOffer - a.feeOffer)[0];
+      return {
+        id: `offer-${topBid.id}-${topBid.feeOffer}`,
+        eyebrow: 'Mercado Vivo',
+        title: `Proposta por ${topBid.playerName}`,
+        detail: `${topBid.buyerClubName} formalizou oferta pelo atleta. Avalie na mesa de negociações.`,
+        actionLabel: 'Avaliar no Mercado',
+        accentColor: topBid.urgency === 'irrefusable' ? '#EF4444' : '#22C55E',
+        kind: 'market',
       };
     }
 
@@ -448,8 +487,8 @@ export function GameShell({
       return {
         id: `job-${priorityJob.id}-${priorityJob.applicationStatus ?? 'open'}`,
         eyebrow: 'Mercado de Técnicos',
-        title: `${titlePrefix} ? ? ${priorityJob.clubName}`,
-        detail: `${priorityJob.leagueName} ? ? 1 clique para ver detalhes.`,
+        title: `${titlePrefix} · ${priorityJob.clubName}`,
+        detail: `${priorityJob.leagueName} · 1 clique para ver detalhes.`,
         actionLabel: 'Abrir Mercado de Técnicos',
         accentColor: '#6CC4F5',
         kind: 'job',
@@ -462,6 +501,7 @@ export function GameShell({
     state.boardAlertActive,
     state.ultimatumRemaining,
     state.pendingPress,
+    state.incomingTransferOffers,
     state.managerJobOpenings,
     state.currentDay,
     state.seasonYear,
@@ -733,10 +773,12 @@ export function GameShell({
           role="status"
           aria-live="polite"
           aria-label={floatingAlert.title}
-          className={`prancheta-screen-enter fixed z-30 overflow-hidden rounded-[11px] border border-white/12 bg-[#151816]/92 shadow-[0_12px_32px_rgba(0,0,0,0.52)] backdrop-blur-md ${
-            isShortLandscape
-              ? 'right-2 top-12 max-w-[260px]'
-              : 'right-4 top-16 max-w-[330px]'
+          className={`prancheta-screen-enter fixed z-30 overflow-hidden rounded-[2px] border border-white/12 bg-[#151816]/95 shadow-[0_12px_32px_rgba(0,0,0,0.56)] backdrop-blur-md ${
+            isDesktopLayout
+              ? 'right-4 bottom-5 max-w-[336px]'
+              : isShortLandscape
+                ? 'right-2 bottom-2 max-w-[260px]'
+                : 'right-2 bottom-[76px] max-w-[310px]'
           }`}
           style={{ borderLeft: `3px solid ${floatingAlert.accentColor}` }}
         >
@@ -749,6 +791,10 @@ export function GameShell({
                   handleSelectScreen('press', {
                     pressTab: 'press_room',
                     clubOpsTab: 'board_press',
+                  });
+                } else if (floatingAlert.kind === 'market') {
+                  handleSelectScreen('club_ops', {
+                    clubOpsTab: 'transfers',
                   });
                 } else {
                   handleSelectScreen('club', {
@@ -817,6 +863,7 @@ export function GameShell({
       <div className="relative z-10 flex min-h-0 w-full flex-1 overflow-hidden">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <main
+            ref={mainScrollRef}
             id="conteudo-principal"
             className={
               isDesktopLayout
@@ -1098,29 +1145,90 @@ export function GameShell({
                   </select>
                 </label>
 
-                <label className="block space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between">
-                    <span>Volume de campo (apito e torcida)</span>
-                    <span className="font-bold tabular-nums text-[#6CC4F5]">
-                      {settings.sfxVolume ?? 80}%
-                    </span>
+                <div className="space-y-2.5 border-t border-white/10 pt-2.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9EB2C9]">
+                    Volumes de Áudio
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={settings.sfxVolume ?? 80}
-                    onChange={(e) => {
-                      const nextVol = Number(e.target.value);
-                      onUpdateSettings({
-                        ...settings,
-                        sfxVolume: nextVol,
-                        crowdVolume: nextVol,
-                      });
-                    }}
-                    className="w-full accent-[#2EA043]"
-                  />
-                </label>
+
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span>Volume geral</span>
+                      <span className="font-bold tabular-nums text-[#6CC4F5]">
+                        {settings.masterVolume ?? 75}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={settings.masterVolume ?? 75}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, masterVolume: Number(e.target.value) })
+                      }
+                      className="w-full accent-[#2EA043]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span>Interface e TopBar (menus e cliques)</span>
+                      <span className="font-bold tabular-nums text-[#6CC4F5]">
+                        {settings.uiVolume ?? 65}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={settings.uiVolume ?? 65}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, uiVolume: Number(e.target.value) })
+                      }
+                      onPointerUp={() => {
+                        if (settings.soundEnabled) soundEngine.play('ui_tab');
+                      }}
+                      className="w-full accent-[#2EA043]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span>Efeitos de campo (apito e bola)</span>
+                      <span className="font-bold tabular-nums text-[#6CC4F5]">
+                        {settings.sfxVolume ?? 80}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={settings.sfxVolume ?? 80}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, sfxVolume: Number(e.target.value) })
+                      }
+                      className="w-full accent-[#2EA043]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span>Torcida e estádio</span>
+                      <span className="font-bold tabular-nums text-[#6CC4F5]">
+                        {settings.crowdVolume ?? 70}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={settings.crowdVolume ?? 70}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, crowdVolume: Number(e.target.value) })
+                      }
+                      className="w-full accent-[#2EA043]"
+                    />
+                  </label>
+                </div>
 
                 <label className="flex items-center justify-between">
                   <span>Modo leve (economiza bateria)</span>

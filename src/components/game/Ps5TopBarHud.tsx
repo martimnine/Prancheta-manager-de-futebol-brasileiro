@@ -147,7 +147,7 @@ export const Ps5TopBarHud: React.FC<Ps5TopBarHudProps> = ({
         {crestSlot}
       </div>
 
-      <div className="min-w-0">
+      <div className={compact ? 'hidden min-w-0 sm:block' : 'min-w-0'}>
         <p className="ps5-club-name truncate text-[13px] font-bold uppercase leading-[1.1] text-[#F4F6F5] drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
           {clubName}
         </p>
@@ -291,22 +291,22 @@ export const Ps5TopBarHud: React.FC<Ps5TopBarHudProps> = ({
           className={
             compact
               ? 'ps5-enter-3 flex shrink-0 items-center gap-1'
-              : 'ps5-enter-3 flex min-w-0 items-center justify-end gap-2.5 justify-self-end'
+              : 'ps5-enter-3 flex min-w-0 items-center justify-end gap-2 justify-self-end'
           }
         >
           {utilitySlot}
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className={compact ? 'hidden shrink-0 items-center gap-1 md:flex' : 'flex shrink-0 items-center gap-1'}>
             <div
-              className={`flex items-center rounded-full px-2 py-1 transition-all duration-300 ${
+              className={`flex items-center rounded-full px-1.5 py-0.5 transition-all duration-300 ${
                 spec.budgetEmphasis
-                  ? 'scale-[1.04] bg-emerald-400/15 shadow-[0_0_24px_rgba(16,185,129,0.28)] ring-1 ring-emerald-300/40'
+                  ? 'scale-[1.03] bg-emerald-400/15 shadow-[0_0_20px_rgba(16,185,129,0.24)] ring-1 ring-emerald-300/40'
                   : 'bg-transparent'
                 }`}
               title="Saldo disponível em caixa"
             >
               <span
-                className={`ps5-mono whitespace-nowrap text-xs font-semibold drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] transition-colors ${
+                className={`ps5-mono whitespace-nowrap text-[11px] font-semibold drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] transition-colors ${
                   spec.budgetEmphasis ? 'text-emerald-200' : 'text-emerald-300/95'
                 }`}
               >
@@ -320,25 +320,30 @@ export const Ps5TopBarHud: React.FC<Ps5TopBarHudProps> = ({
             {spec.preGameGlow && (
               <span
                 aria-hidden="true"
-                className="ps5-pregame-breathe pointer-events-none absolute -inset-1.5 rounded-full ring-1 ring-amber-300/45 blur-[1px]"
+                className="ps5-pregame-breathe pointer-events-none absolute -inset-0.5 rounded-full ring-1 ring-amber-300/40 blur-[1px]"
               />
             )}
 
-            <div className="relative flex h-8 items-center overflow-hidden rounded-full bg-white/[0.07] shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-white/15 backdrop-blur-xl">
+            <div className="topbar-date-chip relative flex h-[26px] items-center overflow-hidden rounded-full bg-white/[0.07] shadow-[0_6px_18px_rgba(0,0,0,0.32)] ring-1 ring-white/15 backdrop-blur-xl">
               <span
                 key={`${spec.id}-${dayTickKey}-${resolvedDate}`}
-                className="ps5-day-tick ps5-mono whitespace-nowrap px-2.5 text-[11px] font-semibold text-white/90"
+                className="ps5-day-tick ps5-mono whitespace-nowrap px-2 text-[10px] font-semibold tracking-tight text-white/90"
               >
                 {resolvedDate}
               </span>
-              <span aria-hidden="true" className="h-4 w-px shrink-0 bg-white/15" />
+              <span
+                aria-hidden="true"
+                className={compact ? 'hidden h-3.5 w-px shrink-0 bg-white/15 sm:block' : 'h-3.5 w-px shrink-0 bg-white/15'}
+              />
               <button
                 type="button"
                 disabled={continueDisabled}
                 onClick={onAdvanceDay}
                 aria-label="Avançar 1 dia"
                 title="Avançar exatamente 1 dia"
-                className="ps5-mono h-full whitespace-nowrap px-2.5 text-[11px] font-semibold text-white/75 transition-all hover:bg-white/[0.08] hover:text-white active:scale-95 disabled:cursor-wait disabled:opacity-55"
+                className={`ps5-mono h-full whitespace-nowrap px-2 text-[10px] font-semibold text-white/75 transition-all hover:bg-white/[0.08] hover:text-white active:scale-95 disabled:cursor-wait disabled:opacity-55 ${
+                  compact ? 'hidden sm:inline-flex sm:items-center' : ''
+                }`}
               >
                 +1d
               </button>
@@ -349,7 +354,7 @@ export const Ps5TopBarHud: React.FC<Ps5TopBarHudProps> = ({
             type="button"
             disabled={continueDisabled}
             onClick={onContinue}
-            className={`topbar-cta topbar-cta--advance btn-action focus-ring group relative flex h-8 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-4 text-xs font-bold tracking-wide transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] disabled:cursor-wait disabled:opacity-80 ${spec.ctaStyleClass}`}
+            className={`topbar-cta topbar-cta--advance btn-action focus-ring group relative flex h-[26px] shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-full px-2.5 text-[10.5px] font-bold tracking-[0.04em] transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] disabled:cursor-wait disabled:opacity-80 ${spec.ctaStyleClass}`}
           >
             {dayTickKey > 0 && (
               <span
@@ -361,7 +366,7 @@ export const Ps5TopBarHud: React.FC<Ps5TopBarHudProps> = ({
             <span>{continueDisabled ? 'AVANÇANDO' : resolvedContinue}</span>
             <span
               aria-hidden="true"
-              className="text-base leading-none transition-transform duration-200 group-hover:translate-x-0.5"
+              className="text-[13px] leading-none transition-transform duration-200 group-hover:translate-x-0.5"
             >
               ›
             </span>

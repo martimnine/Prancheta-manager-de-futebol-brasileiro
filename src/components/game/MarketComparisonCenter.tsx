@@ -254,7 +254,6 @@ export function MarketComparisonCenter({
       {
         id: 'age',
         label: 'Idade',
-        shortLabel: 'Id',
         essential: true,
         align: 'right',
         defaultSortDir: 'asc',

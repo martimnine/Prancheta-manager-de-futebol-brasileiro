@@ -144,6 +144,9 @@ interface ClubOpsViewProps {
   onCompleteManagerInterview?: (openingId: string, selectedOptionIds: string[]) => void;
   onRefreshManagerMarket?: () => void;
   onApplyEditorState?: (nextState: GameState, feedback: string) => void;
+  onAcceptIncomingOffer?: (offerId: string) => void;
+  onRejectIncomingOffer?: (offerId: string) => void;
+  onCounterIncomingOffer?: (offerId: string, requestedFee: number) => void;
   onSignBosman?: (fromClubId: string, playerId: string, weeklyWage?: number) => string;
   onSignLoanWithOption?: (
     fromClubId: string,
@@ -363,6 +366,9 @@ export function ClubOpsView({
   onCompleteManagerInterview,
   onRefreshManagerMarket,
   onApplyEditorState,
+  onAcceptIncomingOffer,
+  onRejectIncomingOffer,
+  onCounterIncomingOffer,
   onSignBosman,
   onSignLoanWithOption,
   onExerciseLoanOption,
@@ -388,11 +394,55 @@ export function ClubOpsView({
   );
   const [search, setSearch] = useState('');
   const [posFilter, setPosFilter] = useState<PlayerPosition | 'ALL'>('ALL');
+  const [nationalityFilter, setNationalityFilter] = useState<string>('ALL');
   const [minOvrFilter, setMinOvrFilter] = useState<number>(0);
   const [maxAgeFilter, setMaxAgeFilter] = useState<number>(0);
   const [maxPriceFilter, setMaxPriceFilter] = useState<number>(0);
   const [expiringOnly, setExpiringOnly] = useState<boolean>(false);
-  const [globalSort, setGlobalSort] = useState<'overall' | 'potential' | 'price_asc' | 'age_asc'>('overall');
+  type MarketSortKey =
+    | 'position'
+    | 'name'
+    | 'clubName'
+    | 'age'
+    | 'overall'
+    | 'potential'
+    | 'contractYears'
+    | 'weeklyWage'
+    | 'appearances'
+    | 'contrib'
+    | 'averageRating'
+    | 'price';
+  const [marketSort, setMarketSort] = useState<{
+    key: MarketSortKey;
+    dir: 'asc' | 'desc';
+  }>({ key: 'overall', dir: 'desc' });
+  type ScoutHitSortKey =
+    | 'position'
+    | 'name'
+    | 'age'
+    | 'verdict'
+    | 'overall'
+    | 'potential'
+    | 'askingPrice';
+  const [scoutHitsSort, setScoutHitsSort] = useState<{
+    key: ScoutHitSortKey;
+    dir: 'asc' | 'desc';
+  }>({ key: 'overall', dir: 'desc' });
+  type YouthSortKey = 'position' | 'name' | 'age' | 'overall' | 'potential' | 'weeklyWage';
+  const [youthSort, setYouthSort] = useState<{
+    key: YouthSortKey;
+    dir: 'asc' | 'desc';
+  }>({ key: 'overall', dir: 'desc' });
+  type StaffCurrentSortKey = 'role' | 'name' | 'rating' | 'contractMonths' | 'salaryMonthly';
+  const [staffCurrentSort, setStaffCurrentSort] = useState<{
+    key: StaffCurrentSortKey;
+    dir: 'asc' | 'desc';
+  }>({ key: 'rating', dir: 'desc' });
+  type StaffMarketSortKey = 'role' | 'name' | 'rating' | 'salaryMonthly' | 'fee';
+  const [staffMarketSort, setStaffMarketSort] = useState<{
+    key: StaffMarketSortKey;
+    dir: 'asc' | 'desc';
+  }>({ key: 'rating', dir: 'desc' });
   const [negTarget, setNegTarget] = useState<{ clubId: string; player: Player } | null>(null);
   const [scoutTarget, setScoutTarget] = useState<Player | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -408,6 +458,15 @@ export function ClubOpsView({
     setNegTarget({ clubId, player });
   };
   const deadlineDeals = useMemo(() => buildDeadlineDayOpportunities(state), [state]);
+  const activeIncomingOffers = useMemo(
+    () =>
+      (state.incomingTransferOffers ?? []).filter(
+        (o) => o.status === 'pending' || o.status === 'countered'
+      ),
+    [state.incomingTransferOffers]
+  );
+  const [counterOfferId, setCounterOfferId] = useState<string | null>(null);
+  const [counterOfferAmount, setCounterOfferAmount] = useState<number>(0);
   const clubScoutRating = userClub.staff?.find((s) => s.role === 'olheiro')?.rating ?? 68;
   const activeAssignmentId: ScoutingAssignmentId =
     state.activeScoutingAssignment ?? 'promessas_sub21';
@@ -483,48 +542,397 @@ export function ClubOpsView({
 
   const freeAgentList = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return state.freeAgents
-      .filter(
-        (p) =>
-          !q ||
-          p.name.toLowerCase().includes(q) ||
-          POSITION_LABEL_PT[p.position].toLowerCase().includes(q)
-      )
-      .sort((a, b) => b.overall - a.overall);
+    return state.freeAgents.filter(
+      (p) =>
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.nationality.toLowerCase().includes(q) ||
+        POSITION_LABEL_PT[p.position].toLowerCase().includes(q)
+    );
   }, [state.freeAgents, search]);
 
   const rivalPlayers = useMemo(() => {
     if (!selectedRival) return [];
     const q = search.trim().toLowerCase();
-    return selectedRival.players
-      .filter(
-        (p) =>
-          !q ||
-          p.name.toLowerCase().includes(q) ||
-          POSITION_LABEL_PT[p.position].toLowerCase().includes(q)
-      )
-      .sort((a, b) => b.overall - a.overall);
+    return selectedRival.players.filter(
+      (p) =>
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.nationality.toLowerCase().includes(q) ||
+        POSITION_LABEL_PT[p.position].toLowerCase().includes(q)
+    );
   }, [selectedRival, search]);
 
-  const globalMarketRows = useMemo(
-    () =>
-      searchGlobalTransferMarket(state, {
-        query: search,
-        position: posFilter,
-        minOverall: minOvrFilter > 0 ? minOvrFilter : undefined,
-        maxAge: maxAgeFilter > 0 ? maxAgeFilter : undefined,
-        maxPrice: maxPriceFilter > 0 ? maxPriceFilter : undefined,
-        contractExpiringOnly: expiringOnly,
-        shortlistOnly: marketTab === 'shortlist',
-        sortBy: globalSort,
-      }),
-    [state, search, posFilter, minOvrFilter, maxAgeFilter, maxPriceFilter, expiringOnly, marketTab, globalSort]
+  const availableNationalities = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of state.freeAgents) {
+      if (p.nationality) set.add(p.nationality);
+    }
+    for (const club of state.clubs) {
+      if (club.id === userClub.id) continue;
+      for (const p of club.players) {
+        if (p.nationality) set.add(p.nationality);
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+  }, [state.freeAgents, state.clubs, userClub.id]);
+
+  const globalMarketRows = useMemo(() => {
+    const base = searchGlobalTransferMarket(state, {
+      query: search,
+      position: posFilter,
+      minOverall: minOvrFilter > 0 ? minOvrFilter : undefined,
+      maxAge: maxAgeFilter > 0 ? maxAgeFilter : undefined,
+      maxPrice: maxPriceFilter > 0 ? maxPriceFilter : undefined,
+      contractExpiringOnly: expiringOnly,
+      shortlistOnly: marketTab === 'shortlist',
+      sortBy: 'overall',
+    });
+    if (nationalityFilter === 'ALL') return base;
+    return base.filter((r) => r.player.nationality === nationalityFilter);
+  }, [
+    state,
+    search,
+    posFilter,
+    nationalityFilter,
+    minOvrFilter,
+    maxAgeFilter,
+    maxPriceFilter,
+    expiringOnly,
+    marketTab,
+  ]);
+
+  const clubMapById = useMemo(
+    () => new Map(state.clubs.map((c) => [c.id, c])),
+    [state.clubs]
   );
+
+  const shortlistSet = useMemo(
+    () => new Set(state.shortlistPlayerIds ?? []),
+    [state.shortlistPlayerIds]
+  );
+
+  const toggleMarketSort = (key: MarketSortKey, defaultDir: 'asc' | 'desc' = 'desc') => {
+    setMarketSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: defaultDir }
+    );
+  };
+
+  const unifiedMarketRows = useMemo(() => {
+    type MarketRowItem = {
+      player: Player;
+      clubId: string | null;
+      clubName: string;
+      clubShortName: string;
+      price: number;
+      isShortlisted: boolean;
+      sellerCanSell: boolean;
+    };
+    let items: MarketRowItem[];
+    if (marketTab === 'global' || marketTab === 'shortlist') {
+      items = globalMarketRows.map((row) => {
+        const sellerClub = row.clubId ? clubMapById.get(row.clubId) ?? null : null;
+        return {
+          player: row.player,
+          clubId: row.clubId,
+          clubName: row.clubName,
+          clubShortName: row.clubShortName,
+          price: row.askingPrice,
+          isShortlisted: row.isShortlisted,
+          sellerCanSell: !sellerClub || sellerClub.players.length > 13,
+        };
+      });
+    } else if (marketTab === 'free') {
+      items = freeAgentList.map((p) => ({
+        player: p,
+        clubId: null,
+        clubName: 'Sem Clube (Livre)',
+        clubShortName: 'LIVRE',
+        price: computeFreeAgentSigningBonus(p),
+        isShortlisted: shortlistSet.has(p.id),
+        sellerCanSell: true,
+      }));
+    } else if (marketTab === 'clubs') {
+      items = rivalPlayers.map((p) => ({
+        player: p,
+        clubId: selectedRival?.id ?? null,
+        clubName: selectedRival?.name ?? 'Clube Rival',
+        clubShortName: selectedRival?.shortName ?? 'RIV',
+        price: Math.round(p.marketValue * 1.15),
+        isShortlisted: shortlistSet.has(p.id),
+        sellerCanSell: (selectedRival?.players.length ?? 0) > 13,
+      }));
+    } else {
+      items = [];
+    }
+
+    const mult = marketSort.dir === 'asc' ? 1 : -1;
+    const sorted = [...items].sort((a, b) => {
+      let cmp = 0;
+      switch (marketSort.key) {
+        case 'position':
+          cmp = POSITION_LABEL_PT[a.player.position].localeCompare(
+            POSITION_LABEL_PT[b.player.position],
+            'pt-BR',
+            { sensitivity: 'base' }
+          );
+          break;
+        case 'name':
+          cmp = a.player.name.localeCompare(b.player.name, 'pt-BR', { sensitivity: 'base' });
+          break;
+        case 'clubName':
+          cmp = a.clubName.localeCompare(b.clubName, 'pt-BR', { sensitivity: 'base' });
+          break;
+        case 'age':
+          cmp = a.player.age - b.player.age;
+          break;
+        case 'overall':
+          cmp = a.player.overall - b.player.overall;
+          break;
+        case 'potential':
+          cmp = a.player.potential - b.player.potential;
+          break;
+        case 'contractYears': {
+          const aContract = a.clubId === null ? 0 : a.player.contractYears;
+          const bContract = b.clubId === null ? 0 : b.player.contractYears;
+          cmp = aContract - bContract;
+          break;
+        }
+        case 'weeklyWage':
+          cmp = a.player.weeklyWage - b.player.weeklyWage;
+          break;
+        case 'appearances':
+          cmp = a.player.appearances - b.player.appearances;
+          break;
+        case 'contrib': {
+          const aGa = a.player.goals + a.player.assists;
+          const bGa = b.player.goals + b.player.assists;
+          cmp = aGa - bGa || a.player.goals - b.player.goals;
+          break;
+        }
+        case 'averageRating': {
+          const aValid = a.player.appearances > 0 && a.player.averageRating > 0;
+          const bValid = b.player.appearances > 0 && b.player.averageRating > 0;
+          if (!aValid && !bValid) return 0;
+          if (!aValid) return 1;
+          if (!bValid) return -1;
+          cmp = a.player.averageRating - b.player.averageRating;
+          break;
+        }
+        case 'price':
+          cmp = a.price - b.price;
+          break;
+      }
+      return cmp !== 0
+        ? cmp * mult
+        : b.player.overall - a.player.overall ||
+            a.player.name.localeCompare(b.player.name, 'pt-BR', { sensitivity: 'base' });
+    });
+
+    return sorted;
+  }, [
+    marketTab,
+    globalMarketRows,
+    freeAgentList,
+    rivalPlayers,
+    selectedRival,
+    clubMapById,
+    shortlistSet,
+    marketSort,
+  ]);
 
   const scoutAssignmentHits = useMemo(
     () => runScoutingAssignment(state, activeAssignmentId),
     [state, activeAssignmentId]
   );
+
+  const sortedScoutHits = useMemo(() => {
+    const verdictRank = (v: string) =>
+      v === 'Prioridade' ? 3 : v === 'Boa Opção' ? 2 : 1;
+    const mult = scoutHitsSort.dir === 'asc' ? 1 : -1;
+    return [...scoutAssignmentHits].sort((a, b) => {
+      let cmp = 0;
+      switch (scoutHitsSort.key) {
+        case 'position':
+          cmp = POSITION_LABEL_PT[a.player.position].localeCompare(
+            POSITION_LABEL_PT[b.player.position],
+            'pt-BR',
+            { sensitivity: 'base' }
+          );
+          break;
+        case 'name':
+          cmp = a.player.name.localeCompare(b.player.name, 'pt-BR', { sensitivity: 'base' });
+          break;
+        case 'age':
+          cmp = a.player.age - b.player.age;
+          break;
+        case 'verdict':
+          cmp = verdictRank(a.verdict) - verdictRank(b.verdict);
+          break;
+        case 'overall':
+          cmp = a.player.overall - b.player.overall;
+          break;
+        case 'potential':
+          cmp = a.player.potential - b.player.potential;
+          break;
+        case 'askingPrice':
+          cmp = a.askingPrice - b.askingPrice;
+          break;
+      }
+      return cmp !== 0 ? cmp * mult : b.player.overall - a.player.overall;
+    });
+  }, [scoutAssignmentHits, scoutHitsSort]);
+
+  const sortedYouthAcademy = useMemo(() => {
+    const parsePotScore = (label: string) => {
+      const nums = label.match(/\d+/g)?.map(Number) ?? [];
+      if (nums.length >= 2) return (nums[0] + nums[1]) / 2;
+      if (nums.length === 1) return nums[0];
+      return 0;
+    };
+    const mult = youthSort.dir === 'asc' ? 1 : -1;
+    return [...userClub.youthAcademy].sort((a, b) => {
+      let cmp = 0;
+      switch (youthSort.key) {
+        case 'position':
+          cmp = POSITION_LABEL_PT[a.position].localeCompare(
+            POSITION_LABEL_PT[b.position],
+            'pt-BR',
+            { sensitivity: 'base' }
+          );
+          break;
+        case 'name':
+          cmp = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+          break;
+        case 'age':
+          cmp = a.age - b.age;
+          break;
+        case 'overall':
+          cmp = a.overall - b.overall;
+          break;
+        case 'potential':
+          cmp =
+            parsePotScore(academyPotentialLabel(a, userClub)) -
+            parsePotScore(academyPotentialLabel(b, userClub));
+          break;
+        case 'weeklyWage':
+          cmp = a.weeklyWage - b.weeklyWage;
+          break;
+      }
+      return cmp !== 0 ? cmp * mult : b.overall - a.overall;
+    });
+  }, [userClub, youthSort]);
+
+  const sortedCurrentStaff = useMemo(() => {
+    const mult = staffCurrentSort.dir === 'asc' ? 1 : -1;
+    return [...(userClub.staff ?? [])].sort((a, b) => {
+      let cmp = 0;
+      switch (staffCurrentSort.key) {
+        case 'role':
+          cmp = STAFF_ROLE_LABELS[a.role].localeCompare(STAFF_ROLE_LABELS[b.role], 'pt-BR', {
+            sensitivity: 'base',
+          });
+          break;
+        case 'name':
+          cmp = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+          break;
+        case 'rating':
+          cmp = a.rating - b.rating;
+          break;
+        case 'contractMonths':
+          cmp = a.contractMonths - b.contractMonths;
+          break;
+        case 'salaryMonthly':
+          cmp = a.salaryMonthly - b.salaryMonthly;
+          break;
+      }
+      return cmp !== 0 ? cmp * mult : b.rating - a.rating;
+    });
+  }, [userClub.staff, staffCurrentSort]);
+
+  const sortedStaffMarket = useMemo(() => {
+    const mult = staffMarketSort.dir === 'asc' ? 1 : -1;
+    return [...(state.staffMarket ?? [])].sort((a, b) => {
+      let cmp = 0;
+      switch (staffMarketSort.key) {
+        case 'role':
+          cmp = STAFF_ROLE_LABELS[a.role].localeCompare(STAFF_ROLE_LABELS[b.role], 'pt-BR', {
+            sensitivity: 'base',
+          });
+          break;
+        case 'name':
+          cmp = a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' });
+          break;
+        case 'rating':
+          cmp = a.rating - b.rating;
+          break;
+        case 'salaryMonthly':
+          cmp = a.salaryMonthly - b.salaryMonthly;
+          break;
+        case 'fee':
+          cmp = a.salaryMonthly * 2 - b.salaryMonthly * 2;
+          break;
+      }
+      return cmp !== 0 ? cmp * mult : b.rating - a.rating;
+    });
+  }, [state.staffMarket, staffMarketSort]);
+
+  const marketSortSelectValue = `${marketSort.key}:${marketSort.dir}`;
+  const MARKET_SORT_PRESETS: ReadonlyArray<{ value: string; label: string }> = [
+    { value: 'overall:desc', label: 'Ordenar: Maior OVR' },
+    { value: 'potential:desc', label: 'Ordenar: Maior Potencial' },
+    { value: 'price:asc', label: 'Ordenar: Menor Pedida' },
+    { value: 'age:asc', label: 'Ordenar: Mais Jovem' },
+    { value: 'weeklyWage:asc', label: 'Ordenar: Menor Salário' },
+    { value: 'contractYears:asc', label: 'Ordenar: Menor Contrato' },
+    { value: 'contrib:desc', label: 'Ordenar: Mais G+A' },
+    { value: 'averageRating:desc', label: 'Ordenar: Maior Nota' },
+  ];
+  const isPresetMarketSort = MARKET_SORT_PRESETS.some((p) => p.value === marketSortSelectValue);
+  const marketSortColumnLabels: Record<MarketSortKey, string> = {
+    position: 'Posição',
+    name: 'Atleta',
+    clubName: 'Clube',
+    age: 'Idade',
+    overall: 'OVR',
+    potential: 'POT',
+    contractYears: 'Contrato',
+    weeklyWage: 'Salário',
+    appearances: 'Jogos',
+    contrib: 'G+A',
+    averageRating: 'Nota',
+    price: 'Pedida',
+  };
+
+  const renderSortHeaderButton = <K extends string>(
+    current: { key: K; dir: 'asc' | 'desc' },
+    key: K,
+    label: string,
+    onClick: () => void,
+    align: 'left' | 'right' = 'left',
+    extraClass = ''
+  ) => {
+    const active = current.key === key;
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className={`focus-ring inline-flex items-center gap-1 whitespace-nowrap uppercase tracking-[0.1em] transition-colors hover:text-white ${
+          align === 'right' ? 'flex-row-reverse' : ''
+        } ${active ? 'text-[#6CC4F5]' : ''} ${extraClass}`}
+      >
+        <span>{label}</span>
+        <span
+          aria-hidden="true"
+          className={active ? 'text-[9px] text-[#6CC4F5]' : 'text-[9px] opacity-35'}
+        >
+          {active ? (current.dir === 'asc' ? '▲' : '▼') : '⇅'}
+        </span>
+      </button>
+    );
+  };
 
   const filteredNews = useMemo(
     () => state.news.filter((n) => newsFilter === 'ALL' || n.category === newsFilter),
@@ -1073,6 +1481,206 @@ export function ClubOpsView({
       {/* 2. Global Transfer Market, Shortlist and Scouting Network */}
       {effectiveSectionTab === 'transfers' && (
         <div className="space-y-3.5 sm:space-y-4">
+        {activeIncomingOffers.length > 0 && (
+          <section
+            aria-label="Propostas oficiais recebidas pelo seu elenco"
+            className="rounded-[2px] border border-white/[0.1] border-l-[3px] border-l-[#F59E0B] bg-[#191C1A]/95 p-3.5 sm:p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#F59E0B]">
+                  MESA DE NEGOCIAÇÕES · MERCADO VIVO
+                </div>
+                <h2 className="mt-0.5 font-display text-base font-extrabold uppercase tracking-wide text-white sm:text-lg">
+                  Propostas Oficiais pelo Seu Elenco ({activeIncomingOffers.length})
+                </h2>
+              </div>
+              <span className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#22C55E] bg-[#111412] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/80">
+                RESPOSTA DO TREINADOR
+              </span>
+            </div>
+
+            <div className="mt-3 divide-y divide-white/[0.08]">
+              {activeIncomingOffers.map((offer) => {
+                const isIrrefusable = offer.urgency === 'irrefusable';
+                const isUrgent = offer.urgency === 'urgent';
+                const leftStripe = offer.isArchRival || isIrrefusable
+                  ? 'border-l-[#EF4444]'
+                  : isUrgent
+                    ? 'border-l-[#F59E0B]'
+                    : 'border-l-[#22C55E]';
+                const ratioPct =
+                  offer.marketValuation > 0
+                    ? Math.round((offer.feeOffer / offer.marketValuation) * 100)
+                    : 100;
+                const isCounterOpen = counterOfferId === offer.id;
+                const canCounter = offer.counterRounds < 2;
+
+                return (
+                  <article
+                    key={offer.id}
+                    className={`border-l-[3px] ${leftStripe} bg-[#141715]/80 px-3 py-3 first:pt-2.5`}
+                  >
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-[2px] bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/90">
+                            {offer.playerPosition} · OVR {offer.playerOverall} · {offer.playerAge}a
+                          </span>
+                          <strong className="font-display text-sm font-extrabold uppercase tracking-wide text-white sm:text-base">
+                            {offer.playerName}
+                          </strong>
+                          {offer.isArchRival && (
+                            <span className="rounded-[2px] border-l-[3px] border-l-[#EF4444] bg-[#EF4444]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FCA5A5]">
+                              ARQUIRRIVAL
+                            </span>
+                          )}
+                          {isIrrefusable && (
+                            <span className="rounded-[2px] border-l-[3px] border-l-[#EF4444] bg-[#EF4444]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FCA5A5]">
+                              PROPOSTA IRRECUSÁVEL
+                            </span>
+                          )}
+                          {!isIrrefusable && isUrgent && (
+                            <span className="rounded-[2px] border-l-[3px] border-l-[#F59E0B] bg-[#F59E0B]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FCD34D]">
+                              RESPOSTA URGENTE
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-xs text-[#C7D2CC]">
+                          <strong className="text-white">{offer.buyerClubName}</strong> ({offer.buyerClubCountry}) ·{' '}
+                          {sanitizeUiText(offer.reason)}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] tabular-nums text-[#9EB2C9]">
+                          <span>
+                            Oferta:{' '}
+                            <strong className="text-sm text-[#4ADE80]">
+                              {formatCurrencyShortBRL(offer.feeOffer)}
+                            </strong>{' '}
+                            <span className="text-[10px] text-white/60">({ratioPct}% da avaliação)</span>
+                          </span>
+                          <span>
+                            Ref. mercado: <strong className="text-white/85">{formatCurrencyShortBRL(offer.marketValuation)}</strong>
+                          </span>
+                          <span>
+                            Válida até: <strong className="text-white/85">{offer.expiresDate}</strong>
+                          </span>
+                          <span>
+                            Rodadas de contraproposta: <strong className="text-white/85">{offer.counterRounds}/2</strong>
+                          </span>
+                        </div>
+
+                        {offer.buyerResponseNote && (
+                          <div className="mt-1.5 rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#22C55E] bg-[#111412] px-2.5 py-1.5 text-[11px] font-medium text-[#DCFCE7]">
+                            {sanitizeUiText(offer.buyerResponseNote)}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCounterOfferId(null);
+                            onAcceptIncomingOffer?.(offer.id);
+                          }}
+                          className="focus-ring min-h-[36px] rounded-[2px] bg-[#22C55E] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0B120E] transition hover:bg-[#16A34A] active:scale-[0.98]"
+                        >
+                          Aceitar {formatCurrencyShortBRL(offer.feeOffer)}
+                        </button>
+
+                        {canCounter && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isCounterOpen) {
+                                setCounterOfferId(null);
+                              } else {
+                                setCounterOfferId(offer.id);
+                                setCounterOfferAmount(
+                                  Math.round((offer.feeOffer * 1.15) / 50_000) * 50_000
+                                );
+                              }
+                            }}
+                            className="focus-ring min-h-[36px] rounded-[2px] border border-[#F59E0B]/50 bg-[#F59E0B]/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FCD34D] transition hover:bg-[#F59E0B]/20 active:scale-[0.98]"
+                          >
+                            {isCounterOpen ? 'Fechar pedida' : 'Contraproposta'}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCounterOfferId(null);
+                            onRejectIncomingOffer?.(offer.id);
+                          }}
+                          className="focus-ring min-h-[36px] rounded-[2px] border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/80 transition hover:border-[#EF4444]/60 hover:bg-[#EF4444]/15 hover:text-[#FCA5A5] active:scale-[0.98]"
+                        >
+                          Recusar
+                        </button>
+                      </div>
+                    </div>
+
+                    {isCounterOpen && canCounter && (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.08] pt-2.5">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#9EB2C9]">
+                          <span className="font-bold uppercase tracking-wider text-white/75">
+                            Pedir ao comprador:
+                          </span>
+                          {[1.1, 1.2, 1.35].map((mult) => {
+                            const suggested = Math.max(
+                              offer.feeOffer + 50_000,
+                              Math.round((offer.feeOffer * mult) / 50_000) * 50_000
+                            );
+                            return (
+                              <button
+                                key={mult}
+                                type="button"
+                                onClick={() => setCounterOfferAmount(suggested)}
+                                className={`rounded-[2px] border px-2 py-1 text-[10px] font-bold uppercase tabular-nums transition ${
+                                  counterOfferAmount === suggested
+                                    ? 'border-[#F59E0B] bg-[#F59E0B]/20 text-[#FCD34D]'
+                                    : 'border-white/10 bg-[#111412] text-white/75 hover:border-white/25'
+                                }`}
+                              >
+                                +{Math.round((mult - 1) * 100)}% ({formatCurrencyShortBRL(suggested)})
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={offer.feeOffer + 50_000}
+                            step={50_000}
+                            value={counterOfferAmount}
+                            onChange={(e) => setCounterOfferAmount(Math.max(0, Number(e.target.value) || 0))}
+                            aria-label="Valor da contraproposta em reais"
+                            className="focus-ring w-36 rounded-[2px] border border-white/15 bg-[#111412] px-2.5 py-1.5 text-xs font-semibold tabular-nums text-white"
+                          />
+                          <button
+                            type="button"
+                            disabled={counterOfferAmount <= offer.feeOffer}
+                            onClick={() => {
+                              onCounterIncomingOffer?.(offer.id, counterOfferAmount);
+                              setCounterOfferId(null);
+                            }}
+                            className="focus-ring min-h-[34px] rounded-[2px] bg-[#F59E0B] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#141715] transition hover:bg-[#D97706] disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            Enviar pedida
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         <section className="rounded-[14px] border border-white/[0.08] bg-[#1D201E]/95 p-3.5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 sm:gap-3 sm:pb-3">
             {surfaceMode === 'market' ? (
@@ -1248,12 +1856,12 @@ export function ClubOpsView({
 
           {/* Multi-Criteria Global Filter Bar */}
           {(marketTab === 'global' || marketTab === 'shortlist') && (
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-2.5 text-xs sm:mt-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-[2px] border border-white/[0.08] bg-[#141816]/85 p-2.5 text-xs sm:mt-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
               <select
                 aria-label="Filtrar por posição"
                 value={posFilter}
                 onChange={(e) => setPosFilter(e.target.value as PlayerPosition | 'ALL')}
-                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
+                className="focus-ring min-h-[40px] rounded-[2px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value="ALL">Todas Posições</option>
                 {(['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as PlayerPosition[]).map((pos) => (
@@ -1264,10 +1872,24 @@ export function ClubOpsView({
               </select>
 
               <select
+                aria-label="Filtrar por nacionalidade"
+                value={nationalityFilter}
+                onChange={(e) => setNationalityFilter(e.target.value)}
+                className="focus-ring min-h-[40px] rounded-[2px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
+              >
+                <option value="ALL">Nacionalidade: Todas</option>
+                {availableNationalities.map((nat) => (
+                  <option key={nat} value={nat}>
+                    {nat}
+                  </option>
+                ))}
+              </select>
+
+              <select
                 aria-label="Overall mínimo"
                 value={minOvrFilter}
                 onChange={(e) => setMinOvrFilter(Number(e.target.value))}
-                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
+                className="focus-ring min-h-[40px] rounded-[2px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value={0}>OVR: Qualquer</option>
                 <option value={70}>OVR 70+</option>
@@ -1279,7 +1901,7 @@ export function ClubOpsView({
                 aria-label="Idade máxima"
                 value={maxAgeFilter}
                 onChange={(e) => setMaxAgeFilter(Number(e.target.value))}
-                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
+                className="focus-ring min-h-[40px] rounded-[2px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value={0}>Idade: Todas</option>
                 <option value={21}>Sub-21</option>
@@ -1291,7 +1913,7 @@ export function ClubOpsView({
                 aria-label="Preço máximo"
                 value={maxPriceFilter}
                 onChange={(e) => setMaxPriceFilter(Number(e.target.value))}
-                className="focus-ring min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
+                className="focus-ring min-h-[40px] rounded-[2px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
                 <option value={0}>Valor: Qualquer</option>
                 <option value={userClub.budget}>Cabe no Caixa ({formatCurrencyShortBRL(userClub.budget)})</option>
@@ -1301,14 +1923,26 @@ export function ClubOpsView({
 
               <select
                 aria-label="Ordenar busca global"
-                value={globalSort}
-                onChange={(e) => setGlobalSort(e.target.value as 'overall' | 'potential' | 'price_asc' | 'age_asc')}
-                className="focus-ring col-span-2 min-h-[40px] rounded-[9px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:col-span-1 sm:min-h-0"
+                value={marketSortSelectValue}
+                onChange={(e) => {
+                  const [nextKey, nextDir] = e.target.value.split(':') as [MarketSortKey, 'asc' | 'desc'];
+                  if (nextKey && (nextDir === 'asc' || nextDir === 'desc')) {
+                    setMarketSort({ key: nextKey, dir: nextDir });
+                  }
+                }}
+                className="focus-ring col-span-2 min-h-[40px] rounded-[2px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:col-span-1 sm:min-h-0"
               >
-                <option value="overall">Ordenar: Maior OVR</option>
-                <option value="potential">Ordenar: Maior Potencial</option>
-                <option value="price_asc">Ordenar: Menor Pedida</option>
-                <option value="age_asc">Ordenar: Mais Jovem</option>
+                {MARKET_SORT_PRESETS.map((preset) => (
+                  <option key={preset.value} value={preset.value}>
+                    {preset.label}
+                  </option>
+                ))}
+                {!isPresetMarketSort && (
+                  <option value={marketSortSelectValue}>
+                    Ordenar: {marketSortColumnLabels[marketSort.key]} (
+                    {marketSort.dir === 'asc' ? 'Crescente' : 'Decrescente'})
+                  </option>
+                )}
               </select>
 
               <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 font-semibold whitespace-nowrap text-white/80 sm:min-h-0">
@@ -1449,23 +2083,141 @@ export function ClubOpsView({
                 })}
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto rounded-[2px] border border-white/[0.08]">
                 <table className="w-full border-collapse text-left text-[13px]">
                   <thead>
-                    <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
+                    <tr className="border-b border-white/[0.10] bg-[#141816] text-[10px] font-bold uppercase tracking-[0.12em] text-[#9EA6A0]">
                       <th scope="col" className="hidden px-2 py-3 sm:table-cell" aria-label="Lista de observação">
                         <StarCrestIcon className="h-3.5 w-3.5" aria-hidden />
                       </th>
-                      <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Pos</th>
-                      <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Relatório</th>
-                      <th scope="col" className="hidden px-2 py-3 sm:table-cell">Veredito</th>
-                      <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">OVR/POT</th>
-                      <th scope="col" className="hidden px-2 py-3 text-right sm:table-cell">Pedida</th>
+                      <th
+                        scope="col"
+                        aria-sort={scoutHitsSort.key === 'position' ? (scoutHitsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="px-1.5 py-2.5 sm:px-2 sm:py-3"
+                      >
+                        {renderSortHeaderButton(
+                          scoutHitsSort,
+                          'position',
+                          'Pos',
+                          () =>
+                            setScoutHitsSort((prev) =>
+                              prev.key === 'position'
+                                ? { key: 'position', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'position', dir: 'asc' }
+                            )
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={scoutHitsSort.key === 'name' ? (scoutHitsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="px-1.5 py-2.5 sm:px-2 sm:py-3"
+                      >
+                        {renderSortHeaderButton(
+                          scoutHitsSort,
+                          'name',
+                          'Relatório',
+                          () =>
+                            setScoutHitsSort((prev) =>
+                              prev.key === 'name'
+                                ? { key: 'name', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'name', dir: 'asc' }
+                            )
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={scoutHitsSort.key === 'age' ? (scoutHitsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="hidden px-2 py-3 text-right sm:table-cell"
+                      >
+                        {renderSortHeaderButton(
+                          scoutHitsSort,
+                          'age',
+                          'Idade',
+                          () =>
+                            setScoutHitsSort((prev) =>
+                              prev.key === 'age'
+                                ? { key: 'age', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'age', dir: 'asc' }
+                            ),
+                          'right'
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={scoutHitsSort.key === 'verdict' ? (scoutHitsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="hidden px-2 py-3 sm:table-cell"
+                      >
+                        {renderSortHeaderButton(
+                          scoutHitsSort,
+                          'verdict',
+                          'Veredito',
+                          () =>
+                            setScoutHitsSort((prev) =>
+                              prev.key === 'verdict'
+                                ? { key: 'verdict', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'verdict', dir: 'desc' }
+                            )
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={scoutHitsSort.key === 'overall' ? (scoutHitsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3"
+                      >
+                        {renderSortHeaderButton(
+                          scoutHitsSort,
+                          'overall',
+                          'OVR',
+                          () =>
+                            setScoutHitsSort((prev) =>
+                              prev.key === 'overall'
+                                ? { key: 'overall', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'overall', dir: 'desc' }
+                            ),
+                          'right'
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={scoutHitsSort.key === 'potential' ? (scoutHitsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="hidden px-2 py-3 text-right sm:table-cell"
+                      >
+                        {renderSortHeaderButton(
+                          scoutHitsSort,
+                          'potential',
+                          'POT',
+                          () =>
+                            setScoutHitsSort((prev) =>
+                              prev.key === 'potential'
+                                ? { key: 'potential', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'potential', dir: 'desc' }
+                            ),
+                          'right'
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={scoutHitsSort.key === 'askingPrice' ? (scoutHitsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="hidden px-2 py-3 text-right sm:table-cell"
+                      >
+                        {renderSortHeaderButton(
+                          scoutHitsSort,
+                          'askingPrice',
+                          'Pedida',
+                          () =>
+                            setScoutHitsSort((prev) =>
+                              prev.key === 'askingPrice'
+                                ? { key: 'askingPrice', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'askingPrice', dir: 'asc' }
+                            ),
+                          'right'
+                        )}
+                      </th>
                       <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">Ação</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {scoutAssignmentHits.map((hit) => {
+                    {sortedScoutHits.map((hit) => {
                       const canAfford = userClub.budget >= hit.askingPrice;
                       return (
                         <tr
@@ -1508,7 +2260,7 @@ export function ClubOpsView({
                               <span className="truncate">
                                 {hit.player.name}{' '}
                                 <span className="text-[11px] font-normal tabular-nums text-white/50">
-                                  ({hit.clubShortName} · {hit.player.age}a)
+                                  ({hit.clubShortName} · {hit.player.nationality})
                                 </span>
                               </span>
                             </div>
@@ -1516,8 +2268,11 @@ export function ClubOpsView({
                               {sanitizeUiText(hit.reason)}
                             </div>
                             <div className="text-[10px] font-semibold tabular-nums text-white/65 sm:hidden">
-                              {hit.verdict} · {formatCurrencyShortBRL(hit.askingPrice)}
+                              {hit.player.age}a · {hit.verdict} · {formatCurrencyShortBRL(hit.askingPrice)}
                             </div>
+                          </td>
+                          <td className="hidden px-2 py-3 text-right tabular-nums text-white/75 sm:table-cell">
+                            {hit.player.age}
                           </td>
                           <td className="hidden px-2 py-3 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap sm:table-cell">
                             <span
@@ -1534,10 +2289,12 @@ export function ClubOpsView({
                             </span>
                           </td>
                           <td className="px-1.5 py-2.5 text-right tabular-nums whitespace-nowrap sm:px-2 sm:py-3">
-                            <div className="hidden text-[11px] text-[#FFC53D] sm:block">{hit.currentStarsLabel}</div>
-                            <div className="font-display text-sm font-bold text-[#6CC4F5]">
-                              {hit.player.overall}/{hit.player.potential}
+                            <div className="font-display text-sm font-bold text-white">
+                              {hit.player.overall}
                             </div>
+                          </td>
+                          <td className="hidden px-2 py-3 text-right font-display text-sm font-bold tabular-nums whitespace-nowrap text-[#36D399] sm:table-cell">
+                            {hit.player.potential}
                           </td>
                           <td className="hidden px-2 py-3 text-right tabular-nums whitespace-nowrap text-white/80 sm:table-cell">
                             {formatCurrencyShortBRL(hit.askingPrice)}
@@ -1547,7 +2304,7 @@ export function ClubOpsView({
                               <button
                                 type="button"
                                 onClick={() => setScoutTarget(hit.player)}
-                                className="focus-ring min-h-[36px] rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-2.5 sm:text-xs"
+                                className="focus-ring min-h-[36px] rounded-[2px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-2.5 sm:text-xs"
                               >
                                 Dossiê
                               </button>
@@ -1556,7 +2313,7 @@ export function ClubOpsView({
                                   type="button"
                                   disabled={!canAfford}
                                   onClick={() => onSignFreeAgent(hit.player.id)}
-                                  className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:text-xs"
+                                  className="btn-confirm focus-ring min-h-[36px] rounded-[2px] px-2.5 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:text-xs"
                                 >
                                   Contratar
                                 </button>
@@ -1566,7 +2323,7 @@ export function ClubOpsView({
                                   disabled={!marketOpen}
                                   title={!marketOpen ? closedMarketTitle : undefined}
                                   onClick={() => openNegotiation(hit.clubId!, hit.player)}
-                                  className="btn-action focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:text-xs"
+                                  className="btn-action focus-ring min-h-[36px] rounded-[2px] px-2.5 py-1 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:text-xs"
                                 >
                                   Negociar
                                 </button>
@@ -1576,7 +2333,7 @@ export function ClubOpsView({
                                   disabled={!canAfford || !marketOpen}
                                   title={!marketOpen ? closedMarketTitle : undefined}
                                   onClick={() => onBuyPlayer(hit.clubId!, hit.player.id)}
-                                  className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:text-xs"
+                                  className="btn-confirm focus-ring min-h-[36px] rounded-[2px] px-2.5 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:text-xs"
                                 >
                                   Comprar
                                 </button>
@@ -1591,53 +2348,219 @@ export function ClubOpsView({
               </div>
             </div>
           ) : (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[13px]">
+            <div className="mt-3 overflow-x-auto rounded-[2px] border border-white/[0.08]">
+              <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="border-b border-white/[0.08] text-[11px] font-semibold uppercase tracking-[0.1em] text-white/45 sm:tracking-[0.12em]">
-                    <th scope="col" className="hidden px-2 py-3 sm:table-cell" aria-label="Lista de observação">
+                  <tr className="border-b border-white/[0.10] bg-[#141816] text-[10px] font-bold uppercase tracking-[0.12em] text-[#9EA6A0]">
+                    <th scope="col" className="hidden w-8 px-2 py-2.5 sm:table-cell" aria-label="Lista de observação">
                       <StarCrestIcon className="h-3.5 w-3.5" aria-hidden />
                     </th>
-                    <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Pos</th>
-                    <th scope="col" className="px-1.5 py-2.5 sm:px-2 sm:py-3">Atleta</th>
-                    {(marketTab === 'global' || marketTab === 'shortlist') && (
-                      <th scope="col" className="hidden px-2 py-3 sm:table-cell">Clube</th>
-                    )}
-                    <th scope="col" className="hidden px-2 py-3 text-right sm:table-cell">Id</th>
-                    {(marketTab === 'global' || marketTab === 'shortlist') && (
-                      <th scope="col" className="hidden px-2 py-3 text-right md:table-cell">Estrelas</th>
-                    )}
-                    <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">OVR</th>
-                    <th scope="col" className="hidden px-1.5 py-2.5 text-right sm:table-cell sm:px-2 sm:py-3">
-                      {marketTab === 'free' ? 'Luvas' : 'Pedida'}
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'position' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="px-2 py-2.5"
+                    >
+                      {renderSortHeaderButton(marketSort, 'position', 'Pos', () =>
+                        toggleMarketSort('position', 'asc')
+                      )}
                     </th>
-                    <th scope="col" className="px-1.5 py-2.5 text-right sm:px-2 sm:py-3">Ação</th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'name' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="min-w-[165px] px-2 py-2.5"
+                    >
+                      {renderSortHeaderButton(marketSort, 'name', 'Atleta', () =>
+                        toggleMarketSort('name', 'asc')
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'clubName' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 sm:table-cell"
+                    >
+                      {renderSortHeaderButton(marketSort, 'clubName', 'Clube', () =>
+                        toggleMarketSort('clubName', 'asc')
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'age' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 text-right sm:table-cell"
+                    >
+                      {renderSortHeaderButton(
+                        marketSort,
+                        'age',
+                        'Idade',
+                        () => toggleMarketSort('age', 'asc'),
+                        'right'
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'overall' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="px-2 py-2.5 text-right"
+                    >
+                      {renderSortHeaderButton(
+                        marketSort,
+                        'overall',
+                        'OVR',
+                        () => toggleMarketSort('overall', 'desc'),
+                        'right'
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'potential' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 text-right sm:table-cell"
+                    >
+                      {renderSortHeaderButton(
+                        marketSort,
+                        'potential',
+                        'POT',
+                        () => toggleMarketSort('potential', 'desc'),
+                        'right'
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'contractYears' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 text-right md:table-cell"
+                      title="Anos restantes de contrato (até 1 ano destaca oportunidade de pré-contrato ou desconto)"
+                    >
+                      {renderSortHeaderButton(
+                        marketSort,
+                        'contractYears',
+                        'Contrato',
+                        () => toggleMarketSort('contractYears', 'asc'),
+                        'right'
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'weeklyWage' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 text-right lg:table-cell"
+                      title="Salário semanal atual"
+                    >
+                      {renderSortHeaderButton(
+                        marketSort,
+                        'weeklyWage',
+                        'Salário',
+                        () => toggleMarketSort('weeklyWage', 'asc'),
+                        'right'
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'appearances' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 text-right lg:table-cell"
+                      title="Jogos disputados na temporada"
+                    >
+                      {renderSortHeaderButton(
+                        marketSort,
+                        'appearances',
+                        'J',
+                        () => toggleMarketSort('appearances', 'desc'),
+                        'right'
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'contrib' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 text-right lg:table-cell"
+                      title="Gols / Assistências (ordena por participações G+A)"
+                    >
+                      {renderSortHeaderButton(
+                        marketSort,
+                        'contrib',
+                        'G / A',
+                        () => toggleMarketSort('contrib', 'desc'),
+                        'right'
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'averageRating' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 text-right md:table-cell"
+                      title="Nota média na temporada"
+                    >
+                      {renderSortHeaderButton(
+                        marketSort,
+                        'averageRating',
+                        'Nota',
+                        () => toggleMarketSort('averageRating', 'desc'),
+                        'right'
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={marketSort.key === 'price' ? (marketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 text-right sm:table-cell"
+                    >
+                      {renderSortHeaderButton(
+                        marketSort,
+                        'price',
+                        marketTab === 'free'
+                          ? 'Luvas'
+                          : marketTab === 'clubs'
+                            ? 'Pedida'
+                            : 'Pedida / Luvas',
+                        () => toggleMarketSort('price', 'asc'),
+                        'right'
+                      )}
+                    </th>
+                    <th scope="col" className="px-2 py-2.5 text-right">Ação</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {marketTab === 'global' || marketTab === 'shortlist' ? (
-                    globalMarketRows.length === 0 ? (
-                      <tr>
-                        <td colSpan={9} className="px-4 py-8 text-center text-xs text-white/50">
-                          {marketTab === 'shortlist'
-                            ? 'Nenhum jogador salvo na sua Lista de Observação. Clique no ícone de estrela em qualquer atleta da Busca Global ou Olheiros.'
+                <tbody className="divide-y divide-white/[0.06] tabular-nums">
+                  {unifiedMarketRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={14} className="px-4 py-8 text-center text-xs text-white/50">
+                        {marketTab === 'shortlist'
+                          ? 'Nenhum jogador salvo na sua Lista de Observação. Clique no ícone de estrela em qualquer atleta do Mercado ou Olheiros.'
+                          : marketTab === 'free'
+                            ? 'Nenhum agente livre corresponde à busca atual.'
                             : 'Nenhum atleta corresponde aos filtros atuais.'}
-                        </td>
-                      </tr>
-                    ) : (
-                      globalMarketRows.slice(0, 50).map((row) => {
-                        const p = row.player;
-                        const canAfford = userClub.budget >= row.askingPrice;
-                        const sellerClub = row.clubId
-                          ? state.clubs.find((c) => c.id === row.clubId)
-                          : null;
-                        const sellerCanSell = !sellerClub || sellerClub.players.length > 13;
-                        return (
-                          <tr
-                            key={p.id}
-                            className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
-                          >
-                            <td className="hidden px-2 py-2.5 sm:table-cell">
+                      </td>
+                    </tr>
+                  ) : (
+                    (marketTab === 'global' || marketTab === 'shortlist'
+                      ? unifiedMarketRows.slice(0, 60)
+                      : unifiedMarketRows
+                    ).map((row) => {
+                      const p = row.player;
+                      const isFree = row.clubId === null;
+                      const isExpiringContract = !isFree && p.contractYears <= 1;
+                      const canAfford = userClub.budget >= row.price;
+                      const canBuy = canAfford && row.sellerCanSell;
+                      const discountOffer = Math.round(row.price * 0.85);
+                      const ratingText =
+                        p.appearances > 0 && p.averageRating > 0 ? p.averageRating.toFixed(1) : '—';
+
+                      return (
+                        <tr
+                          key={p.id}
+                          className="transition-colors hover:bg-white/[0.03]"
+                        >
+                          <td className="hidden px-2 py-2.5 sm:table-cell">
+                            <button
+                              type="button"
+                              aria-label={
+                                row.isShortlisted
+                                  ? `Remover ${p.name} da lista`
+                                  : `Favoritar ${p.name} na lista`
+                              }
+                              onClick={() => onToggleShortlist?.(p.id)}
+                              className="focus-ring rounded-[2px] p-1 hover:bg-white/10"
+                              style={{ color: row.isShortlisted ? '#FFC53D' : '#64748B' }}
+                            >
+                              <StarCrestIcon filled={row.isShortlisted} className="h-3.5 w-3.5" aria-hidden />
+                            </button>
+                          </td>
+                          <td className="px-2 py-2.5 font-bold whitespace-nowrap text-[#6CC4F5]">
+                            {POSITION_LABEL_PT[p.position]}
+                          </td>
+                          <td className="max-w-[190px] px-2 py-2.5 sm:max-w-[230px]">
+                            <div className="flex items-center gap-1.5 font-semibold text-white">
                               <button
                                 type="button"
                                 aria-label={
@@ -1646,268 +2569,155 @@ export function ClubOpsView({
                                     : `Favoritar ${p.name} na lista`
                                 }
                                 onClick={() => onToggleShortlist?.(p.id)}
-                                className="focus-ring rounded p-1 hover:bg-white/10"
+                                className="focus-ring inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-[2px] sm:hidden"
                                 style={{ color: row.isShortlisted ? '#FFC53D' : '#64748B' }}
                               >
                                 <StarCrestIcon filled={row.isShortlisted} className="h-3.5 w-3.5" aria-hidden />
                               </button>
-                            </td>
-                            <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2">
-                              {POSITION_LABEL_PT[p.position]}
-                            </td>
-                            <td className="max-w-[140px] px-1.5 py-2.5 sm:max-w-none sm:px-2">
-                              <div className="flex items-center gap-1 font-semibold text-white">
-                                <button
-                                  type="button"
-                                  aria-label={
-                                    row.isShortlisted
-                                      ? `Remover ${p.name} da lista`
-                                      : `Favoritar ${p.name} na lista`
-                                  }
-                                  onClick={() => onToggleShortlist?.(p.id)}
-                                  className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
-                                  style={{ color: row.isShortlisted ? '#FFC53D' : '#64748B' }}
-                                >
-                                  <StarCrestIcon filled={row.isShortlisted} className="h-3.5 w-3.5" aria-hidden />
-                                </button>
-                                <span className="truncate">{p.name}</span>
-                              </div>
-                              <div className="truncate text-[10px] tabular-nums text-white/50 sm:text-[11px]">
-                                <span className="sm:hidden">
-                                  {row.clubShortName} · {p.age}a · {formatCurrencyShortBRL(row.askingPrice)} ·{' '}
+                              <span className="truncate">{p.name}</span>
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-[#9EA6A0]">
+                              <span className="truncate">{p.nationality}</span>
+                              <span className="sm:hidden">
+                                · {row.clubShortName} · {p.age}a · {formatCurrencyShortBRL(row.price)}
+                              </span>
+                              {isFree && (
+                                <span className="rounded-[2px] border border-white/[0.08] border-l-2 border-l-[#2EA043] bg-[#2EA043]/12 px-1 py-px text-[9px] font-bold uppercase tracking-wider text-[#4ADE80]">
+                                  Livre
                                 </span>
-                                {row.clubId === null
-                                  ? 'Livre'
-                                  : `${p.contractYears}a · ${formatCurrencyShortBRL(p.weeklyWage)}/s`}
-                              </div>
-                            </td>
-                            <td className="hidden px-2 py-2.5 text-xs whitespace-nowrap text-white/70 sm:table-cell">
-                              {row.clubShortName}
-                            </td>
-                            <td className="hidden px-2 py-2.5 text-right tabular-nums text-white/65 sm:table-cell">{p.age}</td>
-                            <td className="hidden px-2 py-2.5 text-right text-[11px] whitespace-nowrap text-[#FFC53D] md:table-cell">
-                              {row.currentStarsLabel}
-                            </td>
-                            <td className="px-1.5 py-2.5 text-right font-display text-sm font-bold tabular-nums whitespace-nowrap text-white sm:px-2 sm:text-base">
-                              {p.overall}
-                              <span className="hidden sm:inline"> / {p.potential}</span>
-                            </td>
-                            <td className="hidden px-1.5 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-white/80 sm:table-cell sm:px-2 sm:text-[13px]">
-                              {formatCurrencyShortBRL(row.askingPrice)}
-                            </td>
-                            <td className="px-1.5 py-2.5 text-right sm:px-2 sm:whitespace-nowrap">
-                              <div className="flex flex-wrap justify-end gap-1 sm:inline-flex sm:gap-1.5">
+                              )}
+                              {isExpiringContract && (
+                                <span className="rounded-[2px] border border-white/[0.08] border-l-2 border-l-[#F59E0B] bg-[#F59E0B]/12 px-1 py-px text-[9px] font-bold uppercase tracking-wider text-[#FCD34D]">
+                                  Último ano
+                                </span>
+                              )}
+                              {row.isShortlisted && (
+                                <span className="rounded-[2px] border border-white/[0.08] border-l-2 border-l-[#FFC53D] bg-[#FFC53D]/12 px-1 py-px text-[9px] font-bold uppercase tracking-wider text-[#FFC53D]">
+                                  Na Lista
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td
+                            title={row.clubName}
+                            className={`hidden px-2 py-2.5 whitespace-nowrap sm:table-cell ${
+                              isFree ? 'font-bold text-[#4ADE80]' : 'text-[#C6CEC8]'
+                            }`}
+                          >
+                            {row.clubShortName}
+                          </td>
+                          <td className="hidden px-2 py-2.5 text-right text-[#C6CEC8] sm:table-cell">
+                            {p.age}
+                          </td>
+                          <td className="px-2 py-2.5 text-right font-display text-sm font-extrabold text-white">
+                            {p.overall}
+                          </td>
+                          <td className="hidden px-2 py-2.5 text-right font-display text-sm font-bold text-[#36D399] sm:table-cell">
+                            {p.potential}
+                          </td>
+                          <td className="hidden px-2 py-2.5 text-right whitespace-nowrap md:table-cell">
+                            {isFree ? (
+                              <span className="font-bold text-[#4ADE80]">Livre</span>
+                            ) : isExpiringContract ? (
+                              <span
+                                title="Último ano de contrato — elegível a pré-contrato ou desconto"
+                                className="font-bold text-[#FCD34D]"
+                              >
+                                {p.contractYears}a
+                              </span>
+                            ) : (
+                              <span className="text-[#9EA6A0]">{p.contractYears}a</span>
+                            )}
+                          </td>
+                          <td className="hidden px-2 py-2.5 text-right whitespace-nowrap text-[#B8C0BA] lg:table-cell">
+                            {formatCurrencyShortBRL(p.weeklyWage)}/sem
+                          </td>
+                          <td className="hidden px-2 py-2.5 text-right text-white/80 lg:table-cell">
+                            {p.appearances}
+                          </td>
+                          <td className="hidden px-2 py-2.5 text-right whitespace-nowrap lg:table-cell">
+                            <span className="font-bold text-[#E5B869]">{p.goals}</span>
+                            <span className="mx-0.5 text-white/30">/</span>
+                            <span className="font-semibold text-[#6CC4F5]">{p.assists}</span>
+                          </td>
+                          <td className="hidden px-2 py-2.5 text-right font-semibold whitespace-nowrap md:table-cell">
+                            <span
+                              className={
+                                p.appearances > 0 && p.averageRating >= 7.2
+                                  ? 'text-[#4ADE80]'
+                                  : p.appearances > 0
+                                    ? 'text-white/85'
+                                    : 'text-white/35'
+                              }
+                            >
+                              {ratingText}
+                            </span>
+                          </td>
+                          <td className="hidden px-2 py-2.5 text-right font-semibold whitespace-nowrap text-white sm:table-cell">
+                            {formatCurrencyShortBRL(row.price)}
+                          </td>
+                          <td className="px-2 py-2.5 text-right whitespace-nowrap">
+                            <div className="inline-flex flex-wrap justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setScoutTarget(p)}
+                                className="focus-ring min-h-[32px] rounded-[2px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0"
+                              >
+                                Olheiro
+                              </button>
+                              {isFree ? (
                                 <button
                                   type="button"
-                                  onClick={() => setScoutTarget(p)}
-                                  className="focus-ring min-h-[36px] rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-2.5 sm:text-xs"
+                                  disabled={!canAfford}
+                                  onClick={() => onSignFreeAgent(p.id)}
+                                  className="btn-confirm focus-ring min-h-[32px] rounded-[2px] px-2 py-1 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0"
                                 >
-                                  Olheiro
+                                  Contratar
                                 </button>
-                                {row.clubId === null ? (
-                                  <button
-                                    type="button"
-                                    disabled={!canAfford}
-                                    onClick={() => onSignFreeAgent(p.id)}
-                                    className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:text-xs"
-                                  >
-                                    Contratar
-                                  </button>
-                                ) : (
-                                  <>
-                                    {onNegotiateTransfer && (
-                                      <button
-                                        type="button"
-                                        disabled={!sellerCanSell || !marketOpen}
-                                        title={!marketOpen ? closedMarketTitle : undefined}
-                                        onClick={() => openNegotiation(row.clubId!, p)}
-                                        className="btn-action focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:text-xs"
-                                      >
-                                        Negociar
-                                      </button>
-                                    )}
+                              ) : (
+                                <>
+                                  {onNegotiateTransfer && (
                                     <button
                                       type="button"
-                                      disabled={!canAfford || !sellerCanSell || !marketOpen}
+                                      disabled={!row.sellerCanSell || !marketOpen}
                                       title={!marketOpen ? closedMarketTitle : undefined}
-                                      onClick={() => onBuyPlayer(row.clubId!, p.id, row.askingPrice)}
-                                      className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:text-xs"
+                                      onClick={() => openNegotiation(row.clubId!, p)}
+                                      className="btn-action focus-ring min-h-[32px] rounded-[2px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0"
                                     >
-                                      Pagar
+                                      Negociar
                                     </button>
-                                  </>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )
-                  ) : marketTab === 'free' ? (
-                    freeAgentList.map((p) => {
-                      const bonus = computeFreeAgentSigningBonus(p);
-                      const canAfford = userClub.budget >= bonus;
-                      const isShort = (state.shortlistPlayerIds ?? []).includes(p.id);
-                      return (
-                        <tr
-                          key={p.id}
-                          className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
-                        >
-                          <td className="hidden px-2 py-2.5 sm:table-cell">
-                            <button
-                              type="button"
-                              aria-label={isShort ? `Remover ${p.name} da lista` : `Favoritar ${p.name} na lista`}
-                              onClick={() => onToggleShortlist?.(p.id)}
-                              className="focus-ring rounded p-1 hover:bg-white/10"
-                              style={{ color: isShort ? '#FFC53D' : '#64748B' }}
-                            >
-                              <StarCrestIcon filled={isShort} className="h-3.5 w-3.5" aria-hidden />
-                            </button>
-                          </td>
-                          <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2">
-                            {POSITION_LABEL_PT[p.position]}
-                          </td>
-                          <td className="max-w-[140px] px-1.5 py-2.5 sm:max-w-none sm:px-2">
-                            <div className="flex items-center gap-1 font-semibold text-white">
-                              <button
-                                type="button"
-                                aria-label={isShort ? `Remover ${p.name} da lista` : `Favoritar ${p.name} na lista`}
-                                onClick={() => onToggleShortlist?.(p.id)}
-                                className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
-                                style={{ color: isShort ? '#FFC53D' : '#64748B' }}
-                              >
-                                <StarCrestIcon filled={isShort} className="h-3.5 w-3.5" aria-hidden />
-                              </button>
-                              <span className="truncate">{p.name}</span>
-                            </div>
-                            <div className="truncate text-[10px] tabular-nums text-white/50 sm:hidden">
-                              {p.age}a · POT {p.potential} · {formatCurrencyShortBRL(bonus)}
-                            </div>
-                          </td>
-                          <td className="hidden px-2 py-2.5 text-right tabular-nums text-white/65 sm:table-cell">{p.age}</td>
-                          <td className="px-1.5 py-2.5 text-right font-display text-sm font-bold tabular-nums whitespace-nowrap text-white sm:px-2 sm:text-base">
-                            {p.overall}
-                            <span className="hidden sm:inline"> / {p.potential}</span>
-                          </td>
-                          <td className="hidden px-1.5 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-white/80 sm:table-cell sm:px-2 sm:text-[13px]">
-                            {formatCurrencyShortBRL(bonus)}
-                          </td>
-                          <td className="px-1.5 py-2.5 text-right sm:px-2">
-                            <div className="flex flex-wrap justify-end gap-1 sm:inline-flex sm:gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setScoutTarget(p)}
-                                className="focus-ring min-h-[36px] rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-2.5 sm:text-xs"
-                              >
-                                Olheiro
-                              </button>
-                              <button
-                                type="button"
-                                disabled={!canAfford}
-                                onClick={() => onSignFreeAgent(p.id)}
-                                className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2.5 py-1.5 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:px-3 sm:text-xs"
-                              >
-                                Contratar
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  ) : (
-                    rivalPlayers.map((p) => {
-                      const asking = Math.round(p.marketValue * 1.15);
-                      const discountOffer = Math.round(asking * 0.85);
-                      const canBuy =
-                        userClub.budget >= asking && (selectedRival?.players.length ?? 0) > 13;
-                      const isShort = (state.shortlistPlayerIds ?? []).includes(p.id);
-                      return (
-                        <tr
-                          key={p.id}
-                          className="border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.025]"
-                        >
-                          <td className="hidden px-2 py-2.5 sm:table-cell">
-                            <button
-                              type="button"
-                              aria-label={isShort ? `Remover ${p.name} da lista` : `Favoritar ${p.name} na lista`}
-                              onClick={() => onToggleShortlist?.(p.id)}
-                              className="focus-ring rounded p-1 hover:bg-white/10"
-                              style={{ color: isShort ? '#FFC53D' : '#64748B' }}
-                            >
-                              <StarCrestIcon filled={isShort} className="h-3.5 w-3.5" aria-hidden />
-                            </button>
-                          </td>
-                          <td className="px-1.5 py-2.5 text-xs font-semibold text-[#6CC4F5] sm:px-2">
-                            {POSITION_LABEL_PT[p.position]}
-                          </td>
-                          <td className="max-w-[135px] px-1.5 py-2.5 sm:max-w-none sm:px-2">
-                            <div className="flex items-center gap-1 font-semibold text-white">
-                              <button
-                                type="button"
-                                aria-label={isShort ? `Remover ${p.name} da lista` : `Favoritar ${p.name} na lista`}
-                                onClick={() => onToggleShortlist?.(p.id)}
-                                className="focus-ring inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded sm:hidden"
-                                style={{ color: isShort ? '#FFC53D' : '#64748B' }}
-                              >
-                                <StarCrestIcon filled={isShort} className="h-3.5 w-3.5" aria-hidden />
-                              </button>
-                              <span className="truncate">{p.name}</span>
-                            </div>
-                            <div className="truncate text-[10px] tabular-nums text-white/50 sm:hidden">
-                              {p.age}a · POT {p.potential} · {formatCurrencyShortBRL(asking)}
-                            </div>
-                          </td>
-                          <td className="hidden px-2 py-2.5 text-right tabular-nums text-white/65 sm:table-cell">{p.age}</td>
-                          <td className="px-1.5 py-2.5 text-right font-display text-sm font-bold tabular-nums whitespace-nowrap text-white sm:px-2 sm:text-base">
-                            {p.overall}
-                            <span className="hidden sm:inline"> / {p.potential}</span>
-                          </td>
-                          <td className="hidden px-1.5 py-2.5 text-right text-xs tabular-nums whitespace-nowrap text-white/80 sm:table-cell sm:px-2 sm:text-[13px]">
-                            {formatCurrencyShortBRL(asking)}
-                          </td>
-                          <td className="px-1.5 py-2.5 text-right sm:px-2 sm:whitespace-nowrap">
-                            <div className="flex flex-wrap justify-end gap-1 sm:inline-flex sm:gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setScoutTarget(p)}
-                                className="focus-ring min-h-[36px] rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/85 hover:bg-white/[0.08] sm:min-h-0 sm:px-2.5 sm:py-1.5 sm:text-xs"
-                              >
-                                Olheiro
-                              </button>
-                              {onNegotiateTransfer && (
-                                <button
-                                  type="button"
-                                  disabled={(selectedRival?.players.length ?? 0) <= 13 || !marketOpen}
-                                  title={!marketOpen ? closedMarketTitle : undefined}
-                                  onClick={() =>
-                                    selectedRival && openNegotiation(selectedRival.id, p)
-                                  }
-                                  className="btn-action focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0 sm:px-2.5 sm:py-1.5 sm:text-xs"
-                                >
-                                  Negociar
-                                </button>
+                                  )}
+                                  {marketTab === 'clubs' && (
+                                    <button
+                                      type="button"
+                                      disabled={!canBuy || !marketOpen}
+                                      title={!marketOpen ? closedMarketTitle : undefined}
+                                      onClick={() =>
+                                        row.clubId && onBuyPlayer(row.clubId, p.id, discountOffer)
+                                      }
+                                      className="focus-ring hidden rounded-[2px] border border-white/[0.1] bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-white/80 hover:bg-white/[0.08] disabled:opacity-45 xl:inline-block"
+                                    >
+                                      -15%
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={!canBuy || !marketOpen}
+                                    title={!marketOpen ? closedMarketTitle : undefined}
+                                    onClick={() =>
+                                      row.clubId &&
+                                      onBuyPlayer(
+                                        row.clubId,
+                                        p.id,
+                                        marketTab === 'clubs' ? undefined : row.price
+                                      )
+                                    }
+                                    className="btn-confirm focus-ring min-h-[32px] rounded-[2px] px-2 py-1 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0"
+                                  >
+                                    Pagar
+                                  </button>
+                                </>
                               )}
-                              <button
-                                type="button"
-                                disabled={!canBuy || !marketOpen}
-                                title={!marketOpen ? closedMarketTitle : undefined}
-                                onClick={() =>
-                                  selectedRival && onBuyPlayer(selectedRival.id, p.id, discountOffer)
-                                }
-                                className="focus-ring hidden rounded-[9px] border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/[0.08] disabled:opacity-45 md:inline-block"
-                              >
-                                Ofertar -15%
-                              </button>
-                              <button
-                                type="button"
-                                disabled={!canBuy || !marketOpen}
-                                title={!marketOpen ? closedMarketTitle : undefined}
-                                onClick={() => selectedRival && onBuyPlayer(selectedRival.id, p.id)}
-                                className="btn-confirm focus-ring min-h-[36px] rounded-[9px] px-2 py-1 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 sm:px-3 sm:py-1.5 sm:text-xs"
-                              >
-                                <span className="sm:hidden">Pagar</span>
-                                <span className="hidden sm:inline">Pagar Pedida</span>
-                              </button>
                             </div>
                           </td>
                         </tr>
@@ -2115,37 +2925,146 @@ export function ClubOpsView({
               </div>
             </div>
 
-            {userClub.youthAcademy.length === 0 ? (
+            {sortedYouthAcademy.length === 0 ? (
               <p className="py-6 text-xs text-white/50">
                 Todos os destaques atuais da base já foram promovidos ao elenco profissional.
               </p>
             ) : (
-              <div className="mt-2 divide-y divide-white/[0.06] text-xs">
-                {userClub.youthAcademy.map((y) => {
-                  return (
-                  <div key={y.id} className="flex items-center justify-between gap-3 py-3">
-                    <div>
-                      <div className="font-semibold text-white">
-                        <span className="mr-1.5 text-[#6CC4F5]">
+              <div className="mt-3 overflow-x-auto rounded-[2px] border border-white/[0.08]">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-white/[0.10] bg-[#141816] text-[10px] font-bold uppercase tracking-[0.12em] text-[#9EA6A0]">
+                      <th
+                        scope="col"
+                        aria-sort={youthSort.key === 'position' ? (youthSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="px-2 py-2.5"
+                      >
+                        {renderSortHeaderButton(youthSort, 'position', 'Pos', () =>
+                          setYouthSort((prev) =>
+                            prev.key === 'position'
+                              ? { key: 'position', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                              : { key: 'position', dir: 'asc' }
+                          )
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={youthSort.key === 'name' ? (youthSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="px-2 py-2.5"
+                      >
+                        {renderSortHeaderButton(youthSort, 'name', 'Nome', () =>
+                          setYouthSort((prev) =>
+                            prev.key === 'name'
+                              ? { key: 'name', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                              : { key: 'name', dir: 'asc' }
+                          )
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={youthSort.key === 'age' ? (youthSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="px-2 py-2.5 text-right"
+                      >
+                        {renderSortHeaderButton(
+                          youthSort,
+                          'age',
+                          'Idade',
+                          () =>
+                            setYouthSort((prev) =>
+                              prev.key === 'age'
+                                ? { key: 'age', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'age', dir: 'asc' }
+                            ),
+                          'right'
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={youthSort.key === 'overall' ? (youthSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="px-2 py-2.5 text-right"
+                      >
+                        {renderSortHeaderButton(
+                          youthSort,
+                          'overall',
+                          'OVR',
+                          () =>
+                            setYouthSort((prev) =>
+                              prev.key === 'overall'
+                                ? { key: 'overall', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'overall', dir: 'desc' }
+                            ),
+                          'right'
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={youthSort.key === 'potential' ? (youthSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="px-2 py-2.5 text-right"
+                      >
+                        {renderSortHeaderButton(
+                          youthSort,
+                          'potential',
+                          'Potencial',
+                          () =>
+                            setYouthSort((prev) =>
+                              prev.key === 'potential'
+                                ? { key: 'potential', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'potential', dir: 'desc' }
+                            ),
+                          'right'
+                        )}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={youthSort.key === 'weeklyWage' ? (youthSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="hidden px-2 py-2.5 text-right sm:table-cell"
+                      >
+                        {renderSortHeaderButton(
+                          youthSort,
+                          'weeklyWage',
+                          'Salário',
+                          () =>
+                            setYouthSort((prev) =>
+                              prev.key === 'weeklyWage'
+                                ? { key: 'weeklyWage', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'weeklyWage', dir: 'asc' }
+                            ),
+                          'right'
+                        )}
+                      </th>
+                      <th scope="col" className="px-2 py-2.5 text-right">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06] tabular-nums">
+                    {sortedYouthAcademy.map((y) => (
+                      <tr key={y.id} className="transition-colors hover:bg-white/[0.03]">
+                        <td className="px-2 py-2.5 font-bold text-[#6CC4F5]">
                           {POSITION_LABEL_PT[y.position]}
-                        </span>
-                        {y.name}
-                      </div>
-                      <div className="text-[11px] tabular-nums text-white/55">
-                        {y.age} anos · OVR {y.overall} · POT {academyPotentialLabel(y, userClub)} · Sal.{' '}
-                        {formatCurrencyShortBRL(y.weeklyWage)}/sem
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onPromoteYouth(y.id)}
-                      className="btn-confirm focus-ring min-h-[40px] rounded-[9px] px-3 py-1.5 font-bold whitespace-nowrap sm:min-h-0"
-                    >
-                      Promover
-                    </button>
-                  </div>
-                  );
-                })}
+                        </td>
+                        <td className="px-2 py-2.5 font-semibold text-white">{y.name}</td>
+                        <td className="px-2 py-2.5 text-right text-[#C6CEC8]">{y.age}</td>
+                        <td className="px-2 py-2.5 text-right font-display text-sm font-bold text-white">
+                          {y.overall}
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-semibold text-[#36D399]">
+                          {academyPotentialLabel(y, userClub)}
+                        </td>
+                        <td className="hidden px-2 py-2.5 text-right text-[#9EA6A0] sm:table-cell">
+                          {formatCurrencyShortBRL(y.weeklyWage)}/sem
+                        </td>
+                        <td className="px-2 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => onPromoteYouth(y.id)}
+                            className="btn-confirm focus-ring min-h-[32px] rounded-[2px] px-2.5 py-1 text-[11px] font-bold whitespace-nowrap sm:min-h-0"
+                          >
+                            Promover
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </section>
@@ -2389,36 +3308,124 @@ export function ClubOpsView({
               </h2>
             </div>
 
-            <div className="mt-3 space-y-2.5 text-xs">
-              {(userClub.staff ?? []).length === 0 ? (
+            <div className="mt-3 text-xs">
+              {sortedCurrentStaff.length === 0 ? (
                 <p className="text-white/50">
                   Nenhum profissional contratado. Selecione especialistas ao lado.
                 </p>
               ) : (
-                (userClub.staff ?? []).map((st) => (
-                  <div
-                    key={st.id}
-                    className="flex items-center justify-between gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6CC4F5]">
-                        {STAFF_ROLE_LABELS[st.role]}
-                      </div>
-                      <div className="truncate text-sm font-bold text-white">{st.name}</div>
-                      <div className="text-[11px] tabular-nums text-white/55">
-                        {sanitizeUiText(st.specialty)} · {st.contractMonths}m restantes
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right tabular-nums">
-                      <div className="font-display text-xl font-bold text-[#10B981]">
-                        {st.rating} OVR
-                      </div>
-                      <div className="text-[11px] text-white/55">
-                        {formatCurrencyShortBRL(st.salaryMonthly)}/mês
-                      </div>
-                    </div>
-                  </div>
-                ))
+                <div className="overflow-x-auto rounded-[2px] border border-white/[0.08]">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/[0.10] bg-[#141816] text-[10px] font-bold uppercase tracking-[0.12em] text-[#9EA6A0]">
+                        <th
+                          scope="col"
+                          aria-sort={staffCurrentSort.key === 'role' ? (staffCurrentSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                          className="px-2 py-2.5"
+                        >
+                          {renderSortHeaderButton(staffCurrentSort, 'role', 'Função', () =>
+                            setStaffCurrentSort((prev) =>
+                              prev.key === 'role'
+                                ? { key: 'role', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'role', dir: 'asc' }
+                            )
+                          )}
+                        </th>
+                        <th
+                          scope="col"
+                          aria-sort={staffCurrentSort.key === 'name' ? (staffCurrentSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                          className="px-2 py-2.5"
+                        >
+                          {renderSortHeaderButton(staffCurrentSort, 'name', 'Nome', () =>
+                            setStaffCurrentSort((prev) =>
+                              prev.key === 'name'
+                                ? { key: 'name', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                : { key: 'name', dir: 'asc' }
+                            )
+                          )}
+                        </th>
+                        <th
+                          scope="col"
+                          aria-sort={staffCurrentSort.key === 'rating' ? (staffCurrentSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                          className="px-2 py-2.5 text-right"
+                        >
+                          {renderSortHeaderButton(
+                            staffCurrentSort,
+                            'rating',
+                            'Nível',
+                            () =>
+                              setStaffCurrentSort((prev) =>
+                                prev.key === 'rating'
+                                  ? { key: 'rating', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                  : { key: 'rating', dir: 'desc' }
+                              ),
+                            'right'
+                          )}
+                        </th>
+                        <th
+                          scope="col"
+                          aria-sort={staffCurrentSort.key === 'contractMonths' ? (staffCurrentSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                          className="hidden px-2 py-2.5 text-right sm:table-cell"
+                        >
+                          {renderSortHeaderButton(
+                            staffCurrentSort,
+                            'contractMonths',
+                            'Contrato',
+                            () =>
+                              setStaffCurrentSort((prev) =>
+                                prev.key === 'contractMonths'
+                                  ? { key: 'contractMonths', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                  : { key: 'contractMonths', dir: 'asc' }
+                              ),
+                            'right'
+                          )}
+                        </th>
+                        <th
+                          scope="col"
+                          aria-sort={staffCurrentSort.key === 'salaryMonthly' ? (staffCurrentSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                          className="px-2 py-2.5 text-right"
+                        >
+                          {renderSortHeaderButton(
+                            staffCurrentSort,
+                            'salaryMonthly',
+                            'Salário',
+                            () =>
+                              setStaffCurrentSort((prev) =>
+                                prev.key === 'salaryMonthly'
+                                  ? { key: 'salaryMonthly', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                                  : { key: 'salaryMonthly', dir: 'asc' }
+                              ),
+                            'right'
+                          )}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.06] tabular-nums">
+                      {sortedCurrentStaff.map((st) => (
+                        <tr key={st.id} className="transition-colors hover:bg-white/[0.03]">
+                          <td className="px-2 py-2.5 font-semibold whitespace-nowrap text-[#6CC4F5]">
+                            {STAFF_ROLE_LABELS[st.role]}
+                          </td>
+                          <td className="px-2 py-2.5">
+                            <div className="font-bold text-white">{st.name}</div>
+                            <div className="text-[10px] text-white/55">
+                              {sanitizeUiText(st.specialty)}
+                            </div>
+                          </td>
+                          <td className="px-2 py-2.5 text-right font-display text-sm font-bold text-[#10B981]">
+                            {st.rating}
+                          </td>
+                          <td className="hidden px-2 py-2.5 text-right text-[#9EA6A0] sm:table-cell">
+                            {st.contractMonths}m
+                          </td>
+                          <td className="px-2 py-2.5 text-right whitespace-nowrap text-white/80">
+                            {formatCurrencyShortBRL(st.salaryMonthly)}/mês
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           </section>
@@ -2431,32 +3438,133 @@ export function ClubOpsView({
               </h2>
             </div>
 
-            <div className="mt-2 max-h-[420px] divide-y divide-white/[0.06] overflow-y-auto text-xs">
-              {(state.staffMarket ?? []).map((cand) => {
-                const fee = cand.salaryMonthly * 2;
-                const canAfford = userClub.budget >= fee;
-                return (
-                  <div key={cand.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-semibold uppercase tracking-[0.1em] tabular-nums text-[#FFC53D]">
-                        {STAFF_ROLE_LABELS[cand.role]} · {cand.rating} OVR
-                      </div>
-                      <div className="truncate font-semibold text-white">{cand.name}</div>
-                      <div className="truncate text-[11px] tabular-nums text-white/55">
-                        {sanitizeUiText(cand.specialty)} · Luvas {formatCurrencyShortBRL(fee)}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!canAfford || !onHireStaff}
-                      onClick={() => onHireStaff?.(cand.id)}
-                      className="btn-confirm focus-ring min-h-[40px] shrink-0 rounded-[9px] px-3 py-1.5 font-bold disabled:opacity-45 sm:min-h-0"
+            <div className="mt-3 max-h-[420px] overflow-x-auto overflow-y-auto rounded-[2px] border border-white/[0.08]">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="sticky top-0 z-10 bg-[#141816]">
+                  <tr className="border-b border-white/[0.10] text-[10px] font-bold uppercase tracking-[0.12em] text-[#9EA6A0]">
+                    <th
+                      scope="col"
+                      aria-sort={staffMarketSort.key === 'role' ? (staffMarketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="px-2 py-2.5"
                     >
-                      Contratar
-                    </button>
-                  </div>
-                );
-              })}
+                      {renderSortHeaderButton(staffMarketSort, 'role', 'Função', () =>
+                        setStaffMarketSort((prev) =>
+                          prev.key === 'role'
+                            ? { key: 'role', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                            : { key: 'role', dir: 'asc' }
+                        )
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={staffMarketSort.key === 'name' ? (staffMarketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="px-2 py-2.5"
+                    >
+                      {renderSortHeaderButton(staffMarketSort, 'name', 'Nome', () =>
+                        setStaffMarketSort((prev) =>
+                          prev.key === 'name'
+                            ? { key: 'name', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                            : { key: 'name', dir: 'asc' }
+                        )
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={staffMarketSort.key === 'rating' ? (staffMarketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="px-2 py-2.5 text-right"
+                    >
+                      {renderSortHeaderButton(
+                        staffMarketSort,
+                        'rating',
+                        'Nível',
+                        () =>
+                          setStaffMarketSort((prev) =>
+                            prev.key === 'rating'
+                              ? { key: 'rating', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                              : { key: 'rating', dir: 'desc' }
+                          ),
+                        'right'
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={staffMarketSort.key === 'salaryMonthly' ? (staffMarketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 text-right sm:table-cell"
+                    >
+                      {renderSortHeaderButton(
+                        staffMarketSort,
+                        'salaryMonthly',
+                        'Salário',
+                        () =>
+                          setStaffMarketSort((prev) =>
+                            prev.key === 'salaryMonthly'
+                              ? { key: 'salaryMonthly', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                              : { key: 'salaryMonthly', dir: 'asc' }
+                          ),
+                        'right'
+                      )}
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={staffMarketSort.key === 'fee' ? (staffMarketSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className="hidden px-2 py-2.5 text-right md:table-cell"
+                    >
+                      {renderSortHeaderButton(
+                        staffMarketSort,
+                        'fee',
+                        'Luvas',
+                        () =>
+                          setStaffMarketSort((prev) =>
+                            prev.key === 'fee'
+                              ? { key: 'fee', dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                              : { key: 'fee', dir: 'asc' }
+                          ),
+                        'right'
+                      )}
+                    </th>
+                    <th scope="col" className="px-2 py-2.5 text-right">Ação</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] tabular-nums">
+                  {sortedStaffMarket.map((cand) => {
+                    const fee = cand.salaryMonthly * 2;
+                    const canAfford = userClub.budget >= fee;
+                    return (
+                      <tr key={cand.id} className="transition-colors hover:bg-white/[0.03]">
+                        <td className="px-2 py-2.5 font-semibold whitespace-nowrap text-[#FFC53D]">
+                          {STAFF_ROLE_LABELS[cand.role]}
+                        </td>
+                        <td className="px-2 py-2.5">
+                          <div className="font-semibold text-white">{cand.name}</div>
+                          <div className="text-[10px] text-white/55">
+                            {sanitizeUiText(cand.specialty)}
+                            <span className="md:hidden"> · Luvas {formatCurrencyShortBRL(fee)}</span>
+                          </div>
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-display text-sm font-bold text-white">
+                          {cand.rating}
+                        </td>
+                        <td className="hidden px-2 py-2.5 text-right whitespace-nowrap text-[#B8C0BA] sm:table-cell">
+                          {formatCurrencyShortBRL(cand.salaryMonthly)}/mês
+                        </td>
+                        <td className="hidden px-2 py-2.5 text-right whitespace-nowrap text-white/85 md:table-cell">
+                          {formatCurrencyShortBRL(fee)}
+                        </td>
+                        <td className="px-2 py-2.5 text-right">
+                          <button
+                            type="button"
+                            disabled={!canAfford || !onHireStaff}
+                            onClick={() => onHireStaff?.(cand.id)}
+                            className="btn-confirm focus-ring min-h-[32px] shrink-0 rounded-[2px] px-2.5 py-1 text-[11px] font-bold disabled:opacity-45 sm:min-h-0"
+                          >
+                            Contratar
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </section>
         </div>

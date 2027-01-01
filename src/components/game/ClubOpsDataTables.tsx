@@ -63,9 +63,20 @@ export function ScoutingDataTable({
       overall: (r) => r.overallSort,
       potential: (r) => r.potentialSort,
       confidence: (r) => r.confidencePct,
+      stage: (r) =>
+        r.stage === 'completo'
+          ? 4
+          : r.stage === 'parcial'
+            ? 3
+            : r.stage === 'em_observacao'
+              ? 2
+              : 1,
       cost: (r) => r.estimatedCost,
       tacticalFit: (r) => r.tacticalFitPct,
+      personality: (r) => r.personalitySummary,
       daysRemaining: (r) => r.daysRemaining,
+      missionStatus: (r) => r.missionStatus,
+      recommendation: (r) => r.recommendation,
     }),
     []
   );
@@ -126,7 +137,6 @@ export function ScoutingDataTable({
         id: 'stage',
         label: 'Estágio',
         essential: true,
-        sortable: false,
         render: (r) => <span className="text-[#C6D4E5]">{r.stageLabel}</span>,
       },
       {
@@ -147,7 +157,7 @@ export function ScoutingDataTable({
         id: 'personality',
         label: 'Personalidade',
         essential: false,
-        sortable: false,
+        defaultSortDir: 'asc',
         render: (r) => <span className="text-[#9EB2C9]">{r.personalitySummary}</span>,
       },
       {
@@ -161,14 +171,14 @@ export function ScoutingDataTable({
         id: 'missionStatus',
         label: 'Missão',
         essential: false,
-        sortable: false,
+        defaultSortDir: 'asc',
         render: (r) => <span className="text-[#9EB2C9]">{r.missionStatus}</span>,
       },
       {
         id: 'recommendation',
         label: 'Recomendação',
         essential: true,
-        sortable: false,
+        defaultSortDir: 'asc',
         render: (r) => <span className="font-semibold text-[#6CC4F5]">{r.recommendation}</span>,
       },
     ],
@@ -267,17 +277,48 @@ export function TrainingDataTable({
   const squadAccessors = useMemo<Record<string, (r: TrainingSquadRow) => SortValue>>(
     () => ({
       playerName: (r) => r.playerName,
+      focus: (r) => r.individualFocusLabel,
+      intensity: (r) => r.intensityLabel,
       loadScore: (r) => r.loadScore,
       fatigue: (r) => r.fatigue,
       injuryRisk: (r) => (r.injuryRiskLabel === 'Alto' ? 3 : r.injuryRiskLabel === 'Moderado' ? 2 : 1),
+      recentProgression: (r) => r.recentProgression,
       satisfaction: (r) => r.satisfaction,
       expectedMinutes: (r) => r.expectedMinutes,
+      staffRecommendation: (r) => r.staffRecommendation,
     }),
     []
   );
   const { sort, toggleSort, sortedRows } = useTableSorting(filteredSquad, squadAccessors, {
     columnId: 'loadScore',
     direction: 'desc',
+  });
+
+  const focusAccessors = useMemo<Record<string, (r: TrainingFocusMatrixRow) => SortValue>>(
+    () => ({
+      label: (r) => r.label,
+      expectedGain: (r) => r.expectedGain,
+      physicalCost: (r) => {
+        const parsed = parseInt(r.physicalCost, 10);
+        return Number.isNaN(parsed) ? r.physicalCost : parsed;
+      },
+      injuryRisk: (r) =>
+        r.injuryRisk.startsWith('Elevado') ? 3 : r.injuryRisk === 'Normal' ? 2 : 1,
+      tacticalBenefit: (r) => r.tacticalBenefit,
+      moraleEffect: (r) => {
+        const parsed = parseInt(r.moraleEffect, 10);
+        return Number.isNaN(parsed) ? 0 : parsed;
+      },
+    }),
+    []
+  );
+  const {
+    sort: focusSort,
+    toggleSort: toggleFocusSort,
+    sortedRows: sortedFocusMatrix,
+  } = useTableSorting(focusMatrix, focusAccessors, {
+    columnId: 'label',
+    direction: 'asc',
   });
 
   const squadColumns = useMemo<DataTableColumn<TrainingSquadRow>[]>(
@@ -295,8 +336,8 @@ export function TrainingDataTable({
           </div>
         ),
       },
-      { id: 'focus', label: 'Foco Indiv.', essential: true, sortable: false, render: (r) => <span>{r.individualFocusLabel}</span> },
-      { id: 'intensity', label: 'Intensidade', essential: false, sortable: false, render: (r) => <span>{r.intensityLabel}</span> },
+      { id: 'focus', label: 'Foco Indiv.', essential: true, defaultSortDir: 'asc', render: (r) => <span>{r.individualFocusLabel}</span> },
+      { id: 'intensity', label: 'Intensidade', essential: false, defaultSortDir: 'asc', render: (r) => <span>{r.intensityLabel}</span> },
       {
         id: 'loadScore',
         label: 'Carga',
@@ -337,10 +378,10 @@ export function TrainingDataTable({
           </span>
         ),
       },
-      { id: 'recentProgression', label: 'Evolução', essential: false, sortable: false, render: (r) => <span className="text-[#9EB2C9]">{r.recentProgression}</span> },
+      { id: 'recentProgression', label: 'Evolução', essential: false, render: (r) => <span className="text-[#9EB2C9]">{r.recentProgression}</span> },
       { id: 'satisfaction', label: 'Satisfação', essential: false, align: 'right', render: (r) => <span>{r.satisfaction}</span> },
-      { id: 'expectedMinutes', label: 'Minutos Esp.', essential: false, render: (r) => <span className="text-[#C6D4E5]">{r.expectedMinutes}</span> },
-      { id: 'staffRecommendation', label: 'Recomendação', essential: true, sortable: false, render: (r) => <span className="text-[#6CC4F5]">{r.staffRecommendation}</span> },
+      { id: 'expectedMinutes', label: 'Minutos Esp.', essential: false, defaultSortDir: 'asc', render: (r) => <span className="text-[#C6D4E5]">{r.expectedMinutes}</span> },
+      { id: 'staffRecommendation', label: 'Recomendação', essential: true, defaultSortDir: 'asc', render: (r) => <span className="text-[#6CC4F5]">{r.staffRecommendation}</span> },
     ],
     []
   );
@@ -352,18 +393,18 @@ export function TrainingDataTable({
         label: 'Foco Semanal',
         sticky: true,
         essential: true,
-        sortable: false,
+        defaultSortDir: 'asc',
         render: (r) => (
           <span className={state.trainingFocus === r.id ? 'font-bold text-[#36D399]' : 'font-semibold text-white'}>
             {r.label} {state.trainingFocus === r.id ? '(Ativo)' : ''}
           </span>
         ),
       },
-      { id: 'expectedGain', label: 'Ganho Esperado', essential: true, sortable: false, render: (r) => <span>{r.expectedGain}</span> },
-      { id: 'physicalCost', label: 'Custo Físico', essential: true, sortable: false, render: (r) => <span className="tabular-nums">{r.physicalCost}</span> },
-      { id: 'injuryRisk', label: 'Risco', essential: true, sortable: false, render: (r) => <span>{r.injuryRisk}</span> },
-      { id: 'tacticalBenefit', label: 'Benefício Tático', essential: false, sortable: false, render: (r) => <span>{r.tacticalBenefit}</span> },
-      { id: 'moraleEffect', label: 'Moral', essential: false, sortable: false, render: (r) => <span>{r.moraleEffect}</span> },
+      { id: 'expectedGain', label: 'Ganho Esperado', essential: true, defaultSortDir: 'asc', render: (r) => <span>{r.expectedGain}</span> },
+      { id: 'physicalCost', label: 'Custo Físico', essential: true, render: (r) => <span className="tabular-nums">{r.physicalCost}</span> },
+      { id: 'injuryRisk', label: 'Risco', essential: true, render: (r) => <span>{r.injuryRisk}</span> },
+      { id: 'tacticalBenefit', label: 'Benefício Tático', essential: false, defaultSortDir: 'asc', render: (r) => <span>{r.tacticalBenefit}</span> },
+      { id: 'moraleEffect', label: 'Moral', essential: false, render: (r) => <span>{r.moraleEffect}</span> },
       {
         id: 'action',
         label: 'Aplicar',
@@ -445,9 +486,11 @@ export function TrainingDataTable({
       ) : (
         <DataTable
           ariaLabel="Matriz comparativa de focos de treinamento"
-          rows={focusMatrix}
+          rows={sortedFocusMatrix}
           columns={focusColumns}
           getRowId={(r) => r.id}
+          sort={focusSort}
+          onToggleSort={toggleFocusSort}
           densityMode={responsive.isLandscapeMobile ? 'essencial' : 'completo'}
           compact={responsive.isLandscapeMobile}
           maxHeightClass="max-h-[360px]"
@@ -483,15 +526,51 @@ export function FinanceDataPanel({
     ...summary.monthlyComparison.map((r) => Math.max(Math.abs(r.currentMonth), Math.abs(r.previousMonth)))
   );
 
+  const compAccessors = useMemo<Record<string, (r: FinanceMonthlyComparisonRow) => SortValue>>(
+    () => ({
+      cat: (r) => r.categoryLabel,
+      cur: (r) => r.currentMonth,
+      prev: (r) => r.previousMonth,
+      var: (r) => r.variation,
+    }),
+    []
+  );
+  const {
+    sort: compSort,
+    toggleSort: toggleCompSort,
+    sortedRows: sortedMonthlyComparison,
+  } = useTableSorting(summary.monthlyComparison, compAccessors, {
+    columnId: 'cur',
+    direction: 'desc',
+  });
+
+  const ledgerAccessors = useMemo<Record<string, (e: FinanceEntry) => SortValue>>(
+    () => ({
+      day: (e) => e.day,
+      label: (e) => e.label,
+      category: (e) => e.category,
+      amount: (e) => e.amount,
+      balanceAfter: (e) => (typeof e.balanceAfter === 'number' ? e.balanceAfter : null),
+    }),
+    []
+  );
+  const {
+    sort: ledgerSort,
+    toggleSort: toggleLedgerSort,
+    sortedRows: sortedLedger,
+  } = useTableSorting(filteredLedger, ledgerAccessors, {
+    columnId: 'day',
+    direction: 'desc',
+  });
+
   const compColumns = useMemo<DataTableColumn<FinanceMonthlyComparisonRow>[]>(
     () => [
-      { id: 'cat', label: 'Categoria', sticky: true, essential: true, sortable: false, render: (r) => <span className="font-semibold text-white">{r.categoryLabel}</span> },
+      { id: 'cat', label: 'Categoria', sticky: true, essential: true, defaultSortDir: 'asc', render: (r) => <span className="font-semibold text-white">{r.categoryLabel}</span> },
       {
         id: 'cur',
         label: 'Mês Atual (30d)',
         essential: true,
         align: 'right',
-        sortable: false,
         render: (r) => (
           <span className={r.currentMonth > 0 ? 'tabular-nums text-[#36D399]' : r.currentMonth < 0 ? 'tabular-nums text-[#F87171]' : 'tabular-nums text-[#9EB2C9]'}>
             {r.currentMonth >= 0 ? `+${formatCurrencyShortBRL(r.currentMonth)}` : formatCurrencyShortBRL(r.currentMonth)}
@@ -503,7 +582,6 @@ export function FinanceDataPanel({
         label: 'Mês Anterior',
         essential: true,
         align: 'right',
-        sortable: false,
         render: (r) => (
           <span className="tabular-nums text-[#9EB2C9]">
             {r.previousMonth >= 0 ? `+${formatCurrencyShortBRL(r.previousMonth)}` : formatCurrencyShortBRL(r.previousMonth)}
@@ -515,7 +593,6 @@ export function FinanceDataPanel({
         label: 'Variação',
         essential: true,
         align: 'right',
-        sortable: false,
         render: (r) => (
           <span className={r.variation > 0 ? 'tabular-nums font-bold text-[#36D399]' : r.variation < 0 ? 'tabular-nums font-bold text-[#F87171]' : 'tabular-nums text-[#9EB2C9]'}>
             {r.variation >= 0 ? `+${formatCurrencyShortBRL(r.variation)}` : formatCurrencyShortBRL(r.variation)}
@@ -528,15 +605,14 @@ export function FinanceDataPanel({
 
   const ledgerColumns = useMemo<DataTableColumn<FinanceEntry>[]>(
     () => [
-      { id: 'day', label: 'Data', sticky: true, essential: true, sortable: false, render: (e) => <span className="tabular-nums text-[#9EB2C9]">{formatCareerDate(e.day, state.seasonYear)}</span> },
-      { id: 'label', label: 'Lançamento', essential: true, sortable: false, render: (e) => <span className="text-white">{e.label}</span> },
-      { id: 'category', label: 'Categoria', essential: false, sortable: false, render: (e) => <span className="capitalize text-[#9EB2C9]">{e.category}</span> },
+      { id: 'day', label: 'Data', sticky: true, essential: true, render: (e) => <span className="tabular-nums text-[#9EB2C9]">{formatCareerDate(e.day, state.seasonYear)}</span> },
+      { id: 'label', label: 'Lançamento', essential: true, defaultSortDir: 'asc', render: (e) => <span className="text-white">{e.label}</span> },
+      { id: 'category', label: 'Categoria', essential: false, defaultSortDir: 'asc', render: (e) => <span className="capitalize text-[#9EB2C9]">{e.category}</span> },
       {
         id: 'amount',
         label: 'Valor',
         essential: true,
         align: 'right',
-        sortable: false,
         render: (e) => (
           <span className={`tabular-nums font-bold ${e.amount >= 0 ? 'text-[#36D399]' : 'text-[#F87171]'}`}>
             {e.amount >= 0 ? `+${formatCurrencyShortBRL(e.amount)}` : formatCurrencyShortBRL(e.amount)}
@@ -548,7 +624,6 @@ export function FinanceDataPanel({
         label: 'Saldo Após',
         essential: false,
         align: 'right',
-        sortable: false,
         render: (e) => (
           <span className="tabular-nums text-[#C6D4E5]">
             {typeof e.balanceAfter === 'number' ? formatCurrencyShortBRL(e.balanceAfter) : 'N/D'}
@@ -629,9 +704,11 @@ export function FinanceDataPanel({
 
       <DataTable
         ariaLabel="Comparação financeira mensal"
-        rows={summary.monthlyComparison}
+        rows={sortedMonthlyComparison}
         columns={compColumns}
         getRowId={(r) => r.id}
+        sort={compSort}
+        onToggleSort={toggleCompSort}
         compact
         maxHeightClass="max-h-[260px]"
       />
@@ -663,9 +740,11 @@ export function FinanceDataPanel({
         </div>
         <DataTable
           ariaLabel="Extrato completo do livro-razão financeiro"
-          rows={filteredLedger}
+          rows={sortedLedger}
           columns={ledgerColumns}
           getRowId={(e) => e.id}
+          sort={ledgerSort}
+          onToggleSort={toggleLedgerSort}
           densityMode={responsive.isLandscapeMobile ? 'essencial' : 'completo'}
           compact={responsive.isLandscapeMobile}
           maxHeightClass="max-h-[280px]"
@@ -710,10 +789,17 @@ export function ManagerMarketDataTable({
   const accessors = useMemo<Record<string, (r: ManagerMarketTableRow) => SortValue>>(
     () => ({
       clubName: (r) => r.clubName,
+      country: (r) => r.country,
+      division: (r) => r.division,
       reputation: (r) => r.reputation,
       monthlySalary: (r) => r.monthlySalary,
+      duration: (r) => r.durationMonths,
       budget: (r) => r.budget,
+      objective: (r) => r.objective,
+      pressure: (r) => (r.pressureLabel === 'Alta' ? 3 : r.pressureLabel === 'Média' ? 2 : 1),
+      firingRisk: (r) => (r.firingRiskLabel === 'Alto' ? 3 : r.firingRiskLabel === 'Moderado' ? 2 : 1),
       coachFitPct: (r) => r.coachFitPct,
+      status: (r) => r.statusLabel,
     }),
     []
   );
@@ -725,17 +811,17 @@ export function ManagerMarketDataTable({
   const columns = useMemo<DataTableColumn<ManagerMarketTableRow>[]>(
     () => [
       { id: 'clubName', label: 'Clube', sticky: true, essential: true, defaultSortDir: 'asc', render: (r) => <span className="font-semibold text-white">{r.clubName}</span> },
-      { id: 'country', label: 'País', essential: false, sortable: false, render: (r) => <span>{r.country}</span> },
-      { id: 'division', label: 'Divisão', essential: true, sortable: false, render: (r) => <span className="text-[#9EB2C9]">{r.division}</span> },
+      { id: 'country', label: 'País', essential: false, defaultSortDir: 'asc', render: (r) => <span>{r.country}</span> },
+      { id: 'division', label: 'Divisão', essential: true, defaultSortDir: 'asc', render: (r) => <span className="text-[#9EB2C9]">{r.division}</span> },
       { id: 'reputation', label: 'Rep.', essential: true, align: 'right', render: (r) => <span className="tabular-nums font-bold text-white">{r.reputation}</span> },
       { id: 'monthlySalary', label: 'Salário/mês', essential: true, align: 'right', render: (r) => <span className="tabular-nums">{formatCurrencyShortBRL(r.monthlySalary)}</span> },
-      { id: 'duration', label: 'Duração', essential: false, align: 'right', sortable: false, render: (r) => <span>{r.durationMonths}m</span> },
+      { id: 'duration', label: 'Duração', essential: false, align: 'right', render: (r) => <span>{r.durationMonths}m</span> },
       { id: 'budget', label: 'Orçamento', essential: true, align: 'right', render: (r) => <span className="tabular-nums text-[#36D399]">{formatCurrencyShortBRL(r.budget)}</span> },
-      { id: 'objective', label: 'Objetivo', essential: false, sortable: false, render: (r) => <span className="text-[#C6D4E5]">{r.objective}</span> },
-      { id: 'pressure', label: 'Pressão', essential: false, sortable: false, render: (r) => <span className={r.pressureLabel === 'Alta' ? 'text-[#F87171]' : 'text-[#FFC53D]'}>{r.pressureLabel}</span> },
-      { id: 'firingRisk', label: 'Risco Dem.', essential: false, sortable: false, render: (r) => <span>{r.firingRiskLabel}</span> },
+      { id: 'objective', label: 'Objetivo', essential: false, defaultSortDir: 'asc', render: (r) => <span className="text-[#C6D4E5]">{r.objective}</span> },
+      { id: 'pressure', label: 'Pressão', essential: false, render: (r) => <span className={r.pressureLabel === 'Alta' ? 'text-[#F87171]' : 'text-[#FFC53D]'}>{r.pressureLabel}</span> },
+      { id: 'firingRisk', label: 'Risco Dem.', essential: false, render: (r) => <span>{r.firingRiskLabel}</span> },
       { id: 'coachFitPct', label: 'Compatib.', essential: true, align: 'right', render: (r) => <span className="tabular-nums font-bold text-[#6CC4F5]">{r.coachFitPct}%</span> },
-      { id: 'status', label: 'Situação', essential: false, sortable: false, render: (r) => <span className="text-[#9EB2C9]">{r.statusLabel}</span> },
+      { id: 'status', label: 'Situação', essential: false, defaultSortDir: 'asc', render: (r) => <span className="text-[#9EB2C9]">{r.statusLabel}</span> },
       {
         id: 'action',
         label: 'Ação',

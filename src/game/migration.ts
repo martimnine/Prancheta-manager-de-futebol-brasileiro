@@ -34,6 +34,8 @@ import { calculateOverall } from './playerOverall';
 import { deriveClubOpeningDebt } from '../sim/club/finance';
 import { ensureCareerSocialFeed } from './socialNetwork';
 import { rewriteStockCareerNews } from './careerNews';
+import { canonicalizeNationality } from './nationalTeamsEngine';
+import { generateDefaultStaffMarket } from './worldGenerator';
 
 function dedupePlayers(players: Player[]): Player[] {
   const seen = new Set<string>();
@@ -501,8 +503,9 @@ export function migrateGameState(rawSave: GameState): GameState {
     return max !== undefined ? Math.min(max, lo) : lo;
   };
 
-  const sanitizePlayer = (rawP: Player): Player => {
+  const sanitizePlayer = (rawP: Player, fallbackCountry = 'Brasil'): Player => {
     const p = sanitizePlayerName(rawP);
+    const safeNationality = canonicalizeNationality(p.nationality, fallbackCountry);
     // Saves antigos guardavam o overall sorteado: ele passa a ser recalculado
     // dos atributos salvos (fonte única de verdade), sem tocar nos atributos.
     const storedOverall = Math.round(finiteOr(p.overall, 68, 1, 99));
@@ -514,6 +517,7 @@ export function migrateGameState(rawSave: GameState): GameState {
     const safePotential = Math.max(safeOverall, Math.min(97, storedPotential));
     return {
       ...p,
+      nationality: safeNationality,
       age: Math.round(finiteOr(p.age, 24, 15, 50)),
       overall: safeOverall,
       potential: safePotential,
@@ -533,8 +537,9 @@ export function migrateGameState(rawSave: GameState): GameState {
   };
 
   const normalizedClubs = dedupeClubs(rawSave.clubs ?? []).map((c) => {
-    const cleanPlayers = dedupePlayers(c.players ?? []).map(sanitizePlayer);
-    const cleanYouth = dedupePlayers(c.youthAcademy ?? []).map(sanitizePlayer);
+    const safeClubCountry = canonicalizeNationality(c.country, 'Brasil');
+    const cleanPlayers = dedupePlayers(c.players ?? []).map((p) => sanitizePlayer(p, safeClubCountry));
+    const cleanYouth = dedupePlayers(c.youthAcademy ?? []).map((p) => sanitizePlayer(p, safeClubCountry));
     const validIds = new Set(cleanPlayers.map((p) => p.id));
     const cleanStarters = Array.from(new Set(c.startingIds ?? [])).filter((id) => validIds.has(id));
     const cleanStaff = (c.staff ?? []).map((st) =>
@@ -558,6 +563,7 @@ export function migrateGameState(rawSave: GameState): GameState {
     );
     return {
       ...c,
+      country: safeClubCountry,
       leagueId: c.leagueId || fallbackLeagueId,
       reputation: safeRep,
       fanBase: safeFanBase,
@@ -614,12 +620,35 @@ export function migrateGameState(rawSave: GameState): GameState {
   });
 
   const cleanFixtures = dedupeFixtures(rawSave.fixtures ?? [], fallbackLeagueId);
-  const cleanFreeAgents = dedupePlayers(rawSave.freeAgents ?? []).map(sanitizePlayer);
-  const cleanStaffMarket = (rawSave.staffMarket ?? []).map((st) =>
+  const cleanFreeAgents = dedupePlayers(rawSave.freeAgents ?? []).map((p) => sanitizePlayer(p, 'Brasil'));
+  const existingStaffMarket = (rawSave.staffMarket ?? []).map((st) =>
     isPlaceholderPersonName(st.name)
       ? { ...st, name: repairPlaceholderName(st.name, st.id, usedPersonNames) }
       : st
   );
+  const cleanStaffMarket =
+    existingStaffMarket.length >= 6
+      ? existingStaffMarket
+      : (() => {
+          let seed =
+            ((rawSave.seasonYear ?? 2026) * 2654435761 +
+              (rawSave.currentDay ?? 1) * 97 +
+              normalizedClubs.length * 31) >>>
+            0;
+          const staffRng = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+          };
+          return [
+            ...existingStaffMarket,
+            ...generateDefaultStaffMarket(
+              staffRng,
+              usedPersonNames,
+              15 - existingStaffMarket.length,
+              'stm-mig'
+            ),
+          ];
+        })();
   const competitions = buildDefaultCompetitionsFromLegacy(rawSave, normalizedClubs, cleanFixtures);
 
   const normalizedPresentation = normalizePresentationQueue(rawSave);
@@ -675,6 +704,12 @@ export function migrateGameState(rawSave: GameState): GameState {
         ? 'Base Real Privada Importada'
         : 'Universo Fictício Prancheta 2026'),
     clubs: normalizedClubs,
+    coach: rawSave.coach
+      ? {
+          ...rawSave.coach,
+          nationality: canonicalizeNationality(rawSave.coach.nationality, 'Brasil'),
+        }
+      : rawSave.coach,
     fixtures: cleanFixtures,
     competitions,
     freeAgents: cleanFreeAgents,
@@ -697,7 +732,10 @@ export function migrateGameState(rawSave: GameState): GameState {
     careerMode: rawSave.careerMode ?? 'club',
     regionId: rawSave.regionId ?? 'brasil',
     userNationalTeamId: rawSave.userNationalTeamId ?? null,
-    nationalTeams: rawSave.nationalTeams ?? [],
+    nationalTeams: (rawSave.nationalTeams ?? []).map((nt) => ({
+      ...nt,
+      country: canonicalizeNationality(nt.country, 'Brasil'),
+    })),
     internationalFixtures: rawSave.internationalFixtures ?? [],
     awardsHistory: rawSave.awardsHistory ?? [],
     worldRankings: rawSave.worldRankings ?? undefined,

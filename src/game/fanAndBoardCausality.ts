@@ -162,7 +162,24 @@ function inferClubTier(club: Pick<Club, 'leagueId' | 'tier'>): LeagueTier {
   return 2;
 }
 
-function inferFinancialPressure(club: FanTransferReactionParams['club']): CreditPolicySeverity {
+function inferFinancialPressure(
+  club: Pick<Club, 'budget' | 'debt'> &
+    Partial<
+      Pick<
+        Club,
+        | 'players'
+        | 'stadiumCapacity'
+        | 'reputation'
+        | 'leagueId'
+        | 'tier'
+        | 'ticketPrice'
+        | 'staff'
+        | 'facilities'
+        | 'sponsor'
+        | 'socioCount'
+      >
+    >
+): CreditPolicySeverity {
   if (
     Array.isArray(club.players) &&
     typeof club.stadiumCapacity === 'number' &&
@@ -874,7 +891,7 @@ export function evaluateFanReactionToTransfer(
   }
 
   const rawDelta = breakdown.reduce((sum, item) => sum + item.delta, 0);
-  const supporterConfidenceDelta = clamp(
+  const clampedRawDelta = clamp(
     Math.round(rawDelta),
     FAN_TRANSFER_DELTA_MIN,
     FAN_TRANSFER_DELTA_MAX
@@ -884,7 +901,12 @@ export function evaluateFanReactionToTransfer(
     5,
     99
   );
-  const nextSupporterConfidence = clamp(baseConfidence + supporterConfidenceDelta, 5, 99);
+  const applied = applyDiminishingConfidenceDelta(baseConfidence, clampedRawDelta, {
+    min: 5,
+    max: 99,
+  });
+  const supporterConfidenceDelta = applied.effectiveDelta;
+  const nextSupporterConfidence = applied.nextConfidence;
 
   const attendanceImpactPct = clamp(
     Math.round(supporterConfidenceDelta * 0.85),
@@ -1689,5 +1711,1028 @@ export function buildPersonalizedBoardAdvice(state: GameState): PersonalizedBoar
       objectivesAtRisk: objectivesAtRisk.length,
       objectivesMet: objectivesMet.length,
     },
+  };
+}
+
+// ============================================================================
+// 6.3 CALIBRAÇÃO REALISTA DE EXIGÊNCIA — TORCIDA E DIRETORIA (FUTEBOL BRASILEIRO)
+// ============================================================================
+
+export const CONFIDENCE_SOFT_CAP_HIGH = 78;
+export const CONFIDENCE_SOFT_CAP_ELITE = 88;
+export const CONFIDENCE_DIMINISHING_RATE_HIGH = 0.5;
+export const CONFIDENCE_DIMINISHING_RATE_ELITE = 0.35;
+export const CONFIDENCE_HONEYMOON_THRESHOLD = 85;
+
+export interface DiminishingConfidenceResult {
+  nextConfidence: number;
+  effectiveDelta: number;
+  dampened: boolean;
+}
+
+/**
+ * Aplica retorno decrescente no topo para ganhos positivos em confiança de torcida/diretoria:
+ * - Abaixo de 78%: ganho integral (1.0x)
+ * - Entre 78% e 87%: amortecido em 0.5x
+ * - A partir de 88%: amortecido em 0.35x (só sequências grandes, clássicos ou títulos levam a 90%+)
+ * - Penalidades negativas (rawDelta <= 0) nunca são suavizadas.
+ */
+export function applyDiminishingConfidenceDelta(
+  currentConfidence: number,
+  rawDelta: number,
+  bounds: { min?: number; max?: number } = {}
+): DiminishingConfidenceResult {
+  const min = bounds.min ?? 5;
+  const max = bounds.max ?? 99;
+  const base = clamp(Math.round(currentConfidence), min, max);
+
+  if (rawDelta === 0) {
+    return { nextConfidence: base, effectiveDelta: 0, dampened: false };
+  }
+
+  if (rawDelta < 0) {
+    const nextConfidence = clamp(Math.round(base + rawDelta), min, max);
+    return {
+      nextConfidence,
+      effectiveDelta: nextConfidence - base,
+      dampened: false,
+    };
+  }
+
+  let remaining = rawDelta;
+  let cursor = base;
+  let totalGain = 0;
+
+  if (cursor < CONFIDENCE_SOFT_CAP_HIGH && remaining > 0) {
+    const room = CONFIDENCE_SOFT_CAP_HIGH - cursor;
+    const step = Math.min(remaining, room);
+    totalGain += step;
+    cursor += step;
+    remaining -= step;
+  }
+
+  if (cursor < CONFIDENCE_SOFT_CAP_ELITE && remaining > 0) {
+    const room = CONFIDENCE_SOFT_CAP_ELITE - cursor;
+    const maxRawInBand = room / CONFIDENCE_DIMINISHING_RATE_HIGH;
+    const usedRaw = Math.min(remaining, maxRawInBand);
+    const gained = usedRaw * CONFIDENCE_DIMINISHING_RATE_HIGH;
+    totalGain += gained;
+    cursor += gained;
+    remaining -= usedRaw;
+  }
+
+  if (remaining > 0) {
+    totalGain += remaining * CONFIDENCE_DIMINISHING_RATE_ELITE;
+  }
+
+  const effectiveGain = Math.floor(totalGain);
+  const nextConfidence = clamp(base + effectiveGain, min, max);
+  return {
+    nextConfidence,
+    effectiveDelta: nextConfidence - base,
+    dampened: effectiveGain < rawDelta,
+  };
+}
+
+function isBigExpectationClub(club: Pick<Club, 'tier' | 'reputation'>): boolean {
+  return club.tier === 'grande' || (club.reputation ?? 60) >= 78;
+}
+
+function computeHoneymoonErosion(params: {
+  previousConfidence: number;
+  won: boolean;
+  drew: boolean;
+  margin: number;
+  isDerby: boolean;
+  isGoleada: boolean;
+  isPositiveUpset: boolean;
+  isBigClub: boolean;
+  repDiff: number;
+}): number {
+  const {
+    previousConfidence,
+    won,
+    drew,
+    margin,
+    isDerby,
+    isGoleada,
+    isPositiveUpset,
+    isBigClub,
+    repDiff,
+  } = params;
+
+  if (previousConfidence <= CONFIDENCE_HONEYMOON_THRESHOLD) return 0;
+
+  if (drew && !isPositiveUpset) {
+    return previousConfidence > 90 ? -3 : -2;
+  }
+
+  // Vitória magra e sem brilho (1 gol de diferença) fora de clássico/zebra puxa lua-de-mel para a faixa realista
+  if (
+    won &&
+    margin === 1 &&
+    !isDerby &&
+    !isGoleada &&
+    !isPositiveUpset &&
+    (isBigClub || repDiff >= 0)
+  ) {
+    return previousConfidence > 90 ? -2 : -1;
+  }
+
+  return 0;
+}
+
+export interface RealisticFanMatchInput {
+  club: Pick<
+    Club,
+    | 'id'
+    | 'name'
+    | 'shortName'
+    | 'tier'
+    | 'reputation'
+    | 'leagueId'
+    | 'ticketPrice'
+    | 'consecutiveWins'
+    | 'consecutiveLosses'
+    | 'rivalries'
+  >;
+  opponent: Pick<Club, 'id' | 'name' | 'shortName' | 'tier' | 'reputation' | 'rivalries'>;
+  isHome: boolean;
+  goalsFor: number;
+  goalsAgainst: number;
+  decidedByPenalties?: boolean;
+  penaltyFor?: number | null;
+  penaltyAgainst?: number | null;
+  isDerby: boolean;
+  ticketPrice: number;
+  consecutiveWins: number;
+  consecutiveLosses: number;
+  recentForm?: readonly FormResult[];
+  currentRank?: number;
+  targetRankMax?: number;
+  matchesPlayed?: number;
+  previousConfidence: number;
+}
+
+export interface RealisticFanMatchResult {
+  confidence: number;
+  rawDelta: number;
+  delta: number;
+  honeymoonErosion: number;
+  reasons: string[];
+}
+
+/**
+ * Avaliação pós-jogo realista da torcida no futebol brasileiro:
+ * - Calibrada pelo peso do clube (reputation/tier) e mando de campo;
+ * - Vitória esperada de gigante em casa rende pouco (+1/+2); empate contra zebra cobra caro (-3 a -5);
+ * - Derrota em casa ou clássico pesa forte (-7 a -11);
+ * - Retorno decrescente acima de 78% (*0.5) e 88% (*0.35) + erosão natural de lua-de-mel (>85%).
+ */
+export function evaluateRealisticFanMatchConfidence(
+  input: RealisticFanMatchInput
+): RealisticFanMatchResult {
+  const {
+    club,
+    opponent,
+    isHome,
+    goalsFor,
+    goalsAgainst,
+    decidedByPenalties,
+    penaltyFor,
+    penaltyAgainst,
+    isDerby,
+    ticketPrice,
+    consecutiveWins,
+    consecutiveLosses,
+    recentForm,
+    currentRank,
+    targetRankMax,
+    matchesPlayed = 0,
+    previousConfidence,
+  } = input;
+
+  const won =
+    goalsFor > goalsAgainst ||
+    Boolean(decidedByPenalties && (penaltyFor ?? 0) > (penaltyAgainst ?? 0));
+  const lost =
+    goalsFor < goalsAgainst ||
+    Boolean(decidedByPenalties && (penaltyFor ?? 0) < (penaltyAgainst ?? 0));
+  const drew = !won && !lost;
+
+  const isBigClub = isBigExpectationClub(club);
+  const isGiantOpp = isBigExpectationClub(opponent);
+  const repDiff = (club.reputation ?? 60) - (opponent.reputation ?? 60);
+  const isWeakerOpp = repDiff >= 6;
+  const isMuchWeakerOpp = repDiff >= 10;
+  const isStrongerOpp = repDiff <= -6;
+  const margin = Math.abs(goalsFor - goalsAgainst);
+  const isGoleada = !decidedByPenalties && margin >= 3;
+  const isPositiveUpset =
+    (won && !isHome && repDiff <= -6) ||
+    (won && repDiff <= -10) ||
+    (drew && !isHome && repDiff <= -12);
+
+  const reasons: string[] = [];
+  let rawDelta = 0;
+
+  if (won) {
+    if (isBigClub) {
+      if (isDerby) {
+        rawDelta += (isHome ? 5 : 6) + (isGoleada ? 1 : 0);
+        reasons.push(`Vitória em clássico sobre o ${opponent.shortName} inflamou a arquibancada.`);
+      } else if (isHome && isWeakerOpp) {
+        rawDelta += isGoleada ? 3 : margin >= 2 ? 2 : 1;
+        reasons.push(
+          isGoleada
+            ? `Goleada em casa sobre o ${opponent.shortName} convenceu a torcida.`
+            : `Vitória obrigatória em casa sobre o ${opponent.shortName} manteve a torcida exigente.`
+        );
+      } else if (isHome) {
+        rawDelta += isGoleada ? 4 : margin >= 2 ? 3 : 2;
+        reasons.push(`Vitória em casa diante do ${opponent.shortName} somou crédito na arquibancada.`);
+      } else if (isWeakerOpp) {
+        rawDelta += isGoleada ? 3 : 2;
+        reasons.push(`Vitória fora de casa sobre o ${opponent.shortName} cumpriu o esperado.`);
+      } else {
+        rawDelta += isGoleada ? 5 : 4;
+        reasons.push(`Grande vitória fora de casa sobre o ${opponent.shortName} empolgou o torcedor.`);
+      }
+    } else {
+      if (isDerby) {
+        rawDelta += isGoleada ? 7 : 6;
+        reasons.push(`Triunfo em clássico diante do ${opponent.shortName} levou a torcida ao delírio.`);
+      } else if (isStrongerOpp || isGiantOpp) {
+        rawDelta += (!isHome ? 6 : 5) + (isGoleada ? 1 : 0);
+        reasons.push(`Vitória histórica contra o favorito ${opponent.shortName} fez a torcida explodir.`);
+      } else if (!isHome) {
+        rawDelta += isGoleada ? 5 : 4;
+        reasons.push(`Vitória fora de casa contra o ${opponent.shortName} elevou o moral da arquibancada.`);
+      } else if (isWeakerOpp) {
+        rawDelta += isGoleada ? 3 : 2;
+        reasons.push(`Dever de casa cumprido diante do ${opponent.shortName}.`);
+      } else {
+        rawDelta += isGoleada ? 4 : 3;
+        reasons.push(`Vitória sólida em casa diante do ${opponent.shortName} animou a torcida.`);
+      }
+    }
+  } else if (drew) {
+    if (isBigClub) {
+      if (isHome && isMuchWeakerOpp) {
+        rawDelta -= 5;
+        reasons.push(`Empate em casa contra o ${opponent.shortName} gerou vaias e forte cobrança na arquibancada.`);
+      } else if (isHome && isWeakerOpp) {
+        rawDelta -= 4;
+        reasons.push(`Tropeço em casa diante do ${opponent.shortName} irritou a torcida.`);
+      } else if (isHome && isDerby) {
+        rawDelta -= 1;
+        reasons.push(`Empate em casa no clássico deixou sensação de oportunidade perdida.`);
+      } else if (isHome) {
+        rawDelta -= 2;
+        reasons.push(`Empate em casa contra o ${opponent.shortName} cobrou desgaste na arquibancada.`);
+      } else if (isMuchWeakerOpp) {
+        rawDelta -= 2;
+        reasons.push(`Empate fora contra adversário bem inferior (${opponent.shortName}) gerou reclamação.`);
+      } else if (isStrongerOpp || isDerby) {
+        rawDelta += 1;
+        reasons.push(`Empate fora diante do ${opponent.shortName} foi visto com respeito pela torcida.`);
+      }
+    } else {
+      if (!isHome && (isStrongerOpp || isGiantOpp)) {
+        rawDelta += 2;
+        reasons.push(`Empate fora contra o gigante ${opponent.shortName} foi celebrado pela torcida.`);
+      } else if (isHome && (isStrongerOpp || isGiantOpp)) {
+        rawDelta += 1;
+        reasons.push(`Ponto conquistado contra o favorito ${opponent.shortName} agradou a arquibancada.`);
+      } else if (isHome && isMuchWeakerOpp) {
+        rawDelta -= 3;
+        reasons.push(`Empate em casa diante de adversário mais fraco (${opponent.shortName}) frustrou a torcida.`);
+      } else if (isHome && isWeakerOpp) {
+        rawDelta -= 2;
+        reasons.push(`Empate em casa contra o ${opponent.shortName} deixou a arquibancada insatisfeita.`);
+      }
+    }
+  } else {
+    // Derrota
+    if (isBigClub) {
+      if (isDerby) {
+        rawDelta -= isHome ? 11 : 10;
+        reasons.push(`Derrota em clássico para o ${opponent.shortName} detonou protestos fortes da torcida.`);
+      } else if (isHome && isWeakerOpp) {
+        rawDelta -= isMuchWeakerOpp || isGoleada ? 11 : 10;
+        reasons.push(`Derrota em casa para o ${opponent.shortName} gerou revolta nas arquibancadas.`);
+      } else if (isHome) {
+        rawDelta -= isGoleada ? 10 : 8;
+        reasons.push(`Derrota em casa diante do ${opponent.shortName} derrubou o clima no estádio.`);
+      } else if (isMuchWeakerOpp) {
+        rawDelta -= isGoleada ? 10 : 8;
+        reasons.push(`Derrota fora para adversário muito inferior (${opponent.shortName}) provocou forte cobrança.`);
+      } else {
+        rawDelta -= isGoleada ? 8 : 6;
+        reasons.push(`Revés fora diante do ${opponent.shortName} aumentou a impaciência da torcida.`);
+      }
+    } else {
+      if (isDerby) {
+        rawDelta -= isHome ? 9 : 8;
+        reasons.push(`Derrota no clássico para o ${opponent.shortName} machucou muito a torcida.`);
+      } else if (!isHome && (isStrongerOpp || isGiantOpp)) {
+        rawDelta -= isGoleada ? 4 : margin >= 2 ? 3 : 2;
+        reasons.push(`Derrota fora diante do favorito ${opponent.shortName} foi absorvida com cobrança moderada.`);
+      } else if (isHome && (isStrongerOpp || isGiantOpp)) {
+        rawDelta -= isGoleada ? 6 : 4;
+        reasons.push(`Derrota em casa contra o ${opponent.shortName} pesou no ambiente da torcida.`);
+      } else if (isHome) {
+        rawDelta -= isGoleada ? 9 : isWeakerOpp ? 8 : 7;
+        reasons.push(`Derrota em casa para o ${opponent.shortName} gerou forte insatisfação nas arquibancadas.`);
+      } else {
+        rawDelta -= isGoleada ? 7 : 5;
+        reasons.push(`Derrota fora para o ${opponent.shortName} reduziu a confiança da torcida.`);
+      }
+    }
+  }
+
+  // Sequências reais (vitória só recompensa sequência longa; derrota pune rápido)
+  if (won) {
+    if (consecutiveWins >= 6) {
+      rawDelta += 2;
+      reasons.push(`Campanha histórica de ${consecutiveWins} vitórias seguidas embala a arquibancada.`);
+    } else if (consecutiveWins >= 4) {
+      rawDelta += 1;
+      reasons.push(`Sequência de ${consecutiveWins} vitórias seguidas fortalece o respaldo popular.`);
+    }
+  } else if (lost) {
+    if (consecutiveLosses >= 5) {
+      rawDelta -= 5;
+      reasons.push(`Crise aguda de ${consecutiveLosses} derrotas seguidas leva a torcida ao limite.`);
+    } else if (consecutiveLosses >= 3) {
+      rawDelta -= 4;
+      reasons.push(`Sequência de ${consecutiveLosses} derrotas seguidas dispara protestos.`);
+    } else if (consecutiveLosses >= 2) {
+      rawDelta -= 2;
+      reasons.push(`Segunda derrota seguida acende sinal vermelho na arquibancada.`);
+    }
+  } else {
+    const momentum = evaluateRecentFormMomentum(club, recentForm);
+    if (momentum.winlessStreak >= 4) {
+      rawDelta -= 2;
+      reasons.push(`Jejum de ${momentum.winlessStreak} jogos sem vencer esgota a paciência da torcida.`);
+    }
+  }
+
+  // Pressão por posição na tabela após 4+ rodadas
+  if (matchesPlayed >= 4 && currentRank !== undefined && targetRankMax !== undefined) {
+    if (currentRank >= targetRankMax + 4) {
+      rawDelta -= 2;
+      reasons.push(`Campanha abaixo da expectativa (${currentRank}º para meta Top ${targetRankMax}) mantém cobrança alta.`);
+    } else if (currentRank > targetRankMax && !won) {
+      rawDelta -= 1;
+      reasons.push(`Clube fora da zona-alvo (${currentRank}º) aumenta a impaciência nas arquibancadas.`);
+    }
+  }
+
+  // Preço do ingresso pela divisão (ingresso caro pune sempre; popular só ajuda a reconstruir se confiança baixa)
+  const tier = inferClubTier(club);
+  const [minTicket, maxTicket] = getDivisionEconomicProfile(tier).defaultTicketPriceRangeBrl;
+  if (ticketPrice > maxTicket + 10) {
+    rawDelta -= 2;
+    reasons.push(`Ingresso caro (R$ ${Math.round(ticketPrice)}) gera reclamação constante da torcida.`);
+  } else if (ticketPrice <= minTicket && isHome && won && previousConfidence < 62) {
+    rawDelta += 1;
+    reasons.push(`Ingresso popular (R$ ${Math.round(ticketPrice)}) ajudou a reaproximar a torcida.`);
+  }
+
+  const applied = applyDiminishingConfidenceDelta(previousConfidence, rawDelta, {
+    min: 5,
+    max: 99,
+  });
+
+  const honeymoonErosion = computeHoneymoonErosion({
+    previousConfidence,
+    won,
+    drew,
+    margin,
+    isDerby,
+    isGoleada,
+    isPositiveUpset,
+    isBigClub,
+    repDiff,
+  });
+
+  let nextConfidence = applied.nextConfidence;
+  if (honeymoonErosion < 0) {
+    nextConfidence = clamp(nextConfidence + honeymoonErosion, 5, 99);
+    reasons.push(
+      `Com a exigência em alta (${Math.round(previousConfidence)}%), a torcida cobra atuação mais convincente (${honeymoonErosion}).`
+    );
+  } else if (applied.dampened && rawDelta > 0) {
+    reasons.push(`No topo da confiança, manter a torcida acima de ${CONFIDENCE_SOFT_CAP_HIGH}% exige grandes resultados.`);
+  }
+
+  return {
+    confidence: nextConfidence,
+    rawDelta,
+    delta: nextConfidence - clamp(Math.round(previousConfidence), 5, 99),
+    honeymoonErosion,
+    reasons,
+  };
+}
+
+export interface RealisticBoardMatchInput {
+  club: Pick<
+    Club,
+    | 'id'
+    | 'name'
+    | 'shortName'
+    | 'tier'
+    | 'reputation'
+    | 'leagueId'
+    | 'budget'
+    | 'debt'
+    | 'players'
+    | 'stadiumCapacity'
+    | 'ticketPrice'
+    | 'staff'
+    | 'facilities'
+    | 'sponsor'
+    | 'socioCount'
+    | 'consecutiveWins'
+    | 'consecutiveLosses'
+    | 'clubProfile'
+  >;
+  opponent: Pick<Club, 'id' | 'name' | 'shortName' | 'tier' | 'reputation'>;
+  isHome: boolean;
+  goalsFor: number;
+  goalsAgainst: number;
+  decidedByPenalties?: boolean;
+  penaltyFor?: number | null;
+  penaltyAgainst?: number | null;
+  isDerby?: boolean;
+  currentRank: number;
+  targetRankMax: number;
+  matchesPlayed: number;
+  previousConfidence: number;
+  ultimatumRemaining: number | null;
+}
+
+export interface RealisticBoardMatchResult {
+  confidence: number;
+  rawDelta: number;
+  delta: number;
+  honeymoonErosion: number;
+  alertActive: boolean;
+  ultimatumRemaining: number | null;
+  fired: boolean;
+  reasons: string[];
+}
+
+/**
+ * Avaliação pós-jogo realista da diretoria:
+ * - Calibrada por expectativa de clube (grande vs médio/pequeno);
+ * - Cobra forte quando fora da meta após 4+ rodadas ou com déficit severo de caixa;
+ * - Impede recuperação fácil por vitórias isoladas quando tabela ou caixa estão no vermelho;
+ * - Aplica retorno decrescente acima de 78% (*0.5) e 88% (*0.35) + erosão natural de lua-de-mel (>85%).
+ */
+export function evaluateRealisticBoardMatchConfidence(
+  input: RealisticBoardMatchInput
+): RealisticBoardMatchResult {
+  const {
+    club,
+    opponent,
+    isHome,
+    goalsFor,
+    goalsAgainst,
+    decidedByPenalties,
+    penaltyFor,
+    penaltyAgainst,
+    isDerby = false,
+    currentRank,
+    targetRankMax,
+    matchesPlayed,
+    previousConfidence,
+    ultimatumRemaining,
+  } = input;
+
+  const won =
+    goalsFor > goalsAgainst ||
+    Boolean(decidedByPenalties && (penaltyFor ?? 0) > (penaltyAgainst ?? 0));
+  const lost =
+    goalsFor < goalsAgainst ||
+    Boolean(decidedByPenalties && (penaltyFor ?? 0) < (penaltyAgainst ?? 0));
+  const drew = !won && !lost;
+
+  const isBigClub = isBigExpectationClub(club);
+  const isGiantOpp = isBigExpectationClub(opponent);
+  const repDiff = (club.reputation ?? 60) - (opponent.reputation ?? 60);
+  const isWeakerOpp = repDiff >= 6;
+  const isMuchWeakerOpp = repDiff >= 10;
+  const isStrongerOpp = repDiff <= -6;
+  const margin = Math.abs(goalsFor - goalsAgainst);
+  const isGoleada = !decidedByPenalties && margin >= 3;
+  const isPositiveUpset =
+    (won && !isHome && repDiff <= -6) ||
+    (won && repDiff <= -10) ||
+    (drew && !isHome && repDiff <= -12);
+
+  const reasons: string[] = [];
+  let rawDelta = 0;
+
+  if (won) {
+    if (isBigClub) {
+      if (isDerby) {
+        rawDelta += isHome ? 3 : 4;
+        reasons.push(`Vitória no clássico contra o ${opponent.shortName} fortaleceu o respaldo da diretoria.`);
+      } else if (isHome && isWeakerOpp) {
+        rawDelta += isGoleada ? 2 : 1;
+        reasons.push(`Diretoria considerou a vitória em casa sobre o ${opponent.shortName} obrigação cumprida.`);
+      } else if (isHome) {
+        rawDelta += isGoleada ? 3 : 2;
+        reasons.push(`Resultado positivo em casa diante do ${opponent.shortName} manteve estabilidade no conselho.`);
+      } else if (isWeakerOpp) {
+        rawDelta += 2;
+        reasons.push(`Vitória fora sobre o ${opponent.shortName} confirmou o planejamento da cúpula.`);
+      } else {
+        rawDelta += isGoleada ? 4 : 3;
+        reasons.push(`Vitória de peso fora de casa sobre o ${opponent.shortName} ampliou o crédito na diretoria.`);
+      }
+    } else {
+      if (isStrongerOpp || isGiantOpp) {
+        rawDelta += !isHome ? 5 : 4;
+        reasons.push(`Vitória expressiva sobre o favorito ${opponent.shortName} elevou muito o respaldo da diretoria.`);
+      } else if (isDerby) {
+        rawDelta += 4;
+        reasons.push(`Vitória em clássico diante do ${opponent.shortName} ganhou pontos importantes no conselho.`);
+      } else if (!isHome) {
+        rawDelta += isGoleada ? 4 : 3;
+        reasons.push(`Vitória fora de casa sobre o ${opponent.shortName} agradou à cúpula.`);
+      } else if (isWeakerOpp) {
+        rawDelta += 2;
+        reasons.push(`Vitória esperada em casa sobre o ${opponent.shortName} cumpriu a meta da rodada.`);
+      } else {
+        rawDelta += 3;
+        reasons.push(`Vitória sólida em casa manteve o ambiente favorável na diretoria.`);
+      }
+    }
+  } else if (drew) {
+    if (isBigClub) {
+      if (isHome && isMuchWeakerOpp) {
+        rawDelta -= 3;
+        reasons.push(`Empate em casa contra adversário muito inferior (${opponent.shortName}) gerou cobrança no conselho.`);
+      } else if (isHome && isWeakerOpp) {
+        rawDelta -= 2;
+        reasons.push(`Empate em casa diante do ${opponent.shortName} ficou abaixo da expectativa da diretoria.`);
+      } else if (isHome) {
+        rawDelta -= 1;
+        reasons.push(`Empate como mandante diante do ${opponent.shortName} rendeu leve desgaste interno.`);
+      } else if (isMuchWeakerOpp) {
+        rawDelta -= 2;
+        reasons.push(`Empate fora contra equipe bem mais fraca (${opponent.shortName}) frustrou a diretoria.`);
+      } else if (isStrongerOpp) {
+        rawDelta += 1;
+        reasons.push(`Empate fora contra rival forte (${opponent.shortName}) foi bem avaliado pela diretoria.`);
+      }
+    } else {
+      if (!isHome && (isStrongerOpp || isGiantOpp)) {
+        rawDelta += 2;
+        reasons.push(`Empate fora contra o favorito ${opponent.shortName} somou crédito na gestão.`);
+      } else if (isHome && (isStrongerOpp || isGiantOpp)) {
+        rawDelta += 1;
+        reasons.push(`Empate competitivo frente ao ${opponent.shortName} foi visto com bons olhos.`);
+      } else if (isHome && isWeakerOpp) {
+        rawDelta -= 2;
+        reasons.push(`Empate em casa contra o ${opponent.shortName} cobrou pontos junto à diretoria.`);
+      }
+    }
+  } else {
+    // Derrota
+    if (isBigClub) {
+      if (isDerby) {
+        rawDelta -= isHome ? 8 : 7;
+        reasons.push(`Derrota em clássico para o ${opponent.shortName} gerou forte pressão no conselho gestor.`);
+      } else if (isHome && isWeakerOpp) {
+        rawDelta -= isMuchWeakerOpp || isGoleada ? 8 : 7;
+        reasons.push(`Derrota em casa para o ${opponent.shortName} abalou seriamente a confiança da diretoria.`);
+      } else if (isHome) {
+        rawDelta -= isGoleada ? 7 : 6;
+        reasons.push(`Derrota em casa para o ${opponent.shortName} pesou muito na avaliação da cúpula.`);
+      } else if (isMuchWeakerOpp) {
+        rawDelta -= 7;
+        reasons.push(`Derrota inesperada fora para o ${opponent.shortName} elevou a cobrança interna.`);
+      } else {
+        rawDelta -= isGoleada ? 6 : 5;
+        reasons.push(`Derrota diante do ${opponent.shortName} reduziu a margem de confiança da diretoria.`);
+      }
+    } else {
+      if (!isHome && (isStrongerOpp || isGiantOpp)) {
+        rawDelta -= isGoleada ? 4 : margin >= 2 ? 3 : 2;
+        reasons.push(`Derrota fora contra o gigante ${opponent.shortName} teve impacto contido na diretoria.`);
+      } else if (isHome && (isStrongerOpp || isGiantOpp)) {
+        rawDelta -= isGoleada ? 4 : 3;
+        reasons.push(`Derrota em casa frente ao ${opponent.shortName} gerou cobrança moderada.`);
+      } else if (isDerby) {
+        rawDelta -= 6;
+        reasons.push(`Derrota em clássico para o ${opponent.shortName} pesou no conselho.`);
+      } else if (isHome && isWeakerOpp) {
+        rawDelta -= 6;
+        reasons.push(`Derrota em casa para adversário inferior (${opponent.shortName}) gerou alerta na diretoria.`);
+      } else {
+        rawDelta -= isGoleada ? 6 : 5;
+        reasons.push(`Derrota na rodada pesou negativamente na avaliação da cúpula.`);
+      }
+    }
+  }
+
+  // Cobrança real pela meta de tabela após 4+ rodadas
+  const rankGap = currentRank - targetRankMax;
+  const isOffTarget = matchesPlayed >= 4 && rankGap > 0;
+  if (isOffTarget) {
+    const rankPenalty = rankGap >= 4 ? -3 : -2;
+    rawDelta += rankPenalty;
+    reasons.push(
+      `Posição (${currentRank}º) fora da meta da diretoria (Top ${targetRankMax}) após ${matchesPlayed} rodadas pressiona o cargo (${rankPenalty}).`
+    );
+  } else if (matchesPlayed >= 4 && won && rankGap <= -3) {
+    rawDelta += 1;
+  }
+
+  // Disciplina financeira / déficit de caixa
+  const creditSeverity = inferFinancialPressure(club);
+  const severeCashDeficit = club.budget < -1_000_000 || creditSeverity === 'corte_total';
+  const moderateCashDeficit = club.budget < 0 || creditSeverity === 'restricao';
+  if (severeCashDeficit) {
+    rawDelta -= 3;
+    reasons.push(`Déficit severo de caixa (${formatBrl(club.budget)}) gera pressão direta do conselho financeiro (-3).`);
+  } else if (moderateCashDeficit) {
+    rawDelta -= 2;
+    reasons.push(`Caixa no vermelho (${formatBrl(club.budget)}) reduz a nota de governança (-2).`);
+  }
+
+  // Se estiver fora da meta ou com caixa crítico, vitória isolada não dispara confiança
+  if ((isOffTarget || severeCashDeficit) && won && rawDelta > 1) {
+    rawDelta = 1;
+    reasons.push(`Diretoria segura o otimismo: vitória isolada não apaga a cobrança por meta e caixa.`);
+  }
+
+  // Sequência negativa
+  if (lost) {
+    if ((club.consecutiveLosses ?? 0) >= 3) {
+      rawDelta -= 3;
+      reasons.push(`Sequência de ${club.consecutiveLosses} derrotas consecutivas esgota a paciência da diretoria (-3).`);
+    } else if ((club.consecutiveLosses ?? 0) >= 2) {
+      rawDelta -= 1;
+      reasons.push(`Segunda derrota seguida amplia a cobrança interna da diretoria (-1).`);
+    }
+  }
+
+  // Arquétipos de cultura do clube (sem bônus grátis em vitória normal)
+  const archetypes = club.clubProfile?.archetypes ?? [];
+  if (!won) {
+    if (archetypes.includes('troca_muito_treinador')) {
+      rawDelta -= 1;
+      reasons.push(`Cultura imediatista do clube acelera a cobrança sobre resultados.`);
+    } else if (archetypes.includes('protege_treinador') && lost) {
+      rawDelta += 1;
+      reasons.push(`Diretoria costuma dar respaldo de médio prazo ao trabalho técnico.`);
+    }
+  }
+  if (isHome && lost && archetypes.includes('torcida_grande')) {
+    rawDelta -= 1;
+  }
+
+  const applied = applyDiminishingConfidenceDelta(previousConfidence, rawDelta, {
+    min: 5,
+    max: 99,
+  });
+
+  const honeymoonErosion = computeHoneymoonErosion({
+    previousConfidence,
+    won,
+    drew,
+    margin,
+    isDerby,
+    isGoleada,
+    isPositiveUpset,
+    isBigClub,
+    repDiff,
+  });
+
+  let nextConfidence = applied.nextConfidence;
+  if (honeymoonErosion < 0) {
+    nextConfidence = clamp(nextConfidence + honeymoonErosion, 5, 99);
+    reasons.push(
+      `No topo da avaliação (${Math.round(previousConfidence)}%), a diretoria cobra desempenho mais convincente (${honeymoonErosion}).`
+    );
+  }
+
+  const alertActive = nextConfidence < 35;
+  let nextUltimatum = ultimatumRemaining;
+  let fired = false;
+
+  if (nextConfidence >= 38 && nextUltimatum !== null) {
+    nextUltimatum = null;
+    reasons.push(`Reação em campo encerrou o ultimato da diretoria.`);
+  } else if (nextUltimatum !== null) {
+    if (won && nextConfidence >= 30) {
+      nextUltimatum = null;
+      reasons.push(`Vitória decisiva durante o ultimato devolveu fôlego ao comando técnico.`);
+    } else {
+      nextUltimatum = nextUltimatum - 1;
+      if (nextUltimatum <= 0 && nextConfidence < 32) {
+        fired = true;
+        reasons.push(`Ultimato de 3 jogos não cumprido com confiança em ${nextConfidence}%: demissão recomendada.`);
+      } else {
+        reasons.push(`Ultimato ativo: restam ${Math.max(1, nextUltimatum)} partida(s) para recuperar resultados.`);
+      }
+    }
+  } else if (nextConfidence < 20) {
+    nextUltimatum = 3;
+    reasons.push(`Confiança crítica (${nextConfidence}% < 20%): diretoria impôs ultimato de 3 jogos!`);
+  } else if (alertActive) {
+    reasons.push(`Confiança em ${nextConfidence}% (< 35%): alerta formal emitido pelo conselho.`);
+  }
+
+  return {
+    confidence: nextConfidence,
+    rawDelta,
+    delta: nextConfidence - clamp(Math.round(previousConfidence), 5, 99),
+    honeymoonErosion,
+    alertActive,
+    ultimatumRemaining: nextUltimatum,
+    fired,
+    reasons,
+  };
+}
+
+export interface MonthlyBoardPressureResult {
+  delta: number;
+  nextBoardConfidence: number;
+  alertActive: boolean;
+  reasons: string[];
+}
+
+/**
+ * Revisão mensal da diretoria sobre cumprimento de meta de tabela (4+ rodadas)
+ * e saúde de caixa. Aplica pressão real (-2 a -4) quando o clube está fora da meta
+ * ou no vermelho; não distribui bônus gratuitos em meses normais.
+ */
+export function evaluateMonthlyBoardPressure(state: GameState): MonthlyBoardPressureResult {
+  const userClub = resolveUserClub(state);
+  const baseConf = clamp(Math.round(state.boardConfidence ?? 60), 5, 99);
+  if (!userClub) {
+    return {
+      delta: 0,
+      nextBoardConfidence: baseConf,
+      alertActive: baseConf < 35,
+      reasons: [],
+    };
+  }
+
+  const standings = computeStandings(
+    state.clubs,
+    state.fixtures,
+    state.leagueId,
+    state.competitions
+  );
+  const rankIdx = standings.findIndex((row) => row.clubId === userClub.id);
+  const currentRank = rankIdx >= 0 ? rankIdx + 1 : 1;
+  const matchesPlayed = rankIdx >= 0 ? standings[rankIdx].played : 0;
+  const rankObj = (state.objectives ?? []).find((obj) => obj.targetRankMax !== undefined);
+  const targetRankMax = rankObj?.targetRankMax ?? 8;
+
+  const reasons: string[] = [];
+  let rawPenalty = 0;
+
+  if (matchesPlayed >= 4 && currentRank > targetRankMax) {
+    const gap = currentRank - targetRankMax;
+    const rankPenalty = gap >= 4 ? -3 : -2;
+    rawPenalty += rankPenalty;
+    reasons.push(
+      `Balanço mensal: ${userClub.shortName} em ${currentRank}º (meta Top ${targetRankMax}) elevou a pressão da diretoria (${rankPenalty}).`
+    );
+  }
+
+  const creditSeverity = inferFinancialPressure(userClub);
+  if (userClub.budget < -1_000_000 || creditSeverity === 'corte_total') {
+    rawPenalty -= 3;
+    reasons.push(
+      `Balanço mensal: déficit severo de caixa (${formatBrl(userClub.budget)}) gerou cobrança financeira do conselho.`
+    );
+  } else if (userClub.budget < 0 || creditSeverity === 'restricao') {
+    rawPenalty -= 2;
+    reasons.push(
+      `Balanço mensal: contas no vermelho (${formatBrl(userClub.budget)}) desgastaram a avaliação da diretoria.`
+    );
+  }
+
+  const clampedPenalty = clamp(rawPenalty, -4, 0);
+  const nextBoardConfidence = clamp(baseConf + clampedPenalty, 5, 99);
+  return {
+    delta: nextBoardConfidence - baseConf,
+    nextBoardConfidence,
+    alertActive: nextBoardConfidence < 35,
+    reasons,
+  };
+}
+
+export interface NarrativeConfidenceContext {
+  lastMatchOutcome: 'win' | 'draw' | 'loss' | null;
+  lossStreak: number;
+  winlessStreak: number;
+  isOffTarget: boolean;
+  isUnderPressure: boolean;
+}
+
+/**
+ * Extrai contexto esportivo real do save para calibrar coletivas de imprensa e cenas interativas.
+ */
+export function extractConfidenceNarrativeContext(state: GameState): NarrativeConfidenceContext {
+  const userClub = resolveUserClub(state);
+  if (!userClub) {
+    return {
+      lastMatchOutcome: null,
+      lossStreak: 0,
+      winlessStreak: 0,
+      isOffTarget: false,
+      isUnderPressure: false,
+    };
+  }
+
+  const standings = computeStandings(
+    state.clubs,
+    state.fixtures,
+    state.leagueId,
+    state.competitions
+  );
+  const rankIdx = standings.findIndex((row) => row.clubId === userClub.id);
+  const currentRank = rankIdx >= 0 ? rankIdx + 1 : 1;
+  const userRow = rankIdx >= 0 ? standings[rankIdx] : null;
+  const matchesPlayed = userRow?.played ?? 0;
+  const rankObj = (state.objectives ?? []).find((obj) => obj.targetRankMax !== undefined);
+  const targetRankMax = rankObj?.targetRankMax ?? 8;
+  const isOffTarget = matchesPlayed >= 4 && currentRank > targetRankMax;
+
+  const latestMatch = [...(state.fixtures ?? [])]
+    .filter((f) => f.played && (f.homeClubId === userClub.id || f.awayClubId === userClub.id))
+    .sort((a, b) => b.day - a.day || b.round - a.round)[0];
+
+  let lastMatchOutcome: 'win' | 'draw' | 'loss' | null = null;
+  if (latestMatch) {
+    const isHome = latestMatch.homeClubId === userClub.id;
+    const oppId = isHome ? latestMatch.awayClubId : latestMatch.homeClubId;
+    const opponent = state.clubs.find((c) => c.id === oppId);
+    if (opponent) {
+      lastMatchOutcome = evaluatePostMatchClimate({
+        fixture: latestMatch,
+        userClub,
+        opponent,
+        isUserHome: isHome,
+        recentForm: userRow?.recentForm,
+        boardConfidence: state.boardConfidence,
+        supporterConfidence: state.supporterConfidence,
+        ultimatumRemaining: state.ultimatumRemaining,
+      }).outcome;
+    }
+  }
+
+  const momentum = evaluateRecentFormMomentum(userClub, userRow?.recentForm);
+  const isUnderPressure =
+    state.boardConfidence < 50 ||
+    state.supporterConfidence < 48 ||
+    (state.ultimatumRemaining !== null && state.ultimatumRemaining !== undefined);
+
+  return {
+    lastMatchOutcome,
+    lossStreak: Math.max(momentum.lossStreak, userClub.consecutiveLosses ?? 0),
+    winlessStreak: momentum.winlessStreak,
+    isOffTarget,
+    isUnderPressure,
+  };
+}
+
+const ARROGANT_OR_BROKEN_PROMISE_RE =
+  /promet|t[ií]tulo|imbat[ií]vel|superior|f[aá]cil|calou|ningu[eé]m segura|atropel|arrog|desculp|culpa.*arbitr|critica.*torcida|vaias.*injust|mandou.*recado|provoc|ousad|banca.*virada/i;
+
+export interface CalibrateNarrativeImpactInput {
+  rawBoardDelta: number;
+  rawSupporterDelta: number;
+  previousBoardConfidence: number;
+  previousSupporterConfidence: number;
+  optionId?: string;
+  label?: string;
+  headline?: string;
+  kind: 'press' | 'scene';
+  sceneTrigger?: string;
+  context: NarrativeConfidenceContext;
+}
+
+export interface CalibratedNarrativeImpactResult {
+  nextBoardConfidence: number;
+  nextSupporterConfidence: number;
+  boardDelta: number;
+  supporterDelta: number;
+  backfired: boolean;
+}
+
+function capSpeechPositiveDelta(
+  rawDelta: number,
+  maxAllowed: number
+): number {
+  if (rawDelta <= 0) return rawDelta;
+  if (maxAllowed <= 0) return 0;
+  if (rawDelta >= 4) return Math.min(maxAllowed, 2);
+  return Math.min(maxAllowed, 1);
+}
+
+/**
+ * Calibra ganhos e punições de coletivas de imprensa e cenas interativas:
+ * - Limita ganhos fáceis de microfone a no máximo +1/+2 (reduzindo bônus inflados de +4/+5);
+ * - Sem resultado em campo (derrota, jejum ou fora da meta), falar bem rende no máximo +1;
+ * - Respostas arrogantes, promessas vazias ou negativas após derrota/crise cobram forte (-3 a -6);
+ * - Aplica retorno decrescente acima de 78% e 88% para torcida e diretoria.
+ */
+export function calibrateNarrativeConfidenceImpact(
+  input: CalibrateNarrativeImpactInput
+): CalibratedNarrativeImpactResult {
+  const {
+    rawBoardDelta,
+    rawSupporterDelta,
+    previousBoardConfidence,
+    previousSupporterConfidence,
+    optionId = '',
+    label = '',
+    headline = '',
+    kind,
+    sceneTrigger,
+    context,
+  } = input;
+
+  const combinedText = `${optionId} ${label} ${headline}`;
+  const isArrogantOrEmptyPromise = ARROGANT_OR_BROKEN_PROMISE_RE.test(combinedText);
+  const afterDefeatOrSlump =
+    context.lastMatchOutcome === 'loss' ||
+    context.lossStreak >= 2 ||
+    context.winlessStreak >= 3;
+
+  const isSeasonEnd = kind === 'scene' && sceneTrigger === 'season_end';
+  const maxBoardGain = isSeasonEnd
+    ? 2
+    : afterDefeatOrSlump || context.isOffTarget || context.isUnderPressure || sceneTrigger === 'crisis'
+      ? 1
+      : 2;
+  const maxSupporterGain = isSeasonEnd
+    ? 2
+    : afterDefeatOrSlump || context.isOffTarget || context.isUnderPressure || sceneTrigger === 'crisis'
+      ? 1
+      : 2;
+
+  let calibratedBoardRaw =
+    rawBoardDelta > 0 ? capSpeechPositiveDelta(rawBoardDelta, maxBoardGain) : rawBoardDelta;
+  let calibratedSupRaw =
+    rawSupporterDelta > 0 ? capSpeechPositiveDelta(rawSupporterDelta, maxSupporterGain) : rawSupporterDelta;
+  let backfired = false;
+
+  // Respostas explicitamente negativas cobram mais caro (-3 a -6)
+  if (rawBoardDelta < 0) {
+    calibratedBoardRaw = clamp(
+      rawBoardDelta - (afterDefeatOrSlump ? 2 : 1),
+      -6,
+      -3
+    );
+  }
+  if (rawSupporterDelta < 0) {
+    calibratedSupRaw = clamp(
+      rawSupporterDelta - (afterDefeatOrSlump ? 2 : 1),
+      -6,
+      -3
+    );
+  }
+
+  // Discurso arrogante ou promessa vazia após derrota/crise sai pela culatra
+  if (afterDefeatOrSlump && isArrogantOrEmptyPromise) {
+    backfired = true;
+    const severity = context.lossStreak >= 3 || context.isUnderPressure ? -5 : -4;
+    calibratedSupRaw = Math.min(calibratedSupRaw, severity);
+    calibratedBoardRaw = Math.min(
+      calibratedBoardRaw,
+      context.lossStreak >= 3 || context.isUnderPressure ? -4 : -3
+    );
+  }
+
+  const boardApplied = applyDiminishingConfidenceDelta(
+    previousBoardConfidence,
+    calibratedBoardRaw,
+    { min: 10, max: 99 }
+  );
+  const supApplied = applyDiminishingConfidenceDelta(
+    previousSupporterConfidence,
+    calibratedSupRaw,
+    { min: 10, max: 99 }
+  );
+
+  return {
+    nextBoardConfidence: boardApplied.nextConfidence,
+    nextSupporterConfidence: supApplied.nextConfidence,
+    boardDelta: boardApplied.effectiveDelta,
+    supporterDelta: supApplied.effectiveDelta,
+    backfired,
   };
 }

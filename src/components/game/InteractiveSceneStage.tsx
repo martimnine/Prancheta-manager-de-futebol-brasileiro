@@ -478,7 +478,7 @@ export function InteractiveSceneStage({
     mode.kind === 'press' || (mode.kind === 'scene' && envKey === 'coletiva');
   const isEconomyMode = economyMode ?? Boolean(loadSettings().economyMode);
   const use3DStage =
-    (mode.kind === 'press' || mode.kind === 'scene') &&
+    (mode.kind === 'press' || mode.kind === 'scene' || mode.kind === 'conversation') &&
     !isEconomyMode &&
     !webglFailed &&
     isWebGLAvailable();
@@ -697,7 +697,11 @@ export function InteractiveSceneStage({
                 clubShortName={userClub.shortName}
                 clubName={userClub.name}
                 sceneMode={
-                  isCoachPresentation && stageCue === 'sign' ? 'signing' : 'press'
+                  mode.kind === 'conversation'
+                    ? 'conversation'
+                    : isCoachPresentation && stageCue === 'sign'
+                      ? 'signing'
+                      : 'press'
                 }
                 actionCue={stageCue}
                 cameraShot={cameraShot}

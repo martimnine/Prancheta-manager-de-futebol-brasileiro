@@ -4,6 +4,7 @@ import { DiagnosticsModal } from './components/game/DiagnosticsModal';
 import { EndOfSeasonModal } from './components/game/EndOfSeasonModal';
 import { DataPackModal } from './components/game/DataPackModal';
 import { GameShell, type AdvancingCalendarInfo } from './components/game/GameShell';
+import { ScreenLoadingSkeleton } from './components/ui/PranchetaUI';
 import type { InteractiveSceneMode } from './components/game/InteractiveSceneStage';
 
 const LazyClubOpsView = lazy(() =>
@@ -53,6 +54,11 @@ import {
 } from './data/packs/storage';
 import type { DataProfileId } from './data/packs/types';
 import { CHALLENGE_SCENARIOS, CLUB_TEMPLATES, LEAGUE_TEMPLATES } from './data/seed/clubs';
+import {
+  acceptIncomingTransferOffer,
+  counterIncomingTransferOffer,
+  rejectIncomingTransferOffer,
+} from './game/marketDealsEngine';
 import {
   acceptNationalTeamInvite,
   autoPickNationalTeamSquad,
@@ -278,6 +284,18 @@ export default function App() {
   const [clubOpsFeedback, setClubOpsFeedback] = useState<string | null>(null);
   const [squadFeedback, setSquadFeedback] = useState<string | null>(null);
   const [navIntent, setNavIntent] = useState<(ScreenNavigationIntent & { nonce: number }) | null>(null);
+
+  useEffect(() => {
+    if (!squadFeedback) return;
+    const t = window.setTimeout(() => setSquadFeedback(null), 4200);
+    return () => window.clearTimeout(t);
+  }, [squadFeedback]);
+
+  useEffect(() => {
+    if (!clubOpsFeedback) return;
+    const t = window.setTimeout(() => setClubOpsFeedback(null), 4800);
+    return () => window.clearTimeout(t);
+  }, [clubOpsFeedback]);
   const [nationalTeamFeedback, setNationalTeamFeedback] = useState<string | null>(null);
   const storePublicBuild = isStorePublicBuild();
   const [activeDataProfile, setActiveDataProfile] = useState<DataProfileId>(() =>
@@ -688,6 +706,18 @@ export default function App() {
     seasonEndModalOpen,
     storePublicBuild,
   ]);
+
+  // Pré-aquecimento silencioso em tempo ocioso das telas mais acessadas na carreira
+  useEffect(() => {
+    if (phase !== 'playing' || settings.economyMode) return;
+    const warmUp = () => {
+      void import('./components/game/ClubOpsView');
+      void import('./components/game/TacticsView');
+      void import('./components/game/MatchdayView');
+    };
+    const timer = window.setTimeout(warmUp, 450);
+    return () => window.clearTimeout(timer);
+  }, [phase, settings.economyMode]);
 
   const handleConfirmCareer = () => {
     let created: GameState | undefined;
@@ -1299,6 +1329,36 @@ export default function App() {
     commitGameState(nextState, 'Editor salvo');
   };
 
+  const handleAcceptIncomingOffer = (offerId: string) => {
+    if (!gameState) return;
+    const res = acceptIncomingTransferOffer(gameState, offerId);
+    setClubOpsFeedback(res.message);
+    if (res.ok) {
+      commitGameState(res.state, 'Venda concluída');
+    }
+  };
+
+  const handleRejectIncomingOffer = (offerId: string) => {
+    if (!gameState) return;
+    const res = rejectIncomingTransferOffer(gameState, offerId);
+    setClubOpsFeedback(res.message);
+    if (res.ok) {
+      commitGameState(res.state, 'Proposta recusada');
+    }
+  };
+
+  const handleCounterIncomingOffer = (offerId: string, requestedFee: number) => {
+    if (!gameState) return;
+    const res = counterIncomingTransferOffer(gameState, offerId, requestedFee);
+    setClubOpsFeedback(res.message);
+    if (res.ok) {
+      commitGameState(
+        res.state,
+        res.outcome === 'withdrawn' ? 'Comprador desistiu' : 'Contraproposta respondida'
+      );
+    }
+  };
+
   const handleUpdateOpponentInstruction = (next: OpponentMatchInstruction | null) => {
     if (!gameState) return;
     commitGameState(updateOpponentInstruction(gameState, next));
@@ -1749,7 +1809,7 @@ export default function App() {
 
     return (
       <>
-        <Suspense fallback={null}>
+        <Suspense fallback={<ScreenLoadingSkeleton variant="newsprint" label="Preparando caderno de nova carreira..." />}>
           <LazyNewGameWizard
           step={stepMap[phase]}
           careerMode={careerMode}
@@ -1872,7 +1932,7 @@ export default function App() {
         }}
       >
         {activeScreen === 'dashboard' && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<ScreenLoadingSkeleton label="Carregando Gabinete..." />}>
           <LazyDashboardView
             state={gameState}
             onNavigate={navigateScreen}
@@ -1928,7 +1988,7 @@ export default function App() {
         )}
 
         {activeScreen === 'tactics' && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<ScreenLoadingSkeleton label="Carregando Prancheta Tática..." />}>
           <LazyTacticsView
             state={gameState}
             onUpdateTactics={handleUpdateTactics}
@@ -1938,7 +1998,7 @@ export default function App() {
         )}
 
         {activeScreen === 'matchday' && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<ScreenLoadingSkeleton label="Preparando Dia de Jogo..." />}>
           <LazyMatchdayView
             state={gameState}
             settings={settings}
@@ -2006,7 +2066,13 @@ export default function App() {
         )}
 
         {(activeScreen === 'club_ops' || activeScreen === 'club') && (
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <ScreenLoadingSkeleton
+                label={activeScreen === 'club' ? 'Carregando Clube e Finanças...' : 'Carregando Mercado...'}
+              />
+            }
+          >
           <LazyClubOpsView
             state={gameState}
             surfaceMode={activeScreen === 'club' ? 'club' : 'market'}
@@ -2038,6 +2104,9 @@ export default function App() {
             onCompleteManagerInterview={handleCompleteManagerInterview}
             onRefreshManagerMarket={handleRefreshManagerMarket}
             onApplyEditorState={handleApplyEditorState}
+            onAcceptIncomingOffer={handleAcceptIncomingOffer}
+            onRejectIncomingOffer={handleRejectIncomingOffer}
+            onCounterIncomingOffer={handleCounterIncomingOffer}
             onSignBosman={handleSignBosman}
             onSignLoanWithOption={handleSignLoanWithOption}
             onExerciseLoanOption={handleExerciseLoanOption}

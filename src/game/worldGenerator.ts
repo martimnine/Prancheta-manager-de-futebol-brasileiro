@@ -96,6 +96,39 @@ export function generateStaffMember(
   };
 }
 
+const DEFAULT_STAFF_ROLES_POOL: StaffRole[] = [
+  'auxiliar',
+  'preparador',
+  'goleiros',
+  'olheiro',
+  'base',
+];
+
+/**
+ * Generates a realistic, balanced Staff Market across all 5 technical roles
+ * and 3 market tiers (accessible ~66, solid ~74, elite ~82).
+ */
+export function generateDefaultStaffMarket(
+  rng: () => number,
+  usedNames: Set<string>,
+  count = 15,
+  idPrefix = 'stm'
+): StaffMember[] {
+  const total = Math.max(5, Math.min(24, Math.floor(count)));
+  return Array.from({ length: total }).map((_, idx) => {
+    const role = DEFAULT_STAFF_ROLES_POOL[idx % DEFAULT_STAFF_ROLES_POOL.length];
+    const tierOffset = Math.floor(idx / DEFAULT_STAFF_ROLES_POOL.length) % 3;
+    const targetRating = 66 + tierOffset * 8; // 66, 74, 82
+    return generateStaffMember(
+      `${idPrefix}-${idx + 1}`,
+      role,
+      targetRating,
+      rng,
+      usedNames
+    );
+  });
+}
+
 
 export const POSITION_LABEL_PT: Record<PlayerPosition, string> = {
   GK: 'GOL',

@@ -70,7 +70,7 @@ function BackgroundScene() {
     >
       <div
         className="absolute inset-0 bg-cover bg-center opacity-45"
-        style={{ backgroundImage: "url('/assets/hub-stadium-night.png')" }}
+        style={{ backgroundImage: "url('/assets/hub-stadium-night.jpg')" }}
       />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(10,13,11,0.4)_0%,rgba(10,13,11,0.72)_62%,var(--surface-arena,#111412)_100%)]" />
       <div
@@ -328,7 +328,7 @@ function CareerNavigation({
         <span
           aria-hidden="true"
           className="absolute inset-0 bg-cover bg-center opacity-35 transition duration-200 group-hover:opacity-50"
-          style={{ backgroundImage: "url('/assets/hub-tactical-board.png')" }}
+          style={{ backgroundImage: "url('/assets/hub-tactical-board.jpg')" }}
         />
         <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#101311]/95 via-[#111412]/75 to-[#111412]/55" />
         <span className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center border border-[#A9C7FF]/25 bg-[#2B4C7E]/25 text-[#A9C7FF]">

@@ -887,6 +887,8 @@ export interface GameSettings {
   videosEnabled?: boolean;
   oneHandMode?: boolean;
   aiDifficulty?: AiDifficulty;
+  masterVolume?: number;
+  uiVolume?: number;
   sfxVolume?: number;
   crowdVolume?: number;
 }
@@ -1616,6 +1618,14 @@ export interface ClubAmbassador {
   reason: string;
 }
 
+export type IncomingTransferOfferStatus =
+  | 'pending'
+  | 'countered'
+  | 'accepted'
+  | 'rejected'
+  | 'expired'
+  | 'withdrawn';
+
 export interface IncomingTransferOffer {
   id: string;
   playerId: string;
@@ -1626,14 +1636,20 @@ export interface IncomingTransferOffer {
   buyerClubId: string;
   buyerClubName: string;
   buyerClubShortName: string;
-  isForeignBuyer: boolean;
-  offerAmount: number;
-  marketValueSnapshot: number;
-  dayReceived: number;
-  expiresOnDay: number;
-  status: 'pending' | 'accepted' | 'rejected' | 'expired' | 'countered';
-  counterAmount?: number;
+  buyerClubCountry: string;
+  buyerReputation: number;
+  feeOffer: number;
+  marketValuation: number;
+  maxBuyerBudget: number;
+  createdDate: string;
+  expiresDate: string;
+  status: IncomingTransferOfferStatus;
+  urgency: 'normal' | 'urgent' | 'irrefusable';
   reason: string;
+  counterAmount?: number;
+  counterRounds: number;
+  buyerResponseNote?: string;
+  isArchRival: boolean;
 }
 
 

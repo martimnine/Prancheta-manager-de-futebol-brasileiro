@@ -808,7 +808,12 @@ export function TitleScreen({
 
       {/* Settings Modal — Padrão Jornal Esportivo */}
       {modal === 'settings' && (() => {
-        const volumePct = settings.sfxVolume ?? 80;
+        const masterPct = settings.masterVolume ?? 75;
+        const uiPct = settings.uiVolume ?? 65;
+        const sfxPct = settings.sfxVolume ?? 80;
+        const crowdPct = settings.crowdVolume ?? 70;
+        const sliderBg = (pct: number) =>
+          `linear-gradient(to right, #C0392B 0%, #C0392B ${pct}%, rgba(26, 26, 26, 0.22) ${pct}%, rgba(26, 26, 26, 0.22) 100%)`;
         return (
           <div
             role="dialog"
@@ -926,34 +931,85 @@ export function TitleScreen({
                   </label>
                 </div>
 
-                {/* Controle de Volume */}
-                <div className="border-t border-[#1A1A1A]/25 pt-3.5">
+                {/* Controles de Volume por Canal */}
+                <div className="space-y-3 border-t border-[#1A1A1A]/25 pt-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#C0392B]">
+                    Volumes por Canal
+                  </div>
+
                   <label className="block">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#1A1A1A]">
-                        Volume de campo (apito e torcida)
-                      </span>
-                      <span className="font-bold tabular-nums text-[#C0392B]">
-                        {volumePct}%
-                      </span>
+                      <span className="font-semibold text-[#1A1A1A]">Volume geral</span>
+                      <span className="font-bold tabular-nums text-[#C0392B]">{masterPct}%</span>
                     </div>
                     <input
                       type="range"
                       min={0}
                       max={100}
-                      value={volumePct}
-                      onChange={(e) => {
-                        const nextVol = Number(e.target.value);
-                        onUpdateSettings({
-                          ...settings,
-                          sfxVolume: nextVol,
-                          crowdVolume: nextVol,
-                        });
-                      }}
-                      className="newsprint-range focus-ring mt-2.5 w-full"
-                      style={{
-                        background: `linear-gradient(to right, #C0392B 0%, #C0392B ${volumePct}%, rgba(26, 26, 26, 0.22) ${volumePct}%, rgba(26, 26, 26, 0.22) 100%)`,
-                      }}
+                      value={masterPct}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, masterVolume: Number(e.target.value) })
+                      }
+                      className="newsprint-range focus-ring mt-1.5 w-full"
+                      style={{ background: sliderBg(masterPct) }}
+                    />
+                  </label>
+
+                  <label className="block">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#1A1A1A]">
+                        Interface e TopBar (menus e cliques)
+                      </span>
+                      <span className="font-bold tabular-nums text-[#C0392B]">{uiPct}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={uiPct}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, uiVolume: Number(e.target.value) })
+                      }
+                      className="newsprint-range focus-ring mt-1.5 w-full"
+                      style={{ background: sliderBg(uiPct) }}
+                    />
+                  </label>
+
+                  <label className="block">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#1A1A1A]">
+                        Efeitos de campo (apito e bola)
+                      </span>
+                      <span className="font-bold tabular-nums text-[#C0392B]">{sfxPct}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={sfxPct}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, sfxVolume: Number(e.target.value) })
+                      }
+                      className="newsprint-range focus-ring mt-1.5 w-full"
+                      style={{ background: sliderBg(sfxPct) }}
+                    />
+                  </label>
+
+                  <label className="block">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#1A1A1A]">Torcida e estádio</span>
+                      <span className="font-bold tabular-nums text-[#C0392B]">{crowdPct}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={crowdPct}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, crowdVolume: Number(e.target.value) })
+                      }
+                      className="newsprint-range focus-ring mt-1.5 w-full"
+                      style={{ background: sliderBg(crowdPct) }}
                     />
                   </label>
                 </div>

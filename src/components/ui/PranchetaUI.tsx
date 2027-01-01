@@ -922,3 +922,75 @@ export function TacticalPriorityStrip({
     </div>
   );
 }
+
+/* ============================================================================
+   12. ScreenLoadingSkeleton — Carregamento editorial suave (zero tela branca)
+   ============================================================================ */
+
+export interface ScreenLoadingSkeletonProps {
+  variant?: 'career' | 'newsprint';
+  label?: string;
+}
+
+export function ScreenLoadingSkeleton({
+  variant = 'career',
+  label = 'Preparando painel...',
+}: ScreenLoadingSkeletonProps) {
+  if (variant === 'newsprint') {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        aria-label={label}
+        className="flex min-h-[100dvh] items-center justify-center bg-[#141210] p-4"
+      >
+        <div className="w-full max-w-[920px] rounded-none border-2 border-[#1A1A1A] bg-[#E8DFCE] p-6 shadow-2xl">
+          <div className="flex items-center justify-between border-b-2 border-[#1A1A1A] pb-3">
+            <div className="h-5 w-48 rounded-[2px] bg-[#1A1A1A]/15" />
+            <div className="h-7 w-28 rounded-[2px] bg-[#1A1A1A]/20" />
+          </div>
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="h-36 rounded-[2px] border border-[#1A1A1A]/20 bg-[#1A1A1A]/10" />
+            <div className="h-36 rounded-[2px] border border-[#1A1A1A]/20 bg-[#1A1A1A]/10" />
+          </div>
+          <p className="mt-4 text-center text-[11px] font-bold uppercase tracking-[0.16em] text-[#1A1A1A]/70">
+            {sanitizeDisplayText(label)}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+      className="prancheta-screen-enter mx-auto w-full max-w-[1440px] space-y-4 py-1"
+    >
+      <div className="rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[var(--club-primary,#22C55E)] bg-[#191C1A]/90 p-4">
+        <div className="prancheta-skeleton-shimmer h-3 w-36 rounded-[2px]" />
+        <div className="prancheta-skeleton-shimmer mt-2.5 h-6 w-64 max-w-full rounded-[2px]" />
+        <div className="prancheta-skeleton-shimmer mt-2 h-3.5 w-96 max-w-full rounded-[2px]" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+        <div className="space-y-3 rounded-[2px] border border-white/[0.08] bg-[#191C1A]/80 p-4 lg:col-span-8">
+          <div className="prancheta-skeleton-shimmer h-4 w-44 rounded-[2px]" />
+          <div className="prancheta-skeleton-shimmer h-11 w-full rounded-[2px]" />
+          <div className="prancheta-skeleton-shimmer h-11 w-full rounded-[2px]" />
+          <div className="prancheta-skeleton-shimmer h-11 w-full rounded-[2px]" />
+        </div>
+        <div className="space-y-3 rounded-[2px] border border-white/[0.08] bg-[#191C1A]/80 p-4 lg:col-span-4">
+          <div className="prancheta-skeleton-shimmer h-4 w-32 rounded-[2px]" />
+          <div className="prancheta-skeleton-shimmer h-28 w-full rounded-[2px]" />
+          <div className="prancheta-skeleton-shimmer h-14 w-full rounded-[2px]" />
+        </div>
+      </div>
+
+      <div className="flex items-center justify-end text-[10px] font-bold uppercase tracking-[0.14em] text-[#8B948E]">
+        {sanitizeDisplayText(label)}
+      </div>
+    </div>
+  );
+}

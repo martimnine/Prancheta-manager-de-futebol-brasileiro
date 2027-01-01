@@ -588,35 +588,70 @@ export function DashboardView({
       });
     }
 
-    // 3. Mercado e Caixa
-    const financeTone: ClipboardStampTone =
-      userClub.budget < 0 || narrative.finance.tone === 'danger'
-        ? 'crimson'
-        : narrative.finance.tone === 'warning'
-          ? 'amber'
-          : 'green';
+    // 3. Mercado Vivo (Propostas recebidas) ou Caixa e Mercado
+    const pendingIncomingOffers = (state.incomingTransferOffers ?? []).filter(
+      (o) => o.status === 'pending' || o.status === 'countered'
+    );
 
-    cards.push({
-      id: 'decision-finance-market',
-      stampLabel: narrative.market.isOpen
-        ? 'MERCADO E CAIXA · JANELA ABERTA'
-        : 'MERCADO E CAIXA',
-      tone: financeTone,
-      title: `${sanitizeDisplayText(narrative.finance.headline)}`,
-      detail: `Caixa em ${formatCurrencyShortBRL(userClub.budget)} · Folha ${formatCurrencyShortBRL(weeklyWages)}/sem (${narrative.finance.wageRatioPct}%). ${sanitizeDisplayText(narrative.market.windowBadge)}.`,
-      options: [
-        {
-          label: 'Abrir Finanças e Naming Rights',
-          hint: sanitizeDisplayText(narrative.finance.badge),
-          onClick: () => onNavigate('club', { clubTab: 'finance', clubOpsTab: 'finance' }),
-        },
-        {
-          label: 'Explorar Mercado',
-          hint: narrative.market.isOpen ? 'Janela aberta' : 'Monitorar alvos',
-          onClick: () => onNavigate('club_ops', { clubOpsTab: 'transfers' }),
-        },
-      ],
-    });
+    if (pendingIncomingOffers.length > 0) {
+      const topOffer = [...pendingIncomingOffers].sort((a, b) => b.feeOffer - a.feeOffer)[0];
+      const offerTone: ClipboardStampTone =
+        topOffer.urgency === 'irrefusable' || topOffer.isArchRival ? 'crimson' : 'amber';
+      cards.push({
+        id: 'decision-incoming-offers',
+        stampLabel:
+          pendingIncomingOffers.length === 1
+            ? 'MERCADO VIVO · PROPOSTA NA MESA'
+            : `MERCADO VIVO · ${pendingIncomingOffers.length} PROPOSTAS NA MESA`,
+        tone: offerTone,
+        title: `${sanitizeDisplayText(topOffer.buyerClubName)} ofereceu ${formatCurrencyShortBRL(topOffer.feeOffer)} por ${sanitizeDisplayText(topOffer.playerName)}`,
+        detail: `${sanitizeDisplayText(topOffer.reason)} Válida até ${topOffer.expiresDate}. Avalie aceitar, recusar ou enviar contraproposta.`,
+        options: [
+          {
+            label: 'Avaliar Propostas no Mercado',
+            hint:
+              pendingIncomingOffers.length > 1
+                ? `${pendingIncomingOffers.length} atletas com oferta`
+                : 'Aceitar, recusar ou contrapropor',
+            onClick: () => onNavigate('club_ops', { clubOpsTab: 'transfers' }),
+          },
+          {
+            label: 'Ver Finanças do Clube',
+            hint: `Caixa ${formatCurrencyShortBRL(userClub.budget)}`,
+            onClick: () => onNavigate('club', { clubTab: 'finance', clubOpsTab: 'finance' }),
+          },
+        ],
+      });
+    } else {
+      const financeTone: ClipboardStampTone =
+        userClub.budget < 0 || narrative.finance.tone === 'danger'
+          ? 'crimson'
+          : narrative.finance.tone === 'warning'
+            ? 'amber'
+            : 'green';
+
+      cards.push({
+        id: 'decision-finance-market',
+        stampLabel: narrative.market.isOpen
+          ? 'MERCADO E CAIXA · JANELA ABERTA'
+          : 'MERCADO E CAIXA',
+        tone: financeTone,
+        title: `${sanitizeDisplayText(narrative.finance.headline)}`,
+        detail: `Caixa em ${formatCurrencyShortBRL(userClub.budget)} · Folha ${formatCurrencyShortBRL(weeklyWages)}/sem (${narrative.finance.wageRatioPct}%). ${sanitizeDisplayText(narrative.market.windowBadge)}.`,
+        options: [
+          {
+            label: 'Abrir Finanças e Naming Rights',
+            hint: sanitizeDisplayText(narrative.finance.badge),
+            onClick: () => onNavigate('club', { clubTab: 'finance', clubOpsTab: 'finance' }),
+          },
+          {
+            label: 'Explorar Mercado',
+            hint: narrative.market.isOpen ? 'Janela aberta' : 'Monitorar alvos',
+            onClick: () => onNavigate('club_ops', { clubOpsTab: 'transfers' }),
+          },
+        ],
+      });
+    }
 
     return cards;
   }, [
@@ -628,6 +663,7 @@ export function DashboardView({
     userClub.formation,
     userClub.budget,
     state.pendingPress,
+    state.incomingTransferOffers,
     state.supporterConfidence,
     state.boardConfidence,
     expiringContracts,

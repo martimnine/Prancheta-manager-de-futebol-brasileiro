@@ -8,6 +8,8 @@ import {
   evaluateRivalryTransferFriction,
   evaluateStructuredOfferValue,
   evaluateSwapPlayerForClub,
+  expireStaleIncomingOffers,
+  generateIncomingTransferOffers,
   settlePendingMarketCommitments,
   transferWindowClosedError,
 } from './marketDealsEngine';
@@ -109,11 +111,17 @@ import {
   prependCareerNews,
 } from './careerNews';
 import {
+  applyDiminishingConfidenceDelta,
+  calibrateNarrativeConfidenceImpact,
+  evaluateFanReactionToTransfer,
+  evaluateMonthlyBoardPressure,
+  evaluateRealisticBoardMatchConfidence,
+  evaluateRealisticFanMatchConfidence,
+  extractConfidenceNarrativeContext,
+} from './fanAndBoardCausality';
+import {
   createSeededRng,
   deriveFixtureMatchSeed,
-  evaluateBoardConfidence,
-  evaluateFanMatchReaction,
-  evaluateFanSaleReaction,
   evaluateTransferNegotiation,
   generateContextualMediaStory,
   advanceWorldDay,
@@ -888,38 +896,60 @@ function applySimulatedRoundResults(
 
   const rankObj = state.objectives.find((o) => o.targetRankMax !== undefined);
   const targetRankMax = rankObj?.targetRankMax ?? 8;
+  const userStandingsRow = standings.find((s) => s.clubId === state.userClubId);
+  const leagueMatchesPlayedSoFar = userStandingsRow?.played ?? 0;
+  const userPenGoals = isUserHome ? userFixResult.penaltyHome : userFixResult.penaltyAway;
+  const oppPenGoals = isUserHome ? userFixResult.penaltyAway : userFixResult.penaltyHome;
 
-  const boardEval = evaluateBoardConfidence({
-    club: userClub as unknown as SimClub,
-    opponent: oppClub as unknown as SimClub,
+  const hasExplicitRivalry =
+    (userClub.rivalries ?? []).includes(oppClub.id) ||
+    (oppClub.rivalries ?? []).includes(userClub.id);
+  const isDerby =
+    hasExplicitRivalry ||
+    (userClub.state === oppClub.state &&
+      Math.abs(userClub.reputation - oppClub.reputation) <= 10);
+
+  const boardEval = evaluateRealisticBoardMatchConfidence({
+    club: userClub,
+    opponent: oppClub,
     isHome: isUserHome,
     goalsFor: uGoals,
     goalsAgainst: oppGoals,
+    decidedByPenalties: Boolean(userFixResult.decidedByPenalties),
+    penaltyFor: userPenGoals,
+    penaltyAgainst: oppPenGoals,
+    isDerby,
     currentRank: userRank,
     targetRankMax,
+    matchesPlayed: leagueMatchesPlayedSoFar,
     previousConfidence: state.boardConfidence,
     ultimatumRemaining: state.ultimatumRemaining ?? null,
   });
   userAiReasons.push(...boardEval.reasons);
 
-  const isDerby =
-    userClub.state === oppClub.state ||
-    (userClub.reputation >= 80 && oppClub.reputation >= 80);
-  const fanEval = evaluateFanMatchReaction({
-    club: userClub as unknown as SimClub,
-    opponent: oppClub as unknown as SimClub,
+  const fanEval = evaluateRealisticFanMatchConfidence({
+    club: userClub,
+    opponent: oppClub,
+    isHome: isUserHome,
     goalsFor: uGoals,
     goalsAgainst: oppGoals,
+    decidedByPenalties: Boolean(userFixResult.decidedByPenalties),
+    penaltyFor: userPenGoals,
+    penaltyAgainst: oppPenGoals,
     isDerby,
     ticketPrice: userClub.ticketPrice ?? 55,
     consecutiveWins: userClub.consecutiveWins ?? 0,
     consecutiveLosses: userClub.consecutiveLosses ?? 0,
+    recentForm: userStandingsRow?.recentForm,
+    currentRank: userRank,
+    targetRankMax,
+    matchesPlayed: leagueMatchesPlayedSoFar,
     previousConfidence: state.supporterConfidence,
   });
   userAiReasons.push(...fanEval.reasons);
 
-  const nextBoardConf = boardEval.value.confidence;
-  const nextSupConf = fanEval.value.confidence;
+  const nextBoardConf = boardEval.confidence;
+  const nextSupConf = fanEval.confidence;
 
   // Ensure AI clubs always update their next starting lineup excluding injured/suspended players
   const cleanedClubs = Array.from(clubMap.values()).map((c) => {
@@ -1023,7 +1053,7 @@ function applySimulatedRoundResults(
     isDerby,
     boardConfidence: nextBoardConf,
     supporterConfidence: nextSupConf,
-    ultimatumRemaining: boardEval.value.ultimatumRemaining,
+    ultimatumRemaining: boardEval.ultimatumRemaining,
     recentForm: standings.find((r) => r.clubId === state.userClubId)?.recentForm,
   });
 
@@ -1073,26 +1103,26 @@ function applySimulatedRoundResults(
           {
             id: 'end-stay',
             label: 'Manter a base titular e mirar ainda mais alto no próximo ano.',
-            effectHint: 'Diretoria +5 · Torcida +4 · Moral +4',
+            effectHint: 'Diretoria +2 · Torcida +2 · Moral +4',
             moraleDelta: 4,
-            boardDelta: 5,
-            supporterDelta: 4,
+            boardDelta: 2,
+            supporterDelta: 2,
             cohesionDelta: 4,
             headline: `${state.coach.name} projeta continuidade no ${userClub.name}.`,
           },
           {
             id: 'end-refresh',
             label: 'Renovar setores com foco em jovens da base.',
-            effectHint: 'Moral +3 · Entrosamento +2',
+            effectHint: 'Moral +3 · Entrosamento +2 · Diretoria +1',
             moraleDelta: 3,
-            boardDelta: 3,
-            supporterDelta: 2,
+            boardDelta: 1,
+            supporterDelta: 1,
             cohesionDelta: 2,
             headline: `${userClub.shortName} planeja reformulação gradual para ${state.seasonYear + 1}.`,
           },
         ],
       };
-    } else if (boardEval.value.ultimatumRemaining !== null && !boardEval.value.fired) {
+    } else if (boardEval.ultimatumRemaining !== null && !boardEval.fired) {
       nextScene = {
         id: `scene-ultimatum-d${targetDay}`,
         day: state.currentDay,
@@ -1100,26 +1130,26 @@ function applySimulatedRoundResults(
         speakerName: 'Dir. Roberto Macedo',
         speakerRole: 'Conselho Gestor · Ultimato',
         portraitSeed: 19,
-        title: `Ultimato da Diretoria (${boardEval.value.ultimatumRemaining} jogos)`,
-        dialogue: `A confiança caiu para ${nextBoardConf}%. Você tem ${boardEval.value.ultimatumRemaining} partida(s) para reverter o cenário no campeonato.`,
+        title: `Ultimato da Diretoria (${boardEval.ultimatumRemaining} jogos)`,
+        dialogue: `A confiança caiu para ${nextBoardConf}%. Você tem ${boardEval.ultimatumRemaining} partida(s) para reverter o cenário no campeonato.`,
         choices: [
           {
             id: 'cr-fight',
-            label: 'Garantir reação imediata e cobrar comprometimento máximo do grupo.',
-            effectHint: 'Diretoria +4 · Moral +2',
+            label: 'Assumir a cobrança com trabalho duro e foco total no próximo jogo.',
+            effectHint: 'Diretoria +1 · Torcida +1 · Moral +2',
             moraleDelta: 2,
-            boardDelta: 4,
-            supporterDelta: 3,
+            boardDelta: 1,
+            supporterDelta: 1,
             cohesionDelta: 2,
-            headline: `${state.coach.name} aceita pressão e promete virada no ${userClub.shortName}.`,
+            headline: `${state.coach.name} aceita pressão e promete trabalho firme no ${userClub.shortName}.`,
           },
           {
             id: 'cr-compact',
             label: 'Reforçar disciplina tática e proteger o sistema defensivo.',
-            effectHint: 'Entrosamento +4 · Diretoria +2',
+            effectHint: 'Entrosamento +4 · Diretoria +1',
             moraleDelta: 1,
-            boardDelta: 2,
-            supporterDelta: 1,
+            boardDelta: 1,
+            supporterDelta: 0,
             cohesionDelta: 4,
             headline: `${state.coach.name} fecha os treinos para reagir sob ultimato.`,
           },
@@ -1138,20 +1168,20 @@ function applySimulatedRoundResults(
         choices: [
           {
             id: 'cr-6pts',
-            label: 'Assumir a responsabilidade e buscar sequência forte já nos próximos jogos.',
-            effectHint: 'Diretoria +5 · Moral +2',
+            label: 'Assumir a responsabilidade e responder em campo nas próximas rodadas.',
+            effectHint: 'Diretoria +1 · Torcida +1 · Moral +2',
             moraleDelta: 2,
-            boardDelta: 5,
-            supporterDelta: 3,
+            boardDelta: 1,
+            supporterDelta: 1,
             cohesionDelta: 1,
-            headline: `${state.coach.name} banca reação imediata no ${userClub.shortName}.`,
+            headline: `${state.coach.name} assume a pressão e cobra resposta em campo no ${userClub.shortName}.`,
           },
           {
             id: 'cr-tactic',
             label: 'Pedir paciência para ajustar a compactação defensiva nos treinos.',
-            effectHint: 'Entrosamento +4 · Diretoria +2',
+            effectHint: 'Entrosamento +4 · Diretoria +1',
             moraleDelta: 1,
-            boardDelta: 2,
+            boardDelta: 1,
             supporterDelta: 0,
             cohesionDelta: 4,
             headline: `${state.coach.name} foca em ajustes táticos durante cobrança interna.`,
@@ -1172,20 +1202,20 @@ function applySimulatedRoundResults(
           {
             id: 'db-compact',
             label: 'Compactação defensiva e bolas paradas.',
-            effectHint: 'Entrosamento +3 · Moral +2',
+            effectHint: 'Entrosamento +3 · Moral +2 · Diretoria +1',
             moraleDelta: 2,
-            boardDelta: 2,
-            supporterDelta: 2,
+            boardDelta: 1,
+            supporterDelta: 1,
             cohesionDelta: 3,
             headline: `${userClub.shortName} fecha treinos focando em bola parada.`,
           },
           {
             id: 'db-attack',
             label: 'Treino ofensivo em velocidade para agredir desde o início.',
-            effectHint: 'Moral +4 · Torcida +3',
+            effectHint: 'Moral +4 · Torcida +2',
             moraleDelta: 4,
             boardDelta: 1,
-            supporterDelta: 3,
+            supporterDelta: 2,
             cohesionDelta: 1,
             headline: `${state.coach.name} prepara time agressivo para o próximo duelo.`,
           },
@@ -1326,9 +1356,9 @@ function applySimulatedRoundResults(
     lastMatchId: userFixResult.id,
     boardConfidence: nextBoardConf,
     supporterConfidence: nextSupConf,
-    boardAlertActive: boardEval.value.alertActive,
-    ultimatumRemaining: boardEval.value.ultimatumRemaining,
-    coachFired: boardEval.value.fired,
+    boardAlertActive: boardEval.alertActive,
+    ultimatumRemaining: boardEval.ultimatumRemaining,
+    coachFired: boardEval.fired,
     objectives: nextObjectives,
     finances: nextFinances.slice(0, 60),
     news: prependCareerNews(nextNews, roundNewsItems),
@@ -1398,7 +1428,7 @@ function applySimulatedRoundResults(
     }
   }
 
-  if (boardEval.value.ultimatumRemaining !== null && !boardEval.value.fired && nextBoardConf <= 38) {
+  if (boardEval.ultimatumRemaining !== null && !boardEval.fired && nextBoardConf <= 38) {
     enrichedState = enqueuePresentationEvent(
       enrichedState,
       buildBoardMeetingPresentationEvent({
@@ -1410,7 +1440,7 @@ function applySimulatedRoundResults(
         clubShortName: userClub.shortName,
         clubColors: userClub.colors,
         boardConfidence: nextBoardConf,
-        ultimatumRemaining: boardEval.value.ultimatumRemaining,
+        ultimatumRemaining: boardEval.ultimatumRemaining,
       })
     ) as GameState;
   }
@@ -2073,12 +2103,42 @@ export function advanceDay(
     appearanceBonuses: marketSettled.appearanceBonuses,
   };
 
+  // Mercado Vivo: expira propostas vencidas e gera novas ofertas reais durante janela aberta
+  advancedState =
+    advancedState.currentDay % 3 === 0
+      ? generateIncomingTransferOffers(advancedState)
+      : expireStaleIncomingOffers(advancedState);
+
   // Monthly stadium naming rights revenue + automatic expiration & name restoration
   const hasExpiredNamingRights = advancedState.clubs.some(
     (c) => Boolean(c.stadiumNamingRights) && advancedState.currentDay > c.stadiumNamingRights!.endDay
   );
   if (isMonthlyPayday || hasExpiredNamingRights) {
     advancedState = processStadiumNamingRightsMonthly(advancedState).state;
+  }
+
+  // Monthly board review on league target (4+ rounds) & severe cash deficit
+  if (isMonthlyPayday) {
+    const monthlyBoard = evaluateMonthlyBoardPressure(advancedState);
+    if (monthlyBoard.delta !== 0) {
+      advancedState = {
+        ...advancedState,
+        boardConfidence: monthlyBoard.nextBoardConfidence,
+        boardAlertActive: monthlyBoard.alertActive || advancedState.boardAlertActive,
+        lastAiReasons: [...monthlyBoard.reasons, ...(advancedState.lastAiReasons ?? [])].slice(0, 8),
+        news: [
+          {
+            id: `news-board-monthly-${advancedState.seasonYear}-d${advancedState.currentDay}`,
+            day: advancedState.currentDay,
+            category: 'diretoria' as const,
+            title: `Diretoria cobra resultados e equilíbrio no balanço mensal (${monthlyBoard.delta})`,
+            body: monthlyBoard.reasons.join(' '),
+            read: false,
+          },
+          ...advancedState.news,
+        ].slice(0, 40),
+      };
+    }
   }
 
   // Mid-season budget bargain evaluation on monthly cycle when none is pending
@@ -2963,10 +3023,14 @@ export function sellPlayerFromClub(
   if (!buyer) {
     return { state, error: 'Nenhum clube tem vaga no elenco para fechar esta venda agora.' };
   }
-  const fanReaction = evaluateFanSaleReaction(
-    target as unknown as SimPlayer,
-    state.supporterConfidence
-  );
+  const fanReaction = evaluateFanReactionToTransfer({
+    direction: 'sale',
+    player: target,
+    club: userClub,
+    transferFeeBrl: saleAmount,
+    counterpartyClub: buyer,
+    previousSupporterConfidence: state.supporterConfidence,
+  });
 
   let idolAffected = false;
   const incoming: Player = {
@@ -3055,7 +3119,7 @@ export function sellPlayerFromClub(
       player: target,
       fee: saleAmount,
       buyerName: buyer.name,
-      fanReason: fanReaction.reasons[0],
+      fanReason: fanReaction.factors[0] ?? fanReaction.headline,
     }),
   ]);
 
@@ -3084,14 +3148,14 @@ export function sellPlayerFromClub(
       : state.worldMemory;
 
   const nextReasons = idolAffected
-    ? [`Saída de referência (${target.shortName}) abalou o clima do vestiário.`, ...fanReaction.reasons]
-    : fanReaction.reasons;
+    ? [`Saída de referência (${target.shortName}) abalou o clima do vestiário.`, fanReaction.headline, ...fanReaction.factors]
+    : [fanReaction.headline, ...fanReaction.factors];
 
   const nextState: GameState = {
     ...state,
     clubs: clubsAfterSale,
     freeAgents: state.freeAgents.filter((player) => player.id !== target.id),
-    supporterConfidence: fanReaction.value.confidence,
+    supporterConfidence: fanReaction.nextSupporterConfidence,
     finances,
     news: nextNews,
     socialFeed:
@@ -3420,7 +3484,10 @@ export function promoteYouthPlayer(
       ...state,
       clubs,
       promotedYouthCount: nextPromotedCount,
-      supporterConfidence: Math.min(99, state.supporterConfidence + 2),
+      supporterConfidence: applyDiminishingConfidenceDelta(state.supporterConfidence, 1, {
+        min: 5,
+        max: 99,
+      }).nextConfidence,
       objectives,
       news,
       socialFeed: prependSocialPosts(
@@ -3487,11 +3554,24 @@ export function answerPressConference(state: GameState, optionId: string): GameS
 
   const userClub = getUserClub(state);
   const userClubName = userClub.name;
+  const narrativeContext = extractConfidenceNarrativeContext(state);
+  const calibrated = calibrateNarrativeConfidenceImpact({
+    rawBoardDelta: opt.boardDelta,
+    rawSupporterDelta: opt.supporterDelta,
+    previousBoardConfidence: state.boardConfidence,
+    previousSupporterConfidence: state.supporterConfidence,
+    optionId: opt.id,
+    label: opt.label,
+    headline: opt.headline,
+    kind: 'press',
+    context: narrativeContext,
+  });
+
   return {
     ...state,
     clubs,
-    boardConfidence: Math.min(99, Math.max(10, state.boardConfidence + opt.boardDelta)),
-    supporterConfidence: Math.min(99, Math.max(10, state.supporterConfidence + opt.supporterDelta)),
+    boardConfidence: calibrated.nextBoardConfidence,
+    supporterConfidence: calibrated.nextSupporterConfidence,
     news,
     socialFeed: prependSocialPosts(
       state.socialFeed,
@@ -3501,12 +3581,12 @@ export function answerPressConference(state: GameState, optionId: string): GameS
         coachName: state.coach.name,
         optionId: opt.id,
         headline: opt.headline,
-        supporterDelta: opt.supporterDelta,
+        supporterDelta: calibrated.supporterDelta,
         state: {
           ...state,
           clubs,
-          supporterConfidence: Math.min(99, Math.max(10, state.supporterConfidence + opt.supporterDelta)),
-          boardConfidence: Math.min(99, Math.max(10, state.boardConfidence + opt.boardDelta)),
+          supporterConfidence: calibrated.nextSupporterConfidence,
+          boardConfidence: calibrated.nextBoardConfidence,
         },
       })
     ),
@@ -3565,11 +3645,25 @@ export function resolveCareerScene(state: GameState, choiceId: string): GameStat
   ].slice(0, 40);
 
   const userClubName = getUserClub(state).name;
+  const narrativeContext = extractConfidenceNarrativeContext(state);
+  const calibrated = calibrateNarrativeConfidenceImpact({
+    rawBoardDelta: choice.boardDelta,
+    rawSupporterDelta: choice.supporterDelta,
+    previousBoardConfidence: state.boardConfidence,
+    previousSupporterConfidence: state.supporterConfidence,
+    optionId: choice.id,
+    label: choice.label,
+    headline: choice.headline,
+    kind: 'scene',
+    sceneTrigger: state.pendingScene.trigger,
+    context: narrativeContext,
+  });
+
   return {
     ...state,
     clubs,
-    boardConfidence: Math.min(99, Math.max(10, state.boardConfidence + choice.boardDelta)),
-    supporterConfidence: Math.min(99, Math.max(10, state.supporterConfidence + choice.supporterDelta)),
+    boardConfidence: calibrated.nextBoardConfidence,
+    supporterConfidence: calibrated.nextSupporterConfidence,
     news,
     coachHistory: recordCoachDecision(state.coachHistory, state.coach.name, userClubName, {
       day: state.currentDay,
@@ -4302,7 +4396,7 @@ export function requestBoardFavor(
     msg = `Comissão técnica reforçada (+2 OVR interno) e verba extra de ${formatCurrencyBRL(staffFund)} aprovada.`;
   } else {
     // 'paciencia': vote of confidence / patience in the project
-    const boostedConf = Math.min(75, Math.max(state.boardConfidence + 8, 45));
+    const boostedConf = Math.min(62, Math.max(state.boardConfidence + 5, 42));
     const nextUltimatum =
       state.ultimatumRemaining !== null && state.ultimatumRemaining !== undefined
         ? state.ultimatumRemaining + 2
@@ -5977,8 +6071,24 @@ export function startNextSeason(state: GameState, newClubId?: string): GameState
     currentDay: 1,
     currentRound: 1,
     userClubId: activeClub.id,
-    boardConfidence: newClubId ? 78 : Math.min(90, Math.max(62, closingState.boardConfidence + 8)),
-    supporterConfidence: newClubId ? 76 : Math.min(90, Math.max(60, closingState.supporterConfidence + 6)),
+    boardConfidence: newClubId
+      ? 70
+      : Math.max(
+          62,
+          applyDiminishingConfidenceDelta(closingState.boardConfidence, 3, {
+            min: 5,
+            max: 82,
+          }).nextConfidence
+        ),
+    supporterConfidence: newClubId
+      ? 68
+      : Math.max(
+          60,
+          applyDiminishingConfidenceDelta(closingState.supporterConfidence, 2, {
+            min: 5,
+            max: 82,
+          }).nextConfidence
+        ),
     coachFired: false,
     boardAlertActive: false,
     ultimatumRemaining: null,

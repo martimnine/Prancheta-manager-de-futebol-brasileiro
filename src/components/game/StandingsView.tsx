@@ -171,6 +171,21 @@ export function StandingsView({ state }: StandingsViewProps) {
 
   const [selectedCompId, setSelectedCompId] = useState<string>(state.leagueId);
   const [viewMode, setViewMode] = useState<'classic' | 'analytics' | 'calendar'>('classic');
+  type StandingsSortKey =
+    | 'rank'
+    | 'clubName'
+    | 'played'
+    | 'won'
+    | 'drawn'
+    | 'lost'
+    | 'goalsFor'
+    | 'goalsAgainst'
+    | 'goalDiff'
+    | 'points';
+  const [standingsSort, setStandingsSort] = useState<{
+    key: StandingsSortKey;
+    dir: 'asc' | 'desc';
+  }>({ key: 'rank', dir: 'asc' });
   const activeComp: CompetitionState | undefined =
     orderedCompetitions.find((c) => c.id === selectedCompId) ??
     orderedCompetitions.find((c) => c.id === state.leagueId) ??
@@ -187,6 +202,61 @@ export function StandingsView({ state }: StandingsViewProps) {
         : computeStandings(state.clubs, state.fixtures, compId, state.competitions),
     [isCup, state.clubs, state.fixtures, compId, state.competitions]
   );
+
+  const rankedStandings = useMemo(
+    () => standings.map((row, idx) => ({ ...row, officialRank: idx + 1 })),
+    [standings]
+  );
+
+  const sortedStandings = useMemo(() => {
+    const mult = standingsSort.dir === 'asc' ? 1 : -1;
+    return [...rankedStandings].sort((a, b) => {
+      let cmp = 0;
+      switch (standingsSort.key) {
+        case 'rank':
+          cmp = a.officialRank - b.officialRank;
+          break;
+        case 'clubName':
+          cmp = a.clubName.localeCompare(b.clubName, 'pt-BR', { sensitivity: 'base' });
+          break;
+        case 'played':
+          cmp = a.played - b.played;
+          break;
+        case 'won':
+          cmp = a.won - b.won;
+          break;
+        case 'drawn':
+          cmp = a.drawn - b.drawn;
+          break;
+        case 'lost':
+          cmp = a.lost - b.lost;
+          break;
+        case 'goalsFor':
+          cmp = a.goalsFor - b.goalsFor;
+          break;
+        case 'goalsAgainst':
+          cmp = a.goalsAgainst - b.goalsAgainst;
+          break;
+        case 'goalDiff':
+          cmp = a.goalDiff - b.goalDiff;
+          break;
+        case 'points':
+          cmp = a.points - b.points;
+          break;
+      }
+      return cmp !== 0 ? cmp * mult : a.officialRank - b.officialRank;
+    });
+  }, [rankedStandings, standingsSort]);
+
+  const isOfficialOrder = standingsSort.key === 'rank' && standingsSort.dir === 'asc';
+
+  const toggleStandingsSort = (key: StandingsSortKey, defaultDir: 'asc' | 'desc' = 'desc') => {
+    setStandingsSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: defaultDir }
+    );
+  };
 
   const compFixtures = useMemo(
     () => state.fixtures.filter((f) => (f.competitionId ?? state.leagueId) === compId),
@@ -242,21 +312,227 @@ export function StandingsView({ state }: StandingsViewProps) {
     [activeComp, state.clubs, state.leagueId]
   );
 
-  const topScorers = useMemo(
+  type CompetitionStatTab = 'goals' | 'assists' | 'contrib' | 'rating' | 'cards' | 'keepers';
+  type StatSortKey =
+    | 'name'
+    | 'clubName'
+    | 'appearances'
+    | 'goals'
+    | 'assists'
+    | 'contrib'
+    | 'cards'
+    | 'yellowCards'
+    | 'redCards'
+    | 'cleanSheets'
+    | 'saves'
+    | 'rating';
+  const [statTab, setStatTab] = useState<CompetitionStatTab>('goals');
+  const [statSort, setStatSort] = useState<{ key: StatSortKey; dir: 'asc' | 'desc' } | null>(null);
+
+  const defaultStatSortKey: StatSortKey =
+    statTab === 'goals'
+      ? 'goals'
+      : statTab === 'assists'
+        ? 'assists'
+        : statTab === 'contrib'
+          ? 'contrib'
+          : statTab === 'rating'
+            ? 'rating'
+            : statTab === 'cards'
+              ? 'redCards'
+              : 'cleanSheets';
+
+  const effectiveStatSortKey = statSort?.key ?? defaultStatSortKey;
+  const effectiveStatSortDir: 'asc' | 'desc' = statSort?.dir ?? 'desc';
+
+  const toggleStatSort = (key: StatSortKey, defaultDir: 'asc' | 'desc' = 'desc') => {
+    setStatSort((prev) => {
+      if (prev && prev.key === key) {
+        return { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' };
+      }
+      if (!prev && key === defaultStatSortKey) {
+        return { key, dir: 'asc' };
+      }
+      return { key, dir: defaultDir };
+    });
+  };
+
+  const scopedPlayers = useMemo(
     () =>
       state.clubs
         .filter((c) => scopedClubIds.size === 0 || scopedClubIds.has(c.id))
-        .flatMap((c) => c.players.map((p) => ({ player: p, club: c })))
+        .flatMap((c) => c.players.map((p) => ({ player: p, club: c }))),
+    [state.clubs, scopedClubIds]
+  );
+
+  const statRanking = useMemo(() => {
+    let base: typeof scopedPlayers;
+    if (statTab === 'goals') {
+      base = scopedPlayers
         .filter((item) => item.player.goals > 0 || item.player.assists > 0)
         .sort(
           (a, b) =>
             b.player.goals - a.player.goals ||
             b.player.assists - a.player.assists ||
+            a.player.appearances - b.player.appearances ||
             b.player.overall - a.player.overall
-        )
-        .slice(0, 10),
-    [state.clubs, scopedClubIds]
-  );
+        );
+    } else if (statTab === 'assists') {
+      base = scopedPlayers
+        .filter((item) => item.player.assists > 0 || item.player.goals > 0)
+        .sort(
+          (a, b) =>
+            b.player.assists - a.player.assists ||
+            b.player.goals - a.player.goals ||
+            b.player.averageRating - a.player.averageRating
+        );
+    } else if (statTab === 'contrib') {
+      base = scopedPlayers
+        .filter((item) => item.player.goals + item.player.assists > 0)
+        .sort(
+          (a, b) =>
+            b.player.goals + b.player.assists - (a.player.goals + a.player.assists) ||
+            b.player.goals - a.player.goals ||
+            b.player.averageRating - a.player.averageRating
+        );
+    } else if (statTab === 'rating') {
+      base = scopedPlayers
+        .filter((item) => item.player.appearances > 0)
+        .sort(
+          (a, b) =>
+            b.player.averageRating - a.player.averageRating ||
+            b.player.appearances - a.player.appearances ||
+            b.player.overall - a.player.overall
+        );
+    } else if (statTab === 'cards') {
+      base = scopedPlayers
+        .filter((item) => item.player.redCards > 0 || item.player.yellowCards > 0)
+        .sort(
+          (a, b) =>
+            b.player.redCards * 3 + b.player.yellowCards - (a.player.redCards * 3 + a.player.yellowCards) ||
+            b.player.redCards - a.player.redCards ||
+            b.player.yellowCards - a.player.yellowCards
+        );
+    } else {
+      base = scopedPlayers
+        .filter((item) => item.player.position === 'GK' && item.player.appearances > 0)
+        .sort(
+          (a, b) =>
+            (b.player.cleanSheets ?? 0) - (a.player.cleanSheets ?? 0) ||
+            (b.player.saves ?? 0) - (a.player.saves ?? 0) ||
+            b.player.averageRating - a.player.averageRating
+        );
+    }
+
+    if (!statSort) {
+      return base.slice(0, 15);
+    }
+
+    const mult = statSort.dir === 'asc' ? 1 : -1;
+    return [...base]
+      .sort((a, b) => {
+        let cmp = 0;
+        switch (statSort.key) {
+          case 'name':
+            cmp = a.player.name.localeCompare(b.player.name, 'pt-BR', { sensitivity: 'base' });
+            break;
+          case 'clubName':
+            cmp = a.club.name.localeCompare(b.club.name, 'pt-BR', { sensitivity: 'base' });
+            break;
+          case 'appearances':
+            cmp = a.player.appearances - b.player.appearances;
+            break;
+          case 'goals':
+            cmp = a.player.goals - b.player.goals;
+            break;
+          case 'assists':
+            cmp = a.player.assists - b.player.assists;
+            break;
+          case 'contrib':
+            cmp = a.player.goals + a.player.assists - (b.player.goals + b.player.assists);
+            break;
+          case 'cards':
+            cmp =
+              a.player.redCards * 3 +
+              a.player.yellowCards -
+              (b.player.redCards * 3 + b.player.yellowCards);
+            break;
+          case 'yellowCards':
+            cmp = a.player.yellowCards - b.player.yellowCards;
+            break;
+          case 'redCards':
+            cmp = a.player.redCards - b.player.redCards;
+            break;
+          case 'cleanSheets':
+            cmp = (a.player.cleanSheets ?? 0) - (b.player.cleanSheets ?? 0);
+            break;
+          case 'saves':
+            cmp = (a.player.saves ?? 0) - (b.player.saves ?? 0);
+            break;
+          case 'rating': {
+            const aVal = a.player.appearances > 0 ? a.player.averageRating : -1;
+            const bVal = b.player.appearances > 0 ? b.player.averageRating : -1;
+            if (aVal < 0 && bVal < 0) return 0;
+            if (aVal < 0) return 1;
+            if (bVal < 0) return -1;
+            cmp = aVal - bVal;
+            break;
+          }
+        }
+        return cmp !== 0
+          ? cmp * mult
+          : a.player.name.localeCompare(b.player.name, 'pt-BR', { sensitivity: 'base' });
+      })
+      .slice(0, 15);
+  }, [scopedPlayers, statTab, statSort]);
+
+  const renderStandingsSortBtn = (
+    key: StandingsSortKey,
+    label: string,
+    defaultDir: 'asc' | 'desc',
+    align: 'left' | 'center' | 'right' = 'right',
+    accentClass = ''
+  ) => {
+    const active = standingsSort.key === key;
+    return (
+      <button
+        type="button"
+        onClick={() => toggleStandingsSort(key, defaultDir)}
+        className={`focus-ring inline-flex items-center gap-0.5 uppercase tracking-[0.14em] transition-colors hover:text-white ${
+          align === 'right' ? 'flex-row-reverse' : align === 'center' ? 'justify-center' : ''
+        } ${active ? 'text-[#E5B869]' : ''} ${accentClass}`}
+      >
+        <span>{label}</span>
+        <span aria-hidden="true" className={active ? 'text-[9px] text-[#E5B869]' : 'text-[9px] opacity-35'}>
+          {active ? (standingsSort.dir === 'asc' ? '▲' : '▼') : '⇅'}
+        </span>
+      </button>
+    );
+  };
+
+  const renderStatSortBtn = (
+    key: StatSortKey,
+    label: string,
+    defaultDir: 'asc' | 'desc',
+    align: 'left' | 'right' = 'right',
+    accentClass = ''
+  ) => {
+    const active = effectiveStatSortKey === key;
+    return (
+      <button
+        type="button"
+        onClick={() => toggleStatSort(key, defaultDir)}
+        className={`focus-ring inline-flex items-center gap-0.5 uppercase tracking-[0.14em] transition-colors hover:text-white ${
+          align === 'right' ? 'flex-row-reverse' : ''
+        } ${active ? 'text-[#6CC4F5]' : ''} ${accentClass}`}
+      >
+        <span>{label}</span>
+        <span aria-hidden="true" className={active ? 'text-[9px] text-[#6CC4F5]' : 'text-[9px] opacity-35'}>
+          {active ? (effectiveStatSortDir === 'asc' ? '▲' : '▼') : '⇅'}
+        </span>
+      </button>
+    );
+  };
 
   const competitionTitle = sanitizeUiText(activeComp?.name ?? state.leagueName);
   const competitionShort = sanitizeUiText(activeComp?.shortName ?? state.leagueName);
@@ -276,7 +552,11 @@ export function StandingsView({ state }: StandingsViewProps) {
               <button
                 key={comp.id}
                 type="button"
-                onClick={() => setSelectedCompId(comp.id)}
+                onClick={() => {
+                  setSelectedCompId(comp.id);
+                  setStandingsSort({ key: 'rank', dir: 'asc' });
+                  setStatSort(null);
+                }}
                 className={`focus-ring relative -mb-px inline-flex min-h-[40px] shrink-0 items-center gap-1.5 border-b-2 whitespace-nowrap py-2 text-[11px] uppercase tracking-[0.1em] transition-colors sm:min-h-[38px] sm:text-xs ${
                   active
                     ? 'border-[#E5B869] font-bold text-white'
@@ -541,35 +821,75 @@ export function StandingsView({ state }: StandingsViewProps) {
             <table className="w-full border-collapse text-left text-[13px]">
               <thead>
                 <tr className="border-b border-white/[0.10] bg-[#141816] text-[10px] font-bold uppercase tracking-[0.14em] text-[#9EA6A0]">
-                  <th scope="col" className="w-9 py-2.5 pr-1 pl-2.5 text-center sm:w-12 sm:py-3 sm:pr-2 sm:pl-4">
-                    Pos
+                  <th
+                    scope="col"
+                    aria-sort={standingsSort.key === 'rank' ? (standingsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="w-11 py-2.5 pr-1 pl-2.5 text-center sm:w-14 sm:py-3 sm:pr-2 sm:pl-4"
+                  >
+                    {renderStandingsSortBtn('rank', 'Pos', 'asc', 'center')}
                   </th>
-                  <th scope="col" className="px-2 py-2.5 sm:px-3 sm:py-3">
-                    Clube
+                  <th
+                    scope="col"
+                    aria-sort={standingsSort.key === 'clubName' ? (standingsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="px-2 py-2.5 sm:px-3 sm:py-3"
+                  >
+                    {renderStandingsSortBtn('clubName', 'Clube', 'asc', 'left')}
                   </th>
-                  <th scope="col" className="w-9 px-1.5 py-2.5 text-right sm:w-11 sm:px-2 sm:py-3">
-                    J
+                  <th
+                    scope="col"
+                    aria-sort={standingsSort.key === 'played' ? (standingsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="w-10 px-1.5 py-2.5 text-right sm:w-12 sm:px-2 sm:py-3"
+                  >
+                    {renderStandingsSortBtn('played', 'J', 'desc', 'right')}
                   </th>
-                  <th scope="col" className="w-9 px-1.5 py-2.5 text-right sm:w-11 sm:px-2 sm:py-3">
-                    V
+                  <th
+                    scope="col"
+                    aria-sort={standingsSort.key === 'won' ? (standingsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="w-10 px-1.5 py-2.5 text-right sm:w-12 sm:px-2 sm:py-3"
+                  >
+                    {renderStandingsSortBtn('won', 'V', 'desc', 'right')}
                   </th>
-                  <th scope="col" className="hidden w-11 px-2 py-3 text-right sm:table-cell">
-                    E
+                  <th
+                    scope="col"
+                    aria-sort={standingsSort.key === 'drawn' ? (standingsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="hidden w-12 px-2 py-3 text-right sm:table-cell"
+                  >
+                    {renderStandingsSortBtn('drawn', 'E', 'desc', 'right')}
                   </th>
-                  <th scope="col" className="hidden w-11 px-2 py-3 text-right sm:table-cell">
-                    D
+                  <th
+                    scope="col"
+                    aria-sort={standingsSort.key === 'lost' ? (standingsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="hidden w-12 px-2 py-3 text-right sm:table-cell"
+                  >
+                    {renderStandingsSortBtn('lost', 'D', 'desc', 'right')}
                   </th>
-                  <th scope="col" className="hidden w-11 px-2 py-3 text-right sm:table-cell">
-                    GP
+                  <th
+                    scope="col"
+                    aria-sort={standingsSort.key === 'goalsFor' ? (standingsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="hidden w-13 px-2 py-3 text-right sm:table-cell"
+                  >
+                    {renderStandingsSortBtn('goalsFor', 'GP', 'desc', 'right')}
                   </th>
-                  <th scope="col" className="hidden w-11 px-2 py-3 text-right sm:table-cell">
-                    GC
+                  <th
+                    scope="col"
+                    aria-sort={standingsSort.key === 'goalsAgainst' ? (standingsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="hidden w-13 px-2 py-3 text-right sm:table-cell"
+                  >
+                    {renderStandingsSortBtn('goalsAgainst', 'GC', 'desc', 'right')}
                   </th>
-                  <th scope="col" className="w-10 px-1.5 py-2.5 text-right sm:w-13 sm:px-2 sm:py-3">
-                    SG
+                  <th
+                    scope="col"
+                    aria-sort={standingsSort.key === 'goalDiff' ? (standingsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="w-12 px-1.5 py-2.5 text-right sm:w-14 sm:px-2 sm:py-3"
+                  >
+                    {renderStandingsSortBtn('goalDiff', 'SG', 'desc', 'right')}
                   </th>
-                  <th scope="col" className="w-11 py-2.5 pr-3 pl-1.5 text-right text-[#E5B869] sm:w-14 sm:px-3 sm:py-3">
-                    Pts
+                  <th
+                    scope="col"
+                    aria-sort={standingsSort.key === 'points' ? (standingsSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="w-13 py-2.5 pr-3 pl-1.5 text-right text-[#E5B869] sm:w-16 sm:px-3 sm:py-3"
+                  >
+                    {renderStandingsSortBtn('points', 'Pts', 'desc', 'right', 'text-[#E5B869]')}
                   </th>
                   <th scope="col" className="hidden px-3 py-3 text-right md:table-cell">
                     Forma
@@ -580,8 +900,8 @@ export function StandingsView({ state }: StandingsViewProps) {
                 </tr>
               </thead>
               <tbody>
-                {standings.map((row, idx) => {
-                  const rank = idx + 1;
+                {sortedStandings.map((row) => {
+                  const rank = row.officialRank;
                   const isUser = row.clubId === userClub.id;
                   const nextMatch = nextOpponentByClub.get(row.clubId);
                   const zoneStyle = getRankZoneStyle(
@@ -590,12 +910,14 @@ export function StandingsView({ state }: StandingsViewProps) {
                     isState,
                     isTwentyClubs
                   );
-                  const divider = getZoneDividerAfterRank(
-                    rank,
-                    standings.length,
-                    isState,
-                    isTwentyClubs
-                  );
+                  const divider = isOfficialOrder
+                    ? getZoneDividerAfterRank(
+                        rank,
+                        standings.length,
+                        isState,
+                        isTwentyClubs
+                      )
+                    : null;
 
                   return (
                     <Fragment key={row.clubId}>
@@ -798,25 +1120,68 @@ export function StandingsView({ state }: StandingsViewProps) {
         </section>
       ))}
 
-      {/* Artilharia da Competição no padrão Editorial */}
+      {/* Central de Estatísticas do Campeonato no padrão Editorial */}
       <section className="overflow-hidden rounded-[4px] border border-white/[0.08] border-t-2 border-t-[#6CC4F5] bg-[#1B201D]">
-        <header className="flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#141816] px-3.5 py-3 sm:px-5 sm:py-3.5">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#141816] px-3.5 py-3 sm:px-5 sm:py-3.5">
           <div className="min-w-0">
             <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-[#6CC4F5]">
-              GOLEADORES DO CAMPEONATO
+              ESTATÍSTICAS INDIVIDUAIS DO CAMPEONATO
             </span>
             <h2 className="truncate font-display text-base font-extrabold uppercase tracking-tight text-white">
-              Artilharia · {competitionShort}
+              Líderes e Disciplina · {competitionShort}
             </h2>
           </div>
           <span className="shrink-0 rounded-[2px] border border-white/[0.08] border-l-[3px] border-l-[#6CC4F5] bg-[#1B201D] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider tabular-nums text-[#6CC4F5]">
-            Top {Math.max(topScorers.length, 10)}
+            Top {Math.max(statRanking.length, 15)}
           </span>
         </header>
 
-        {topScorers.length === 0 ? (
+        {/* Seletor editorial de categorias estatísticas */}
+        <div
+          role="tablist"
+          aria-label="Categorias de estatísticas do campeonato"
+          className="no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-white/[0.08] bg-[#141816]/85 px-3 py-2 sm:px-5"
+        >
+          {(
+            [
+              { id: 'goals', label: 'Artilharia' },
+              { id: 'assists', label: 'Assistências' },
+              { id: 'contrib', label: 'Participações (G+A)' },
+              { id: 'rating', label: 'Nota Média' },
+              { id: 'cards', label: 'Cartões (CA/CV)' },
+              { id: 'keepers', label: 'Goleiros' },
+            ] as const
+          ).map((item) => {
+            const active = statTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setStatTab(item.id);
+                  setStatSort(null);
+                }}
+                className={`focus-ring shrink-0 rounded-[2px] border px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                  active
+                    ? 'border-[#6CC4F5]/50 border-l-[3px] border-l-[#6CC4F5] bg-[#6CC4F5]/15 text-white'
+                    : 'border-white/[0.08] bg-[#1B201D] text-[#9EA6A0] hover:border-white/20 hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {statRanking.length === 0 ? (
           <p className="px-4 py-5 text-xs text-[#9EA6A0] sm:px-5 sm:py-6">
-            A bola ainda não balançou as redes nesta competição.
+            {statTab === 'cards'
+              ? 'Nenhum cartão registrado nesta competição até o momento.'
+              : statTab === 'keepers'
+                ? 'Nenhum goleiro entrou em campo nesta competição até o momento.'
+                : 'Ainda não há estatísticas suficientes registradas nesta competição.'}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -826,23 +1191,135 @@ export function StandingsView({ state }: StandingsViewProps) {
                   <th scope="col" className="w-9 py-2.5 pr-1 pl-3 text-center sm:w-12 sm:pr-2 sm:pl-5">
                     #
                   </th>
-                  <th scope="col" className="px-2 py-2.5 sm:px-3">
-                    Atleta
+                  <th
+                    scope="col"
+                    aria-sort={effectiveStatSortKey === 'name' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="px-2 py-2.5 sm:px-3"
+                  >
+                    {renderStatSortBtn('name', 'Atleta', 'asc', 'left')}
                   </th>
-                  <th scope="col" className="hidden px-3 py-2.5 sm:table-cell">
-                    Clube
+                  <th
+                    scope="col"
+                    aria-sort={effectiveStatSortKey === 'clubName' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="hidden px-3 py-2.5 sm:table-cell"
+                  >
+                    {renderStatSortBtn('clubName', 'Clube', 'asc', 'left')}
                   </th>
-                  <th scope="col" className="w-14 px-2 py-2.5 text-right text-[#E5B869] sm:w-20 sm:px-3">
-                    Gols
+                  <th
+                    scope="col"
+                    aria-sort={effectiveStatSortKey === 'appearances' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    className="w-12 px-2 py-2.5 text-right sm:w-14"
+                    title="Jogos disputados"
+                  >
+                    {renderStatSortBtn('appearances', 'J', 'desc', 'right')}
                   </th>
-                  <th scope="col" className="w-16 py-2.5 pr-3 pl-2 text-right sm:w-24 sm:pr-5 sm:pl-3">
-                    Assist.
-                  </th>
+                  {statTab === 'cards' ? (
+                    <>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'yellowCards' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="w-16 px-2 py-2.5 text-right text-[#FCD34D]"
+                        title="Cartões amarelos"
+                      >
+                        {renderStatSortBtn('yellowCards', 'CA', 'desc', 'right', 'text-[#FCD34D]')}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'redCards' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="w-16 px-2 py-2.5 text-right text-[#F87171]"
+                        title="Cartões vermelhos"
+                      >
+                        {renderStatSortBtn('redCards', 'CV', 'desc', 'right', 'text-[#F87171]')}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'rating' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="w-16 py-2.5 pr-3 pl-2 text-right sm:pr-5"
+                        title="Nota média"
+                      >
+                        {renderStatSortBtn('rating', 'Nota', 'desc', 'right')}
+                      </th>
+                    </>
+                  ) : statTab === 'keepers' ? (
+                    <>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'cleanSheets' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="w-16 px-2 py-2.5 text-right text-[#4ADE80]"
+                        title="Jogos sem sofrer gol"
+                      >
+                        {renderStatSortBtn('cleanSheets', 'SG', 'desc', 'right', 'text-[#4ADE80]')}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'saves' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="w-16 px-2 py-2.5 text-right text-[#6CC4F5]"
+                        title="Defesas registradas"
+                      >
+                        {renderStatSortBtn('saves', 'Def.', 'desc', 'right', 'text-[#6CC4F5]')}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'rating' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="w-16 py-2.5 pr-3 pl-2 text-right sm:pr-5"
+                        title="Nota média"
+                      >
+                        {renderStatSortBtn('rating', 'Nota', 'desc', 'right')}
+                      </th>
+                    </>
+                  ) : (
+                    <>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'goals' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="w-16 px-2 py-2.5 text-right text-[#E5B869]"
+                        title="Gols marcados"
+                      >
+                        {renderStatSortBtn('goals', 'Gols', 'desc', 'right', 'text-[#E5B869]')}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'assists' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="w-16 px-2 py-2.5 text-right text-[#6CC4F5]"
+                        title="Assistências"
+                      >
+                        {renderStatSortBtn('assists', 'Assist.', 'desc', 'right', 'text-[#6CC4F5]')}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'contrib' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="hidden w-16 px-2 py-2.5 text-right text-white/85 md:table-cell"
+                        title="Participações em gol (Gols + Assistências)"
+                      >
+                        {renderStatSortBtn('contrib', 'G+A', 'desc', 'right', 'text-white/85')}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'cards' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="hidden w-18 px-2 py-2.5 text-right md:table-cell"
+                        title="Cartões (Amarelo / Vermelho)"
+                      >
+                        {renderStatSortBtn('cards', 'CA/CV', 'desc', 'right')}
+                      </th>
+                      <th
+                        scope="col"
+                        aria-sort={effectiveStatSortKey === 'rating' ? (effectiveStatSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                        className="w-16 py-2.5 pr-3 pl-2 text-right sm:pr-5"
+                        title="Nota média"
+                      >
+                        {renderStatSortBtn('rating', 'Nota', 'desc', 'right')}
+                      </th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {topScorers.map(({ player, club }, idx) => {
+                {statRanking.map(({ player, club }, idx) => {
                   const isUserClub = club.id === userClub.id;
+                  const ratingLabel =
+                    player.appearances > 0 && player.averageRating > 0
+                      ? player.averageRating.toFixed(1)
+                      : '—';
                   return (
                     <tr
                       key={player.id}
@@ -883,12 +1360,54 @@ export function StandingsView({ state }: StandingsViewProps) {
                           {isUserClub && <UserStarBadge />}
                         </div>
                       </td>
-                      <td className="px-2 py-2 text-right font-extrabold tabular-nums text-[#E5B869] sm:px-3 sm:py-2.5">
-                        {player.goals}
+                      <td className="px-2 py-2 text-right font-semibold tabular-nums text-white/80 sm:py-2.5">
+                        {player.appearances}
                       </td>
-                      <td className="py-2 pr-3 pl-2 text-right tabular-nums text-[#6CC4F5] sm:py-2.5 sm:pr-5 sm:pl-3">
-                        {player.assists}
-                      </td>
+                      {statTab === 'cards' ? (
+                        <>
+                          <td className="px-2 py-2 text-right font-extrabold tabular-nums text-[#FCD34D] sm:py-2.5">
+                            {player.yellowCards}
+                          </td>
+                          <td className="px-2 py-2 text-right font-extrabold tabular-nums text-[#F87171] sm:py-2.5">
+                            {player.redCards}
+                          </td>
+                          <td className="py-2 pr-3 pl-2 text-right font-semibold tabular-nums text-white/85 sm:py-2.5 sm:pr-5">
+                            {ratingLabel}
+                          </td>
+                        </>
+                      ) : statTab === 'keepers' ? (
+                        <>
+                          <td className="px-2 py-2 text-right font-extrabold tabular-nums text-[#4ADE80] sm:py-2.5">
+                            {player.cleanSheets ?? 0}
+                          </td>
+                          <td className="px-2 py-2 text-right font-bold tabular-nums text-[#6CC4F5] sm:py-2.5">
+                            {player.saves ?? 0}
+                          </td>
+                          <td className="py-2 pr-3 pl-2 text-right font-semibold tabular-nums text-white/85 sm:py-2.5 sm:pr-5">
+                            {ratingLabel}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="px-2 py-2 text-right font-extrabold tabular-nums text-[#E5B869] sm:py-2.5">
+                            {player.goals}
+                          </td>
+                          <td className="px-2 py-2 text-right font-bold tabular-nums text-[#6CC4F5] sm:py-2.5">
+                            {player.assists}
+                          </td>
+                          <td className="hidden px-2 py-2 text-right font-extrabold tabular-nums text-white md:table-cell sm:py-2.5">
+                            {player.goals + player.assists}
+                          </td>
+                          <td className="hidden px-2 py-2 text-right text-xs tabular-nums md:table-cell sm:py-2.5">
+                            <span className="text-[#FCD34D]">{player.yellowCards}</span>
+                            <span className="mx-0.5 text-white/30">/</span>
+                            <span className="text-[#F87171]">{player.redCards}</span>
+                          </td>
+                          <td className="py-2 pr-3 pl-2 text-right font-bold tabular-nums text-[#4ADE80] sm:py-2.5 sm:pr-5">
+                            {ratingLabel}
+                          </td>
+                        </>
+                      )}
                     </tr>
                   );
                 })}

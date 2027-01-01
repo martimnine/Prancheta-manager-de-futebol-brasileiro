@@ -27,6 +27,7 @@ import type {
 } from '../../game/types';
 import {
   buildGeneratedPlayer,
+  generateDefaultStaffMarket,
   generateStaffMember,
   pickBestLineup,
 } from '../../game/worldGenerator';
@@ -489,9 +490,25 @@ export function createGameStateFromDataPack(
     .filter((p) => p.clubId === null && !p.id.startsWith('real-intl-'))
     .map((fa) => hydrateNamedPlayer(fa, rng));
 
-  const staffMarket: StaffMember[] = pack.staff
+  const packFreeStaff: StaffMember[] = pack.staff
     .filter((s) => !s.clubId)
     .map((st) => hydrateNamedStaff(st, rng));
+  const usedStaffNames = new Set<string>([
+    ...packFreeStaff.map((s) => s.name),
+    ...clubs.flatMap((c) => (c.staff ?? []).map((s) => s.name)),
+  ]);
+  const staffMarket: StaffMember[] =
+    packFreeStaff.length >= 12
+      ? packFreeStaff
+      : [
+          ...packFreeStaff,
+          ...generateDefaultStaffMarket(
+            rng,
+            usedStaffNames,
+            15 - packFreeStaff.length,
+            'stm-pack'
+          ),
+        ];
 
   const userClub = clubs.find((c) => c.id === targetClubSeed.id) ?? clubs[0];
   const leagueDefs = pack.competitions
