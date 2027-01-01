@@ -482,20 +482,17 @@ export function GameShell({
 
       {/* Barra Superior: Desktop (h-14) ou Barra Única Compacta Mobile Paisagem (44px, sem dock inferior) */}
       <header
-        className={`broadcast-topbar safe-area-x safe-area-top z-30 shrink-0 bg-[#191C1A]/95 ${
+        className={`broadcast-topbar topbar-premium safe-area-x safe-area-top z-30 shrink-0 ${
           isDesktopLayout
             ? 'relative h-14'
             : isShortLandscape
               ? 'sticky top-0 h-11'
               : 'sticky top-0 h-12'
         }`}
-        style={{
-          borderTop: `2px solid ${clubPrimary}`,
-          boxShadow: `0 10px 30px rgba(2, 6, 16, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.1)`,
-        }}
+        data-match-day={matchToday && !state.seasonFinished ? 'true' : undefined}
       >
         {isDesktopLayout ? (
-          <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-2 px-3 xl:px-4 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <div className="topbar-hud-content topbar-hud-content--desktop relative z-10 mx-auto flex h-full max-w-[1600px] items-center justify-between gap-2 px-3 xl:px-4 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
             {/* Esquerda: Bloco de Identidade do Clube clicável (leva ao Gabinete) */}
             <div className="flex min-w-0 shrink items-center 2xl:justify-self-start">
               <button
@@ -503,7 +500,7 @@ export function GameShell({
                 onClick={() => handleSelectScreen('dashboard')}
                 aria-label={`${userClub.name} — ${clubStandingLabel}. Voltar ao Gabinete`}
                 title={`${userClub.name} · ${clubStandingLabel}`}
-                className="focus-ring group flex min-w-0 items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-left transition-colors hover:bg-white/[0.06] active:scale-[0.98]"
+                className="topbar-club-identity focus-ring group flex min-w-0 items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-left transition-colors hover:bg-white/[0.06] active:scale-[0.98]"
               >
                 <ClubCrest
                   shortName={userClub.shortName}
@@ -528,7 +525,7 @@ export function GameShell({
             {/* Centro: Pílula Glass Central com os 7 pilares claros e rótulos sempre visíveis */}
             <nav
               aria-label="Navegação principal do clube"
-              className="glass-pill no-scrollbar flex h-10 max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-[#151816]/95 px-1.5 2xl:justify-self-center"
+              className="topbar-nav topbar-nav--desktop no-scrollbar flex h-10 min-w-0 max-w-full shrink items-center gap-0.5 overflow-x-auto rounded-full px-1.5 2xl:justify-self-center"
             >
               {NAV_PILLARS.map((item) => {
                 const Icon = item.icon;
@@ -543,7 +540,7 @@ export function GameShell({
                     aria-label={`${item.label} (Atalho ${item.shortcut})`}
                     title={`${item.label} (${item.shortcut})`}
                     onClick={() => handleSelectScreen(item.id, item.intent)}
-                    className={`focus-ring relative flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] transition-all duration-150 active:scale-[0.97] xl:px-2.5 xl:text-xs ${
+                    className={`topbar-nav-tab focus-ring relative flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] transition-all duration-150 active:scale-[0.97] xl:px-2.5 xl:text-xs ${
                       active
                         ? 'font-bold text-white'
                         : 'font-medium text-[#A6ACA7] hover:bg-white/[0.08] hover:text-white'
@@ -598,7 +595,7 @@ export function GameShell({
               {/* Pílula de Saldo + Delta Animado (Desktop) */}
               <div className="relative hidden shrink-0 items-center gap-1.5 lg:inline-flex">
                 <div
-                  className="glass-pill inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[11px] tabular-nums"
+                  className="glass-pill topbar-value-chip inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[11px] tabular-nums"
                   title="Saldo disponível em caixa"
                 >
                   <span
@@ -654,7 +651,7 @@ export function GameShell({
               <div
                 title={`Data atual: ${fullCareerDate}`}
                 aria-live="polite"
-                className={`glass-pill inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold tabular-nums transition-colors duration-200 xl:px-3 ${
+                className={`glass-pill topbar-date-chip inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold tabular-nums transition-colors duration-200 xl:px-3 ${
                   datePulse
                     ? 'border-[#22C55E]/80 bg-[#22C55E]/20 text-emerald-100 shadow-[0_0_16px_rgba(34,197,94,0.42)]'
                     : 'text-white/95'
@@ -674,7 +671,7 @@ export function GameShell({
                 <button
                   type="button"
                   onClick={() => handleSelectScreen('matchday')}
-                  className="focus-ring inline-flex h-9 items-center gap-1 rounded-full bg-[#22C55E] px-3.5 text-xs font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_20px_rgba(34,197,94,0.42),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-150 hover:brightness-110 active:scale-[0.97] whitespace-nowrap xl:px-4"
+                  className="topbar-cta topbar-cta--matchday focus-ring inline-flex h-9 items-center gap-1 rounded-full bg-[#22C55E] px-3.5 text-xs font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_20px_rgba(34,197,94,0.42),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-150 hover:brightness-110 active:scale-[0.97] whitespace-nowrap xl:px-4"
                 >
                   <MatchWhistleIcon className="h-3.5 w-3.5" aria-hidden={true} />
                   <span>DIA DE JOGO</span>
@@ -695,7 +692,7 @@ export function GameShell({
                     type="button"
                     disabled={isAdvancing}
                     onClick={onAdvanceToMatchday ?? onAdvanceDay}
-                    className="btn-action focus-ring inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-xs font-bold uppercase tracking-wider shadow-[0_4px_18px_rgba(255,197,61,0.32)] transition-all duration-150 active:scale-[0.97] disabled:cursor-wait disabled:opacity-80 whitespace-nowrap xl:px-4"
+                    className="topbar-cta topbar-cta--advance btn-action focus-ring inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-xs font-bold uppercase tracking-wider shadow-[0_4px_18px_rgba(255,197,61,0.32)] transition-all duration-150 active:scale-[0.97] disabled:cursor-wait disabled:opacity-80 whitespace-nowrap xl:px-4"
                   >
                     <span>{isAdvancing ? 'AVANÇANDO' : 'CONTINUAR'}</span>
                     <ChevronRightIcon
@@ -708,7 +705,7 @@ export function GameShell({
                 <button
                   type="button"
                   onClick={() => onOpenSeasonEnd?.()}
-                  className="focus-ring inline-flex h-9 items-center gap-1 rounded-full bg-[#22C55E] px-4 text-xs font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_20px_rgba(34,197,94,0.42),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-150 hover:brightness-110 active:scale-[0.97] whitespace-nowrap"
+                  className="topbar-cta topbar-cta--season-end focus-ring inline-flex h-9 items-center gap-1 rounded-full bg-[#22C55E] px-4 text-xs font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_20px_rgba(34,197,94,0.42),inset_0_1px_0_rgba(255,255,255,0.35)] transition-all duration-150 hover:brightness-110 active:scale-[0.97] whitespace-nowrap"
                 >
                   <span>FECHAR {state.seasonYear}</span>
                   <ChevronRightIcon className="h-4 w-4 -mr-1" aria-hidden />
@@ -718,7 +715,7 @@ export function GameShell({
           </div>
         ) : (
           /* MOBILE / MOBILE PAISAGEM: UMA ÚNICA BARRA COMPACTA NO TOPO (44px, sem dock inferior) */
-          <div className="mx-auto flex h-full w-full max-w-[1600px] items-center gap-1.5 px-2">
+          <div className="topbar-hud-content topbar-hud-content--mobile relative z-10 mx-auto flex h-full w-full max-w-[1600px] items-center gap-1.5 px-2">
             {/* Esquerda: Pausa + Mini Escudo do Clube + Saldo compacto */}
             <div className="flex shrink-0 items-center gap-1">
               <button
@@ -750,7 +747,7 @@ export function GameShell({
               </button>
 
               <div
-                className="glass-pill inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] tabular-nums"
+                className="glass-pill topbar-value-chip inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] tabular-nums"
                 title="Saldo disponível em caixa"
               >
                 <span
@@ -782,7 +779,7 @@ export function GameShell({
             {/* Centro: 7 Pilares deslizáveis (rótulo no ativo, ícones limpos nos demais) */}
             <nav
               aria-label="Navegação principal do clube"
-              className="glass-pill mobile-nav-strip h-9 min-w-0 flex-1 rounded-full bg-[#151816]/95 px-1"
+              className="topbar-nav topbar-nav--mobile mobile-nav-strip h-9 min-w-0 flex-1 rounded-full px-1"
             >
               {NAV_PILLARS.map((item) => {
                 const Icon = item.icon;
@@ -800,7 +797,7 @@ export function GameShell({
                     aria-label={item.label}
                     title={item.label}
                     onClick={() => handleSelectScreen(item.id, item.intent)}
-                    className={`focus-ring relative inline-flex h-[30px] shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-full text-[11px] transition-all active:scale-[0.97] ${
+                    className={`topbar-nav-tab focus-ring relative inline-flex h-[30px] shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-full text-[11px] transition-all active:scale-[0.97] ${
                       active
                         ? 'gap-1 px-2.5 font-bold text-white'
                         : 'w-8 px-0 font-semibold text-[#A6ACA7] hover:text-white'
@@ -850,7 +847,7 @@ export function GameShell({
               <div
                 title={`Data atual: ${fullCareerDate}`}
                 aria-live="polite"
-                className={`glass-pill hidden h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-semibold tabular-nums min-[560px]:inline-flex ${
+                className={`glass-pill topbar-date-chip hidden h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-semibold tabular-nums min-[560px]:inline-flex ${
                   datePulse
                     ? 'border-[#22C55E]/80 bg-[#22C55E]/20 text-emerald-100'
                     : 'text-white/90'
@@ -863,7 +860,7 @@ export function GameShell({
                 <button
                   type="button"
                   onClick={() => handleSelectScreen('matchday')}
-                  className="focus-ring inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#22C55E] px-3 text-[11px] font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_16px_rgba(34,197,94,0.45),inset_0_1px_0_rgba(255,255,255,0.3)] active:scale-[0.97]"
+                  className="topbar-cta topbar-cta--matchday focus-ring inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#22C55E] px-3 text-[11px] font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_16px_rgba(34,197,94,0.45),inset_0_1px_0_rgba(255,255,255,0.3)] active:scale-[0.97]"
                 >
                   <MatchWhistleIcon className="h-3.5 w-3.5" aria-hidden={true} />
                   <span>JOGO</span>
@@ -874,7 +871,7 @@ export function GameShell({
                   type="button"
                   disabled={isAdvancing}
                   onClick={onAdvanceToMatchday ?? onAdvanceDay}
-                  className="btn-action focus-ring inline-flex h-9 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-3 text-[11px] font-bold uppercase tracking-wider shadow-[0_4px_14px_rgba(255,197,61,0.32)] active:scale-[0.97] disabled:cursor-wait disabled:opacity-80"
+                  className="topbar-cta topbar-cta--advance btn-action focus-ring inline-flex h-9 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-3 text-[11px] font-bold uppercase tracking-wider shadow-[0_4px_14px_rgba(255,197,61,0.32)] active:scale-[0.97] disabled:cursor-wait disabled:opacity-80"
                 >
                   <span>{isAdvancing ? 'AVANÇANDO' : 'CONTINUAR'}</span>
                   <ChevronRightIcon
@@ -886,7 +883,7 @@ export function GameShell({
                 <button
                   type="button"
                   onClick={() => onOpenSeasonEnd?.()}
-                  className="focus-ring inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#22C55E] px-3 text-[11px] font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_16px_rgba(34,197,94,0.45),inset_0_1px_0_rgba(255,255,255,0.3)] active:scale-[0.97]"
+                  className="topbar-cta topbar-cta--season-end focus-ring inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#22C55E] px-3 text-[11px] font-bold uppercase tracking-wider text-[#04120B] shadow-[0_0_16px_rgba(34,197,94,0.45),inset_0_1px_0_rgba(255,255,255,0.3)] active:scale-[0.97]"
                 >
                   <span>FECHAR {state.seasonYear}</span>
                   <ChevronRightIcon className="h-3.5 w-3.5 -mr-0.5" aria-hidden />
