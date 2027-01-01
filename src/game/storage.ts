@@ -37,6 +37,9 @@ export const DEFAULT_SETTINGS: GameSettings = {
   uiVolume: 65,
   sfxVolume: 80,
   crowdVolume: 70,
+  match3DEnabled: true,
+  narrationEnabled: true,
+  narrationVolume: 85,
 };
 
 export const SAVE_WARNING_EVENT = 'prancheta:save-warning';

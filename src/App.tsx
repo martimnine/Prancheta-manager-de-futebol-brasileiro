@@ -2011,6 +2011,7 @@ export default function App() {
             onApplyCounterTactic={handleUpdateTactics}
             onApplyTrainingAdjustment={handleApplyTrainingAdjustment}
             onToggleSound={() => handleUpdateSettings({ ...settings, soundEnabled: !settings.soundEnabled })}
+            onUpdateSettings={handleUpdateSettings}
             onNavigate={navigateScreen}
             onLiveMatchActiveChange={(active) => {
               liveMatchActiveRef.current = active;

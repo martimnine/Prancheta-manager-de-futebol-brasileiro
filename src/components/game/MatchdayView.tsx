@@ -110,6 +110,10 @@ const LazyMatchEntrance3DStage = React.lazy(() =>
   import('./MatchEntrance3DStage').then((m) => ({ default: m.MatchEntrance3DStage }))
 );
 
+const LazyLiveMatchStadium3D = React.lazy(() =>
+  import('./LiveMatchStadium3D').then((m) => ({ default: m.LiveMatchStadium3D }))
+);
+
 interface MatchdayViewProps {
   state: GameState;
   settings: GameSettings;
@@ -133,6 +137,7 @@ interface MatchdayViewProps {
     intensity?: 'leve' | 'media' | 'alta';
   }) => void;
   onToggleSound?: () => void;
+  onUpdateSettings?: (next: GameSettings) => void;
   onLiveMatchActiveChange?: (active: boolean) => void;
 }
 
@@ -247,6 +252,7 @@ export function MatchdayView({
   onApplyCounterTactic,
   onApplyTrainingAdjustment,
   onToggleSound,
+  onUpdateSettings,
   onLiveMatchActiveChange,
 }: MatchdayViewProps) {
   const userClub = getUserClub(state);
@@ -265,14 +271,23 @@ export function MatchdayView({
     seed: number;
   } | null>(null);
   const [matchVisualProfile, setMatchVisualProfile] = useState<MatchVisualProfile>('broadcast');
+  const [pitchViewMode, setPitchViewMode] = useState<'2d' | '3d'>(() =>
+    !settings.economyMode ? '3d' : '2d'
+  );
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
-  const [show3DHighlights, setShow3DHighlights] = useState<boolean>(() => !settings.economyMode);
+  const [show3DHighlights, setShow3DHighlights] = useState<boolean>(
+    () => !settings.economyMode && settings.match3DEnabled !== false
+  );
   const [active3DHighlight, setActive3DHighlight] = useState<MatchHighlight3DData | null>(null);
   const [activeEntrance3D, setActiveEntrance3D] = useState<MatchEntrance3DData | null>(null);
-  const [broadcastEnabled, setBroadcastEnabled] = useState<boolean>(true);
-  const [broadcastVolume, setBroadcastVolume] = useState<number>(85);
+  const [broadcastEnabled, setBroadcastEnabled] = useState<boolean>(
+    () => settings.narrationEnabled !== false
+  );
+  const [broadcastVolume, setBroadcastVolume] = useState<number>(
+    () => settings.narrationVolume ?? 85
+  );
   const [broadcastSubtitle, setBroadcastSubtitle] = useState<BroadcastSubtitleState | null>(null);
   const [broadcastCrowd, setBroadcastCrowd] = useState<CrowdStateSnapshot | null>(null);
   const lastShownHighlightKeyRef = useRef<string>('');
@@ -302,8 +317,30 @@ export function MatchdayView({
   }, [isLiveMatchOnPitch]);
 
   useEffect(() => {
+    const next3D = !settings.economyMode && settings.match3DEnabled !== false;
+    setShow3DHighlights(next3D);
+    if (!next3D) {
+      setActive3DHighlight(null);
+      setActiveEntrance3D(null);
+    }
+  }, [settings.economyMode, settings.match3DEnabled]);
+
+  useEffect(() => {
+    const nextEnabled = settings.narrationEnabled !== false;
+    const nextVol = settings.narrationVolume ?? 85;
+    setBroadcastEnabled(nextEnabled);
+    setBroadcastVolume(nextVol);
+    pranchetaBroadcastAddon.setMuted(!nextEnabled || !settings.soundEnabled);
+    pranchetaBroadcastAddon.setBusVolume(
+      'vozes',
+      (nextVol / 100) * ((settings.masterVolume ?? 75) / 100)
+    );
+  }, [settings.narrationEnabled, settings.narrationVolume, settings.soundEnabled, settings.masterVolume]);
+
+  useEffect(() => {
     if (settings.economyMode) {
       setShow3DHighlights(false);
+      setPitchViewMode('2d');
       setActive3DHighlight(null);
       setActiveEntrance3D(null);
       return;
@@ -2273,11 +2310,10 @@ export function MatchdayView({
                   title={broadcastEnabled ? 'Silenciar narração e comentários' : 'Ligar narração e comentários'}
                   onClick={() => {
                     pranchetaBroadcastAddon.unlockAudio();
-                    setBroadcastEnabled((prev) => {
-                      const next = !prev;
-                      pranchetaBroadcastAddon.setMuted(!next || !settings.soundEnabled);
-                      return next;
-                    });
+                    const next = !broadcastEnabled;
+                    setBroadcastEnabled(next);
+                    pranchetaBroadcastAddon.setMuted(!next || !settings.soundEnabled);
+                    onUpdateSettings?.({ ...settings, narrationEnabled: next });
                   }}
                   className={`focus-ring text-[10px] font-bold uppercase tracking-wider transition-colors ${
                     broadcastEnabled && settings.soundEnabled
@@ -2303,11 +2339,30 @@ export function MatchdayView({
                         'vozes',
                         (nextVal / 100) * ((settings.masterVolume ?? 75) / 100)
                       );
+                      onUpdateSettings?.({ ...settings, narrationVolume: nextVal });
                     }}
                     className="h-1 w-14 cursor-pointer accent-[#22C55E]"
                   />
                 )}
               </div>
+              <button
+                type="button"
+                aria-pressed={pitchViewMode === '3d' && !settings.economyMode}
+                disabled={settings.economyMode}
+                title={
+                  settings.economyMode
+                    ? 'Desativado automaticamente no Modo Econômico'
+                    : 'Alternar entre Estádio 3D ao vivo e campo tático 2D'
+                }
+                onClick={() => setPitchViewMode((prev) => (prev === '3d' ? '2d' : '3d'))}
+                className={`focus-ring min-h-[36px] rounded-[var(--radius-control)] border px-2 py-0.5 text-[10px] font-bold uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 ${
+                  pitchViewMode === '3d' && !settings.economyMode
+                    ? 'border-[#4ADE80]/70 bg-[#16231C] text-[#4ADE80]'
+                    : 'border-white/15 bg-[#151816]/85 text-[#A6ACA7] hover:border-white/30'
+                }`}
+              >
+                {pitchViewMode === '3d' && !settings.economyMode ? 'Estádio 3D' : 'Campo 2D'}
+              </button>
               <button
                 type="button"
                 aria-pressed={show3DHighlights && !settings.economyMode}
@@ -2318,14 +2373,13 @@ export function MatchdayView({
                     : 'Ativar ou desativar micro-cenas 3D de gols, pênaltis, grandes chances e substituições'
                 }
                 onClick={() => {
-                  setShow3DHighlights((prev) => {
-                    const next = !prev;
-                    if (!next) {
-                      setActive3DHighlight(null);
-                      setActiveEntrance3D(null);
-                    }
-                    return next;
-                  });
+                  const next = !show3DHighlights;
+                  setShow3DHighlights(next);
+                  if (!next) {
+                    setActive3DHighlight(null);
+                    setActiveEntrance3D(null);
+                  }
+                  onUpdateSettings?.({ ...settings, match3DEnabled: next });
                 }}
                 className={`focus-ring min-h-[36px] rounded-[var(--radius-control)] border px-2 py-0.5 text-[10px] font-bold uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-0 ${
                   show3DHighlights && !settings.economyMode
@@ -2527,10 +2581,13 @@ export function MatchdayView({
                     <button
                       key={profile}
                       type="button"
-                      aria-pressed={matchVisualProfile === profile}
-                      onClick={() => setMatchVisualProfile(profile)}
+                      aria-pressed={pitchViewMode === '2d' && matchVisualProfile === profile}
+                      onClick={() => {
+                        setMatchVisualProfile(profile);
+                        setPitchViewMode('2d');
+                      }}
                       className={`focus-ring min-h-9 rounded-[var(--radius-control)] border px-2.5 text-[10px] font-bold uppercase ${
-                        matchVisualProfile === profile
+                        pitchViewMode === '2d' && matchVisualProfile === profile
                           ? 'border-[#A9C7FF] bg-[#222623] text-white'
                           : 'border-white/15 bg-[#151816]/85 text-[#D8DDD9] hover:border-white/30'
                       }`}
@@ -2538,6 +2595,24 @@ export function MatchdayView({
                       {label}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    aria-pressed={pitchViewMode === '3d' && !settings.economyMode}
+                    disabled={settings.economyMode}
+                    title={
+                      settings.economyMode
+                        ? 'Desativado automaticamente no Modo Econômico'
+                        : 'Alternar entre campo tático 2D e Estádio 3D ao vivo'
+                    }
+                    onClick={() => setPitchViewMode((prev) => (prev === '3d' ? '2d' : '3d'))}
+                    className={`focus-ring min-h-9 rounded-[var(--radius-control)] border px-2.5 text-[10px] font-bold uppercase transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                      pitchViewMode === '3d' && !settings.economyMode
+                        ? 'border-[#4ADE80]/70 bg-[#16231C] text-[#4ADE80]'
+                        : 'border-white/15 bg-[#151816]/85 text-[#D8DDD9] hover:border-white/30'
+                    }`}
+                  >
+                    Estádio 3D
+                  </button>
                 </div>
                 {(settings.economyMode || settings.reduceMotion || prefersReducedMotion) && (
                   <span role="status" className="text-[10px] font-semibold text-[#FFC53D]">
@@ -2548,25 +2623,59 @@ export function MatchdayView({
                 )}
               </div>
               <div ref={livePitchRef} className="live-match-pitch relative isolate overflow-hidden rounded-[6px]">
-                <LiveMatchPitch
-                  snapshot={liveSim.snapshot}
-                  minute={liveSim.minute}
-                  latestEvent={latestEvent}
-                  presentationProfile={matchVisualProfile}
-                  matchSpeed={liveSim.speed}
-                  economyMode={settings.economyMode}
-                  reduceMotion={settings.reduceMotion}
-                  prefersReducedMotion={prefersReducedMotion}
-                  activeShoutLabel={
-                    TOUCHLINE_SHOUTS.find((shout) => shout.id === liveSim.snapshot.activeShoutId)?.shortLabel ?? null
-                  }
-                  onSelectPlayerToken={(playerId, isUserSide) => {
-                    if (isUserSide) {
-                      setLiveSubOutId(playerId);
-                      setBroadcastTab('subs');
+                {pitchViewMode === '3d' && !settings.economyMode ? (
+                  <React.Suspense
+                    fallback={
+                      <div className="flex h-[min(46vh,420px)] min-h-[280px] items-center justify-center rounded-[var(--radius-card)] border border-white/15 bg-[#0A0F14] text-xs font-semibold text-[#D8DDD9]">
+                        Carregando Estádio 3D ao vivo...
+                      </div>
                     }
-                  }}
-                />
+                  >
+                    <LazyLiveMatchStadium3D
+                      homeClub={{
+                        id: resultHome.id,
+                        name: resultHome.name,
+                        shortName: resultHome.shortName,
+                        stadiumName: getDisplayStadiumName(resultHome),
+                        stadiumCapacity: resultHome.stadiumCapacity,
+                        colors: resultHome.colors,
+                      }}
+                      awayClub={{
+                        name: resultAway.name,
+                        shortName: resultAway.shortName,
+                        colors: resultAway.colors,
+                      }}
+                      snapshot={liveSim.snapshot}
+                      minute={liveSim.minute}
+                      latestEvent={latestEvent}
+                      activeShoutLabel={
+                        TOUCHLINE_SHOUTS.find((shout) => shout.id === liveSim.snapshot.activeShoutId)?.shortLabel ?? null
+                      }
+                      economyMode={settings.economyMode}
+                      reduceMotion={settings.reduceMotion || prefersReducedMotion}
+                    />
+                  </React.Suspense>
+                ) : (
+                  <LiveMatchPitch
+                    snapshot={liveSim.snapshot}
+                    minute={liveSim.minute}
+                    latestEvent={latestEvent}
+                    presentationProfile={matchVisualProfile}
+                    matchSpeed={liveSim.speed}
+                    economyMode={settings.economyMode}
+                    reduceMotion={settings.reduceMotion}
+                    prefersReducedMotion={prefersReducedMotion}
+                    activeShoutLabel={
+                      TOUCHLINE_SHOUTS.find((shout) => shout.id === liveSim.snapshot.activeShoutId)?.shortLabel ?? null
+                    }
+                    onSelectPlayerToken={(playerId, isUserSide) => {
+                      if (isUserSide) {
+                        setLiveSubOutId(playerId);
+                        setBroadcastTab('subs');
+                      }
+                    }}
+                  />
+                )}
                 {activeEntrance3D && (
                   <React.Suspense
                     fallback={

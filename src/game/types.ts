@@ -885,12 +885,15 @@ export interface GameSettings {
   reduceMotion: boolean;
   economyMode?: boolean;
   videosEnabled?: boolean;
+  match3DEnabled?: boolean;
+  narrationEnabled?: boolean;
   oneHandMode?: boolean;
   aiDifficulty?: AiDifficulty;
   masterVolume?: number;
   uiVolume?: number;
   sfxVolume?: number;
   crowdVolume?: number;
+  narrationVolume?: number;
 }
 
 export interface ChallengeScenario {

@@ -1234,7 +1234,59 @@ export function GameShell({
                       className="w-full accent-[#2EA043]"
                     />
                   </label>
+
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span>Narração e comentários</span>
+                      <span className="font-bold tabular-nums text-[#6CC4F5]">
+                        {settings.narrationVolume ?? 85}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={settings.narrationVolume ?? 85}
+                      onChange={(e) => {
+                        const nextVal = Number(e.target.value);
+                        onUpdateSettings({ ...settings, narrationVolume: nextVal });
+                        pranchetaBroadcastAddon.setBusVolume(
+                          'vozes',
+                          (nextVal / 100) * ((settings.masterVolume ?? 75) / 100)
+                        );
+                      }}
+                      className="w-full accent-[#2EA043]"
+                    />
+                  </label>
                 </div>
+
+                <label className="flex items-center justify-between">
+                  <span>Narração e comentários na partida</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.narrationEnabled !== false}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      onUpdateSettings({ ...settings, narrationEnabled: next });
+                      pranchetaBroadcastAddon.setMuted(!next || !settings.soundEnabled);
+                    }}
+                    className="h-5 w-5 accent-[#157A3A]"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between">
+                  <span>Cenas 3D na partida (gols e lances)</span>
+                  <input
+                    type="checkbox"
+                    disabled={Boolean(settings.economyMode)}
+                    checked={settings.match3DEnabled !== false && !settings.economyMode}
+                    onChange={(e) =>
+                      onUpdateSettings({ ...settings, match3DEnabled: e.target.checked })
+                    }
+                    className="h-5 w-5 accent-[#157A3A] disabled:opacity-45"
+                  />
+                </label>
 
                 <label className="flex items-center justify-between">
                   <span>Modo leve (economiza bateria)</span>

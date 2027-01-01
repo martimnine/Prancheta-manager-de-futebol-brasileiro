@@ -1029,6 +1029,31 @@ export function TitleScreen({
                   </label>
 
                   <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                    <span className="font-medium text-[#1A1A1A]">Narração e comentários na partida</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.narrationEnabled !== false}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, narrationEnabled: e.target.checked })
+                      }
+                      className="newsprint-checkbox focus-ring"
+                    />
+                  </label>
+
+                  <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
+                    <span className="font-medium text-[#1A1A1A]">Cenas 3D na partida (gols e lances)</span>
+                    <input
+                      type="checkbox"
+                      disabled={Boolean(settings.economyMode)}
+                      checked={settings.match3DEnabled !== false && !settings.economyMode}
+                      onChange={(e) =>
+                        onUpdateSettings({ ...settings, match3DEnabled: e.target.checked })
+                      }
+                      className="newsprint-checkbox focus-ring disabled:opacity-45"
+                    />
+                  </label>
+
+                  <label className="flex cursor-pointer items-center justify-between gap-3 py-2.5">
                     <span className="font-medium text-[#1A1A1A]">
                       Modo leve (economiza bateria)
                     </span>
