@@ -67,6 +67,7 @@ import {
 import { TacticalPitchSideTable } from './TacticalPitchSideTable';
 import { TacticalZoneOverlay, TacticalZoneReadout } from './TacticalZoneBoard';
 import { StateButton, StatusPill } from '../ui/PranchetaUI';
+import { PranchetaTacticsScreen } from '../../prancheta-tactics/PranchetaTacticsScreen';
 
 interface TacticsViewProps {
   state: GameState;
@@ -89,6 +90,15 @@ interface TacticsViewProps {
     autoPick?: boolean;
   }) => void;
   onSwapPlayers: (playerIdA: string, playerIdB: string) => void;
+}
+
+export function TacticsView(props: TacticsViewProps) {
+  return <PranchetaTacticsScreen {...props} />;
+}
+
+/* ===== LEGADO PRESERVADO (referência) — não remover sem migrar os fluxos ===== */
+function TacticsViewLegacyUnused(_props: TacticsViewProps) {
+  return null;
 }
 
 const DUTY_LABEL_PT: Record<PlayerDuty, string> = {
@@ -175,7 +185,7 @@ function getFamiliarityColor(pct: number): string {
   return '#F87171';
 }
 
-export function TacticsView({ state, onUpdateTactics, onSwapPlayers }: TacticsViewProps) {
+function TacticsViewLegacyImpl({ state, onUpdateTactics, onSwapPlayers }: TacticsViewProps) {
   const userClub = getUserClub(state);
   const nextFix = getNextUserFixture(state);
   const oppClub = nextFix

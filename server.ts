@@ -3,6 +3,7 @@ import express, { type Response } from 'express';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { registerPranchetaTtsRoute } from './src/prancheta-audio-addon/server/pranchetaTtsRoute';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,8 +17,11 @@ export function createApiApp(): express.Express {
     res.json({
       ok: true,
       footballDataConfigured: Boolean(process.env.FOOTBALL_DATA_API_KEY?.trim()),
+      broadcastTtsConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
     });
   });
+
+  registerPranchetaTtsRoute(app);
 
   // ---------------------------------------------------------------------------
   // Mega Blueprint: Official/Authorized Data Sources, Cached Proxy & Auditor

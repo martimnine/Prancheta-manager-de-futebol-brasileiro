@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { soundEngine } from '../../audio/soundEngine';
+import { pranchetaBroadcastAddon } from '../../audio/pranchetaBroadcastAddon';
 import { GAME_TITLE } from '../../game/constants';
 import { computeStandings } from '../../game/matchEngine';
 import {
@@ -235,6 +236,11 @@ export function GameShell({
   useEffect(() => {
     if (mainScrollRef.current) {
       mainScrollRef.current.scrollTop = 0;
+    }
+    if (activeScreen !== 'matchday') {
+      soundEngine.stopAmbience();
+      pranchetaBroadcastAddon.pauseAmbience();
+      pranchetaBroadcastAddon.stopSpeech();
     }
   }, [activeScreen]);
 

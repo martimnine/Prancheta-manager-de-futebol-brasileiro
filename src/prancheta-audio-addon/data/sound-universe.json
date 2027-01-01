@@ -1,0 +1,2498 @@
+{
+  "schema_version": "3.0.0-prancheta-universe",
+  "generated_at": "2027-01-01T15:35:29.531Z",
+  "championship_name": "Campeonato Brasileiro — Série A",
+  "engine_philosophy": "Procedural Real-Time Audio Intelligence — Zero fixed monolithic audio libraries; every match is dynamically composed from club identity, tactical telemetry, 5 broadcast voices, reactive stadium beds, and career memory.",
+  "summary": {
+    "clubs_indexed": 4,
+    "events_mapped": 22,
+    "voices_configured": 5,
+    "stadium_ambient_beds": 14,
+    "pitch_foley_assets": 11,
+    "procedural_phrases_generated": 88,
+    "memory_hooks_indexed": 8
+  },
+  "audio_database": {
+    "codec": "opus_48k_48kbps_mono_vo / 96kbps_stereo_crowd",
+    "sample_rate_hz": 48000,
+    "loudness_target_lufs": -16,
+    "stem_slots": [
+      {
+        "club_id": "club_flamengo",
+        "entity_stems": [
+          "club_name_club_flamengo",
+          "club_nickname_club_flamengo",
+          "stadium_club_flamengo",
+          "anthem_bed_club_flamengo",
+          "chant_club_flamengo_1",
+          "chant_club_flamengo_2",
+          "chant_club_flamengo_3",
+          "chant_club_flamengo_4"
+        ],
+        "intensity_bands": 5,
+        "estimated_ram_mb": 6.8
+      },
+      {
+        "club_id": "club_palmeiras",
+        "entity_stems": [
+          "club_name_club_palmeiras",
+          "club_nickname_club_palmeiras",
+          "stadium_club_palmeiras",
+          "anthem_bed_club_palmeiras",
+          "chant_club_palmeiras_1",
+          "chant_club_palmeiras_2",
+          "chant_club_palmeiras_3"
+        ],
+        "intensity_bands": 5,
+        "estimated_ram_mb": 6.15
+      },
+      {
+        "club_id": "club_bahia",
+        "entity_stems": [
+          "club_name_club_bahia",
+          "club_nickname_club_bahia",
+          "stadium_club_bahia",
+          "anthem_bed_club_bahia",
+          "chant_club_bahia_1",
+          "chant_club_bahia_2",
+          "chant_club_bahia_3"
+        ],
+        "intensity_bands": 5,
+        "estimated_ram_mb": 6.15
+      },
+      {
+        "club_id": "club_gremio",
+        "entity_stems": [
+          "club_name_club_gremio",
+          "club_nickname_club_gremio",
+          "stadium_club_gremio",
+          "anthem_bed_club_gremio",
+          "chant_club_gremio_1",
+          "chant_club_gremio_2",
+          "chant_club_gremio_3"
+        ],
+        "intensity_bands": 5,
+        "estimated_ram_mb": 6.15
+      }
+    ]
+  },
+  "events_database": [
+    {
+      "id": "saida_de_bola",
+      "nome": "Saída de bola",
+      "categoria": "Fluxo",
+      "prioridade": "P1",
+      "intensidadeBase": 58,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "comentarista_tatico",
+      "cooldownSegundos": 120,
+      "reacaoTorcida": "Explosão inicial + cântico",
+      "ativo": true
+    },
+    {
+      "id": "primeiro_ataque",
+      "nome": "Primeiro ataque",
+      "categoria": "Ataque",
+      "prioridade": "P2",
+      "intensidadeBase": 54,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "comentarista_tatico",
+      "cooldownSegundos": 180,
+      "reacaoTorcida": "Murmúrio animado",
+      "ativo": true
+    },
+    {
+      "id": "ataque_perigoso",
+      "nome": "Ataque perigoso",
+      "categoria": "Ataque",
+      "prioridade": "P2",
+      "intensidadeBase": 68,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": null,
+      "cooldownSegundos": 10,
+      "reacaoTorcida": "Crescendo de antecipação",
+      "ativo": true
+    },
+    {
+      "id": "contra_ataque",
+      "nome": "Contra-ataque",
+      "categoria": "Ataque",
+      "prioridade": "P2",
+      "intensidadeBase": 72,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": null,
+      "cooldownSegundos": 12,
+      "reacaoTorcida": "Levante rápido das arquibancadas",
+      "ativo": true
+    },
+    {
+      "id": "finalizacao",
+      "nome": "Finalização",
+      "categoria": "Ataque",
+      "prioridade": "P2",
+      "intensidadeBase": 70,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": null,
+      "cooldownSegundos": 8,
+      "reacaoTorcida": "Suspiro coletivo",
+      "ativo": true
+    },
+    {
+      "id": "defesa_dificil",
+      "nome": "Defesa difícil",
+      "categoria": "Clímax",
+      "prioridade": "P1",
+      "intensidadeBase": 86,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "comentarista_tatico",
+      "cooldownSegundos": 6,
+      "reacaoTorcida": "Uuuuh seguido de aplausos",
+      "ativo": true
+    },
+    {
+      "id": "bola_na_trave",
+      "nome": "Bola na trave",
+      "categoria": "Clímax",
+      "prioridade": "P1",
+      "intensidadeBase": 88,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "comentarista_tatico",
+      "cooldownSegundos": 4,
+      "reacaoTorcida": "Grito cortado + choque",
+      "ativo": true
+    },
+    {
+      "id": "escanteio",
+      "nome": "Escanteio",
+      "categoria": "Bola Parada",
+      "prioridade": "P3",
+      "intensidadeBase": 52,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "reporter_torcida",
+      "cooldownSegundos": 14,
+      "reacaoTorcida": "Palmas cadenciadas + pressão",
+      "ativo": true
+    },
+    {
+      "id": "falta",
+      "nome": "Falta",
+      "categoria": "Bola Parada",
+      "prioridade": "P2",
+      "intensidadeBase": 58,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "comentarista_tatico",
+      "cooldownSegundos": 12,
+      "reacaoTorcida": "Reclamação / vaias",
+      "ativo": true
+    },
+    {
+      "id": "cartao_amarelo",
+      "nome": "Cartão amarelo",
+      "categoria": "Disciplina",
+      "prioridade": "P2",
+      "intensidadeBase": 56,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "reporter_campo",
+      "cooldownSegundos": 10,
+      "reacaoTorcida": "Vaia dirigida à arbitragem",
+      "ativo": true
+    },
+    {
+      "id": "cartao_vermelho",
+      "nome": "Cartão vermelho",
+      "categoria": "Disciplina",
+      "prioridade": "P0",
+      "intensidadeBase": 92,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "comentarista_tatico",
+      "cooldownSegundos": 0,
+      "reacaoTorcida": "Explosão de protesto ou euforia",
+      "ativo": true
+    },
+    {
+      "id": "substituicao",
+      "nome": "Substituição",
+      "categoria": "Gestão",
+      "prioridade": "P3",
+      "intensidadeBase": 42,
+      "vozPrincipal": "reporter_campo",
+      "vozSecundaria": "comentarista_tatico",
+      "cooldownSegundos": 12,
+      "reacaoTorcida": "Aplausos ou vaias ao substituído",
+      "ativo": true
+    },
+    {
+      "id": "lesao",
+      "nome": "Lesão",
+      "categoria": "Gestão",
+      "prioridade": "P2",
+      "intensidadeBase": 55,
+      "vozPrincipal": "reporter_campo",
+      "vozSecundaria": "narrador_principal",
+      "cooldownSegundos": 20,
+      "reacaoTorcida": "Silêncio preocupado",
+      "ativo": true
+    },
+    {
+      "id": "gol",
+      "nome": "Gol",
+      "categoria": "Clímax",
+      "prioridade": "P0",
+      "intensidadeBase": 96,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "comentarista_tatico",
+      "cooldownSegundos": 0,
+      "reacaoTorcida": "Explosão total + bateria + cântico",
+      "ativo": true
+    },
+    {
+      "id": "gol_acrescimos",
+      "nome": "Gol nos acréscimos",
+      "categoria": "Clímax",
+      "prioridade": "P0",
+      "intensidadeBase": 100,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "reporter_torcida",
+      "cooldownSegundos": 0,
+      "reacaoTorcida": "Catarse absoluta no estádio",
+      "ativo": true
+    },
+    {
+      "id": "virada",
+      "nome": "Virada",
+      "categoria": "Clímax",
+      "prioridade": "P0",
+      "intensidadeBase": 98,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "comentarista_tatico",
+      "cooldownSegundos": 0,
+      "reacaoTorcida": "Êxtase + choque visitante",
+      "ativo": true
+    },
+    {
+      "id": "empate",
+      "nome": "Empate",
+      "categoria": "Desfecho",
+      "prioridade": "P1",
+      "intensidadeBase": 76,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "apresentador_pos_jogo",
+      "cooldownSegundos": 15,
+      "reacaoTorcida": "Alívio ou frustração conforme mandante",
+      "ativo": true
+    },
+    {
+      "id": "classificacao",
+      "nome": "Classificação",
+      "categoria": "Desfecho",
+      "prioridade": "P0",
+      "intensidadeBase": 94,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "apresentador_pos_jogo",
+      "cooldownSegundos": 0,
+      "reacaoTorcida": "Festa prolongada + volta olímpica",
+      "ativo": true
+    },
+    {
+      "id": "eliminacao",
+      "nome": "Eliminação",
+      "categoria": "Desfecho",
+      "prioridade": "P0",
+      "intensidadeBase": 90,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "apresentador_pos_jogo",
+      "cooldownSegundos": 0,
+      "reacaoTorcida": "Silêncio pesado + aplausos ou protesto",
+      "ativo": true
+    },
+    {
+      "id": "titulo",
+      "nome": "Título",
+      "categoria": "Desfecho",
+      "prioridade": "P0",
+      "intensidadeBase": 100,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "apresentador_pos_jogo",
+      "cooldownSegundos": 0,
+      "reacaoTorcida": "Grito de campeão + hino em uníssono",
+      "ativo": true
+    },
+    {
+      "id": "rebaixamento",
+      "nome": "Rebaixamento",
+      "categoria": "Desfecho",
+      "prioridade": "P0",
+      "intensidadeBase": 92,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "apresentador_pos_jogo",
+      "cooldownSegundos": 0,
+      "reacaoTorcida": "Silêncio dramático + cobrança forte",
+      "ativo": true
+    },
+    {
+      "id": "acesso",
+      "nome": "Acesso",
+      "categoria": "Desfecho",
+      "prioridade": "P0",
+      "intensidadeBase": 95,
+      "vozPrincipal": "narrador_principal",
+      "vozSecundaria": "reporter_torcida",
+      "cooldownSegundos": 0,
+      "reacaoTorcida": "Choro de alegria + invasão sonora",
+      "ativo": true
+    }
+  ],
+  "context_database": {
+    "clubs": [
+      {
+        "id": "club_flamengo",
+        "nomeClube": "Rubro-Negro Carioca",
+        "apelido": "Rubro-Negro",
+        "cidade": "Rio de Janeiro",
+        "estado": "RJ",
+        "regiao": "Sudeste",
+        "estadio": "Maracanã",
+        "capacidade": 78838,
+        "historia": "Clube de massa fundado em 1895, tricampeão da Libertadores e dono de uma das maiores torcidas do planeta.",
+        "rivalidades": [
+          "Fluminense",
+          "Vasco",
+          "Botafogo",
+          "Alviverde Paulista"
+        ],
+        "importanciaNacional": "Gigante Nacional",
+        "momentoAtual": "Disputando a liderança com pressão constante por futebol ofensivo e títulos.",
+        "torcida": "Nação Rubro-Negra — massiva, barulhenta, apaixonada e impaciente quando o time recua.",
+        "cultura": "Futebol envolvente, arquibancada vibrante, bateria carioca e atmosfera de espetáculo noturno.",
+        "perfilTorcedores": "Exigente, caloroso, transforma o estádio em caldeirão nos grandes jogos.",
+        "cores": "Vermelho e Preto",
+        "simbolos": "Urubu, Manto Sagrado, Escudo CRF",
+        "hinoResumo": "Uma vez Flamengo, sempre Flamengo — referência a raça, amor e paixão.",
+        "canticos": [
+          "Vamos virar, Mengo!",
+          "Em dezembro de 81...",
+          "Acima de tudo rubro-negro!",
+          "Festa na arquibancada norte!"
+        ]
+      },
+      {
+        "id": "club_palmeiras",
+        "nomeClube": "Alviverde Paulista",
+        "apelido": "Alviverde",
+        "cidade": "São Paulo",
+        "estado": "SP",
+        "regiao": "Sudeste",
+        "estadio": "Allianz Parque",
+        "capacidade": 43713,
+        "historia": "Maior campeão brasileiro, fundado em 1914 com raízes italianas e cultura vencedora de alta intensidade.",
+        "rivalidades": [
+          "Corinthians",
+          "São Paulo",
+          "Santos",
+          "Rubro-Negro Carioca"
+        ],
+        "importanciaNacional": "Gigante Nacional",
+        "momentoAtual": "Equipe altamente competitiva, acostumada a decisões e viradas nos minutos finais.",
+        "torcida": "Torcida que canta e vibra — pressão acústica fechada e constante na arena.",
+        "cultura": "Organização tática, resiliência mental, base reveladora e força implacável em casa.",
+        "perfilTorcedores": "Canta durante os 90 minutos, empurra em bolas paradas e cobra entrega absoluta.",
+        "cores": "Verde e Branco",
+        "simbolos": "Periquito, Porco, Academia de Futebol",
+        "hinoResumo": "Quando surge o Alviverde imponente no gramado em que a luta o aguarda.",
+        "canticos": [
+          "Meu Palmeiras, meu Palmeiras!",
+          "Avanti Palestra!",
+          "Olê Porco!"
+        ]
+      },
+      {
+        "id": "club_bahia",
+        "nomeClube": "Esquadrão Baiano",
+        "apelido": "Esquadrão",
+        "cidade": "Salvador",
+        "estado": "BA",
+        "regiao": "Nordeste",
+        "estadio": "Arena Fonte Nova",
+        "capacidade": 47915,
+        "historia": "Primeiro campeão brasileiro (1959) e bicampeão em 1988, potência cultural do futebol nordestino.",
+        "rivalidades": [
+          "Vitória",
+          "Sport",
+          "Fortaleza"
+        ],
+        "importanciaNacional": "Tradição Série A",
+        "momentoAtual": "Projeto ambicioso de posse de bola agressiva buscando consolidação no G-6.",
+        "torcida": "Uma das festas mais musicais do Brasil, com percussão baiana pulsante.",
+        "cultura": "Alegria contagiante, identidade popular forte e ritmo percussivo na arquibancada.",
+        "perfilTorcedores": "Apaixonado, fiel em qualquer divisão, transforma a Fonte Nova em carnaval futebolístico.",
+        "cores": "Azul, Vermelho e Branco",
+        "simbolos": "Super-Homem Tricolor, Bandeira Baiana",
+        "hinoResumo": "Somos a Turma Tricolor, somos a voz do campeão.",
+        "canticos": [
+          "Bora Bahêa Minha Porreta!",
+          "59 é nosso, 88 também!",
+          "Esquadrão empurrado pela Fonte Nova!"
+        ]
+      },
+      {
+        "id": "club_gremio",
+        "nomeClube": "Tricolor do Sul",
+        "apelido": "Tricolor Gaúcho",
+        "cidade": "Porto Alegre",
+        "estado": "RS",
+        "regiao": "Sul",
+        "estadio": "Arena do Grêmio",
+        "capacidade": 55662,
+        "historia": "Tricampeão da Libertadores e campeão mundial de 1983, símbolo de garra copeira no Sul.",
+        "rivalidades": [
+          "Internacional",
+          "Alviverde Paulista",
+          "Rubro-Negro Carioca"
+        ],
+        "importanciaNacional": "Gigante Nacional",
+        "momentoAtual": "Reconstrução competitiva com foco em força copeira e intensidade nos duelos físicos.",
+        "torcida": "Avalanche tricolor — cantoria contínua estilo barra brava com bumbo e murga.",
+        "cultura": "Espírito copeiro, entrega em divididas e noites frias de mata-mata inesquecíveis.",
+        "perfilTorcedores": "Copeiro, vibrante nos clássicos Gre-Nal, valoriza raça e competitividade.",
+        "cores": "Azul Celeste, Preto e Branco",
+        "simbolos": "Mosqueteiro, Bandeira Tricolor",
+        "hinoResumo": "Até a pé nós iremos, para o que der e vier.",
+        "canticos": [
+          "Com muito orgulho, com muito amor!",
+          "Vamos Tricolor, queremos a copa!",
+          "Até a pé nós iremos!"
+        ]
+      }
+    ],
+    "procedural_intelligence_variables": [
+      "minuto",
+      "placar",
+      "competicao",
+      "importancia_partida",
+      "posicao_tabela",
+      "historico_confronto",
+      "jogador_envolvido",
+      "idade",
+      "nacionalidade",
+      "momento_carreira",
+      "forma_recente",
+      "moral",
+      "pressao_torcida",
+      "pressao_treinador",
+      "expectativa_diretoria"
+    ],
+    "active_match_snapshot": {
+      "minuto": 83,
+      "placarCasa": 1,
+      "placarFora": 2,
+      "competicao": "Copa do Brasil — Final (Volta)",
+      "importanciaPartida": "Final",
+      "posicaoTabelaCasa": 2,
+      "posicaoTabelaFora": 1,
+      "historicoConfronto": "Terceiro confronto entre os dois técnicos nesta temporada (1V, 1E)",
+      "jogadorEnvolvido": "Pedro Henrique",
+      "idadeJogador": 27,
+      "nacionalidadeJogador": "Brasil",
+      "momentoCarreira": "Auge Técnico",
+      "formaRecente": "4 gols nos últimos 3 jogos",
+      "moral": 82,
+      "pressaoTorcida": 94,
+      "pressaoTreinador": 88,
+      "expectativaDiretoria": "Conquistar o título nacional em casa"
+    }
+  },
+  "phrases_database": [
+    {
+      "phrase_id": "phr_club_flamengo_saida_de_bola",
+      "event_id": "saida_de_bola",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': saída de bola envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_primeiro_ataque",
+      "event_id": "primeiro_ataque",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': primeiro ataque envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_ataque_perigoso",
+      "event_id": "ataque_perigoso",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': ataque perigoso envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_contra_ataque",
+      "event_id": "contra_ataque",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': contra-ataque envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_finalizacao",
+      "event_id": "finalizacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': finalização envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_defesa_dificil",
+      "event_id": "defesa_dificil",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': defesa difícil envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_bola_na_trave",
+      "event_id": "bola_na_trave",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': bola na trave envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_escanteio",
+      "event_id": "escanteio",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': escanteio envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_falta",
+      "event_id": "falta",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': falta envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_cartao_amarelo",
+      "event_id": "cartao_amarelo",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': cartão amarelo envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_cartao_vermelho",
+      "event_id": "cartao_vermelho",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': cartão vermelho envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_substituicao",
+      "event_id": "substituicao",
+      "voice_role": "reporter_campo",
+      "club_ref": "club_flamengo",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Na beira do gramado do Maracanã: Substituição movimenta o banco do Flamengo aos {minuto}' sob pressão de {pressao_torcida}/100.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_lesao",
+      "event_id": "lesao",
+      "voice_role": "reporter_campo",
+      "club_ref": "club_flamengo",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Na beira do gramado do Maracanã: Lesão movimenta o banco do Flamengo aos {minuto}' sob pressão de {pressao_torcida}/100.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_gol",
+      "event_id": "gol",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Maracanã! {jogador} faz a torcida do Rubro-Negro / Mengão ir à loucura aos {minuto}' — gol gigante contra o Fluminense!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_gol_acrescimos",
+      "event_id": "gol_acrescimos",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Maracanã! {jogador} faz a torcida do Rubro-Negro / Mengão ir à loucura aos {minuto}' — gol nos acréscimos gigante contra o Fluminense!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_virada",
+      "event_id": "virada",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Maracanã! {jogador} faz a torcida do Rubro-Negro / Mengão ir à loucura aos {minuto}' — virada gigante contra o Fluminense!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_empate",
+      "event_id": "empate",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': empate envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_classificacao",
+      "event_id": "classificacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para Rio de Janeiro! O Flamengo confirma classificação diante de um Maracanã em festa, ao som de \"Vamos virar, Mengo!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_eliminacao",
+      "event_id": "eliminacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': eliminação envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_titulo",
+      "event_id": "titulo",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para Rio de Janeiro! O Flamengo confirma título diante de um Maracanã em festa, ao som de \"Vamos virar, Mengo!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_rebaixamento",
+      "event_id": "rebaixamento",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': rebaixamento envolvendo {jogador} pelo Rubro-Negro / Mengão no Maracanã, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_flamengo_acesso",
+      "event_id": "acesso",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_flamengo",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para Rio de Janeiro! O Flamengo confirma acesso diante de um Maracanã em festa, ao som de \"Vamos virar, Mengo!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_saida_de_bola",
+      "event_id": "saida_de_bola",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': saída de bola envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_primeiro_ataque",
+      "event_id": "primeiro_ataque",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': primeiro ataque envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_ataque_perigoso",
+      "event_id": "ataque_perigoso",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': ataque perigoso envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_contra_ataque",
+      "event_id": "contra_ataque",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': contra-ataque envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_finalizacao",
+      "event_id": "finalizacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': finalização envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_defesa_dificil",
+      "event_id": "defesa_dificil",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': defesa difícil envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_bola_na_trave",
+      "event_id": "bola_na_trave",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': bola na trave envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_escanteio",
+      "event_id": "escanteio",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': escanteio envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_falta",
+      "event_id": "falta",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': falta envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_cartao_amarelo",
+      "event_id": "cartao_amarelo",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': cartão amarelo envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_cartao_vermelho",
+      "event_id": "cartao_vermelho",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': cartão vermelho envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_substituicao",
+      "event_id": "substituicao",
+      "voice_role": "reporter_campo",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Na beira do gramado do Allianz Parque: Substituição movimenta o banco do Palmeiras aos {minuto}' sob pressão de {pressao_torcida}/100.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_lesao",
+      "event_id": "lesao",
+      "voice_role": "reporter_campo",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Na beira do gramado do Allianz Parque: Lesão movimenta o banco do Palmeiras aos {minuto}' sob pressão de {pressao_torcida}/100.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_gol",
+      "event_id": "gol",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Allianz Parque! {jogador} faz a torcida do Verdão / Alviverde ir à loucura aos {minuto}' — gol gigante contra o Corinthians!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_gol_acrescimos",
+      "event_id": "gol_acrescimos",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Allianz Parque! {jogador} faz a torcida do Verdão / Alviverde ir à loucura aos {minuto}' — gol nos acréscimos gigante contra o Corinthians!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_virada",
+      "event_id": "virada",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Allianz Parque! {jogador} faz a torcida do Verdão / Alviverde ir à loucura aos {minuto}' — virada gigante contra o Corinthians!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_empate",
+      "event_id": "empate",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': empate envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_classificacao",
+      "event_id": "classificacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para São Paulo! O Palmeiras confirma classificação diante de um Allianz Parque em festa, ao som de \"Meu Palmeiras, meu Palmeiras!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_eliminacao",
+      "event_id": "eliminacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': eliminação envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_titulo",
+      "event_id": "titulo",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para São Paulo! O Palmeiras confirma título diante de um Allianz Parque em festa, ao som de \"Meu Palmeiras, meu Palmeiras!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_rebaixamento",
+      "event_id": "rebaixamento",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': rebaixamento envolvendo {jogador} pelo Verdão / Alviverde no Allianz Parque, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_palmeiras_acesso",
+      "event_id": "acesso",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_palmeiras",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para São Paulo! O Palmeiras confirma acesso diante de um Allianz Parque em festa, ao som de \"Meu Palmeiras, meu Palmeiras!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_saida_de_bola",
+      "event_id": "saida_de_bola",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': saída de bola envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_primeiro_ataque",
+      "event_id": "primeiro_ataque",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': primeiro ataque envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_ataque_perigoso",
+      "event_id": "ataque_perigoso",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': ataque perigoso envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_contra_ataque",
+      "event_id": "contra_ataque",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': contra-ataque envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_finalizacao",
+      "event_id": "finalizacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': finalização envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_defesa_dificil",
+      "event_id": "defesa_dificil",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': defesa difícil envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_bola_na_trave",
+      "event_id": "bola_na_trave",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': bola na trave envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_escanteio",
+      "event_id": "escanteio",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': escanteio envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_falta",
+      "event_id": "falta",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': falta envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_cartao_amarelo",
+      "event_id": "cartao_amarelo",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': cartão amarelo envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_cartao_vermelho",
+      "event_id": "cartao_vermelho",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': cartão vermelho envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_substituicao",
+      "event_id": "substituicao",
+      "voice_role": "reporter_campo",
+      "club_ref": "club_bahia",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Na beira do gramado do Arena Fonte Nova: Substituição movimenta o banco do Bahia aos {minuto}' sob pressão de {pressao_torcida}/100.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_lesao",
+      "event_id": "lesao",
+      "voice_role": "reporter_campo",
+      "club_ref": "club_bahia",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Na beira do gramado do Arena Fonte Nova: Lesão movimenta o banco do Bahia aos {minuto}' sob pressão de {pressao_torcida}/100.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_gol",
+      "event_id": "gol",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Arena Fonte Nova! {jogador} faz a torcida do Esquadrão de Aço / Tricolor Baiano ir à loucura aos {minuto}' — gol gigante contra o Vitória!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_gol_acrescimos",
+      "event_id": "gol_acrescimos",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Arena Fonte Nova! {jogador} faz a torcida do Esquadrão de Aço / Tricolor Baiano ir à loucura aos {minuto}' — gol nos acréscimos gigante contra o Vitória!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_virada",
+      "event_id": "virada",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Arena Fonte Nova! {jogador} faz a torcida do Esquadrão de Aço / Tricolor Baiano ir à loucura aos {minuto}' — virada gigante contra o Vitória!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_empate",
+      "event_id": "empate",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': empate envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_classificacao",
+      "event_id": "classificacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para Salvador! O Bahia confirma classificação diante de um Arena Fonte Nova em festa, ao som de \"Bora Bahêa Minha Porreta!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_eliminacao",
+      "event_id": "eliminacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': eliminação envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_titulo",
+      "event_id": "titulo",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para Salvador! O Bahia confirma título diante de um Arena Fonte Nova em festa, ao som de \"Bora Bahêa Minha Porreta!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_rebaixamento",
+      "event_id": "rebaixamento",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': rebaixamento envolvendo {jogador} pelo Esquadrão de Aço / Tricolor Baiano no Arena Fonte Nova, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_bahia_acesso",
+      "event_id": "acesso",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_bahia",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para Salvador! O Bahia confirma acesso diante de um Arena Fonte Nova em festa, ao som de \"Bora Bahêa Minha Porreta!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_saida_de_bola",
+      "event_id": "saida_de_bola",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': saída de bola envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_primeiro_ataque",
+      "event_id": "primeiro_ataque",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': primeiro ataque envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_ataque_perigoso",
+      "event_id": "ataque_perigoso",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': ataque perigoso envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_contra_ataque",
+      "event_id": "contra_ataque",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': contra-ataque envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_finalizacao",
+      "event_id": "finalizacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': finalização envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_defesa_dificil",
+      "event_id": "defesa_dificil",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': defesa difícil envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_bola_na_trave",
+      "event_id": "bola_na_trave",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': bola na trave envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_escanteio",
+      "event_id": "escanteio",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': escanteio envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_falta",
+      "event_id": "falta",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "TENSE",
+      "template_pt_br": "Atenção aos {minuto}': falta envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_cartao_amarelo",
+      "event_id": "cartao_amarelo",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Atenção aos {minuto}': cartão amarelo envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_cartao_vermelho",
+      "event_id": "cartao_vermelho",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': cartão vermelho envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_substituicao",
+      "event_id": "substituicao",
+      "voice_role": "reporter_campo",
+      "club_ref": "club_gremio",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Na beira do gramado do Arena do Grêmio: Substituição movimenta o banco do Grêmio aos {minuto}' sob pressão de {pressao_torcida}/100.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_lesao",
+      "event_id": "lesao",
+      "voice_role": "reporter_campo",
+      "club_ref": "club_gremio",
+      "emotion_band": "ENGAGED",
+      "template_pt_br": "Na beira do gramado do Arena do Grêmio: Lesão movimenta o banco do Grêmio aos {minuto}' sob pressão de {pressao_torcida}/100.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_gol",
+      "event_id": "gol",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Arena do Grêmio! {jogador} faz a torcida do Imortal Tricolor ir à loucura aos {minuto}' — gol gigante contra o Internacional!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_gol_acrescimos",
+      "event_id": "gol_acrescimos",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Arena do Grêmio! {jogador} faz a torcida do Imortal Tricolor ir à loucura aos {minuto}' — gol nos acréscimos gigante contra o Internacional!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_virada",
+      "event_id": "virada",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Explode o Arena do Grêmio! {jogador} faz a torcida do Imortal Tricolor ir à loucura aos {minuto}' — virada gigante contra o Internacional!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_empate",
+      "event_id": "empate",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "HIGH_DRAMA",
+      "template_pt_br": "Atenção aos {minuto}': empate envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_classificacao",
+      "event_id": "classificacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para Porto Alegre! O Grêmio confirma classificação diante de um Arena do Grêmio em festa, ao som de \"Com muito orgulho, com muito amor!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_eliminacao",
+      "event_id": "eliminacao",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': eliminação envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_titulo",
+      "event_id": "titulo",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para Porto Alegre! O Grêmio confirma título diante de um Arena do Grêmio em festa, ao som de \"Com muito orgulho, com muito amor!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_rebaixamento",
+      "event_id": "rebaixamento",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Atenção aos {minuto}': rebaixamento envolvendo {jogador} pelo Imortal Tricolor no Arena do Grêmio, com moral em {moral}% e Copa do Brasil — Final (Volta) fervendo.",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    },
+    {
+      "phrase_id": "phr_club_gremio_acesso",
+      "event_id": "acesso",
+      "voice_role": "narrador_principal",
+      "club_ref": "club_gremio",
+      "emotion_band": "PEAK_CLIMAX",
+      "template_pt_br": "Noite eterna para Porto Alegre! O Grêmio confirma acesso diante de um Arena do Grêmio em festa, ao som de \"Com muito orgulho, com muito amor!\"!",
+      "context_hooks": [
+        "minuto",
+        "placar",
+        "estadio",
+        "apelido_clube",
+        "jogador",
+        "pressao_torcida",
+        "moral"
+      ]
+    }
+  ],
+  "emotions_database": [
+    {
+      "band": "CALM",
+      "range": [
+        0,
+        34
+      ],
+      "wpm_multiplier": 0.92,
+      "pitch_shift_semitones": 0,
+      "crowd_gain_offset_db": -4,
+      "description": "Jogo corrido, estudo tático, conversa fluida."
+    },
+    {
+      "band": "ENGAGED",
+      "range": [
+        35,
+        57
+      ],
+      "wpm_multiplier": 1,
+      "pitch_shift_semitones": 0.3,
+      "crowd_gain_offset_db": -2,
+      "description": "Construção ativa, primeiras chegadas e ajustes."
+    },
+    {
+      "band": "TENSE",
+      "range": [
+        58,
+        74
+      ],
+      "wpm_multiplier": 1.08,
+      "pitch_shift_semitones": 0.7,
+      "crowd_gain_offset_db": 0.5,
+      "description": "Ataques perigosos, pressão crescente e bolas paradas."
+    },
+    {
+      "band": "HIGH_DRAMA",
+      "range": [
+        75,
+        89
+      ],
+      "wpm_multiplier": 1.15,
+      "pitch_shift_semitones": 1.2,
+      "crowd_gain_offset_db": 3,
+      "description": "Defesas difíceis, trave, expulsões e reta final aberta."
+    },
+    {
+      "band": "PEAK_CLIMAX",
+      "range": [
+        90,
+        100
+      ],
+      "wpm_multiplier": 1.22,
+      "pitch_shift_semitones": 1.8,
+      "crowd_gain_offset_db": 6,
+      "description": "Gol, acréscimos, virada, título, acesso ou eliminação."
+    }
+  ],
+  "ambient_sounds_database": {
+    "stadium_atmosphere": [
+      {
+        "id": "amb_entrada_jogadores",
+        "nome": "Entrada dos jogadores",
+        "camada": "estadio",
+        "gatilhoProcedural": "phase == TUNNEL_WALKOUT",
+        "volumeBaseDb": -10,
+        "duckingDb": -5,
+        "espacializacao": "Estéreo amplo 360°",
+        "synthPreset": "crowd_roar"
+      },
+      {
+        "id": "amb_hino_clube",
+        "nome": "Hino do clube",
+        "camada": "estadio",
+        "gatilhoProcedural": "pre_match_anthem || title_won",
+        "volumeBaseDb": -12,
+        "duckingDb": -8,
+        "espacializacao": "PA do estádio + eco arquibancada",
+        "synthPreset": "crowd_chant"
+      },
+      {
+        "id": "amb_torcida_cantando",
+        "nome": "Torcida cantando",
+        "camada": "estadio",
+        "gatilhoProcedural": "crowd_pressure >= 60 && home_morale >= 55",
+        "volumeBaseDb": -14,
+        "duckingDb": -6,
+        "espacializacao": "Estéreo difuso (setor norte/sul)",
+        "synthPreset": "crowd_chant"
+      },
+      {
+        "id": "amb_bateria",
+        "nome": "Bateria",
+        "camada": "estadio",
+        "gatilhoProcedural": "crowd_pressure >= 70 || derby",
+        "volumeBaseDb": -15,
+        "duckingDb": -5,
+        "espacializacao": "Rítmico 108–124 BPM escalonado",
+        "synthPreset": "crowd_drums"
+      },
+      {
+        "id": "amb_palmas",
+        "nome": "Palmas",
+        "camada": "estadio",
+        "gatilhoProcedural": "corner || big_save || substitution_ovation",
+        "volumeBaseDb": -16,
+        "duckingDb": -4,
+        "espacializacao": "Estéreo médio próximo",
+        "synthPreset": "crowd_applause"
+      },
+      {
+        "id": "amb_vaias",
+        "nome": "Vaias",
+        "camada": "estadio",
+        "gatilhoProcedural": "var_delay || opponent_time_waste || away_possession_derby",
+        "volumeBaseDb": -13,
+        "duckingDb": -6,
+        "espacializacao": "Anel superior panorâmico",
+        "synthPreset": "crowd_boo"
+      },
+      {
+        "id": "amb_silencio_gol_sofrido",
+        "nome": "Silêncio após gol sofrido",
+        "camada": "estadio",
+        "gatilhoProcedural": "away_goal_scored_in_home_stadium",
+        "volumeBaseDb": -26,
+        "duckingDb": -2,
+        "espacializacao": "Queda abrupta -14 dB + setor visitante isolado",
+        "synthPreset": "crowd_silence"
+      },
+      {
+        "id": "amb_explosao_gol",
+        "nome": "Explosão de gol",
+        "camada": "estadio",
+        "gatilhoProcedural": "goal_confirmed",
+        "volumeBaseDb": -6,
+        "duckingDb": -9,
+        "espacializacao": "Full-spectrum stadium surge + sub-bass 65Hz",
+        "synthPreset": "crowd_roar"
+      },
+      {
+        "id": "amb_pressao_penalti",
+        "nome": "Pressão em cobrança de pênalti",
+        "camada": "estadio",
+        "gatilhoProcedural": "penalty_runup",
+        "volumeBaseDb": -13,
+        "duckingDb": -7,
+        "espacializacao": "Respiração suspensa + assobios agudos",
+        "synthPreset": "crowd_tension"
+      },
+      {
+        "id": "amb_momento_decisivo",
+        "nome": "Momento decisivo",
+        "camada": "estadio",
+        "gatilhoProcedural": "minute >= 80 && Math.abs(scoreDiff) <= 1",
+        "volumeBaseDb": -11,
+        "duckingDb": -6,
+        "espacializacao": "Tensão grave + bateria acelerada",
+        "synthPreset": "crowd_tension"
+      },
+      {
+        "id": "amb_chuva",
+        "nome": "Chuva",
+        "camada": "estadio",
+        "gatilhoProcedural": "weather == heavy_rain",
+        "volumeBaseDb": -22,
+        "duckingDb": -2,
+        "espacializacao": "Estéreo contínuo sobre cobertura + gramado molhado",
+        "synthPreset": "weather_rain"
+      },
+      {
+        "id": "amb_vento",
+        "nome": "Vento",
+        "camada": "estadio",
+        "gatilhoProcedural": "weather == windy_evening",
+        "volumeBaseDb": -24,
+        "duckingDb": -2,
+        "espacializacao": "Modulação lenta L/R 0.25Hz",
+        "synthPreset": "weather_wind"
+      },
+      {
+        "id": "amb_estadio_vazio",
+        "nome": "Estádio vazio",
+        "camada": "estadio",
+        "gatilhoProcedural": "attendance_pct < 25",
+        "volumeBaseDb": -24,
+        "duckingDb": -3,
+        "espacializacao": "Reverb longo 2.6s destacando vozes no campo",
+        "synthPreset": "crowd_silence"
+      },
+      {
+        "id": "amb_estadio_lotado",
+        "nome": "Estádio lotado",
+        "camada": "estadio",
+        "gatilhoProcedural": "attendance_pct >= 85",
+        "volumeBaseDb": -12,
+        "duckingDb": -6,
+        "espacializacao": "Parede acústica densa + absorção humana",
+        "synthPreset": "crowd_roar"
+      }
+    ],
+    "pitch_foley": [
+      {
+        "id": "sfx_chute_bola",
+        "nome": "Chute na bola",
+        "camada": "jogo",
+        "gatilhoProcedural": "shot_triggered (velocity_kmh)",
+        "volumeBaseDb": -14,
+        "duckingDb": 0,
+        "espacializacao": "Pan dinâmico X do campo + punch 110Hz",
+        "synthPreset": "kick_hard"
+      },
+      {
+        "id": "sfx_passe_curto",
+        "nome": "Passe curto",
+        "camada": "jogo",
+        "gatilhoProcedural": "pass_short",
+        "volumeBaseDb": -21,
+        "duckingDb": 0,
+        "espacializacao": "Microfone de campo próximo",
+        "synthPreset": "pass_soft"
+      },
+      {
+        "id": "sfx_passe_longo",
+        "nome": "Passe longo",
+        "camada": "jogo",
+        "gatilhoProcedural": "pass_long || switch_play",
+        "volumeBaseDb": -17,
+        "duckingDb": 0,
+        "espacializacao": "Impacto médio-grave + cauda aberta",
+        "synthPreset": "kick_hard"
+      },
+      {
+        "id": "sfx_dividida",
+        "nome": "Dividida",
+        "camada": "jogo",
+        "gatilhoProcedural": "duel_50_50",
+        "volumeBaseDb": -18,
+        "duckingDb": 0,
+        "espacializacao": "Contato físico seco + chuteira",
+        "synthPreset": "tackle"
+      },
+      {
+        "id": "sfx_carrinho",
+        "nome": "Carrinho",
+        "camada": "jogo",
+        "gatilhoProcedural": "slide_tackle (wetness_factor)",
+        "volumeBaseDb": -17,
+        "duckingDb": 0,
+        "espacializacao": "Arraste no gramado (mais agudo com chuva)",
+        "synthPreset": "tackle"
+      },
+      {
+        "id": "sfx_cabecada",
+        "nome": "Cabeçada",
+        "camada": "jogo",
+        "gatilhoProcedural": "aerial_header",
+        "volumeBaseDb": -19,
+        "duckingDb": 0,
+        "espacializacao": "Transiente macio 180Hz",
+        "synthPreset": "pass_soft"
+      },
+      {
+        "id": "sfx_defesa_goleiro",
+        "nome": "Defesa do goleiro",
+        "camada": "jogo",
+        "gatilhoProcedural": "gk_save || gk_parry",
+        "volumeBaseDb": -15,
+        "duckingDb": 0,
+        "espacializacao": "Impacto de luva + queda no gramado",
+        "synthPreset": "tackle"
+      },
+      {
+        "id": "sfx_rede_balancando",
+        "nome": "Rede balançando",
+        "camada": "jogo",
+        "gatilhoProcedural": "goal_ball_hits_net",
+        "volumeBaseDb": -12,
+        "duckingDb": 0,
+        "espacializacao": "Microfone atrás da trave (shhh-thump)",
+        "synthPreset": "net_swish"
+      },
+      {
+        "id": "sfx_trave",
+        "nome": "Trave",
+        "camada": "jogo",
+        "gatilhoProcedural": "shot_hit_post_or_bar",
+        "volumeBaseDb": -10,
+        "duckingDb": 0,
+        "espacializacao": "Ressonância metálica 210Hz -> 118Hz",
+        "synthPreset": "woodwork"
+      },
+      {
+        "id": "sfx_apito",
+        "nome": "Apito",
+        "camada": "jogo",
+        "gatilhoProcedural": "kickoff || foul || penalty || fulltime",
+        "volumeBaseDb": -11,
+        "duckingDb": 0,
+        "espacializacao": "Centro nítido 2.8kHz (corta a torcida)",
+        "synthPreset": "whistle"
+      },
+      {
+        "id": "sfx_comunicacao_jogadores",
+        "nome": "Comunicação dos jogadores",
+        "camada": "jogo",
+        "gatilhoProcedural": "pressing_trigger || corner_setup",
+        "volumeBaseDb": -22,
+        "duckingDb": 0,
+        "espacializacao": "Vozes de campo (\"Passa!\", \"Sobe!\", \"Minha!\")",
+        "synthPreset": "player_shout"
+      }
+    ]
+  },
+  "voice_configuration": [
+    {
+      "id": "narrador_principal",
+      "titulo": "Narrador Principal",
+      "nomeFicticio": "Ricardo \"Rico\" Mendes",
+      "personalidade": "Veterano carismático (43 anos), controle emocional cirúrgico, leitura rápida e ritmo autêntico de TV brasileira.",
+      "velocidadeWpm": 162,
+      "emocaoBase": 76,
+      "vocabulario": [
+        "balança a rede",
+        "no corredor",
+        "acelera",
+        "frieza gigante",
+        "no apagar das luzes",
+        "tira do goleiro"
+      ],
+      "formaDeReagir": "Conversacional no jogo corrido, acelera progressivamente nos ataques e explode com projeção de peito realista nos gols.",
+      "exemploFala": "Acelera pela direita, invadiu a área — bateu firme e balança a rede no Maracanã!"
+    },
+    {
+      "id": "comentarista_tatico",
+      "titulo": "Comentarista Tático",
+      "nomeFicticio": "Caio Peixoto",
+      "personalidade": "Analítico, sereno, objetivo; traduz mentalidade, fadiga, espaço entrelinhas e pressão da tabela em frases curtas.",
+      "velocidadeWpm": 144,
+      "emocaoBase": 48,
+      "vocabulario": [
+        "compactação",
+        "entrelinhas",
+        "linha alta",
+        "leitura do banco",
+        "volume ofensivo",
+        "desgaste físico"
+      ],
+      "formaDeReagir": "Mantém compostura mesmo após gols dramáticos, explicando o porquê tático em 1 a 2 frases precisas.",
+      "exemploFala": "A inversão do lateral abriu o corredor central; com o volante exausto, a zaga ficou exposta no mano a mano."
+    },
+    {
+      "id": "reporter_campo",
+      "titulo": "Repórter de Campo",
+      "nomeFicticio": "Lucas Ferraz",
+      "personalidade": "Ágil, próximo dos bancos de reservas, voz ligeiramente projetada acima do som do gramado, foco em bastidores.",
+      "velocidadeWpm": 158,
+      "emocaoBase": 62,
+      "vocabulario": [
+        "beira do gramado",
+        "aquecimento intenso",
+        "orientação direta",
+        "sinaliza pro banco",
+        "clima quente"
+      ],
+      "formaDeReagir": "Entra em janelas curtas (substituições, lesões, cobranças do treinador) sem roubar espaço do lance vivo.",
+      "exemploFala": "Aqui na área técnica, o treinador já chamou dois atacantes e cobrou linha mais alta imediatamente."
+    },
+    {
+      "id": "reporter_torcida",
+      "titulo": "Repórter Torcida",
+      "nomeFicticio": "Marina Costa",
+      "personalidade": "Sensorial, conectada à arquibancada, traduz a temperatura emocional, cânticos, vaias e fé do torcedor.",
+      "velocidadeWpm": 152,
+      "emocaoBase": 74,
+      "vocabulario": [
+        "arquibancada pulsa",
+        "caldeirão",
+        "bateria sobe o tom",
+        "tensão pura",
+        "empurra o time"
+      ],
+      "formaDeReagir": "Pinta o ambiente nos momentos de bola parada, acesso, virada e reta final de clássicos.",
+      "exemploFala": "A arquibancada inteira ficou de pé agora — a bateria acelerou o compasso sentindo que o empate está maduro!"
+    },
+    {
+      "id": "apresentador_pos_jogo",
+      "titulo": "Apresentador Pós-Jogo",
+      "nomeFicticio": "Eduardo Tavares",
+      "personalidade": "Elegante, reflexivo, voz grave de fechamento de transmissão; conecta resultado à história da temporada.",
+      "velocidadeWpm": 136,
+      "emocaoBase": 56,
+      "vocabulario": [
+        "capítulo histórico",
+        "peso na tabela",
+        "noite inesquecível",
+        "balanço da rodada",
+        "próximo desafio"
+      ],
+      "formaDeReagir": "Assume após o apito final, amarrando classificação, título, eliminação, rebaixamento ou acesso com peso jornalístico.",
+      "exemploFala": "Cai o pano de uma noite que entra para a memória do campeonato — vitória com peso de decisão e recado direto aos rivais."
+    }
+  ],
+  "crowd_configuration": {
+    "reactive_dimensions": [
+      "resultado",
+      "minuto",
+      "importancia",
+      "rivalidade",
+      "desempenho",
+      "momento_temporada"
+    ],
+    "live_evaluation": {
+      "estadoDominante": "Pressão Extrema — Arquibancada Empurrando no Limite",
+      "nivelPressao": 92,
+      "nivelTensao": 81,
+      "decibeisEstimados": 107,
+      "camadaAudioAtiva": "amb_momento_decisivo + amb_bateria (124 BPM) + amb_vaias em cera rival",
+      "canticoSugerido": "Vamos virar, Mengo!",
+      "diretivaNarracao": "Urgência máxima no narrador; Repórter Torcida destaca a cobrança e o desespero das arquibancadas."
+    },
+    "scenario_rules": [
+      {
+        "id": "rule_final_losing_80",
+        "condition": "minuto >= 80 && resultado == perdendo && importancia == final",
+        "audio_reaction": "Torcida aumenta pressão (+8 dB), bateria sobe para 124 BPM, vaias imediatas em qualquer pausa rival."
+      },
+      {
+        "id": "rule_equalizer_hunt_90",
+        "condition": "minuto >= 88 && (resultado == empatando || diff == 1)",
+        "audio_reaction": "Estádio entra em tensão máxima; filtro passa-banda sobe para 980Hz e suspiros coletivos amplificam cada cruzamento."
+      },
+      {
+        "id": "rule_conceded_home_shock",
+        "condition": "gol_sofrido_mandante && importancia in [classico, final]",
+        "audio_reaction": "Queda abrupta de -14 dB na cama geral por 1.8s seguida por explosão isolada do setor visitante."
+      }
+    ]
+  },
+  "memory_database": [
+    {
+      "id": "mem_01",
+      "tipo": "ultimos_resultados",
+      "rotuloTipo": "Últimos resultados",
+      "fato": "Terceiro confronto entre os dois técnicos nesta temporada (1 vitória para cada lado e 1 empate).",
+      "fraseProceduralExemplo": "Esse é o terceiro confronto entre os técnicos nesta temporada — ninguém mais guarda segredo tático."
+    },
+    {
+      "id": "mem_02",
+      "tipo": "classicos",
+      "rotuloTipo": "Clássicos",
+      "fato": "Últimos 4 clássicos decididos por apenas um gol de diferença, três deles após os 35 do segundo tempo.",
+      "fraseProceduralExemplo": "Histórico recente desse clássico avisa: quem piscar nos minutos finais paga o preço."
+    },
+    {
+      "id": "mem_03",
+      "tipo": "jogadores_idolos",
+      "rotuloTipo": "Jogadores ídolos",
+      "fato": "Capitão do time alcança hoje a marca de 250 jogos oficiais com a camisa do clube.",
+      "fraseProceduralExemplo": "Noite simbólica para o ídolo da arquibancada: jogo 250 defendendo essas cores."
+    },
+    {
+      "id": "mem_04",
+      "tipo": "ex_jogadores",
+      "rotuloTipo": "Ex-jogadores",
+      "fato": "Atacante rival enfrenta pela primeira vez o clube onde foi revelado na base.",
+      "fraseProceduralExemplo": "A lei do ex paira no ar — ele conhece cada atalho desse gramado onde cresceu."
+    },
+    {
+      "id": "mem_05",
+      "tipo": "tabus",
+      "rotuloTipo": "Tabus",
+      "fato": "Visitante não vence nesse estádio há 6 partidas oficiais pelo campeonato nacional.",
+      "fraseProceduralExemplo": "Seis jogos de jejum nesse estádio — quebrar esse tabu hoje mudaria o peso da temporada."
+    },
+    {
+      "id": "mem_06",
+      "tipo": "recordes",
+      "rotuloTipo": "Recordes",
+      "fato": "Artilheiro está a 1 gol de bater o recorde histórico de gols do clube em uma única edição.",
+      "fraseProceduralExemplo": "Mais uma bola na rede e ele reescreve o livro de recordes do clube nesta noite."
+    },
+    {
+      "id": "mem_07",
+      "tipo": "sequencias",
+      "rotuloTipo": "Sequências",
+      "fato": "Mandante soma 7 partidas seguidas sem sofrer gols atuando diante da sua torcida.",
+      "fraseProceduralExemplo": "Sete jogos em casa com a baliza intacta — uma muralha que empurra a confiança lá em cima."
+    },
+    {
+      "id": "mem_08",
+      "tipo": "momentos_historicos",
+      "rotuloTipo": "Momentos históricos",
+      "fato": "Reedição da final histórica de 5 anos atrás, decidida na prorrogação no mesmo palco.",
+      "fraseProceduralExemplo": "O estádio inteiro lembra daquela noite há cinco anos — a memória daquela final volta viva ao gramado."
+    }
+  ]
+}

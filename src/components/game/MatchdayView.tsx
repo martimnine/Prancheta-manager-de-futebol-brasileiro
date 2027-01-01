@@ -53,6 +53,16 @@ import {
 } from '../../game/simulationLoop';
 import { soundEngine } from '../../audio/soundEngine';
 import {
+  clearBroadcastDisplay,
+  mapPranchetaEventToAddonType,
+  pranchetaBroadcastAddon,
+  resolveVoiceRoleBadge,
+  subscribeBroadcastCrowd,
+  subscribeBroadcastSubtitle,
+  type BroadcastSubtitleState,
+} from '../../audio/pranchetaBroadcastAddon';
+import type { CrowdStateSnapshot } from '../../prancheta-audio-addon/runtime/PranchetaCrowdEngine';
+import {
   computePreMatchBriefing,
   filterMatchEventsByPresentation,
   resolveMatchPlaybackConfig,
@@ -261,8 +271,22 @@ export function MatchdayView({
   const [show3DHighlights, setShow3DHighlights] = useState<boolean>(() => !settings.economyMode);
   const [active3DHighlight, setActive3DHighlight] = useState<MatchHighlight3DData | null>(null);
   const [activeEntrance3D, setActiveEntrance3D] = useState<MatchEntrance3DData | null>(null);
+  const [broadcastEnabled, setBroadcastEnabled] = useState<boolean>(true);
+  const [broadcastVolume, setBroadcastVolume] = useState<number>(85);
+  const [broadcastSubtitle, setBroadcastSubtitle] = useState<BroadcastSubtitleState | null>(null);
+  const [broadcastCrowd, setBroadcastCrowd] = useState<CrowdStateSnapshot | null>(null);
   const lastShownHighlightKeyRef = useRef<string>('');
   const lastChance3DMinuteRef = useRef<number>(-99);
+  const hadFirstAttackRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const unsubSub = subscribeBroadcastSubtitle(setBroadcastSubtitle);
+    const unsubCrowd = subscribeBroadcastCrowd(setBroadcastCrowd);
+    return () => {
+      unsubSub();
+      unsubCrowd();
+    };
+  }, []);
 
   const livePitchRef = useRef<HTMLDivElement>(null);
   const isLiveMatchOnPitch = liveSim !== null && liveSim.phase !== 'halftime';
@@ -404,22 +428,54 @@ export function MatchdayView({
     : null;
 
   useEffect(() => {
-    const presentationAudioScale = settings.economyMode || settings.reduceMotion ? 0.55 : 1;
-    soundEngine.configure({
-      enabled: settings.soundEnabled,
-      masterVolume: (settings.masterVolume ?? 75) / 100,
-      uiVolume: (settings.uiVolume ?? 65) / 100,
-      sfxVolume: ((settings.sfxVolume ?? 80) / 100) * presentationAudioScale,
-      ambienceVolume: ((settings.crowdVolume ?? 70) / 100) * presentationAudioScale,
-    });
-    if (liveSim && liveSim.phase !== 'halftime' && !liveSim.paused && settings.soundEnabled) {
-      soundEngine.startAmbience();
-    } else {
-      soundEngine.stopAmbience();
-    }
     return () => {
       soundEngine.stopAmbience();
+      pranchetaBroadcastAddon.pauseAmbience();
+      pranchetaBroadcastAddon.stopSpeech();
     };
+  }, []);
+
+  useEffect(() => {
+    const presentationAudioScale = settings.economyMode || settings.reduceMotion ? 0.55 : 1;
+    const masterScale = (settings.masterVolume ?? 75) / 100;
+    const crowdScale = ((settings.crowdVolume ?? 70) / 100) * presentationAudioScale;
+    const sfxScale = ((settings.sfxVolume ?? 80) / 100) * presentationAudioScale;
+    const voiceScale = Math.max(0, Math.min(1, (broadcastVolume / 100) * masterScale));
+    const addonActive = Boolean(
+      liveSim && liveSim.phase !== 'halftime' && !liveSim.paused && settings.soundEnabled && broadcastEnabled
+    );
+
+    soundEngine.configure({
+      enabled: settings.soundEnabled,
+      masterVolume: masterScale,
+      uiVolume: (settings.uiVolume ?? 65) / 100,
+      sfxVolume: sfxScale,
+      ambienceVolume: addonActive ? crowdScale * 0.35 : crowdScale,
+    });
+
+    pranchetaBroadcastAddon.setBusVolume('vozes', voiceScale);
+    pranchetaBroadcastAddon.setBusVolume('torcida', crowdScale * masterScale);
+    pranchetaBroadcastAddon.setBusVolume('hinosBateria', crowdScale * masterScale * 0.9);
+    pranchetaBroadcastAddon.setBusVolume('arquibancadaVozes', crowdScale * masterScale * 0.72);
+    pranchetaBroadcastAddon.setBusVolume('gramado', sfxScale * masterScale);
+    pranchetaBroadcastAddon.setBusVolume('clima', crowdScale * masterScale * 0.55);
+    pranchetaBroadcastAddon.setMuted(!settings.soundEnabled || !broadcastEnabled);
+
+    if (liveSim && liveSim.phase !== 'halftime' && !liveSim.paused && settings.soundEnabled) {
+      soundEngine.startAmbience();
+      if (broadcastEnabled) {
+        pranchetaBroadcastAddon.resumeAmbience();
+      } else {
+        pranchetaBroadcastAddon.pauseAmbience();
+      }
+    } else {
+      soundEngine.stopAmbience();
+      pranchetaBroadcastAddon.pauseAmbience();
+      // Só interrompe a fala se saiu da partida ou mutou; pausar em lance decisivo deixa o narrador concluir a frase
+      if (!liveSim || !settings.soundEnabled || !broadcastEnabled) {
+        pranchetaBroadcastAddon.stopSpeech();
+      }
+    }
   }, [
     liveSim?.phase,
     liveSim?.paused,
@@ -430,6 +486,8 @@ export function MatchdayView({
     settings.crowdVolume,
     settings.economyMode,
     settings.reduceMotion,
+    broadcastEnabled,
+    broadcastVolume,
   ]);
 
   useEffect(() => {
@@ -472,6 +530,23 @@ export function MatchdayView({
         if (settings.soundEnabled && fulltimeCue) {
           soundEngine.play(fulltimeCue);
         }
+        const stageLow = String(liveSim.fixture.stageLabel ?? '').toLowerCase();
+        const isFinalMatch = stageLow.includes('final') && !stageLow.includes('semi') && !stageLow.includes('quart') && !stageLow.includes('oitav');
+        const outcomeType =
+          liveSim.snapshot.homeGoals === liveSim.snapshot.awayGoals
+            ? ('empate' as const)
+            : isFinalMatch
+              ? ('titulo' as const)
+              : stageLow.includes('semi') || stageLow.includes('quart') || stageLow.includes('oitav') || stageLow.includes('mata')
+                ? liveSim.snapshot.homeGoals > liveSim.snapshot.awayGoals
+                  ? ('classificacao' as const)
+                  : ('eliminacao' as const)
+                : undefined;
+        pranchetaBroadcastAddon.endMatch({
+          scoreHome: liveSim.snapshot.homeGoals,
+          scoreAway: liveSim.snapshot.awayGoals,
+          outcomeType,
+        });
         const finalRes = finalizeLiveMatch(liveSim.snapshot, aiDifficultyMult);
         const nextState = commitLiveUserMatchResult(
           state,
@@ -494,9 +569,58 @@ export function MatchdayView({
     const timer = window.setTimeout(() => {
       const nextMin = Math.min(limit, liveSim.minute + step);
       const prevEventsLen = liveSim.snapshot.events.length;
+      const prevHomeGoals = liveSim.snapshot.homeGoals;
+      const prevAwayGoals = liveSim.snapshot.awayGoals;
       const prevShiftMin = liveSim.snapshot.lastOpponentTacticalShift?.minute ?? -1;
       const nextSnap = advanceLiveMatchMinutes(liveSim.snapshot, nextMin, aiDifficultyMult);
       const justOccurred = nextSnap.events.slice(prevEventsLen);
+
+      const totalShots = Math.max(1, nextSnap.homeShots + nextSnap.awayShots);
+      const homePerf = Math.round(
+        40 + (nextSnap.homeShots / totalShots) * 35 + Math.max(-15, Math.min(20, (nextSnap.homeGoals - nextSnap.awayGoals) * 10))
+      );
+      const seasonPhase =
+        liveSim.fixture.round >= 34
+          ? 'decisao'
+          : liveSim.fixture.round >= 26
+            ? 'reta_final'
+            : liveSim.fixture.round <= 8
+              ? 'inicio'
+              : 'meio';
+
+      pranchetaBroadcastAddon.updateTelemetry({
+        minute: nextMin,
+        scoreHome: nextSnap.homeGoals,
+        scoreAway: nextSnap.awayGoals,
+        homePerformance: Math.max(15, Math.min(95, homePerf)),
+        seasonPhase,
+      });
+
+      if (justOccurred.length > 0 && liveSim.speed !== 'summary') {
+        for (const ev of justOccurred) {
+          const isHomeSide = ev.clubId === nextSnap.homeClub.id;
+          const mappedType = mapPranchetaEventToAddonType(ev, {
+            scoreHome: nextSnap.homeGoals,
+            scoreAway: nextSnap.awayGoals,
+            prevScoreHome: prevHomeGoals,
+            prevScoreAway: prevAwayGoals,
+            isHomeSide,
+            hadFirstAttack: hadFirstAttackRef.current,
+          });
+          if (mappedType) {
+            if (mappedType === 'primeiro_ataque') hadFirstAttackRef.current = true;
+            pranchetaBroadcastAddon.emitEvent({
+              type: mappedType,
+              minute: ev.minute,
+              scoreHome: nextSnap.homeGoals,
+              scoreAway: nextSnap.awayGoals,
+              teamSide: isHomeSide ? 'home' : 'away',
+              playerName: ev.playerName,
+              ballX: isHomeSide ? 0.55 : -0.55,
+            });
+          }
+        }
+      }
 
       if (settings.soundEnabled) {
         if (justOccurred.length > 0) {
@@ -743,6 +867,36 @@ export function MatchdayView({
       if (settings.soundEnabled && kickoffCue) {
         soundEngine.play(kickoffCue);
       }
+
+      hadFirstAttackRef.current = false;
+      clearBroadcastDisplay();
+      pranchetaBroadcastAddon.unlockAudio();
+      const importance: 'normal' | 'classico' | 'final' | 'rebaixamento' =
+        stageStr.includes('final') && !stageStr.includes('semi') && !stageStr.includes('quart') && !stageStr.includes('oitav')
+          ? 'final'
+          : isDerbyMatch
+            ? 'classico'
+            : 'normal';
+      const weatherChoice: 'clear' | 'rain' | 'wind' =
+        matchSeed % 9 === 0 ? 'rain' : matchSeed % 7 === 0 ? 'wind' : 'clear';
+      pranchetaBroadcastAddon.startMatch({
+        homeClubName: homeClub.name,
+        awayClubName: awayClub.name,
+        stadium: getDisplayStadiumName(homeClub, state.currentDay),
+        capacity: homeClub.stadiumCapacity,
+        isRival: isDerbyMatch,
+        competition: getCompLabel(nextFix.competitionId),
+        importance,
+        weather: weatherChoice,
+        attendancePct: isDerbyMatch || isFinalOrKnockout ? 94 : 78,
+      });
+      pranchetaBroadcastAddon.emitEvent({
+        type: 'saida_de_bola',
+        minute: 1,
+        scoreHome: 0,
+        scoreAway: 0,
+        teamSide: 'home',
+      });
       setLiveSim({
         phase: 'first_half',
         fixture: nextFix,
@@ -771,6 +925,15 @@ export function MatchdayView({
     });
     const kickoffCue = resolveLiveMatchAudioCue([], 'kickoff');
     if (settings.soundEnabled && kickoffCue) soundEngine.play(kickoffCue);
+    pranchetaBroadcastAddon.unlockAudio();
+    pranchetaBroadcastAddon.resumeAmbience();
+    pranchetaBroadcastAddon.emitEvent({
+      type: 'saida_de_bola',
+      minute: 46,
+      scoreHome: updatedSnap.homeGoals,
+      scoreAway: updatedSnap.awayGoals,
+      teamSide: 'away',
+    });
     const uSide = updatedSnap.homeClub.id === userClub.id ? updatedSnap.homeSide : updatedSnap.awaySide;
     const smartPair = pickSmartLiveSubPair(uSide, userClub);
     setLiveSubOutId(smartPair.outPlayerId);
@@ -821,6 +984,11 @@ export function MatchdayView({
       });
     }
     const finalResult = finalizeLiveMatch(baseSnap, aiDifficultyMult);
+    pranchetaBroadcastAddon.stopSpeech();
+    pranchetaBroadcastAddon.endMatch({
+      scoreHome: finalResult.fixture.homeGoals ?? baseSnap.homeGoals,
+      scoreAway: finalResult.fixture.awayGoals ?? baseSnap.awayGoals,
+    });
     const committed = commitLiveUserMatchResult(state, finalResult, liveSim.seed + 99, aiDifficultyMult);
     onCommitSimulatedState(committed);
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -2047,6 +2215,48 @@ export function MatchdayView({
                   <span>{settings.soundEnabled ? 'Som' : 'Mudo'}</span>
                 </button>
               )}
+              <div className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-[#151816]/90 px-2 py-0.5">
+                <button
+                  type="button"
+                  aria-pressed={broadcastEnabled && settings.soundEnabled}
+                  title={broadcastEnabled ? 'Silenciar narração e comentários' : 'Ligar narração e comentários'}
+                  onClick={() => {
+                    pranchetaBroadcastAddon.unlockAudio();
+                    setBroadcastEnabled((prev) => {
+                      const next = !prev;
+                      pranchetaBroadcastAddon.setMuted(!next || !settings.soundEnabled);
+                      return next;
+                    });
+                  }}
+                  className={`focus-ring text-[10px] font-bold uppercase tracking-wider transition-colors ${
+                    broadcastEnabled && settings.soundEnabled
+                      ? 'text-[#22C55E]'
+                      : 'text-[#9EB2C9] hover:text-white'
+                  }`}
+                >
+                  {broadcastEnabled && settings.soundEnabled ? 'Narração ON' : 'Narração OFF'}
+                </button>
+                {broadcastEnabled && settings.soundEnabled && (
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={broadcastVolume}
+                    aria-label="Volume da narração"
+                    title={`Volume da narração: ${broadcastVolume}%`}
+                    onChange={(e) => {
+                      const nextVal = Number(e.target.value);
+                      setBroadcastVolume(nextVal);
+                      pranchetaBroadcastAddon.setBusVolume(
+                        'vozes',
+                        (nextVal / 100) * ((settings.masterVolume ?? 75) / 100)
+                      );
+                    }}
+                    className="h-1 w-14 cursor-pointer accent-[#22C55E]"
+                  />
+                )}
+              </div>
               <button
                 type="button"
                 aria-pressed={show3DHighlights && !settings.economyMode}
@@ -2137,6 +2347,43 @@ export function MatchdayView({
               />
             </div>
           </div>
+
+          {/* Barra de Transmissão Ao Vivo (Narração 5 Vozes + Telemetria de Torcida) */}
+          {(broadcastSubtitle || broadcastCrowd) && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border border-white/[0.08] border-l-[3px] border-l-[#22C55E] bg-[#141816]/95 px-3 py-1.5 text-xs">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                {broadcastSubtitle ? (
+                  <>
+                    <span className="shrink-0 bg-[#22C55E]/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#4ADE80]">
+                      {resolveVoiceRoleBadge(broadcastSubtitle.voiceRole)}
+                    </span>
+                    <span className="shrink-0 font-bold text-[#E9EBE7]">
+                      {broadcastSubtitle.speakerName}:
+                    </span>
+                    <span className="truncate text-[#C9D2CC]">
+                      {broadcastSubtitle.text}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[11px] text-[#9EB2C9]">
+                    Cabine de transmissão conectada — aguardando o próximo lance.
+                  </span>
+                )}
+              </div>
+              {broadcastCrowd && (
+                <div className="flex shrink-0 items-center gap-2 text-[10px] font-semibold uppercase tracking-wider tabular-nums text-[#9EB2C9]">
+                  <span className="hidden md:inline text-[#E9EBE7]/85">
+                    {broadcastCrowd.arquibancadaGrito
+                      ? `"${broadcastCrowd.arquibancadaGrito}"`
+                      : broadcastCrowd.estadoDominante}
+                  </span>
+                  <span className="border-l border-white/15 pl-2 text-[#F59E0B]">
+                    {broadcastCrowd.decibeisEstimados} dB
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
 
               {liveSim.pendingAlert && (
                 <div
