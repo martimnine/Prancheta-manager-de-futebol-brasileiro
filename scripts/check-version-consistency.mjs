@@ -28,6 +28,7 @@ function normalizeSemVer(value, label) {
 const packageJson = JSON.parse(read('package.json'));
 const tauriJson = JSON.parse(read('src-tauri/tauri.conf.json'));
 const cargoToml = read('src-tauri/Cargo.toml');
+const cargoLock = read('src-tauri/Cargo.lock');
 const constantsTs = read('src/game/constants.ts');
 const androidGradle = read('android/app/build.gradle');
 
@@ -36,6 +37,11 @@ const versions = {
   'src/game/constants.ts': requireMatch(constantsTs, /\bversion:\s*['"]([^'"]+)['"]/, 'game version'),
   'src-tauri/tauri.conf.json': tauriJson.version,
   'src-tauri/Cargo.toml': requireMatch(cargoToml, /^version\s*=\s*"([^"]+)"/m, 'Cargo package version'),
+  'src-tauri/Cargo.lock': requireMatch(
+    cargoLock,
+    /^name = "prancheta"\nversion = "([^"]+)"/m,
+    'Cargo.lock package version',
+  ),
   'android/app/build.gradle': requireMatch(androidGradle, /^\s*versionName\s+["']([^"']+)["']/m, 'Android versionName'),
 };
 
@@ -56,7 +62,22 @@ if (releaseTag !== undefined) {
   } else {
     const normalizedTag = releaseTag.slice(1);
     if (expected && normalizedTag !== expected) {
-      errors.push(`Release tag ${releaseTag} does not match package version v${expected}.`);
+      errors.push(`Release tag ${releaseTag} does not match package version v${expected}. Use tag v${expected}.`);
+    }
+  }
+}
+
+const bundleTargets = tauriJson.bundle?.targets;
+const wantsMsi = Array.isArray(bundleTargets) && bundleTargets.includes('msi');
+if (wantsMsi) {
+  const wixVersion = tauriJson.bundle?.windows?.wix?.version;
+  const wixPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?$/;
+  if (typeof wixVersion !== 'string' || !wixPattern.test(wixVersion)) {
+    errors.push('src-tauri/tauri.conf.json bundle.windows.wix.version must be a numeric MSI version (major.minor.patch[.build]) because WiX rejects non-numeric pre-release identifiers.');
+  } else {
+    const [major, minor, patch, build] = wixVersion.split('.').map(Number);
+    if (major > 255 || minor > 255 || patch > 65535 || (build !== undefined && build > 65535)) {
+      errors.push(`src-tauri/tauri.conf.json bundle.windows.wix.version exceeds MSI limits: ${wixVersion}.`);
     }
   }
 }
