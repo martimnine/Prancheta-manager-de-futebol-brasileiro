@@ -1,0 +1,237 @@
+/* ============================================================================
+   TopBar HUD PS5 — camada visual escopada ao header real do GameShell
+   (conceito: Nova TopBar). Nenhuma regra aqui altera dados, navegação ou
+   handlers: apenas profundidade, vidro, indicador deslizante e motion.
+   Importado por último em index.css para vencer o bloco .topbar-premium
+   de components.css em especificidade igual.
+   ============================================================================ */
+
+/* --- Tipografia da HUD (famílias do conceito, servidas localmente) --- */
+.broadcast-topbar.ps5-hud .ps5-club-name {
+  font-family: 'Barlow Condensed', 'Barlow', 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+.broadcast-topbar.ps5-hud .ps5-mono,
+.broadcast-topbar.ps5-hud .font-mono-tabular {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Motion (keyframes do conceito) --- */
+@keyframes ps5Enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ps5DayTick {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ps5GlowPulse {
+  0%,
+  100% {
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.18), 0 0 10px rgba(245, 158, 11, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.075);
+  }
+  50% {
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.18), 0 0 22px rgba(245, 158, 11, 0.5),
+      inset 0 1px 0 rgba(255, 255, 255, 0.075);
+  }
+}
+
+@keyframes ps5ContinuePulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.broadcast-topbar.ps5-hud .ps5-enter-1 {
+  animation: ps5Enter 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.broadcast-topbar.ps5-hud .ps5-enter-2 {
+  animation: ps5Enter 480ms cubic-bezier(0.22, 1, 0.36, 1) 75ms both;
+}
+
+.broadcast-topbar.ps5-hud .ps5-enter-3 {
+  animation: ps5Enter 500ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+}
+
+.broadcast-topbar.ps5-hud .ps5-day-tick {
+  display: inline-block;
+  animation: ps5DayTick 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.broadcast-topbar.ps5-hud .ps5-continue-pulse {
+  animation: ps5ContinuePulse 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* --- Camadas atmosféricas (scrim + wash do estado da temporada) --- */
+.broadcast-topbar.ps5-hud .ps5-hud-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(5, 8, 7, 0.34) 0%,
+    rgba(5, 8, 7, 0.12) 62%,
+    transparent 100%
+  );
+}
+
+.broadcast-topbar.ps5-hud .ps5-hud-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  transition: background 500ms ease, opacity 500ms ease;
+}
+
+/* --- Indicador de vidro deslizante (substitui fundo/borda por botão) --- */
+.broadcast-topbar.ps5-hud .ps5-hud-indicator {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+.broadcast-topbar.ps5-hud .topbar-nav--mobile .ps5-hud-indicator {
+  top: 3px;
+  bottom: 3px;
+}
+
+.broadcast-topbar.ps5-hud .ps5-hud-indicator::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 24px;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--hud-accent, #f4f6f5);
+  box-shadow: 0 0 10px var(--hud-glow, rgba(244, 246, 245, 0.35));
+  transform: translateX(-50%);
+  transition: background-color 300ms ease, box-shadow 300ms ease;
+}
+
+/* Aba ativa: sem fundo/borda próprios (o vidro é o indicador) + micro-lift */
+.broadcast-topbar.ps5-hud .topbar-nav-tab {
+  z-index: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.broadcast-topbar.ps5-hud .topbar-nav-tab::after {
+  display: none;
+}
+
+.broadcast-topbar.ps5-hud .topbar-nav-tab[aria-current="page"] {
+  transform: scale(1.03);
+}
+
+.broadcast-topbar.ps5-hud .topbar-nav-tab[aria-current="page"]:active {
+  transform: scale(0.97);
+}
+
+/* --- Estados derivados dos dados reais (data-hud-state no header) --- */
+.broadcast-topbar.ps5-hud[data-hud-state="pre-jogo"] .topbar-date-chip {
+  animation: ps5GlowPulse 2.6s ease-in-out infinite;
+}
+
+.broadcast-topbar.ps5-hud[data-hud-state="pre-jogo"] .topbar-cta--advance {
+  background: linear-gradient(180deg, #f5d061 0%, #eab308 100%);
+  color: #110d04;
+  box-shadow: 0 8px 32px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.broadcast-topbar.ps5-hud[data-hud-state="vitoria"] .topbar-cta--advance {
+  background: linear-gradient(180deg, #6ee7b7 0%, #34d399 100%);
+  color: #051b12;
+  box-shadow: 0 8px 32px rgba(16, 185, 129, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.broadcast-topbar.ps5-hud[data-hud-state="derrota"] .topbar-cta--advance {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(226, 232, 240, 0.88) 100%);
+  color: #0b0e0d;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.broadcast-topbar.ps5-hud[data-hud-state="derrota"] .topbar-press-badge {
+  background: #fca5a5;
+  color: #450a0a;
+}
+
+.broadcast-topbar.ps5-hud[data-hud-state="mercado"] .topbar-value-chip {
+  border-color: rgba(110, 231, 183, 0.45);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.18), 0 0 24px rgba(16, 185, 129, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.075);
+}
+
+.broadcast-topbar.ps5-hud[data-hud-state="mercado"] .topbar-value-chip strong {
+  color: #a7f3d0;
+}
+
+/* --- Brilho do escudo do clube --- */
+.broadcast-topbar.ps5-hud .ps5-club-crest {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.broadcast-topbar.ps5-hud .ps5-club-crest-glow {
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  opacity: 0.42;
+  filter: blur(8px);
+  pointer-events: none;
+  transition: background-color 500ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .broadcast-topbar.ps5-hud .ps5-enter-1,
+  .broadcast-topbar.ps5-hud .ps5-enter-2,
+  .broadcast-topbar.ps5-hud .ps5-enter-3,
+  .broadcast-topbar.ps5-hud .ps5-day-tick,
+  .broadcast-topbar.ps5-hud .ps5-continue-pulse,
+  .broadcast-topbar.ps5-hud[data-hud-state="pre-jogo"] .topbar-date-chip {
+    animation: none;
+  }
+
+  .broadcast-topbar.ps5-hud .ps5-hud-indicator,
+  .broadcast-topbar.ps5-hud .ps5-hud-wash {
+    transition-duration: 0.01ms;
+  }
+}

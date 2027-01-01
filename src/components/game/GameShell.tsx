@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import { GAME_TITLE } from '../../game/constants';
@@ -184,6 +184,11 @@ export function GameShell({
   const [budgetDelta, setBudgetDelta] = useState<{ amount: number; key: number } | null>(null);
   const prevDayKeyRef = useRef(`${state.seasonYear}-${state.currentDay}`);
   const mobileTabRefs = useRef<Partial<Record<ScreenId, HTMLButtonElement | null>>>({});
+  const mobileNavRef = useRef<HTMLElement | null>(null);
+  const desktopNavRef = useRef<HTMLElement | null>(null);
+  const desktopTabRefs = useRef<Partial<Record<ScreenId, HTMLButtonElement | null>>>({});
+  const [mobileIndicator, setMobileIndicator] = useState({ left: 0, width: 0, ready: false });
+  const [desktopIndicator, setDesktopIndicator] = useState({ left: 0, width: 0, ready: false });
 
   const userClub = getUserClub(state);
   const prevBudgetRef = useRef<{ saveId: string; clubId: string; budget: number }>({
@@ -197,6 +202,20 @@ export function GameShell({
   }, [activeScreen]);
 
   const activePillar = resolveActivePillar(optimisticTab);
+
+  const updateDesktopIndicator = useCallback(() => {
+    const navEl = desktopNavRef.current;
+    const activeEl = desktopTabRefs.current[activePillar];
+    if (!navEl || !activeEl) return;
+    setDesktopIndicator({ left: activeEl.offsetLeft, width: activeEl.offsetWidth, ready: true });
+  }, [activePillar]);
+
+  const updateMobileIndicator = useCallback(() => {
+    const navEl = mobileNavRef.current;
+    const activeEl = mobileTabRefs.current[activePillar];
+    if (!navEl || !activeEl) return;
+    setMobileIndicator({ left: activeEl.offsetLeft, width: activeEl.offsetWidth, ready: true });
+  }, [activePillar]);
 
   useEffect(() => {
     soundEngine.setMuted(!settings.soundEnabled);
@@ -281,6 +300,36 @@ export function GameShell({
         : detectedLayout;
   const isDesktopLayout = effectiveLayout === 'desktop';
 
+  useLayoutEffect(() => {
+    if (isDesktopLayout) updateDesktopIndicator();
+    else updateMobileIndicator();
+  }, [activePillar, isDesktopLayout, updateDesktopIndicator, updateMobileIndicator]);
+
+  useEffect(() => {
+    const onResize = () => {
+      if (isDesktopLayout) updateDesktopIndicator();
+      else updateMobileIndicator();
+    };
+    window.addEventListener('resize', onResize);
+    let observer: ResizeObserver | undefined;
+    const navEl = isDesktopLayout ? desktopNavRef.current : mobileNavRef.current;
+    if (typeof ResizeObserver !== 'undefined' && navEl) {
+      observer = new ResizeObserver(onResize);
+      observer.observe(navEl);
+    }
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) onResize();
+      });
+    }
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
+    };
+  }, [isDesktopLayout, updateDesktopIndicator, updateMobileIndicator]);
+
   useEffect(() => {
     document.documentElement.setAttribute('data-layout-mode', effectiveLayout);
     return () => {
@@ -324,6 +373,61 @@ export function GameShell({
     state.news.filter((n) => !n.read).length + (state.pendingPress ? 1 : 0);
   const hasClubAlert = Boolean(state.sackedAlert || state.boardAlertActive);
   const clubAlertColor = state.sackedAlert ? '#EF4444' : '#F59E0B';
+
+  // Estado visual da HUD derivado apenas de dados reais já existentes
+  // (dia de jogo, aba ativa, alerta da diretoria e último resultado).
+  const hudVisualState: 'aba-selecionada' | 'pre-jogo' | 'vitoria' | 'derrota' | 'mercado' =
+    (() => {
+      if (matchToday && !state.seasonFinished) return 'pre-jogo';
+      if (activePillar === 'club_ops') return 'mercado';
+      if (hasClubAlert) return 'derrota';
+      const lastFixture = state.lastMatchId
+        ? state.fixtures.find((f) => f.id === state.lastMatchId)
+        : undefined;
+      if (
+        lastFixture?.played &&
+        lastFixture.homeGoals != null &&
+        lastFixture.awayGoals != null
+      ) {
+        const userGoals =
+          lastFixture.homeClubId === userClub.id
+            ? lastFixture.homeGoals
+            : lastFixture.awayGoals;
+        const oppGoals =
+          lastFixture.homeClubId === userClub.id
+            ? lastFixture.awayGoals
+            : lastFixture.homeGoals;
+        if (userGoals > oppGoals) return 'vitoria';
+        if (userGoals < oppGoals) return 'derrota';
+      }
+      return 'aba-selecionada';
+    })();
+  const hudWash =
+    hudVisualState === 'pre-jogo'
+      ? 'radial-gradient(ellipse 70% 55% at 75% 0%, rgba(245, 158, 11, 0.20) 0%, rgba(220, 38, 38, 0.08) 50%, transparent 80%)'
+      : hudVisualState === 'vitoria'
+        ? 'radial-gradient(ellipse 75% 60% at 50% 0%, rgba(16, 185, 129, 0.24) 0%, rgba(52, 211, 153, 0.08) 48%, transparent 80%)'
+        : hudVisualState === 'derrota'
+          ? 'radial-gradient(ellipse 75% 55% at 55% 0%, rgba(220, 38, 38, 0.24) 0%, rgba(15, 23, 42, 0.14) 55%, transparent 82%)'
+          : hudVisualState === 'mercado'
+            ? 'radial-gradient(ellipse 70% 55% at 62% 0%, rgba(16, 185, 129, 0.20) 0%, rgba(56, 189, 248, 0.08) 50%, transparent 80%)'
+            : 'radial-gradient(ellipse 70% 55% at 35% 0%, rgba(220, 38, 38, 0.16) 0%, rgba(16, 185, 129, 0.08) 45%, transparent 78%)';
+  const hudAccent =
+    hudVisualState === 'pre-jogo'
+      ? '#FCD34D'
+      : hudVisualState === 'vitoria' || hudVisualState === 'mercado'
+        ? '#6EE7B7'
+        : hudVisualState === 'derrota'
+          ? '#FCA5A5'
+          : '#F4F6F5';
+  const hudGlow =
+    hudVisualState === 'pre-jogo'
+      ? 'rgba(251, 191, 36, 0.45)'
+      : hudVisualState === 'vitoria' || hudVisualState === 'mercado'
+        ? 'rgba(52, 211, 153, 0.45)'
+        : hudVisualState === 'derrota'
+          ? 'rgba(248, 113, 113, 0.42)'
+          : 'rgba(244, 246, 245, 0.35)';
 
   const floatingAlert = useMemo<{
     id: string;
@@ -482,7 +586,7 @@ export function GameShell({
 
       {/* Barra Superior: Desktop (h-14) ou Barra Única Compacta Mobile Paisagem (44px, sem dock inferior) */}
       <header
-        className={`broadcast-topbar topbar-premium safe-area-x safe-area-top z-30 shrink-0 ${
+        className={`broadcast-topbar topbar-premium ps5-hud safe-area-x safe-area-top z-30 shrink-0 ${
           isDesktopLayout
             ? 'relative h-14'
             : isShortLandscape
@@ -490,11 +594,20 @@ export function GameShell({
               : 'sticky top-0 h-12'
         }`}
         data-match-day={matchToday && !state.seasonFinished ? 'true' : undefined}
+        data-hud-state={hudVisualState}
+        style={
+          {
+            '--hud-accent': hudAccent,
+            '--hud-glow': hudGlow,
+          } as React.CSSProperties
+        }
       >
+        <div aria-hidden="true" className="ps5-hud-scrim" />
+        <div aria-hidden="true" className="ps5-hud-wash" style={{ background: hudWash }} />
         {isDesktopLayout ? (
           <div className="topbar-hud-content topbar-hud-content--desktop relative z-10 mx-auto flex h-full max-w-[1600px] items-center justify-between gap-2 px-3 xl:px-4 2xl:grid 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
             {/* Esquerda: Bloco de Identidade do Clube clicável (leva ao Gabinete) */}
-            <div className="flex min-w-0 shrink items-center 2xl:justify-self-start">
+            <div className="ps5-enter-1 flex min-w-0 shrink items-center 2xl:justify-self-start">
               <button
                 type="button"
                 onClick={() => handleSelectScreen('dashboard')}
@@ -502,17 +615,24 @@ export function GameShell({
                 title={`${userClub.name} · ${clubStandingLabel}`}
                 className="topbar-club-identity focus-ring group flex min-w-0 items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-left transition-colors hover:bg-white/[0.06] active:scale-[0.98]"
               >
-                <ClubCrest
-                  shortName={userClub.shortName}
-                  colors={userClub.colors}
-                  pattern={userClub.badgePattern}
-                  shape={userClub.badgeShape}
-                  tier={userClub.tier}
-                  reputation={userClub.reputation}
-                  size="sm"
-                />
+                <span className="ps5-club-crest">
+                  <span
+                    aria-hidden="true"
+                    className="ps5-club-crest-glow"
+                    style={{ backgroundColor: hudGlow }}
+                  />
+                  <ClubCrest
+                    shortName={userClub.shortName}
+                    colors={userClub.colors}
+                    pattern={userClub.badgePattern}
+                    shape={userClub.badgeShape}
+                    tier={userClub.tier}
+                    reputation={userClub.reputation}
+                    size="sm"
+                  />
+                </span>
                 <span className="min-w-0">
-                  <span className="block max-w-[120px] truncate text-xs font-semibold leading-tight text-white transition-colors group-hover:text-white lg:max-w-[160px] xl:max-w-[200px]">
+                  <span className="ps5-club-name block max-w-[120px] truncate text-[15px] font-bold uppercase leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)] transition-colors group-hover:text-white lg:max-w-[160px] xl:max-w-[200px]">
                     {userClub.name}
                   </span>
                   <span className="block truncate text-[11px] font-medium leading-tight tabular-nums text-[#A6ACA7]">
@@ -524,9 +644,20 @@ export function GameShell({
 
             {/* Centro: Pílula Glass Central com os 7 pilares claros e rótulos sempre visíveis */}
             <nav
+              ref={desktopNavRef}
               aria-label="Navegação principal do clube"
-              className="topbar-nav topbar-nav--desktop no-scrollbar flex h-10 min-w-0 max-w-full shrink items-center gap-0.5 overflow-x-auto rounded-full px-1.5 2xl:justify-self-center"
+              className="topbar-nav topbar-nav--desktop ps5-enter-2 no-scrollbar relative flex h-10 min-w-0 max-w-full shrink items-center gap-0.5 overflow-x-auto rounded-full px-1.5 2xl:justify-self-center"
             >
+              {desktopIndicator.ready && (
+                <span
+                  aria-hidden="true"
+                  className="ps5-hud-indicator"
+                  style={{
+                    transform: `translate3d(${desktopIndicator.left}px, 0, 0)`,
+                    width: `${desktopIndicator.width}px`,
+                  }}
+                />
+              )}
               {NAV_PILLARS.map((item) => {
                 const Icon = item.icon;
                 const active = activePillar === item.id;
@@ -535,6 +666,9 @@ export function GameShell({
                 return (
                   <button
                     key={item.id}
+                    ref={(el) => {
+                      desktopTabRefs.current[item.id] = el;
+                    }}
                     type="button"
                     aria-current={active ? 'page' : undefined}
                     aria-label={`${item.label} (Atalho ${item.shortcut})`}
@@ -542,28 +676,21 @@ export function GameShell({
                     onClick={() => handleSelectScreen(item.id, item.intent)}
                     className={`topbar-nav-tab focus-ring relative flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full px-2 text-[11px] transition-all duration-150 active:scale-[0.97] xl:px-2.5 xl:text-xs ${
                       active
-                        ? 'font-bold text-white'
+                        ? 'font-bold text-white scale-[1.03]'
                         : 'font-medium text-[#A6ACA7] hover:bg-white/[0.08] hover:text-white'
                     }`}
-                    style={
-                      active
-                        ? {
-                            background: `linear-gradient(180deg, color-mix(in srgb, ${clubPrimary} 26%, rgba(255,255,255,0.08)) 0%, color-mix(in srgb, ${clubPrimary} 14%, rgba(21,24,22,0.94)) 100%)`,
-                            border: `1px solid color-mix(in srgb, ${clubPrimary} 68%, rgba(255,255,255,0.22))`,
-                            boxShadow: `0 0 14px color-mix(in srgb, ${clubPrimary} 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22)`,
-                          }
-                        : { border: '1px solid transparent' }
-                    }
                   >
                     <Icon
-                      className="h-3.5 w-3.5 shrink-0 xl:h-4 xl:w-4"
+                      className={`h-3.5 w-3.5 shrink-0 transition-opacity duration-200 xl:h-4 xl:w-4 ${
+                        active ? 'opacity-100' : 'opacity-70'
+                      }`}
                       style={active ? { color: '#FFFFFF' } : undefined}
                       aria-hidden={true}
                     />
                     <span className="whitespace-nowrap tracking-wide">{item.label}</span>
                     {showPressBadge && (
                       <span
-                        className="inline-flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full bg-[#5AB4EC] px-1 text-[10px] font-bold leading-none tabular-nums text-[#04121E]"
+                        className="topbar-press-badge ps5-mono inline-flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full bg-[#5AB4EC] px-1 text-[10px] font-bold leading-none text-[#04121E]"
                         aria-label={`${unreadCount} pendências`}
                       >
                         {unreadCount > 9 ? '9+' : unreadCount}
@@ -585,7 +712,7 @@ export function GameShell({
             </nav>
 
             {/* Direita: Caixa + Delta Animado + Ações | separador | Data + CTA Único */}
-            <div className="flex shrink-0 items-center justify-end gap-1.5 xl:gap-2 2xl:justify-self-end">
+            <div className="ps5-enter-3 flex shrink-0 items-center justify-end gap-1.5 xl:gap-2 2xl:justify-self-end">
               <OfflineIndicator />
 
               <div className="hidden 2xl:block">
@@ -595,7 +722,7 @@ export function GameShell({
               {/* Pílula de Saldo + Delta Animado (Desktop) */}
               <div className="relative hidden shrink-0 items-center gap-1.5 lg:inline-flex">
                 <div
-                  className="glass-pill topbar-value-chip inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[11px] tabular-nums"
+                  className="glass-pill topbar-value-chip inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[11px]"
                   title="Saldo disponível em caixa"
                 >
                   <span
@@ -603,7 +730,7 @@ export function GameShell({
                     style={{ backgroundColor: userClub.budget < 0 ? '#F87171' : '#22C55E' }}
                     aria-hidden="true"
                   />
-                  <strong className="whitespace-nowrap font-semibold leading-none text-white">
+                  <strong className="ps5-mono whitespace-nowrap font-semibold leading-none text-white">
                     {formatCurrencyShortBRL(userClub.budget)}
                   </strong>
                 </div>
@@ -663,7 +790,12 @@ export function GameShell({
                   }`}
                   aria-hidden
                 />
-                <span className="whitespace-nowrap">{compactCareerDate}</span>
+                <span
+                  key={`${state.seasonYear}-${state.currentDay}`}
+                  className="ps5-day-tick whitespace-nowrap"
+                >
+                  {compactCareerDate}
+                </span>
               </div>
 
               {/* Botão pílula principal: DIA DE JOGO › ou CONTINUAR › */}
@@ -688,18 +820,24 @@ export function GameShell({
                   >
                     +1d
                   </button>
-                  <button
-                    type="button"
-                    disabled={isAdvancing}
-                    onClick={onAdvanceToMatchday ?? onAdvanceDay}
-                    className="topbar-cta topbar-cta--advance btn-action focus-ring inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-xs font-bold uppercase tracking-wider shadow-[0_4px_18px_rgba(255,197,61,0.32)] transition-all duration-150 active:scale-[0.97] disabled:cursor-wait disabled:opacity-80 whitespace-nowrap xl:px-4"
-                  >
-                    <span>{isAdvancing ? 'AVANÇANDO' : 'CONTINUAR'}</span>
-                    <ChevronRightIcon
-                      className={`h-4 w-4 -mr-1 ${isAdvancing ? 'animate-pulse' : ''}`}
-                      aria-hidden
+                <button
+                  type="button"
+                  disabled={isAdvancing}
+                  onClick={onAdvanceToMatchday ?? onAdvanceDay}
+                  className="topbar-cta topbar-cta--advance btn-action focus-ring relative inline-flex h-9 items-center gap-1 overflow-hidden rounded-full px-3.5 text-xs font-bold uppercase tracking-wider shadow-[0_4px_18px_rgba(255,197,61,0.32)] transition-all duration-150 hover:scale-[1.03] active:scale-[0.97] disabled:cursor-wait disabled:opacity-80 whitespace-nowrap xl:px-4"
+                >
+                  {datePulse && (
+                    <span
+                      aria-hidden="true"
+                      className="ps5-continue-pulse pointer-events-none absolute inset-0 rounded-full ring-2 ring-white/70"
                     />
-                  </button>
+                  )}
+                  <span>{isAdvancing ? 'AVANÇANDO' : 'CONTINUAR'}</span>
+                  <ChevronRightIcon
+                    className={`h-4 w-4 -mr-1 ${isAdvancing ? 'animate-pulse' : ''}`}
+                    aria-hidden
+                  />
+                </button>
                 </div>
               ) : (
                 <button
@@ -778,9 +916,20 @@ export function GameShell({
 
             {/* Centro: 7 Pilares deslizáveis (rótulo no ativo, ícones limpos nos demais) */}
             <nav
+              ref={mobileNavRef}
               aria-label="Navegação principal do clube"
-              className="topbar-nav topbar-nav--mobile mobile-nav-strip h-9 min-w-0 flex-1 rounded-full px-1"
+              className="topbar-nav topbar-nav--mobile mobile-nav-strip ps5-enter-2 relative flex h-9 min-w-0 flex-1 items-center overflow-x-auto rounded-full px-1"
             >
+              {mobileIndicator.ready && (
+                <span
+                  aria-hidden="true"
+                  className="ps5-hud-indicator"
+                  style={{
+                    transform: `translate3d(${mobileIndicator.left}px, 0, 0)`,
+                    width: `${mobileIndicator.width}px`,
+                  }}
+                />
+              )}
               {NAV_PILLARS.map((item) => {
                 const Icon = item.icon;
                 const active = activePillar === item.id;
@@ -799,28 +948,21 @@ export function GameShell({
                     onClick={() => handleSelectScreen(item.id, item.intent)}
                     className={`topbar-nav-tab focus-ring relative inline-flex h-[30px] shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-full text-[11px] transition-all active:scale-[0.97] ${
                       active
-                        ? 'gap-1 px-2.5 font-bold text-white'
+                        ? 'gap-1 px-2.5 font-bold text-white scale-[1.03]'
                         : 'w-8 px-0 font-semibold text-[#A6ACA7] hover:text-white'
                     }`}
-                    style={
-                      active
-                        ? {
-                            background: `linear-gradient(180deg, color-mix(in srgb, ${clubPrimary} 28%, rgba(255,255,255,0.08)) 0%, color-mix(in srgb, ${clubPrimary} 15%, rgba(21,24,22,0.94)) 100%)`,
-                            border: `1px solid color-mix(in srgb, ${clubPrimary} 72%, rgba(255,255,255,0.22))`,
-                            boxShadow: `0 0 10px color-mix(in srgb, ${clubPrimary} 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.2)`,
-                          }
-                        : { border: '1px solid transparent' }
-                    }
                   >
                     <Icon
-                      className="h-3.5 w-3.5 shrink-0"
+                      className={`h-3.5 w-3.5 shrink-0 transition-opacity duration-200 ${
+                        active ? 'opacity-100' : 'opacity-70'
+                      }`}
                       style={active ? { color: '#FFFFFF' } : undefined}
                       aria-hidden={true}
                     />
                     {active && <span>{item.shortLabel}</span>}
                     {showPressBadge && (
                       <span
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full bg-[#5AB4EC] ${
+                        className={`topbar-press-badge h-1.5 w-1.5 shrink-0 rounded-full bg-[#5AB4EC] ${
                           active ? '' : 'absolute right-1 top-1 ring-1 ring-[#191C1A]'
                         }`}
                         aria-label={`${unreadCount} pendências`}
