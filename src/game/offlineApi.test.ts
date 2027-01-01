@@ -24,7 +24,18 @@ test('API offline mantém health/dados e não expõe Loja Pix, carteira ou paine
 
     const dataResponse = await fetch(`${baseUrl}/api/data/sources`);
     assert.equal(dataResponse.status, 200);
-    await dataResponse.arrayBuffer();
+    const dataSources = (await dataResponse.json()) as {
+      scrapingDisabled?: unknown;
+      sources?: Array<Record<string, unknown>>;
+    };
+    assert.equal(dataSources.scrapingDisabled, true);
+    assert.ok(Array.isArray(dataSources.sources));
+    const privateDriveSource = dataSources.sources.find((source) => source.id === 'google-drive-private');
+    assert.ok(privateDriveSource);
+    assert.equal(privateDriveSource.mode, 'client-oauth-read-only');
+    assert.equal(privateDriveSource.configured, true);
+    assert.equal(Object.hasOwn(privateDriveSource, 'folderId'), false);
+    assert.deepEqual(Object.keys(privateDriveSource).sort(), ['configured', 'id', 'license', 'mode', 'name', 'notes']);
 
     const removedEndpoints = [
       ['POST', '/api/payments/session'],

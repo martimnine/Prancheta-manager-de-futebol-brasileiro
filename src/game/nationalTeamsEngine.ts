@@ -298,11 +298,11 @@ export function getNationalTeamSeedsForProfile(
   profile: DataProfileId,
   customSeeds?: NationalTeamSeed[]
 ): NationalTeamSeed[] {
-  if (profile === 'fictional') {
-    return FICTIONAL_NATIONAL_TEAM_SEEDS;
-  }
   if (customSeeds && customSeeds.length >= 4) {
     return customSeeds;
+  }
+  if (profile === 'fictional') {
+    return FICTIONAL_NATIONAL_TEAM_SEEDS;
   }
   return NATIONAL_TEAM_SEEDS;
 }

@@ -5,8 +5,9 @@ import {
   RefreshCycleIcon,
   ShuffleSortIcon,
 } from './PranchetaIcons';
-import { buildPrivateRealBlueprintPack, NATIONAL_TEAM_SEEDS } from '../../data/packs/privateRealCatalog';
+import { NATIONAL_TEAM_SEEDS } from '../../data/packs/privateRealCatalog';
 import type { DataPack, DataProfileId } from '../../data/packs/types';
+import { loadPrivateDataPack } from '../../data/packs/storage';
 import { CLUB_TEMPLATES, LEAGUE_TEMPLATES } from '../../data/seed/clubs';
 import { DATA_PROFILE_LABELS, GAME_TITLE } from '../../game/constants';
 import { FICTIONAL_NATIONAL_TEAM_SEEDS } from '../../game/nationalTeamsEngine';
@@ -190,30 +191,57 @@ const FICTIONAL_REGION_OPTIONS: readonly RegionOption[] = [
   },
 ];
 
-const PRIVATE_REGION_OPTIONS: readonly RegionOption[] = [
+const PRIVATE_2026_REGION_OPTIONS: readonly RegionOption[] = [
   {
     id: 'brasil',
     title: 'Brasil',
-    desc: 'Brasileirão Séries A (20), B (12), C (12) e D (12), Estaduais, Copa do Brasil e 12 Seleções.',
+    desc: 'Catálogo brasileiro da edição 2026, com as quatro divisões e competições previstas para a região.',
     badge: '56 clubes · 4 divisões',
   },
   {
     id: 'america_sul',
     title: 'América do Sul (CONMEBOL)',
-    desc: 'Clubes do Brasil + potências sul-americanas tradicionais da Argentina, Uruguai, Paraguai e Colômbia em torneios continentais.',
-    badge: '32 clubes + 12 sel.',
+    desc: 'Recorte 2026 com clubes brasileiros, argentinos e continentais, sem ligas europeias.',
+    badge: '32 clubes · 3 competições',
   },
   {
     id: 'europa',
     title: 'Europa Elite',
-    desc: 'Potências europeias de primeira linha reunidas em liga continental de alto nível.',
-    badge: '30 clubes EU',
+    desc: 'Catálogo 2026 das cinco ligas nacionais de elite da Europa, sem clubes de outras regiões.',
+    badge: '30 clubes · 5 competições',
   },
   {
     id: 'mundo',
     title: 'Mundo Completo',
-    desc: 'Todas as ligas carregadas simultaneamente: Brasil Séries A–D, CONMEBOL, Europa Elite e 12 Seleções no Ranking FIFA.',
-    badge: '98 clubes + 12 sel.',
+    desc: 'Universo canônico 2026 que combina Brasil, América do Sul e Europa Elite, com 12 seleções.',
+    badge: '98 clubes · 11 competições',
+  },
+];
+
+const PRIVATE_2027_REGION_OPTIONS: readonly RegionOption[] = [
+  {
+    id: 'brasil',
+    title: 'Brasil',
+    desc: 'Dispute as quatro divisões nacionais: Série A (20 clubes), Série B (20), Série C (24) e Série D (54), com clubes de todo o Brasil.',
+    badge: '118 clubes · 4 divisões',
+  },
+  {
+    id: 'america_sul',
+    title: 'América do Sul (CONMEBOL)',
+    desc: 'Encare a Série A do Brasileirão e a Liga Argentina completa, além de seis clubes tradicionais do futebol continental. Sem ligas europeias.',
+    badge: '56 clubes · 3 competições',
+  },
+  {
+    id: 'europa',
+    title: 'Europa Elite',
+    desc: 'Jogue nas cinco grandes ligas: Premier League, La Liga, Serie A, Bundesliga e Ligue 1, com todos os seus clubes.',
+    badge: '96 clubes · 5 competições',
+  },
+  {
+    id: 'mundo',
+    title: 'Mundo Completo',
+    desc: 'Reúna as divisões brasileiras, as ligas sul-americanas e as cinco grandes ligas europeias em um só universo, com 250 clubes e 12 seleções.',
+    badge: '250 clubes · 11 competições',
   },
 ];
 
@@ -303,28 +331,34 @@ export function NewGameWizard({
     });
   };
 
-  // Guaranteed non-empty effective DataPack when in private-real mode (never renders blank screens)
-  const effectivePrivatePack = useMemo<DataPack | null>(() => {
-    if (activeDataProfile !== 'private-real') return null;
+  // Use the exact regional DataPack supplied by the app; only fall back to the local private catalog when needed.
+  const effectiveDataPack = useMemo<DataPack | null>(() => {
     if (activeDataPack && activeDataPack.clubs.length >= 2 && activeDataPack.competitions.length >= 1) {
       return activeDataPack;
     }
-    return buildPrivateRealBlueprintPack(regionId, 2026);
+    if (activeDataProfile !== 'private-real') return null;
+    return loadPrivateDataPack(regionId);
   }, [activeDataProfile, activeDataPack, regionId]);
 
-  const isPrivatePack = activeDataProfile === 'private-real' && Boolean(effectivePrivatePack);
+  const hasDataPack = Boolean(effectiveDataPack);
 
   const regionOptions =
-    activeDataProfile === 'private-real' ? PRIVATE_REGION_OPTIONS : FICTIONAL_REGION_OPTIONS;
+    activeDataProfile !== 'private-real'
+      ? effectiveDataPack?.season === 2027
+        ? PRIVATE_2027_REGION_OPTIONS
+        : FICTIONAL_REGION_OPTIONS
+      : effectiveDataPack?.season === 2027
+        ? PRIVATE_2027_REGION_OPTIONS
+        : PRIVATE_2026_REGION_OPTIONS;
 
   const availableLeagues = useMemo(() => {
-    if (isPrivatePack && effectivePrivatePack) {
-      const leagueComps = effectivePrivatePack.competitions.filter((c) => c.type === 'league');
-      const list = (leagueComps.length > 0 ? leagueComps : effectivePrivatePack.competitions).map((comp) => {
+    if (hasDataPack && effectiveDataPack) {
+      const leagueComps = effectiveDataPack.competitions.filter((c) => c.type === 'league');
+      const list = (leagueComps.length > 0 ? leagueComps : effectiveDataPack.competitions).map((comp) => {
         const clubCount =
           comp.clubIds?.length ??
-          effectivePrivatePack.clubs.filter((c) => c.competitionId === comp.id || c.leagueId === comp.id).length;
-        const sampleClub = effectivePrivatePack.clubs.find(
+          effectiveDataPack.clubs.filter((c) => c.competitionId === comp.id || c.leagueId === comp.id).length;
+        const sampleClub = effectiveDataPack.clubs.find(
           (c) => c.competitionId === comp.id || c.leagueId === comp.id
         );
         return {
@@ -333,29 +367,29 @@ export function NewGameWizard({
           name: comp.name,
           shortName: comp.shortName ?? comp.name,
           tier: (comp.tier ?? 1) as 1 | 2 | 3 | 4,
-          clubCount: Math.max(clubCount, effectivePrivatePack.clubs.length > 0 ? clubCount : 0),
-          description: `${effectivePrivatePack.name} · ${clubCount} clubes prontos com elenco nomeado e notas derivadas.`,
+          clubCount: Math.max(clubCount, effectiveDataPack.clubs.length > 0 ? clubCount : 0),
+          description: `${effectiveDataPack.name} · ${clubCount} clubes prontos com elenco nomeado e notas derivadas.`,
         };
       });
       if (list.length > 0) return list;
     }
     return LEAGUE_TEMPLATES;
-  }, [isPrivatePack, effectivePrivatePack]);
+  }, [hasDataPack, effectiveDataPack]);
 
   const selectedLeague =
     availableLeagues.find((l) => l.id === selectedLeagueId) ?? availableLeagues[0];
 
   const leagueClubs = useMemo(() => {
-    if (isPrivatePack && effectivePrivatePack) {
-      const matched = effectivePrivatePack.clubs.filter(
+    if (hasDataPack && effectiveDataPack) {
+      const matched = effectiveDataPack.clubs.filter(
         (c) =>
           c.competitionId === selectedLeague?.id ||
           c.leagueId === selectedLeague?.id ||
           availableLeagues.length === 1
       );
-      const source = matched.length > 0 ? matched : effectivePrivatePack.clubs;
-      const playersByClub = new Map<string, typeof effectivePrivatePack.players>();
-      for (const p of effectivePrivatePack.players) {
+      const source = matched.length > 0 ? matched : effectiveDataPack.clubs;
+      const playersByClub = new Map<string, typeof effectiveDataPack.players>();
+      for (const p of effectiveDataPack.players) {
         if (!p.clubId) continue;
         const list = playersByClub.get(p.clubId);
         if (list) list.push(p);
@@ -420,7 +454,7 @@ export function NewGameWizard({
         keyPlayers: [] as Array<{ id: string; name: string; position: string; overall: number }>,
       };
     });
-  }, [isPrivatePack, effectivePrivatePack, selectedLeague, availableLeagues.length]);
+  }, [hasDataPack, effectiveDataPack, selectedLeague, availableLeagues.length]);
 
   const filteredClubs = useMemo(() => {
     const q = clubSearch.trim().toLowerCase();
@@ -442,11 +476,11 @@ export function NewGameWizard({
 
   const allAvailableClubs = useMemo(() => {
     const raw =
-      isPrivatePack && effectivePrivatePack
-        ? effectivePrivatePack.clubs.map((c) => ({ id: c.id, name: c.name, state: c.state }))
+      hasDataPack && effectiveDataPack
+        ? effectiveDataPack.clubs.map((c) => ({ id: c.id, name: c.name, state: c.state }))
         : CLUB_TEMPLATES.map((c) => ({ id: c.id, name: c.name, state: c.state }));
     return [...raw].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  }, [isPrivatePack, effectivePrivatePack]);
+  }, [hasDataPack, effectiveDataPack]);
 
   const favoriteClubName = useMemo(() => {
     if (!coachDraft.favoriteClubId) return null;
@@ -454,11 +488,11 @@ export function NewGameWizard({
   }, [allAvailableClubs, coachDraft.favoriteClubId]);
 
   const availableNationalTeams = useMemo(() => {
-    if (activeDataProfile === 'fictional') return FICTIONAL_NATIONAL_TEAM_SEEDS;
-    return effectivePrivatePack?.nationalTeams && effectivePrivatePack.nationalTeams.length > 0
-      ? effectivePrivatePack.nationalTeams
-      : NATIONAL_TEAM_SEEDS;
-  }, [activeDataProfile, effectivePrivatePack]);
+    if (effectiveDataPack?.nationalTeams && effectiveDataPack.nationalTeams.length > 0) {
+      return effectiveDataPack.nationalTeams;
+    }
+    return activeDataProfile === 'fictional' ? FICTIONAL_NATIONAL_TEAM_SEEDS : NATIONAL_TEAM_SEEDS;
+  }, [activeDataProfile, effectiveDataPack]);
 
   const selectedNationalTeam =
     availableNationalTeams.find((n) => n.id === selectedNationalTeamId) ?? availableNationalTeams[0];

@@ -45,6 +45,7 @@ import { SquadView } from './components/game/SquadView';
 import { TitleScreen } from './components/game/TitleScreen';
 import { createGameStateFromDataPack } from './data/packs/loader';
 import {
+  getActiveDataPack,
   getActiveDataProfile,
   isStorePublicBuild,
   loadPrivateDataPack,
@@ -490,20 +491,17 @@ export default function App() {
 
   const syncWizardDefaultsFor = (profile: DataProfileId, reg: RegionId) => {
     const effectiveProfile: DataProfileId = storePublicBuild ? 'fictional' : profile;
-    if (effectiveProfile === 'private-real') {
-      const priv = loadPrivateDataPack(reg);
-      const leagueComp = priv.competitions.find((c) => c.type === 'league') ?? priv.competitions[0];
-      if (leagueComp) setSelectedLeagueId(leagueComp.id);
-      const firstClub =
-        priv.clubs.find((c) => c.competitionId === leagueComp?.id || c.leagueId === leagueComp?.id) ??
-        priv.clubs[0];
-      if (firstClub) setSelectedClubId(firstClub.id);
-      setSelectedNationalTeamId(priv.nationalTeams?.[0]?.id ?? NATIONAL_TEAM_SEEDS[0].id);
-    } else {
-      setSelectedLeagueId(LEAGUE_TEMPLATES[0].id);
-      setSelectedClubId(CLUB_TEMPLATES[0].id);
-      setSelectedNationalTeamId(FICTIONAL_NATIONAL_TEAM_SEEDS[0].id);
-    }
+    const pack = effectiveProfile === 'private-real' ? loadPrivateDataPack(reg) : getActiveDataPack(reg);
+    const leagueComp = pack.competitions.find((competition) => competition.type === 'league') ?? pack.competitions[0];
+    if (leagueComp) setSelectedLeagueId(leagueComp.id);
+    const firstClub =
+      pack.clubs.find((club) => club.competitionId === leagueComp?.id || club.leagueId === leagueComp?.id) ??
+      pack.clubs[0];
+    if (firstClub) setSelectedClubId(firstClub.id);
+    setSelectedNationalTeamId(
+      pack.nationalTeams?.[0]?.id ??
+        (effectiveProfile === 'private-real' ? NATIONAL_TEAM_SEEDS[0].id : FICTIONAL_NATIONAL_TEAM_SEEDS[0].id)
+    );
   };
 
   const handleStartNewGame = () => {
@@ -512,7 +510,7 @@ export default function App() {
       persistDataProfile('fictional');
       setActiveDataProfile('fictional');
     }
-    const effectiveRegion: RegionId = effectiveProfile === 'fictional' ? 'brasil' : regionId;
+    const effectiveRegion = regionId;
     setRegionId(effectiveRegion);
     syncWizardDefaultsFor(effectiveProfile, effectiveRegion);
     setPhase('new_game_career_type');
@@ -525,15 +523,13 @@ export default function App() {
 
   const handleSelectLeague = (leagueId: string) => {
     setSelectedLeagueId(leagueId);
-    if (!storePublicBuild && activeDataProfile === 'private-real') {
-      const priv = loadPrivateDataPack(regionId);
-      const matchClub =
-        priv.clubs.find((c) => c.competitionId === leagueId || c.leagueId === leagueId) ??
-        priv.clubs[0];
-      if (matchClub) {
-        setSelectedClubId(matchClub.id);
-        return;
-      }
+    const effectiveProfile: DataProfileId = storePublicBuild ? 'fictional' : activeDataProfile;
+    const pack = effectiveProfile === 'private-real' ? loadPrivateDataPack(regionId) : getActiveDataPack(regionId);
+    const matchClub =
+      pack.clubs.find((club) => club.competitionId === leagueId || club.leagueId === leagueId) ?? pack.clubs[0];
+    if (matchClub) {
+      setSelectedClubId(matchClub.id);
+      return;
     }
     const firstClub = CLUB_TEMPLATES.find((c) => c.leagueId === leagueId) ?? CLUB_TEMPLATES[0];
     setSelectedClubId(firstClub.id);
@@ -636,8 +632,7 @@ export default function App() {
             return;
           }
           if (phase === 'new_game_league') {
-            const skipCountry = storePublicBuild || activeDataProfile === 'fictional';
-            setPhase(skipCountry ? 'new_game_career_type' : 'new_game_country');
+            setPhase('new_game_country');
             return;
           }
           if (phase === 'new_game_club') {
@@ -697,33 +692,22 @@ export default function App() {
   const handleConfirmCareer = () => {
     let created: GameState | undefined;
     const ntId = careerMode === 'national' || careerMode === 'dual' ? selectedNationalTeamId : null;
-    if (!storePublicBuild && activeDataProfile === 'private-real') {
-      const priv = loadPrivateDataPack(regionId);
-      const res = createGameStateFromDataPack(priv, {
-        userClubId: selectedClubId,
-        leagueId: selectedLeagueId,
-        coach: coachDraft,
-        allowIncompleteFallback: allowDataPackFallback,
-        careerMode,
-        regionId,
-        userNationalTeamId: ntId,
-      });
-      if (res.state) {
-        created = res.state;
-      } else {
-        setSaveStatus(res.error ?? 'Erro ao carregar base privada.');
-        return;
-      }
+    const effectiveProfile: DataProfileId = storePublicBuild ? 'fictional' : activeDataProfile;
+    const pack = effectiveProfile === 'private-real' ? loadPrivateDataPack(regionId) : getActiveDataPack(regionId);
+    const res = createGameStateFromDataPack(pack, {
+      userClubId: selectedClubId,
+      leagueId: selectedLeagueId,
+      coach: coachDraft,
+      allowIncompleteFallback: allowDataPackFallback,
+      careerMode,
+      regionId,
+      userNationalTeamId: ntId,
+    });
+    if (res.state) {
+      created = res.state;
     } else {
-      created = createNewGameState({
-        userClubId: selectedClubId,
-        leagueId: selectedLeagueId,
-        coach: coachDraft,
-        careerMode,
-        regionId,
-        userNationalTeamId: ntId,
-        includeLowerDivisions: true,
-      });
+      setSaveStatus(res.error ?? 'Erro ao carregar a base selecionada.');
+      return;
     }
     commitGameState(created, 'Carreira iniciada');
     setActiveScreen(careerMode === 'national' ? 'national_team' : 'dashboard');
@@ -1758,10 +1742,10 @@ export default function App() {
       new_game_coach: 'coach',
       new_game_summary: 'summary',
     };
-    const privPack =
-      !storePublicBuild && activeDataProfile === 'private-real'
-        ? loadPrivateDataPack(regionId)
-        : null;
+    const wizardPack =
+      storePublicBuild || activeDataProfile === 'fictional'
+        ? getActiveDataPack(regionId)
+        : loadPrivateDataPack(regionId);
 
     return (
       <>
@@ -1775,7 +1759,7 @@ export default function App() {
           selectedNationalTeamId={selectedNationalTeamId}
           coachDraft={coachDraft}
           activeDataProfile={storePublicBuild ? 'fictional' : activeDataProfile}
-          activeDataPack={privPack}
+          activeDataPack={wizardPack}
           onChangeCareerMode={setCareerMode}
           onChangeRegion={handleChangeWizardRegion}
           onSelectLeague={handleSelectLeague}
@@ -1783,19 +1767,17 @@ export default function App() {
           onSelectNationalTeam={setSelectedNationalTeamId}
           onChangeCoach={setCoachDraft}
           onBack={() => {
-            const skipCountry = storePublicBuild || activeDataProfile === 'fictional';
             if (phase === 'new_game_career_type') setPhase('title');
             else if (phase === 'new_game_country') setPhase('new_game_career_type');
             else if (phase === 'new_game_league')
-              setPhase(skipCountry ? 'new_game_career_type' : 'new_game_country');
+              setPhase('new_game_country');
             else if (phase === 'new_game_club') setPhase('new_game_league');
             else if (phase === 'new_game_coach') setPhase('new_game_club');
             else setPhase('new_game_coach');
           }}
           onNextStep={() => {
-            const skipCountry = storePublicBuild || activeDataProfile === 'fictional';
             if (phase === 'new_game_career_type')
-              setPhase(skipCountry ? 'new_game_league' : 'new_game_country');
+              setPhase('new_game_country');
             else if (phase === 'new_game_country') setPhase('new_game_league');
             else if (phase === 'new_game_league') setPhase('new_game_club');
             else if (phase === 'new_game_club') setPhase('new_game_coach');

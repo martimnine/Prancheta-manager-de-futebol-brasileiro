@@ -4,6 +4,7 @@ import type { CoachProfile } from '../../game/types';
 import { createGameStateFromDataPack } from './loader';
 import { buildPrivateRealBlueprintPack } from './privateRealCatalog';
 import {
+  buildSamplePrivateDataPackTemplate2027,
   getActiveDataPack,
   getActiveDataProfile,
   isStorePublicBuild,
@@ -57,6 +58,26 @@ test('rejeita nome de jogador vazio ou apenas com espaços', () => {
   }
 });
 
+test('modelo DataPack 2027.1 é importável com placeholders e fallback controlado', () => {
+  const pack = JSON.parse(buildSamplePrivateDataPackTemplate2027());
+  const validation = validateDataPack(pack, { allowIncompleteFallback: true });
+
+  assert.equal(pack.season, 2027);
+  assert.equal(pack.version, '2027.1');
+  assert.equal(pack.clubs.length, 4);
+  assert.equal(validation.valid, true);
+  assert.equal(validation.summary.clubsNeedingFallback.length, 4);
+
+  const result = createGameStateFromDataPack(pack, {
+    userClubId: pack.clubs[0].id,
+    leagueId: pack.competitions[0].id,
+    coach: testCoach,
+    allowIncompleteFallback: true,
+  });
+  assert.ok(result.state, result.error);
+  assert.equal(result.state?.saveMetadata?.dataPackVersion, '2027.1');
+});
+
 test('flag jurídica VITE_STORE_PUBLIC_BUILD=true força 100% universo fictício', () => {
   const prev = process.env.VITE_STORE_PUBLIC_BUILD;
   try {
@@ -64,7 +85,12 @@ test('flag jurídica VITE_STORE_PUBLIC_BUILD=true força 100% universo fictício
     assert.equal(isStorePublicBuild(), true);
     assert.equal(getActiveDataProfile(), 'fictional');
     assert.equal(loadPrivateDataPack('mundo').profile, 'fictional');
-    assert.equal(getActiveDataPack('brasil').profile, 'fictional');
+    const brasil = getActiveDataPack('brasil');
+    assert.equal(brasil.profile, 'fictional');
+    assert.equal(brasil.version, '2027.1');
+    assert.equal(brasil.season, 2027);
+    assert.equal(brasil.clubs.length, 118);
+    assert.equal(loadPrivateDataPack('mundo').clubs.length, 250);
     const available = listAvailablePacksForProfile('private-real', 'mundo');
     assert.equal(available.length, 1);
     assert.equal(available[0].profile, 'fictional');

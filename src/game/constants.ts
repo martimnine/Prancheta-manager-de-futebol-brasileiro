@@ -3,7 +3,7 @@ export const BRAND_CONFIG = {
   shortBadge: 'PRN',
   tagline: 'A decisão é sua.',
   subtitle: 'Seu clube, seu plano · Temporada 2026',
-  version: 'v0.3.0-beta',
+  version: '0.3.0-beta',
   seasonYear: 2026,
   palette: {
     bg: '#0B1220',
@@ -37,4 +37,3 @@ export const DATA_PROFILE_LABELS = {
   fictional: 'Universo fictício',
   'private-real': 'Base real privada',
 } as const;
-

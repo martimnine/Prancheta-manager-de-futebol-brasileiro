@@ -1,13 +1,14 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.3.0-beta",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
-    "build": "vite build",
-    "build:store": "vite build --mode store",
+    "build": "npm run build:store",
+    "build:private": "vite build --mode private",
+    "build:store": "vite build --mode store && npm run check:public-build",
     "cap:sync": "npm run build:store && npx cap sync android",
     "tauri:dev": "npx tauri dev",
     "tauri:build": "npx tauri build",
@@ -18,7 +19,9 @@
     "test:property": "tsx --test src/game/deepMatchday.test.ts src/game/auditAndStress.test.ts",
     "test:long": "tsx --test src/game/auditAndStress.test.ts",
     "validate:world": "tsx scripts/diagnostics.ts validate",
-    "simulate:seasons": "tsx scripts/diagnostics.ts simulate 10"
+    "simulate:seasons": "tsx scripts/diagnostics.ts simulate 10",
+    "check:versions": "node scripts/check-version-consistency.mjs",
+    "check:public-build": "node scripts/check-public-build.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",

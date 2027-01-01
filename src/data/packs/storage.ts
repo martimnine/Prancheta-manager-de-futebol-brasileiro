@@ -4,8 +4,19 @@ import {
 } from '../../game/constants';
 import type { RegionId } from '../../game/types';
 import { buildFictionalDataPack } from './fictionalPack';
+import { buildFictional2027DataPack } from './fictionalWorld2027';
 import { buildPrivateRealBlueprintPack } from './privateRealCatalog';
+import privateRealWorld2027_1 from './privateRealWorld2027_1.json';
 import type { DataPack, DataProfileId } from './types';
+
+const BUILT_IN_PRIVATE_WORLD_2027_1 = privateRealWorld2027_1 as DataPack;
+const RETIRED_PRIVATE_2027_IDENTITY = 'private-real-world-2027-europe-south-america::2027';
+const PRIVATE_REGION_NAMES: Record<RegionId, string> = {
+  brasil: 'Brasil',
+  america_sul: 'América do Sul',
+  europa: 'Europa Elite',
+  mundo: 'Mundo Completo',
+};
 
 const PRIVATE_DATAPACKS_STORAGE_KEY = `${PRIVATE_DATAPACK_STORAGE_KEY}:editions:v1`;
 const ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY = `${PRIVATE_DATAPACK_STORAGE_KEY}:active:v1`;
@@ -52,10 +63,16 @@ export function getActiveDataProfile(): DataProfileId {
     if (raw === 'private-real') {
       return 'private-real';
     }
+    if (raw === 'fictional') {
+      return 'fictional';
+    }
+    if (raw === null) {
+      window.localStorage.setItem(ACTIVE_DATAPROFILE_STORAGE_KEY, 'private-real');
+    }
   } catch {
     // ignore storage errors
   }
-  return 'fictional';
+  return 'private-real';
 }
 
 export function setActiveDataProfile(profile: DataProfileId): void {
@@ -90,7 +107,10 @@ function isUsablePrivatePack(value: unknown): value is DataPack {
 }
 
 function isAvailableInRegion(pack: DataPack, region: RegionId): boolean {
-  return !pack.region || pack.region === region || pack.region === 'mundo';
+  if (pack.id === 'private-real-world-2027-europe-south-america' && pack.season === 2027) {
+    return false;
+  }
+  return pack.region ? pack.region === region : region === 'mundo';
 }
 
 /**
@@ -152,20 +172,92 @@ function readPrivateDataPacks(): DataPack[] {
 }
 
 function getActivePrivatePackIdentity(): string | null {
+  let identity: string | null;
   try {
-    return window.localStorage.getItem(ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY);
+    identity = window.localStorage.getItem(ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY);
   } catch {
-    return null;
+    return privatePackIdentity(BUILT_IN_PRIVATE_WORLD_2027_1);
   }
+
+  const masterIdentity = privatePackIdentity(BUILT_IN_PRIVATE_WORLD_2027_1);
+  const archived2026Identities = new Set<RegionId>(['brasil', 'america_sul', 'europa', 'mundo']);
+  const builtIn2026Identity = [...archived2026Identities].some(
+    (region) => identity === `private-real-${region}-2026::2026`
+  );
+  if (identity && identity !== RETIRED_PRIVATE_2027_IDENTITY && !builtIn2026Identity) {
+    return identity;
+  }
+  try {
+    window.localStorage.setItem(ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY, masterIdentity);
+  } catch {
+    // Use the corrected identity in memory even if the preference cannot be persisted.
+  }
+  return masterIdentity;
 }
 
 function getBuiltInPrivatePack(region: RegionId): DataPack {
   return buildPrivateRealBlueprintPack(region, 2026);
 }
 
+function buildBuiltInPrivate2027Pack(region: RegionId): DataPack {
+  const cacheKey = `builtin:${BUILT_IN_PRIVATE_WORLD_2027_1.id}:${region}`;
+  const cached = privatePackCache.get(cacheKey);
+  if (cached) return cached;
+
+  const blueprint = getBuiltInPrivatePack(region);
+  const regionalCompetitionIds = new Set(
+    blueprint.competitions.map((competition) => competition.id.replace('2026', '2027'))
+  );
+  const regionalClubs = BUILT_IN_PRIVATE_WORLD_2027_1.clubs.filter((club) =>
+    regionalCompetitionIds.has(club.competitionId)
+  );
+  const allowedClubIds = new Set(regionalClubs.map((club) => club.id));
+  const updatedClubIds = new Set(
+    BUILT_IN_PRIVATE_WORLD_2027_1.players
+      .filter((player) => player.id.startsWith('2027-pl-') && player.clubId)
+      .map((player) => player.clubId as string)
+  );
+  const competitions = BUILT_IN_PRIVATE_WORLD_2027_1.competitions
+    .filter((competition) => regionalCompetitionIds.has(competition.id))
+    .map((competition) => ({ ...competition }));
+  const players = [
+    ...blueprint.players.filter(
+      (player) =>
+        (!player.clubId || allowedClubIds.has(player.clubId)) &&
+        !(player.clubId && updatedClubIds.has(player.clubId) && !player.isYouthProspect)
+    ),
+    ...BUILT_IN_PRIVATE_WORLD_2027_1.players.filter(
+      (player) =>
+        player.id.startsWith('2027-pl-') &&
+        Boolean(player.clubId) &&
+        allowedClubIds.has(player.clubId as string)
+    ),
+  ];
+
+  const projected: DataPack = {
+    ...BUILT_IN_PRIVATE_WORLD_2027_1,
+    name: `Base Real Privada · ${PRIVATE_REGION_NAMES[region]} (2027.1)`,
+    region,
+    clubs: regionalClubs,
+    players,
+    staff: blueprint.staff,
+    competitions,
+    nationalTeams: blueprint.nationalTeams,
+  };
+  privatePackCache.set(cacheKey, projected);
+  return projected;
+}
+
+function getBuiltInPrivatePacks(region: RegionId): DataPack[] {
+  return [
+    getBuiltInPrivatePack(region),
+    buildBuiltInPrivate2027Pack(region),
+  ].filter((pack) => isAvailableInRegion(pack, region));
+}
+
 export function loadPrivateDataPack(region: RegionId = 'brasil'): DataPack {
   if (isStorePublicBuild()) {
-    return buildFictionalDataPack(2026);
+    return buildFictional2027DataPack(region);
   }
 
   const packs = readPrivateDataPacks();
@@ -181,7 +273,18 @@ export function loadPrivateDataPack(region: RegionId = 'brasil'): DataPack {
     return selected;
   }
 
-  const built = getBuiltInPrivatePack(region);
+  const builtInSelected = getBuiltInPrivatePacks(region).find(
+    (pack) => privatePackIdentity(pack) === activeIdentity
+  );
+  if (builtInSelected) {
+    const cacheKey = `${region}:builtin:${privatePackIdentity(builtInSelected)}:${builtInSelected.players.length}`;
+    const cached = privatePackCache.get(cacheKey);
+    if (cached) return cached;
+    privatePackCache.set(cacheKey, builtInSelected);
+    return builtInSelected;
+  }
+
+  const built = buildBuiltInPrivate2027Pack(region);
   if (activeIdentity === privatePackIdentity(built)) return built;
   const cacheKey = `${region}:builtin:${built.id}`;
   const cached = privatePackCache.get(cacheKey);
@@ -280,12 +383,12 @@ export function clearPrivateDataPack(id?: string, season?: number): void {
 
 export function getActiveDataPack(region: RegionId = 'brasil'): DataPack {
   if (isStorePublicBuild()) {
-    return buildFictionalDataPack(2026);
+    return buildFictional2027DataPack(region);
   }
   if (getActiveDataProfile() === 'private-real') {
     return loadPrivateDataPack(region);
   }
-  return buildFictionalDataPack(2026);
+  return buildFictional2027DataPack(region);
 }
 
 export function listAvailablePacksForProfile(
@@ -293,18 +396,96 @@ export function listAvailablePacksForProfile(
   region: RegionId
 ): DataPack[] {
   if (isStorePublicBuild() || profile === 'fictional') {
-    return [buildFictionalDataPack(2026)];
+    return [buildFictional2027DataPack(region)];
   }
 
   const available = new Map<string, DataPack>();
-  const builtin = getBuiltInPrivatePack(region);
-  available.set(privatePackIdentity(builtin), builtin);
+  for (const pack of getBuiltInPrivatePacks(region)) {
+    if (pack.season !== 2026) {
+      available.set(privatePackIdentity(pack), pack);
+    }
+  }
   for (const pack of readPrivateDataPacks()) {
-    if (isAvailableInRegion(pack, region)) {
+    if (pack.season !== 2026 && isAvailableInRegion(pack, region)) {
       available.set(privatePackIdentity(pack), pack);
     }
   }
   return [...available.values()].sort((a, b) => b.season - a.season || a.name.localeCompare(b.name));
+}
+
+/** Exports a neutral 2027.1 starter template for user-owned or licensed data. */
+export function buildSamplePrivateDataPackTemplate2027(): string {
+  const competitionId = 'starter27-comp-01';
+  const clubIds = Array.from({ length: 4 }, (_, index) => `starter27-club-${String(index + 1).padStart(2, '0')}`);
+  const colors = [
+    { primary: '#2A6F97', secondary: '#184E77', accent: '#F6BD60' },
+    { primary: '#588157', secondary: '#344E41', accent: '#DAD7CD' },
+    { primary: '#9D4EDD', secondary: '#5A189A', accent: '#E0AAFF' },
+    { primary: '#D1495B', secondary: '#7B2D26', accent: '#F4D35E' },
+  ];
+  const clubs: DataPack['clubs'] = clubIds.map((id, index) => ({
+    id,
+    name: `Clube Modelo ${index + 1}`,
+    shortName: `MOD${index + 1}`,
+    city: `Cidade Modelo ${index + 1}`,
+    state: 'XX',
+    country: 'Brasil',
+    stadium: `Estádio Modelo ${index + 1}`,
+    stadiumCapacity: 24000 + index * 2000,
+    colors: colors[index],
+    badgePattern: 'vertical',
+    badgeShape: 'cut_corner',
+    tier: 'medio',
+    reputation: 60 + index,
+    fanBase: 55 + index,
+    budget: 12_000_000 + index * 1_000_000,
+    weeklyWageBudget: 180_000 + index * 10_000,
+    competitionId,
+    leagueId: competitionId,
+  }));
+  const positions = ['GK', 'CB', 'CM', 'ST'] as const;
+  const players: DataPack['players'] = clubs.flatMap((club, clubIndex) =>
+    positions.map((position, playerIndex) => ({
+      id: `starter27-player-${String(clubIndex + 1).padStart(2, '0')}-${String(playerIndex + 1).padStart(2, '0')}`,
+      name: `Atleta Modelo ${clubIndex + 1}-${playerIndex + 1}`,
+      shortName: `A. Modelo ${clubIndex + 1}-${playerIndex + 1}`,
+      age: 20 + playerIndex,
+      nationality: 'Brasil',
+      position,
+      overall: 60 + playerIndex,
+      potential: 70 + playerIndex,
+      clubId: club.id,
+      shirtNumber: playerIndex + 1,
+    }))
+  );
+  const template: DataPack = {
+    id: 'modelo-datapack-2027-1',
+    name: 'Modelo de Base Própria 2027.1',
+    profile: 'private-real',
+    season: 2027,
+    region: 'brasil',
+    version: '2027.1',
+    source: 'Modelo demonstrativo preenchível pelo usuário',
+    licenseNote:
+      'Registros de exemplo fictícios. Substitua por dados que você tenha direito de usar e redistribuir.',
+    clubs,
+    players,
+    staff: [],
+    competitions: [
+      {
+        id: competitionId,
+        name: 'Liga Modelo 2027',
+        shortName: 'Liga Modelo',
+        type: 'league',
+        tier: 1,
+        season: 2027,
+        clubIds,
+        rules: { rounds: 6, homeAndAway: true, relegatedCount: 0 },
+        prizeTable: { '1': 2_000_000, '2': 1_000_000, '3': 500_000 },
+      },
+    ],
+  };
+  return JSON.stringify(template, null, 2);
 }
 
 /**

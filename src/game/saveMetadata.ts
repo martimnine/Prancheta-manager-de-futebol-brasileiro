@@ -2,7 +2,8 @@ import { CURRENT_SAVE_VERSION } from './constants';
 
 export const CURRENT_SAVE_FORMAT_VERSION = CURRENT_SAVE_VERSION;
 export const CURRENT_RULE_VERSION = '1.0.0';
-export const DEFAULT_DATA_PACK_VERSION = '2026.1';
+export const DEFAULT_DATA_PACK_VERSION = '2027.1';
+const LEGACY_DATA_PACK_VERSION = '2026.1';
 
 export const SEED_SUBSYSTEMS = [
   'clubs',
@@ -212,6 +213,11 @@ export function resolveSaveEnvelopeMetadata(
       : typeof source.version === 'string' && source.version.trim().length > 0
         ? source.version.trim()
         : 'legacy';
+  // Existing saves without an explicit pack version must not be relabeled as
+  // the current data pack just because their save format is current. New-career
+  // creation passes its selected pack version explicitly; legacy saves get a
+  // stable fallback. dataPackId is intentionally never treated as a version.
+  const missingDataPackVersionFallback = LEGACY_DATA_PACK_VERSION;
 
   if (previousVersion !== targetVersion) {
     const alreadyRecorded = history.some(
@@ -243,7 +249,7 @@ export function resolveSaveEnvelopeMetadata(
       options?.dataPackVersion ??
       (typeof existing?.dataPackVersion === 'string' && existing.dataPackVersion.trim().length > 0
         ? existing.dataPackVersion
-        : source.dataPackId || DEFAULT_DATA_PACK_VERSION),
+        : missingDataPackVersionFallback),
     careerId,
     globalSeed,
     createdDay,

@@ -24,6 +24,7 @@ test('Phase 3: fictional DataPack validates cleanly and loads into GameState v2.
   assert.equal(res.error, undefined);
   assert.ok(res.state);
   assert.equal(res.state!.dataProfile, 'fictional');
+  assert.equal(res.state!.saveMetadata?.dataPackVersion, pack.version);
   assert.equal(res.state!.clubs.length, 32);
   assert.equal(res.state!.clubs.filter((c) => c.leagueId === 'br-serie-a-2026').length, 20);
   assert.equal(res.state!.clubs.filter((c) => c.leagueId === 'br-serie-b-2026').length, 12);
@@ -104,6 +105,7 @@ test('Phase 3: valid private-real DataPack preserves named players, staff, free 
   assert.equal(res.error, undefined);
   assert.ok(res.state);
   assert.equal(res.state!.dataProfile, 'private-real');
+  assert.equal(res.state!.saveMetadata?.dataPackVersion, '2027.1');
   assert.equal(res.state!.dataPackName, 'Minha Liga Privada 2026');
   assert.equal(res.state!.userClubId, 'priv-club-2');
   assert.equal(res.state!.clubs.length, 4);

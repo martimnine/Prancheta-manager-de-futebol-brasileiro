@@ -46,8 +46,12 @@ const CODE_SPLITTING_GROUPS = [
   },
 ];
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const isStoreBuild = mode === 'store' || process.env.VITE_STORE_PUBLIC_BUILD === 'true';
+  const isExplicitPrivateBuild = mode === 'private';
+  if (command === 'build' && !isStoreBuild && !isExplicitPrivateBuild) {
+    throw new Error('Production builds must use --mode store or the explicit --mode private command.');
+  }
   return {
     define: isStoreBuild
       ? { 'import.meta.env.VITE_STORE_PUBLIC_BUILD': JSON.stringify('true') }
@@ -125,6 +129,17 @@ export default defineConfig(({ mode }) => {
           enabled: false,
         },
       }),
+      {
+        name: 'prancheta-build-target-marker',
+        apply: 'build',
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: '.prancheta-build-target.json',
+            source: `${JSON.stringify({ target: isStoreBuild ? 'store' : 'private' })}\n`,
+          });
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -176,6 +191,20 @@ export default defineConfig(({ mode }) => {
                 replacement: path.resolve(
                   ROOT_DIR,
                   'src/data/packs/privateRealCatalog.storeStub.ts'
+                ),
+              },
+              {
+                find: './privateRealWorld2027.json',
+                replacement: path.resolve(
+                  ROOT_DIR,
+                  'src/data/packs/privateRealWorld2027.storeStub.json'
+                ),
+              },
+              {
+                find: './privateRealWorld2027_1.json',
+                replacement: path.resolve(
+                  ROOT_DIR,
+                  'src/data/packs/privateRealWorld2027.storeStub.json'
                 ),
               },
             ]

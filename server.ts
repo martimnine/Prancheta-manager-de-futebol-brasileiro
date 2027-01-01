@@ -58,7 +58,6 @@ export function createApiApp(): express.Express {
           license: 'Uso Pessoal Privado (OAuth Client-Side Read-Only)',
           mode: 'client-oauth-read-only',
           configured: true,
-          folderId: '1SXdnV97JoQCmBjUHhJUpNyTMc1udvdvR',
           notes: 'Sincronizado exclusivamente no navegador após consentimento OAuth do usuário e apenas no perfil privado.',
         },
       ],

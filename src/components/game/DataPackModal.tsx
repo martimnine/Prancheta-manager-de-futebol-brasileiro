@@ -14,9 +14,8 @@ import {
 } from './PranchetaIcons';
 import { computeDerivedRating, parseLocalPrivateRatingsCsv } from '../../data/packs/derivedRatings';
 import { parseOpenFootballTxt } from '../../data/packs/openFootballParser';
-import { buildPrivateRealBlueprintPack } from '../../data/packs/privateRealCatalog';
 import {
-  buildSamplePrivateDataPackTemplate,
+  buildSamplePrivateDataPackTemplate2027,
   clearPrivateDataPack,
   hasCustomUploadedPrivatePack,
   listAvailablePacksForProfile,
@@ -116,12 +115,20 @@ export function DataPackModal({
 
   const handleActivateRegionalBlueprint = (region: RegionId) => {
     setRegionPreset(region);
-    const pack = buildPrivateRealBlueprintPack(region, 2026);
-    savePrivateDataPack(pack);
+    const pack = listAvailablePacksForProfile('private-real', region).find(
+      (candidate) =>
+        candidate.id === 'private-real-world-2027-brazil-europe-south-america' &&
+        candidate.season === 2027
+    );
+    if (!pack) {
+      setStatusMsg('A projeção completa 2027.1 não está disponível para esta região.');
+      return;
+    }
+    setActivePrivateDataPack(pack.id, pack.season);
     setActiveDataProfile('private-real');
     onProfileUpdated('private-real');
     setStatusMsg(
-      `Base Privada "${pack.name}" ativada (${pack.clubs.length} clubes, ${pack.players.length} atletas nomeados, ${pack.nationalTeams?.length ?? 0} seleções).`
+      `Base Privada "${pack.name}" ativada (${pack.clubs.length} clubes, ${pack.competitions.length} competições, ${pack.players.length} atletas, ${pack.nationalTeams?.length ?? 0} seleções).`
     );
   };
 
@@ -327,12 +334,12 @@ export function DataPackModal({
   };
 
   const handleDownloadTemplate = () => {
-    const content = buildSamplePrivateDataPackTemplate();
+    const content = buildSamplePrivateDataPackTemplate2027();
     const blob = new Blob([content], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'modelo-datapack-prancheta.json';
+    a.download = 'modelo-datapack-prancheta-2027.1.json';
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -432,8 +439,8 @@ export function DataPackModal({
                   )}
                 </div>
                 <p className="mt-1.5 leading-relaxed text-[#1A1A1A]/75">
-                  100% fictício e isolado: 56 clubes brasileiros originais e 8 seleções fictícias,
-                  sem mistura com dados privados.
+                  Edição 2027.1: Brasil (118 clubes), América do Sul (56), Europa Elite (96) ou
+                  Mundo Completo (250), em recortes separados para novas carreiras.
                 </p>
               </button>
 
@@ -474,10 +481,10 @@ export function DataPackModal({
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {(
                   [
-                    ['brasil', 'Brasil (A + B)', '32 clubes BR'],
-                    ['america_sul', 'América do Sul', 'BR e CONMEBOL'],
-                    ['europa', 'Europa Elite', '8 potências EU'],
-                    ['mundo', 'Mundo Completo', '46 clubes e 12 sel.'],
+                    ['brasil', 'Brasil (Séries A–D)', '118 clubes · 4 competições'],
+                    ['america_sul', 'América do Sul', '56 clubes · 3 competições'],
+                    ['europa', 'Europa Elite', '96 clubes · 5 competições'],
+                    ['mundo', 'Mundo Completo', '250 clubes · 11 competições'],
                   ] as const
                 ).map(([rid, label, sub]) => {
                   const selected = regionPreset === rid && activeProfile === 'private-real';
@@ -544,9 +551,9 @@ export function DataPackModal({
                       aria-disabled="true"
                       className="min-h-[48px] border border-dashed border-[#1A1A1A]/35 bg-[#F4EFE6]/45 p-2.5 text-[11px] text-[#1A1A1A]/70"
                     >
-                      <div className="font-bold">Temporada 2027 · em preparação</div>
+                      <div className="font-bold">Temporada 2027.1 · indisponível</div>
                       <div className="mt-0.5 leading-relaxed">
-                        Ainda indisponível: os elencos reais precisam ser verificados. A base 2026 não será renomeada como 2027.
+                        A base regional 2027.1 não está disponível nesta instalação. Saves existentes permanecem preservados.
                       </div>
                     </div>
                   )}

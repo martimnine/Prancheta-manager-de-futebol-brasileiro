@@ -1,4 +1,8 @@
 import { CURRENT_SAVE_VERSION, SEASON_YEAR } from '../../game/constants';
+import {
+  DEFAULT_DATA_PACK_VERSION,
+  resolveSaveEnvelopeMetadata,
+} from '../../game/saveMetadata';
 import { buildSimultaneousCompetitions } from '../../game/competitionsEngine';
 import { migrateGameState } from '../../game/migration';
 import {
@@ -680,7 +684,13 @@ export function createGameStateFromDataPack(
     seasonFinished: false,
   };
 
-  const migrated = migrateGameState(state);
+  const stateWithMetadata: GameState = {
+    ...state,
+    saveMetadata: resolveSaveEnvelopeMetadata(state, {
+      dataPackVersion: pack.version?.trim() || DEFAULT_DATA_PACK_VERSION,
+    }),
+  };
+  const migrated = migrateGameState(stateWithMetadata);
   migrated.worldRankings = computeWorldRankings(migrated);
   return { state: migrated };
 }

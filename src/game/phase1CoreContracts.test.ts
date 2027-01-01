@@ -269,6 +269,8 @@ test('Phase 1.2: migration.ts records migrationHistory on legacy saves and rejec
   assert.ok(migrated.saveMetadata);
   assert.equal(migrated.saveMetadata.saveFormatVersion, CURRENT_SAVE_VERSION);
   assert.equal(migrated.saveMetadata.ruleVersion, CURRENT_RULE_VERSION);
+  assert.equal(migrated.saveMetadata.dataPackVersion, '2026.1');
+  assert.equal(migrated.dataPackId, legacyRaw.dataPackId);
   assert.equal(migrated.saveMetadata.updatedDay, 19);
   assert.equal(migrated.saveMetadata.migrationHistory.length, 1);
   assert.equal(migrated.saveMetadata.migrationHistory[0].fromVersion, '1.4');

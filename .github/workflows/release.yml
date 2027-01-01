@@ -4,15 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag da release (ex. v1.0.0)
+        description: Tag da release igual à versão do app (ex. v0.3.0-beta)
         required: true
-        default: v1.0.0
   push:
     tags:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -20,14 +23,57 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm run check:versions
+      - name: Validar tag da release antes dos builds
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.tag }}
+          PUSH_RELEASE_TAG: ${{ github.ref_name }}
+          CURRENT_REF_TYPE: ${{ github.ref_type }}
+          CURRENT_REF_NAME: ${{ github.ref_name }}
+          CURRENT_SHA: ${{ github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            candidate="$RELEASE_TAG_INPUT"
+          else
+            candidate="$PUSH_RELEASE_TAG"
+          fi
+          node scripts/check-version-consistency.mjs "$candidate"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$CURRENT_REF_TYPE" != "branch" ] || [ "$CURRENT_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+              echo "::error::Disparo manual de release permitido somente no branch padrão."
+              exit 1
+            fi
+          fi
+          remote_refs="$(git ls-remote origin "refs/tags/$candidate" "refs/tags/$candidate^{}")"
+          tag_commit="$(awk -v ref="refs/tags/$candidate" '$2 == ref { direct=$1 } $2 == ref"^{}" { peeled=$1 } END { print peeled ? peeled : direct }' <<< "$remote_refs")"
+          if [ -z "$tag_commit" ] || [ "$tag_commit" != "$CURRENT_SHA" ]; then
+            echo "::error::A tag precisa existir e apontar para o commit compilado."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] && { [ "$CURRENT_REF_TYPE" != "tag" ] || [ "$CURRENT_REF_NAME" != "$candidate" ]; }; then
+            echo "::error::A tag do push não aponta para o commit compilado."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            git fetch --no-tags origin "refs/heads/$DEFAULT_BRANCH"
+            if ! git merge-base --is-ancestor "$CURRENT_SHA" FETCH_HEAD; then
+              echo "::error::O commit da tag não é ancestral do branch padrão."
+              exit 1
+            fi
+          fi
       - run: npm test
       - run: npm run lint
-      - run: npm run build
+      - run: npm run build:store
 
   android:
     name: APK Android
@@ -35,6 +81,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -48,41 +96,69 @@ jobs:
           packages: platform-tools
       - name: Instalar SDK Android 37
         run: |
+          set -euo pipefail
           sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$sdk_root" ]]; then
+            echo "::error::ANDROID_HOME/ANDROID_SDK_ROOT não está definido após instalar o SDK."
+            exit 1
+          fi
+          platforms_dir="$sdk_root/platforms"
+          if [[ -d "$platforms_dir/android-37.0" && ! -e "$platforms_dir/android-37" && ! -L "$platforms_dir/android-37" ]]; then
+            ln -s android-37.0 "$platforms_dir/android-37"
+          fi
+          if [[ ! -d "$platforms_dir/android-37" ]]; then
+            echo "::error::SDK 37 não foi instalado no caminho esperado pelo Gradle."
+            exit 1
+          fi
       - run: npm ci
       - run: npm run build:store
       - run: npx cap sync android
-      - name: Preparar keystore de distribuição (persistente via Secrets)
-        env:
-          PRANCHETA_KEYSTORE_BASE64: ${{ secrets.PRANCHETA_KEYSTORE_BASE64 }}
-          PRANCHETA_KEYSTORE_PASSWORD: ${{ secrets.PRANCHETA_KEYSTORE_PASSWORD }}
-          PRANCHETA_KEY_ALIAS: ${{ secrets.PRANCHETA_KEY_ALIAS }}
-          PRANCHETA_KEY_PASSWORD: ${{ secrets.PRANCHETA_KEY_PASSWORD }}
-        run: |
-          if [ -n "$PRANCHETA_KEYSTORE_BASE64" ]; then
-            echo "$PRANCHETA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/prancheta-release.jks"
-            echo "PRANCHETA_STORE_PASSWORD=$PRANCHETA_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "PRANCHETA_KEY_ALIAS=${PRANCHETA_KEY_ALIAS:-prancheta}" >> "$GITHUB_ENV"
-            echo "PRANCHETA_KEY_PASSWORD=${PRANCHETA_KEY_PASSWORD:-$PRANCHETA_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
-            echo "Keystore persistente restaurada de GitHub Secrets."
-          else
-            echo "::warning::PRANCHETA_KEYSTORE_BASE64 não configurado nos Secrets. Usando keystore efêmera (não recomendada para upgrades públicos de Beta)."
-            keytool -genkeypair -v \
-              -keystore "$RUNNER_TEMP/prancheta-release.jks" \
-              -alias prancheta \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass prancheta-release \
-              -keypass prancheta-release \
-              -dname "CN=Prancheta, OU=Release, O=Prancheta, L=Brasil, ST=BR, C=BR"
-            echo "PRANCHETA_STORE_PASSWORD=prancheta-release" >> "$GITHUB_ENV"
-            echo "PRANCHETA_KEY_ALIAS=prancheta" >> "$GITHUB_ENV"
-            echo "PRANCHETA_KEY_PASSWORD=prancheta-release" >> "$GITHUB_ENV"
-          fi
       - name: Compilar APK
         working-directory: android
         env:
+          PRANCHETA_KEYSTORE_BASE64: ${{ secrets.PRANCHETA_KEYSTORE_BASE64 }}
           PRANCHETA_STORE_FILE: ${{ runner.temp }}/prancheta-release.jks
-        run: ./gradlew assembleRelease --no-daemon
+          PRANCHETA_STORE_PASSWORD: ${{ secrets.PRANCHETA_KEYSTORE_PASSWORD }}
+          PRANCHETA_KEY_ALIAS: ${{ secrets.PRANCHETA_KEY_ALIAS }}
+          PRANCHETA_KEY_PASSWORD: ${{ secrets.PRANCHETA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for secret_name in \
+            PRANCHETA_KEYSTORE_BASE64 \
+            PRANCHETA_STORE_PASSWORD \
+            PRANCHETA_KEY_ALIAS \
+            PRANCHETA_KEY_PASSWORD; do
+            if [ -z "${!secret_name}" ]; then
+              echo "::error::Secret obrigatório ausente ou vazio: ${secret_name}."
+              exit 1
+            fi
+          done
+          umask 077
+          keystore_file="$RUNNER_TEMP/prancheta-release.jks"
+          trap 'rm -f "$keystore_file" "$RUNNER_TEMP/prancheta-validation.csr"' EXIT
+          if ! printf '%s' "$PRANCHETA_KEYSTORE_BASE64" | base64 --decode > "$keystore_file"; then
+            echo "::error::Falha ao preparar a keystore de assinatura."
+            exit 1
+          fi
+          if ! keytool_output=$(keytool -list -v -keystore "$keystore_file" \
+            -storepass "$PRANCHETA_STORE_PASSWORD" \
+            -alias "$PRANCHETA_KEY_ALIAS" 2>/dev/null) || \
+            ! grep -q 'Entry type: PrivateKeyEntry' <<< "$keytool_output"; then
+            echo "::error::Keystore inválida, senha de armazenamento incorreta, alias inexistente ou alias sem chave privada."
+            exit 1
+          fi
+          if ! keytool -certreq -alias "$PRANCHETA_KEY_ALIAS" \
+            -keystore "$keystore_file" \
+            -storepass "$PRANCHETA_STORE_PASSWORD" \
+            -keypass "$PRANCHETA_KEY_PASSWORD" \
+            -file "$RUNNER_TEMP/prancheta-validation.csr" >/dev/null 2>&1; then
+            echo "::error::A senha da chave Android está incorreta ou a chave privada não pode ser usada."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/prancheta-validation.csr"
+          chmod 600 "$keystore_file"
+          ./gradlew assembleRelease --no-daemon
       - name: Preparar APK
         run: |
           mkdir -p dist-release
@@ -99,6 +175,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -138,105 +216,98 @@ jobs:
             dist-release/Prancheta-windows-msi-*.msi
           if-no-files-found: error
 
-  build-linux-tauri:
-    name: Instalador Linux e Steam Deck (AppImage e deb)
-    needs: test
+  publish:
+    name: Publicar GitHub Release
+    needs: [android, desktop]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-      - name: Instalar dependências de sistema Tauri v2 (Linux / Steam Deck)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            build-essential \
-            curl \
-            wget \
-            file \
-            libxdo-dev \
-            libssl-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            patchelf \
-            xdg-utils
-      - run: npm ci
-      - run: npm run build:store
-      - name: Compilar bundles Linux (.AppImage e .deb)
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: '1'
-        run: npx tauri build --bundles appimage,deb
-      - name: Preparar artefatos Linux e Steam Deck
-        run: |
-          mkdir -p dist-release
-          appimage=$(find src-tauri/target/release/bundle/appimage -type f -name '*.AppImage' | head -n 1)
-          deb=$(find src-tauri/target/release/bundle/deb -type f -name '*.deb' | head -n 1)
-          if [ -z "$appimage" ] || [ -z "$deb" ]; then
-            echo "Bundles Linux (.AppImage / .deb) não encontrados"
-            find src-tauri/target/release/bundle -type f || true
-            exit 1
-          fi
-          cp "$appimage" dist-release/Prancheta-linux-x86_64.AppImage
-          cp "$deb" dist-release/Prancheta-linux-amd64.deb
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux-bundles
-          path: |
-            dist-release/Prancheta-linux-x86_64.AppImage
-            dist-release/Prancheta-linux-amd64.deb
-          if-no-files-found: error
-
-  publish:
-    name: Publicar GitHub Release
-    needs: [android, desktop, build-linux-tauri]
-    runs-on: ubuntu-latest
-    steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
       - name: Definir tag
         id: meta
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.tag }}
+          PUSH_RELEASE_TAG: ${{ github.ref_name }}
+          CURRENT_REF_TYPE: ${{ github.ref_type }}
+          CURRENT_REF_NAME: ${{ github.ref_name }}
+          CURRENT_SHA: ${{ github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            candidate="$RELEASE_TAG_INPUT"
           else
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            candidate="$PUSH_RELEASE_TAG"
           fi
+          node scripts/check-version-consistency.mjs "$candidate"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$CURRENT_REF_TYPE" != "branch" ] || [ "$CURRENT_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+              echo "::error::Disparo manual de release permitido somente no branch padrão."
+              exit 1
+            fi
+          fi
+          remote_refs="$(git ls-remote origin "refs/tags/$candidate" "refs/tags/$candidate^{}")"
+          tag_commit="$(awk -v ref="refs/tags/$candidate" '$2 == ref { direct=$1 } $2 == ref"^{}" { peeled=$1 } END { print peeled ? peeled : direct }' <<< "$remote_refs")"
+          if [ -z "$tag_commit" ] || [ "$tag_commit" != "$CURRENT_SHA" ]; then
+            echo "::error::A tag precisa existir e apontar para o commit compilado."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] && { [ "$CURRENT_REF_TYPE" != "tag" ] || [ "$CURRENT_REF_NAME" != "$candidate" ]; }; then
+            echo "::error::A tag do push não aponta para o commit compilado."
+            exit 1
+          fi
+          echo "tag=$candidate" >> "$GITHUB_OUTPUT"
       - name: Criar release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          set -euo pipefail
+          verify_release_target() {
+            remote_refs="$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}")"
+            tag_commit="$(awk -v ref="refs/tags/$TAG" '$2 == ref { direct=$1 } $2 == ref"^{}" { peeled=$1 } END { print peeled ? peeled : direct }' <<< "$remote_refs")"
+            if [ -z "$tag_commit" ] || [ "$tag_commit" != "$GITHUB_SHA" ]; then
+              echo "::error::A tag precisa continuar existente e apontando para o commit compilado."
+              exit 1
+            fi
+            git fetch --no-tags origin "refs/heads/$DEFAULT_BRANCH"
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+              echo "::error::O commit não é mais ancestral do branch padrão no momento da publicação."
+              exit 1
+            fi
+          }
+          verify_release_target
           apk=$(find artifacts -name 'Prancheta-android.apk' | head -n 1)
           mapfile -t windows_nsis < <(find artifacts -type f -name 'Prancheta-windows-nsis-*.exe' -print | sort)
           mapfile -t windows_msi < <(find artifacts -type f -name 'Prancheta-windows-msi-*.msi' -print | sort)
-          linux_appimage=$(find artifacts -name 'Prancheta-linux-x86_64.AppImage' | head -n 1)
-          linux_deb=$(find artifacts -name 'Prancheta-linux-amd64.deb' | head -n 1)
           test -f "$apk"
           test "${#windows_nsis[@]}" -gt 0
           test "${#windows_msi[@]}" -gt 0
-          test -f "$linux_appimage"
-          test -f "$linux_deb"
-          assets=("$apk" "${windows_nsis[@]}" "${windows_msi[@]}" "$linux_appimage" "$linux_deb")
+          assets=("$apk" "${windows_nsis[@]}" "${windows_msi[@]}")
           notes=$(cat <<EOF
           Release do Prancheta — Manager de Futebol Brasileiro (100% offline-first).
 
           - Instalador Windows NSIS (.exe) com WebView2 offline incluído
           - Instalador Windows MSI (.msi) com WebView2 offline incluído
-          - Pacotes Linux e Steam Deck (.AppImage e .deb)
           - APK Android (universo oficial Prancheta)
           EOF
           )
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            verify_release_target
             gh release upload "$TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
+            verify_release_target
             gh release create "$TAG" "${assets[@]}" \
               --repo "$GITHUB_REPOSITORY" \
               --title "Prancheta $TAG" \

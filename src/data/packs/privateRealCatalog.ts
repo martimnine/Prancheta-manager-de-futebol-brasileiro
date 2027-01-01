@@ -3105,7 +3105,7 @@ export function buildPrivateRealBlueprintPack(
     region === 'brasil'
       ? [...BRAZIL_SERIE_A_CLUBS, ...BRAZIL_SERIE_B_CLUBS, ...BRAZIL_SERIE_C_CLUBS, ...BRAZIL_SERIE_D_CLUBS]
       : region === 'america_sul'
-        ? [...BRAZIL_SERIE_A_CLUBS, ...ARGENTINA_PRIMERA_CLUBS, ...SOUTH_AMERICA_ELITE_CLUBS]
+        ? [...ARGENTINA_PRIMERA_CLUBS, ...SOUTH_AMERICA_ELITE_CLUBS]
         : region === 'europa'
           ? [...EUROPE_ELITE_CLUBS]
           : [

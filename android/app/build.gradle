@@ -6,6 +6,26 @@ def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+def releaseSigning = [
+    storePath: System.getenv('PRANCHETA_STORE_FILE')?.trim(),
+    storePassword: System.getenv('PRANCHETA_STORE_PASSWORD')?.trim(),
+    keyAlias: System.getenv('PRANCHETA_KEY_ALIAS')?.trim(),
+    keyPassword: System.getenv('PRANCHETA_KEY_PASSWORD')?.trim(),
+]
+gradle.taskGraph.whenReady { taskGraph ->
+    def releaseTasks = taskGraph.allTasks.findAll {
+        it.project.path == project.path && it.name.toLowerCase().contains('release')
+    }
+    def signingInvalid =
+        !releaseSigning.storePath ||
+        !new File(releaseSigning.storePath ?: '').isFile() ||
+        !releaseSigning.storePassword ||
+        !releaseSigning.keyAlias ||
+        !releaseSigning.keyPassword
+    if (!releaseTasks.isEmpty() && signingInvalid) {
+        throw new GradleException('Android release tasks require a persistent keystore and all signing credentials.')
+    }
+}
 
 android {
     namespace = "com.prancheta.manager"
@@ -14,7 +34,7 @@ android {
         applicationId "com.prancheta.manager"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "0.3.0-beta"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,12 +44,11 @@ android {
     }
     signingConfigs {
         release {
-            def storePath = System.getenv('PRANCHETA_STORE_FILE')
-            if (storePath) {
-                storeFile file(storePath)
-                storePassword System.getenv('PRANCHETA_STORE_PASSWORD')
-                keyAlias System.getenv('PRANCHETA_KEY_ALIAS')
-                keyPassword System.getenv('PRANCHETA_KEY_PASSWORD')
+            if (releaseSigning.storePath) {
+                storeFile file(releaseSigning.storePath)
+                storePassword releaseSigning.storePassword
+                keyAlias releaseSigning.keyAlias
+                keyPassword releaseSigning.keyPassword
             }
         }
     }
@@ -37,7 +56,7 @@ android {
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            if (System.getenv('PRANCHETA_STORE_FILE')) {
+            if (releaseSigning.storePath) {
                 signingConfig signingConfigs.release
             }
         }
