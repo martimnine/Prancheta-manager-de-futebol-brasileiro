@@ -36,6 +36,7 @@ import { ensureCareerSocialFeed } from './socialNetwork';
 import { rewriteStockCareerNews } from './careerNews';
 import { canonicalizeNationality } from './nationalTeamsEngine';
 import { generateDefaultStaffMarket } from './worldGenerator';
+import { getFictional2027ClubById, needsLegacyFictionalClubRepair } from '../data/packs/fictionalWorld2027';
 
 function dedupePlayers(players: Player[]): Player[] {
   const seen = new Set<string>();
@@ -536,7 +537,20 @@ export function migrateGameState(rawSave: GameState): GameState {
     };
   };
 
-  const normalizedClubs = dedupeClubs(rawSave.clubs ?? []).map((c) => {
+  const normalizedClubs = dedupeClubs(rawSave.clubs ?? []).map((rawClub) => {
+    const repairedSeed = needsLegacyFictionalClubRepair(rawClub) ? getFictional2027ClubById(rawClub.id) : undefined;
+    const c = repairedSeed
+      ? {
+          ...rawClub,
+          name: repairedSeed.name,
+          shortName: repairedSeed.shortName,
+          city: repairedSeed.city,
+          state: repairedSeed.state,
+          stadium: repairedSeed.stadium,
+          stadiumCapacity: repairedSeed.stadiumCapacity,
+          colors: repairedSeed.colors,
+        }
+      : rawClub;
     const safeClubCountry = canonicalizeNationality(c.country, 'Brasil');
     const cleanPlayers = dedupePlayers(c.players ?? []).map((p) => sanitizePlayer(p, safeClubCountry));
     const cleanYouth = dedupePlayers(c.youthAcademy ?? []).map((p) => sanitizePlayer(p, safeClubCountry));

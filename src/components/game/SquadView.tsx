@@ -397,9 +397,9 @@ export function SquadView({
 
         <div className="relative z-10 flex min-h-0 flex-1 flex-col">
           {/* TOPO: SquadHeader idêntico ao protótipo */}
-          <header className="flex w-full shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 pt-4 pb-3 sm:flex-nowrap sm:px-5 lg:px-6">
+          <header className="flex w-full shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 pt-4 pb-3 xl:flex-nowrap sm:px-5 lg:px-6">
             {/* Esquerda: Elenco + Central de Elenco + divisor + 4 abas com sublinhado branco */}
-            <div className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto sm:flex-nowrap lg:gap-6">
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2 xl:w-auto xl:flex-nowrap lg:gap-6">
               <div className="flex shrink-0 items-baseline gap-2.5">
                 <span className="text-[16px] font-medium leading-none text-[#9598a0] lg:text-[18px]">
                   Elenco

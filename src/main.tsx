@@ -268,6 +268,29 @@ if ((import.meta.env.DEV || isNativeShell) && 'serviceWorker' in navigator) {
     .catch(() => {});
 }
 
+// Rolagem estilo console: revela o filete fino de 4px apenas durante a rolagem e oculta 850ms depois
+if (typeof window !== 'undefined') {
+  const scrollTimers = new WeakMap<HTMLElement, number>();
+  window.addEventListener(
+    'scroll',
+    (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      target.setAttribute('data-scrolling', 'true');
+      const prevTimer = scrollTimers.get(target);
+      if (prevTimer !== undefined) {
+        window.clearTimeout(prevTimer);
+      }
+      const nextTimer = window.setTimeout(() => {
+        target.removeAttribute('data-scrolling');
+        scrollTimers.delete(target);
+      }, 850);
+      scrollTimers.set(target, nextTimer);
+    },
+    { capture: true, passive: true }
+  );
+}
+
 const rootEl = document.getElementById('root');
 if (rootEl) {
   createRoot(rootEl).render(

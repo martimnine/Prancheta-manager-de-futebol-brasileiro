@@ -1,0 +1,3252 @@
+{
+  "CR Flamengo": {
+    "city": "Rio de Janeiro",
+    "state": "RJ",
+    "stadium": "Maracanã",
+    "stadiumCapacity": 78838,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Rubro-Negro Carioca",
+    "ficShort": "RNC"
+  },
+  "SE Palmeiras": {
+    "city": "São Paulo",
+    "state": "SP",
+    "stadium": "Allianz Parque",
+    "stadiumCapacity": 43713,
+    "colors": {
+      "primary": "#006437",
+      "secondary": "#FFFFFF",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Alviverde Paulista",
+    "ficShort": "AVP"
+  },
+  "Botafogo FR": {
+    "city": "Rio de Janeiro",
+    "state": "RJ",
+    "stadium": "Estádio Nilton Santos",
+    "stadiumCapacity": 46931,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#D9E2EA"
+    },
+    "ficName": "Estrela Solitária",
+    "ficShort": "ESL"
+  },
+  "Clube Atlético Mineiro": {
+    "city": "Belo Horizonte",
+    "state": "MG",
+    "stadium": "Arena MRV",
+    "stadiumCapacity": 46000,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Alvinegro das Gerais",
+    "ficShort": "ADG"
+  },
+  "São Paulo FC": {
+    "city": "São Paulo",
+    "state": "SP",
+    "stadium": "Morumbis",
+    "stadiumCapacity": 66795,
+    "colors": {
+      "primary": "#CC0000",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Tricolor do Morumbi",
+    "ficShort": "TMB"
+  },
+  "SC Internacional": {
+    "city": "Porto Alegre",
+    "state": "RS",
+    "stadium": "Beira-Rio",
+    "stadiumCapacity": 50842,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#D9E2EA"
+    },
+    "ficName": "Colorado Gaúcho",
+    "ficShort": "CLG"
+  },
+  "SC Corinthians Paulista": {
+    "city": "São Paulo",
+    "state": "SP",
+    "stadium": "Neo Química Arena",
+    "stadiumCapacity": 49205,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#C8102E"
+    },
+    "ficName": "Atlético Paulistano",
+    "ficShort": "ATP"
+  },
+  "Cruzeiro EC": {
+    "city": "Belo Horizonte",
+    "state": "MG",
+    "stadium": "Mineirão",
+    "stadiumCapacity": 61927,
+    "colors": {
+      "primary": "#003A8C",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Celeste Mineiro",
+    "ficShort": "CLM"
+  },
+  "Fluminense FC": {
+    "city": "Rio de Janeiro",
+    "state": "RJ",
+    "stadium": "Maracanã",
+    "stadiumCapacity": 78838,
+    "colors": {
+      "primary": "#7A1C24",
+      "secondary": "#157A3A",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tricolor das Laranjeiras",
+    "ficShort": "TLR"
+  },
+  "Grêmio FBPA": {
+    "city": "Porto Alegre",
+    "state": "RS",
+    "stadium": "Arena do Grêmio",
+    "stadiumCapacity": 55662,
+    "colors": {
+      "primary": "#0D80BF",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tricolor do Sul",
+    "ficShort": "TSU"
+  },
+  "EC Bahia": {
+    "city": "Salvador",
+    "state": "BA",
+    "stadium": "Arena Fonte Nova",
+    "stadiumCapacity": 50025,
+    "colors": {
+      "primary": "#0056A3",
+      "secondary": "#D52B1E",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Esquadrão Baiano",
+    "ficShort": "EQB"
+  },
+  "Fortaleza EC": {
+    "city": "Fortaleza",
+    "state": "CE",
+    "stadium": "Arena Castelão",
+    "stadiumCapacity": 63903,
+    "colors": {
+      "primary": "#1E4C9A",
+      "secondary": "#D52B1E",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Leão do Nordeste",
+    "ficShort": "LDN"
+  },
+  "Santos FC": {
+    "city": "Santos",
+    "state": "SP",
+    "stadium": "Vila Belmiro",
+    "stadiumCapacity": 16068,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#111111",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Peixe do Litoral",
+    "ficShort": "PXL"
+  },
+  "CR Vasco da Gama": {
+    "city": "Rio de Janeiro",
+    "state": "RJ",
+    "stadium": "São Januário",
+    "stadiumCapacity": 21880,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#C8102E"
+    },
+    "ficName": "Gigante da Colina",
+    "ficShort": "GDC"
+  },
+  "Red Bull Bragantino": {
+    "city": "Bragança Paulista",
+    "state": "SP",
+    "stadium": "Nabi Abi Chedid",
+    "stadiumCapacity": 15010,
+    "colors": {
+      "primary": "#D52B1E",
+      "secondary": "#FFFFFF",
+      "accent": "#002F6C"
+    },
+    "ficName": "Massa Bruta Paulista",
+    "ficShort": "MBP"
+  },
+  "EC Vitória": {
+    "city": "Salvador",
+    "state": "BA",
+    "stadium": "Barradão",
+    "stadiumCapacity": 30618,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Leão da Barra",
+    "ficShort": "LDB"
+  },
+  "EC Juventude": {
+    "city": "Caxias do Sul",
+    "state": "RS",
+    "stadium": "Alfredo Jaconi",
+    "stadiumCapacity": 19924,
+    "colors": {
+      "primary": "#157A3A",
+      "secondary": "#FFFFFF",
+      "accent": "#0B1220"
+    },
+    "ficName": "Juventude Serrana",
+    "ficShort": "JVS"
+  },
+  "Sport Club do Recife": {
+    "city": "Recife",
+    "state": "PE",
+    "stadium": "Ilha do Retiro",
+    "stadiumCapacity": 32983,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Leão da Ilha",
+    "ficShort": "LDI"
+  },
+  "Ceará SC": {
+    "city": "Fortaleza",
+    "state": "CE",
+    "stadium": "Arena Castelão",
+    "stadiumCapacity": 63903,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Alvinegro Cearense",
+    "ficShort": "AVC"
+  },
+  "Mirassol FC": {
+    "city": "Mirassol",
+    "state": "SP",
+    "stadium": "Campos Maia",
+    "stadiumCapacity": 15000,
+    "colors": {
+      "primary": "#FFC53D",
+      "secondary": "#157A3A",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Leão de Mirassol",
+    "ficShort": "LDM"
+  },
+  "Club Athletico Paranaense": {
+    "city": "Curitiba",
+    "state": "PR",
+    "stadium": "Ligga Arena",
+    "stadiumCapacity": 42372,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Furacão Paranaense",
+    "ficShort": "FPR"
+  },
+  "Coritiba FBC": {
+    "city": "Curitiba",
+    "state": "PR",
+    "stadium": "Couto Pereira",
+    "stadiumCapacity": 40502,
+    "colors": {
+      "primary": "#006437",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Alviverde Paranaense",
+    "ficShort": "APR"
+  },
+  "Goiás EC": {
+    "city": "Goiânia",
+    "state": "GO",
+    "stadium": "Serrinha",
+    "stadiumCapacity": 14525,
+    "colors": {
+      "primary": "#006437",
+      "secondary": "#FFFFFF",
+      "accent": "#D9E2EA"
+    },
+    "ficName": "Esmeraldino Goiano",
+    "ficShort": "ESM"
+  },
+  "Atlético Clube Goianiense": {
+    "city": "Goiânia",
+    "state": "GO",
+    "stadium": "Antônio Accioly",
+    "stadiumCapacity": 12500,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Dragão Goiano",
+    "ficShort": "DRG"
+  },
+  "Criciúma EC": {
+    "city": "Criciúma",
+    "state": "SC",
+    "stadium": "Heriberto Hülse",
+    "stadiumCapacity": 19225,
+    "colors": {
+      "primary": "#FFC53D",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tigre Catarinense",
+    "ficShort": "TGC"
+  },
+  "América Futebol Clube": {
+    "city": "Belo Horizonte",
+    "state": "MG",
+    "stadium": "Independência",
+    "stadiumCapacity": 23018,
+    "colors": {
+      "primary": "#157A3A",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Coelho Mineiro",
+    "ficShort": "CHM"
+  },
+  "Cuiabá EC": {
+    "city": "Cuiabá",
+    "state": "MT",
+    "stadium": "Arena Pantanal",
+    "stadiumCapacity": 42900,
+    "colors": {
+      "primary": "#FFC53D",
+      "secondary": "#157A3A",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tigre do Pantanal",
+    "ficShort": "TGP"
+  },
+  "Avaí FC": {
+    "city": "Florianópolis",
+    "state": "SC",
+    "stadium": "Ressacada",
+    "stadiumCapacity": 17800,
+    "colors": {
+      "primary": "#0066B3",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Leão da Ilha SC",
+    "ficShort": "LSC"
+  },
+  "Paysandu SC": {
+    "city": "Belém",
+    "state": "PA",
+    "stadium": "Curuzu",
+    "stadiumCapacity": 16200,
+    "colors": {
+      "primary": "#00A1E0",
+      "secondary": "#FFFFFF",
+      "accent": "#0B1220"
+    },
+    "ficName": "Bicolor Amazônico",
+    "ficShort": "BCA"
+  },
+  "Clube do Remo": {
+    "city": "Belém",
+    "state": "PA",
+    "stadium": "Mangueirão",
+    "stadiumCapacity": 53645,
+    "colors": {
+      "primary": "#0B1D3A",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Leão Azul Paraense",
+    "ficShort": "LAP"
+  },
+  "Vila Nova FC": {
+    "city": "Goiânia",
+    "state": "GO",
+    "stadium": "OBA",
+    "stadiumCapacity": 11788,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Tigre do Cerrado",
+    "ficShort": "TGR"
+  },
+  "Associação Chapecoense": {
+    "city": "Chapecó",
+    "state": "SC",
+    "stadium": "Arena Condá",
+    "stadiumCapacity": 20089,
+    "colors": {
+      "primary": "#157A3A",
+      "secondary": "#FFFFFF",
+      "accent": "#0B1220"
+    },
+    "ficName": "Verdão do Oeste",
+    "ficShort": "VDO"
+  },
+  "Clube Náutico Capibaribe": {
+    "city": "Recife",
+    "state": "PE",
+    "stadium": "Estádio dos Aflitos",
+    "stadiumCapacity": 22856,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Timbu Pernambucano",
+    "ficShort": "TBP"
+  },
+  "AA Ponte Preta": {
+    "city": "Campinas",
+    "state": "SP",
+    "stadium": "Moisés Lucarelli",
+    "stadiumCapacity": 19728,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#94A3B8"
+    },
+    "ficName": "Ponte Campineira",
+    "ficShort": "PTC"
+  },
+  "Guarani FC": {
+    "city": "Campinas",
+    "state": "SP",
+    "stadium": "Brinco de Ouro",
+    "stadiumCapacity": 29130,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Bugre Campineiro",
+    "ficShort": "BGC"
+  },
+  "Figueirense FC": {
+    "city": "Florianópolis",
+    "state": "SC",
+    "stadium": "Orlando Scarpelli",
+    "stadiumCapacity": 19584,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#64748B"
+    },
+    "ficName": "Furacão do Estreito",
+    "ficShort": "FDE"
+  },
+  "ABC FC": {
+    "city": "Natal",
+    "state": "RN",
+    "stadium": "Frasqueirão",
+    "stadiumCapacity": 15082,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#E2E8F0"
+    },
+    "ficName": "Alvinegro Potiguar",
+    "ficShort": "AVN"
+  },
+  "Centro Sportivo Alagoano": {
+    "city": "Maceió",
+    "state": "AL",
+    "stadium": "Rei Pelé",
+    "stadiumCapacity": 17126,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFFFFF",
+      "accent": "#0B1220"
+    },
+    "ficName": "Galo das Alagoas",
+    "ficShort": "GAL"
+  },
+  "Botafogo FC-PB": {
+    "city": "João Pessoa",
+    "state": "PB",
+    "stadium": "Almeidão",
+    "stadiumCapacity": 25770,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#C8102E"
+    },
+    "ficName": "Belo Paraibano",
+    "ficShort": "BLP"
+  },
+  "Londrina EC": {
+    "city": "Londrina",
+    "state": "PR",
+    "stadium": "Estádio do Café",
+    "stadiumCapacity": 30000,
+    "colors": {
+      "primary": "#2EA3F2",
+      "secondary": "#FFFFFF",
+      "accent": "#003A8C"
+    },
+    "ficName": "Tubarão do Norte",
+    "ficShort": "TBN"
+  },
+  "São Bernardo FC": {
+    "city": "São Bernardo do Campo",
+    "state": "SP",
+    "stadium": "Primeiro de Maio",
+    "stadiumCapacity": 15159,
+    "colors": {
+      "primary": "#FFC53D",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tigre do ABC",
+    "ficShort": "TGA"
+  },
+  "AD Confiança": {
+    "city": "Aracaju",
+    "state": "SE",
+    "stadium": "Batistão",
+    "stadiumCapacity": 15586,
+    "colors": {
+      "primary": "#003A8C",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Dragão Sergipano",
+    "ficShort": "DRS"
+  },
+  "Ypiranga FC": {
+    "city": "Erechim",
+    "state": "RS",
+    "stadium": "Colosso da Lagoa",
+    "stadiumCapacity": 22000,
+    "colors": {
+      "primary": "#157A3A",
+      "secondary": "#FFC53D",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Canarinho de Erechim",
+    "ficShort": "CNE"
+  },
+  "Tombense FC": {
+    "city": "Tombos",
+    "state": "MG",
+    "stadium": "Almeidão de Tombos",
+    "stadiumCapacity": 6555,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Gavião da Mata",
+    "ficShort": "GVM"
+  },
+  "Santa Cruz FC": {
+    "city": "Recife",
+    "state": "PE",
+    "stadium": "Arruda",
+    "stadiumCapacity": 60044,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tricolor do Arruda",
+    "ficShort": "TDA"
+  },
+  "América FC-RN": {
+    "city": "Natal",
+    "state": "RN",
+    "stadium": "Arena das Dunas",
+    "stadiumCapacity": 31375,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Mecão Potiguar",
+    "ficShort": "MCP"
+  },
+  "Associação Portuguesa de Desportos": {
+    "city": "São Paulo",
+    "state": "SP",
+    "stadium": "Canindé",
+    "stadiumCapacity": 21004,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#006B3F",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Lusa do Canindé",
+    "ficShort": "LSA"
+  },
+  "Paraná Clube": {
+    "city": "Curitiba",
+    "state": "PR",
+    "stadium": "Vila Capanema",
+    "stadiumCapacity": 20083,
+    "colors": {
+      "primary": "#003A8C",
+      "secondary": "#C8102E",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tricolor da Vila",
+    "ficShort": "TDL"
+  },
+  "Joinville EC": {
+    "city": "Joinville",
+    "state": "SC",
+    "stadium": "Arena Joinville",
+    "stadiumCapacity": 22400,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tricolor do Norte SC",
+    "ficShort": "TNS"
+  },
+  "GE Brasil de Pelotas": {
+    "city": "Pelotas",
+    "state": "RS",
+    "stadium": "Bento Freitas",
+    "stadiumCapacity": 12314,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Xavante Gaúcho",
+    "ficShort": "XVG"
+  },
+  "Treze FC": {
+    "city": "Campina Grande",
+    "state": "PB",
+    "stadium": "Amigão",
+    "stadiumCapacity": 23000,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#94A3B8"
+    },
+    "ficName": "Galo da Borborema",
+    "ficShort": "GBB"
+  },
+  "Manaus FC": {
+    "city": "Manaus",
+    "state": "AM",
+    "stadium": "Arena da Amazônia",
+    "stadiumCapacity": 44000,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Onça do Norte",
+    "ficShort": "ODN"
+  },
+  "AA Aparecidense": {
+    "city": "Aparecida de Goiânia",
+    "state": "GO",
+    "stadium": "Annibal Batista de Toledo",
+    "stadiumCapacity": 6645,
+    "colors": {
+      "primary": "#003A8C",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Camaleão do Cerrado",
+    "ficShort": "CMC"
+  },
+  "Brasiliense FC": {
+    "city": "Taguatinga",
+    "state": "DF",
+    "stadium": "Boca do Jacaré",
+    "stadiumCapacity": 27000,
+    "colors": {
+      "primary": "#FFC53D",
+      "secondary": "#157A3A",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Jacaré de Taguatinga",
+    "ficShort": "JCT"
+  },
+  "AA Internacional de Limeira": {
+    "city": "Limeira",
+    "state": "SP",
+    "stadium": "Major José Levy Sobrinho",
+    "stadiumCapacity": 18000,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#94A3B8"
+    },
+    "ficName": "Leão da Paulista",
+    "ficShort": "LDP"
+  },
+  "CS Sergipe": {
+    "city": "Aracaju",
+    "state": "SE",
+    "stadium": "Batistão",
+    "stadiumCapacity": 15586,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Gipão Sergipano",
+    "ficShort": "GIP"
+  },
+  "Novorizontino": {
+    "city": "Novo Horizonte",
+    "state": "SP",
+    "stadium": "Estádio Jorge Ismael de Biasi",
+    "stadiumCapacity": 16000,
+    "colors": {
+      "primary": "#F5C400",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tigre do Vale",
+    "ficShort": "TGV"
+  },
+  "Athletic": {
+    "city": "São João del-Rei",
+    "state": "MG",
+    "stadium": "Arena Sicredi",
+    "stadiumCapacity": 6000,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#C8102E"
+    },
+    "ficName": "Esquadrão de São João",
+    "ficShort": "ESJ"
+  },
+  "Botafogo-SP": {
+    "city": "Ribeirão Preto",
+    "state": "SP",
+    "stadium": "Estádio Santa Cruz",
+    "stadiumCapacity": 29292,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Pantera de Ribeirão",
+    "ficShort": "PNR"
+  },
+  "CRB": {
+    "city": "Maceió",
+    "state": "AL",
+    "stadium": "Estádio Rei Pelé",
+    "stadiumCapacity": 17126,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Galo da Pajuçara",
+    "ficShort": "GPA"
+  },
+  "Ferroviária": {
+    "city": "Araraquara",
+    "state": "SP",
+    "stadium": "Arena Fonte Luminosa",
+    "stadiumCapacity": 20950,
+    "colors": {
+      "primary": "#7A1C24",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Locomotiva de Araraquara",
+    "ficShort": "LCA"
+  },
+  "Maringá": {
+    "city": "Maringá",
+    "state": "PR",
+    "stadium": "Estádio Willie Davids",
+    "stadiumCapacity": 16226,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tricolor de Maringá",
+    "ficShort": "TRM"
+  },
+  "Operário-PR": {
+    "city": "Ponta Grossa",
+    "state": "PR",
+    "stadium": "Estádio Germano Krüger",
+    "stadiumCapacity": 10632,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#94A3B8"
+    },
+    "ficName": "Fantasma de Ponta Grossa",
+    "ficShort": "FPG"
+  },
+  "Anápolis": {
+    "city": "Anápolis",
+    "state": "GO",
+    "stadium": "Estádio Jonas Duarte",
+    "stadiumCapacity": 14400,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#006B3F",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Galo da Comarca",
+    "ficShort": "GCM"
+  },
+  "Amazonas": {
+    "city": "Manaus",
+    "state": "AM",
+    "stadium": "Arena da Amazônia",
+    "stadiumCapacity": 44000,
+    "colors": {
+      "primary": "#FFC53D",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Onça-Pintada do Amazonas",
+    "ficShort": "OPA"
+  },
+  "ASA": {
+    "city": "Arapiraca",
+    "state": "AL",
+    "stadium": "Estádio Coaracy da Mata Fonseca",
+    "stadiumCapacity": 12500,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#94A3B8"
+    },
+    "ficName": "Fantasma das Alagoas",
+    "ficShort": "FAL"
+  },
+  "Barra-SC": {
+    "city": "Balneário Camboriú",
+    "state": "SC",
+    "stadium": "Arena Barra FC",
+    "stadiumCapacity": 5500,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Pescador do Litoral",
+    "ficShort": "PSL"
+  },
+  "Brusque": {
+    "city": "Brusque",
+    "state": "SC",
+    "stadium": "Estádio Augusto Bauer",
+    "stadiumCapacity": 5000,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFC53D",
+      "accent": "#006B3F"
+    },
+    "ficName": "Quadricolor do Vale",
+    "ficShort": "QDV"
+  },
+  "Caxias": {
+    "city": "Caxias do Sul",
+    "state": "RS",
+    "stadium": "Estádio Centenário",
+    "stadiumCapacity": 22132,
+    "colors": {
+      "primary": "#7A1C24",
+      "secondary": "#FFFFFF",
+      "accent": "#003A8C"
+    },
+    "ficName": "Grená da Serra",
+    "ficShort": "GRS"
+  },
+  "Floresta": {
+    "city": "Fortaleza",
+    "state": "CE",
+    "stadium": "Estádio Presidente Vargas",
+    "stadiumCapacity": 20262,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Lobo da Vila",
+    "ficShort": "LDV"
+  },
+  "Gama": {
+    "city": "Gama",
+    "state": "DF",
+    "stadium": "Estádio Bezerrão",
+    "stadiumCapacity": 20310,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Periquito do Cerrado",
+    "ficShort": "PQC"
+  },
+  "Goiatuba": {
+    "city": "Goiatuba",
+    "state": "GO",
+    "stadium": "Estádio Divino Garcia Rosa",
+    "stadiumCapacity": 12000,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Azulão do Sul Goiano",
+    "ficShort": "ASG"
+  },
+  "Ituano": {
+    "city": "Itu",
+    "state": "SP",
+    "stadium": "Estádio Novelli Júnior",
+    "stadiumCapacity": 18560,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Galo de Itu",
+    "ficShort": "GLI"
+  },
+  "Maranhão": {
+    "city": "São Luís",
+    "state": "MA",
+    "stadium": "Estádio Castelão de São Luís",
+    "stadiumCapacity": 40149,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#003A8C",
+      "accent": "#111111"
+    },
+    "ficName": "Bode Gregório",
+    "ficShort": "BDG"
+  },
+  "Nacional-AM": {
+    "city": "Manaus",
+    "state": "AM",
+    "stadium": "Arena da Amazônia",
+    "stadiumCapacity": 44000,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Leão da Vila Municipal",
+    "ficShort": "LVM"
+  },
+  "Uberlândia": {
+    "city": "Uberlândia",
+    "state": "MG",
+    "stadium": "Estádio Parque do Sabiá",
+    "stadiumCapacity": 39990,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Verdão do Triângulo",
+    "ficShort": "VDT"
+  },
+  "Volta Redonda": {
+    "city": "Volta Redonda",
+    "state": "RJ",
+    "stadium": "Estádio Raulino de Oliveira",
+    "stadiumCapacity": 18230,
+    "colors": {
+      "primary": "#FFC53D",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Esquadrão do Aço",
+    "ficShort": "EDA"
+  },
+  "Manauara": {
+    "city": "Manaus",
+    "state": "AM",
+    "stadium": "Estádio da Colina",
+    "stadiumCapacity": 10451,
+    "colors": {
+      "primary": "#E56728",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Robô da Amazônia",
+    "ficShort": "RBA"
+  },
+  "Cametá": {
+    "city": "Cametá",
+    "state": "PA",
+    "stadium": "Estádio Parque do Bacurau",
+    "stadiumCapacity": 8000,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Mapará Elétrico",
+    "ficShort": "MPE"
+  },
+  "Juazeirense": {
+    "city": "Juazeiro",
+    "state": "BA",
+    "stadium": "Estádio Adauto Moraes",
+    "stadiumCapacity": 8000,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFC53D",
+      "accent": "#006B3F"
+    },
+    "ficName": "Cancão de Fogo",
+    "ficShort": "CDF"
+  },
+  "Horizonte": {
+    "city": "Horizonte",
+    "state": "CE",
+    "stadium": "Estádio Domingão",
+    "stadiumCapacity": 10500,
+    "colors": {
+      "primary": "#FFC53D",
+      "secondary": "#0047AB",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Galo do Tabuleiro",
+    "ficShort": "GTB"
+  },
+  "Ferroviário": {
+    "city": "Fortaleza",
+    "state": "CE",
+    "stadium": "Estádio Presidente Vargas",
+    "stadiumCapacity": 20262,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tubarão da Barra",
+    "ficShort": "TBA"
+  },
+  "Iguatu": {
+    "city": "Iguatu",
+    "state": "CE",
+    "stadium": "Estádio Morenão",
+    "stadiumCapacity": 3300,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Azulão do Centro-Sul",
+    "ficShort": "ACS"
+  },
+  "Sampaio Corrêa": {
+    "city": "São Luís",
+    "state": "MA",
+    "stadium": "Estádio Castelão de São Luís",
+    "stadiumCapacity": 40149,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFC53D",
+      "accent": "#C8102E"
+    },
+    "ficName": "Bolívia Querida",
+    "ficShort": "BLQ"
+  },
+  "Imperatriz": {
+    "city": "Imperatriz",
+    "state": "MA",
+    "stadium": "Estádio Frei Epifânio D'Abadia",
+    "stadiumCapacity": 10100,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Cavalo de Aço",
+    "ficShort": "CVA"
+  },
+  "Campinense": {
+    "city": "Campina Grande",
+    "state": "PB",
+    "stadium": "Estádio Amigão",
+    "stadiumCapacity": 23000,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Raposa da Borborema",
+    "ficShort": "RPB"
+  },
+  "Sousa": {
+    "city": "Sousa",
+    "state": "PB",
+    "stadium": "Estádio Marizão",
+    "stadiumCapacity": 5400,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Dinossauro do Sertão",
+    "ficShort": "DDS"
+  },
+  "Serra Branca": {
+    "city": "Campina Grande",
+    "state": "PB",
+    "stadium": "Estádio Amigão",
+    "stadiumCapacity": 23000,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFFFFF",
+      "accent": "#C8102E"
+    },
+    "ficName": "Carcará do Cariri",
+    "ficShort": "CRC"
+  },
+  "Retrô": {
+    "city": "Camaragibe",
+    "state": "PE",
+    "stadium": "Arena de Pernambuco",
+    "stadiumCapacity": 44300,
+    "colors": {
+      "primary": "#0B2D5C",
+      "secondary": "#FFC53D",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Fênix de Camaragibe",
+    "ficShort": "FNX"
+  },
+  "Atlético-PI": {
+    "city": "Teresina",
+    "state": "PI",
+    "stadium": "Estádio Lindolfo Monteiro",
+    "stadiumCapacity": 5144,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFC53D",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Cavernão Piauiense",
+    "ficShort": "CVP"
+  },
+  "Piauí": {
+    "city": "Teresina",
+    "state": "PI",
+    "stadium": "Estádio Lindolfo Monteiro",
+    "stadiumCapacity": 5144,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#003A8C",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Enxuga Rato",
+    "ficShort": "EXR"
+  },
+  "Fluminense-PI": {
+    "city": "Teresina",
+    "state": "PI",
+    "stadium": "Estádio Lindolfo Monteiro",
+    "stadiumCapacity": 5144,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#7A1C24",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Vaqueiro Belchior",
+    "ficShort": "VQB"
+  },
+  "Altos": {
+    "city": "Altos",
+    "state": "PI",
+    "stadium": "Estádio Felipão",
+    "stadiumCapacity": 4000,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Jacaré do Piauí",
+    "ficShort": "JCP"
+  },
+  "Potiguar de Mossoró": {
+    "city": "Mossoró",
+    "state": "RN",
+    "stadium": "Estádio Nogueirão",
+    "stadiumCapacity": 5000,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Time Macho de Mossoró",
+    "ficShort": "TMM"
+  },
+  "Itabaiana": {
+    "city": "Itabaiana",
+    "state": "SE",
+    "stadium": "Estádio Etelvino Mendonça",
+    "stadiumCapacity": 11224,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#C8102E",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tremendão da Serra",
+    "ficShort": "TDS"
+  },
+  "Ceilândia": {
+    "city": "Ceilândia",
+    "state": "DF",
+    "stadium": "Estádio Abadião",
+    "stadiumCapacity": 4000,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#94A3B8"
+    },
+    "ficName": "Gato Preto do DF",
+    "ficShort": "GPT"
+  },
+  "Capital-DF": {
+    "city": "Paranoá",
+    "state": "DF",
+    "stadium": "Estádio JK",
+    "stadiumCapacity": 6000,
+    "colors": {
+      "primary": "#2EA3F2",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Coruja do Cerrado",
+    "ficShort": "CJC"
+  },
+  "Agro EC": {
+    "city": "Ouvidor",
+    "state": "GO",
+    "stadium": "Estádio Municipal Luiz Benedito",
+    "stadiumCapacity": 3500,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFC53D",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Esquadrão de Ouvidor",
+    "ficShort": "EOU"
+  },
+  "CRAC": {
+    "city": "Catalão",
+    "state": "GO",
+    "stadium": "Estádio Genervino da Fonseca",
+    "stadiumCapacity": 8500,
+    "colors": {
+      "primary": "#0066B3",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Leão do Sul Goiano",
+    "ficShort": "LSG"
+  },
+  "Jataiense": {
+    "city": "Jataí",
+    "state": "GO",
+    "stadium": "Estádio Arapucão",
+    "stadiumCapacity": 17000,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Raposa do Sudoeste",
+    "ficShort": "RPS"
+  },
+  "Mixto-MT": {
+    "city": "Cuiabá",
+    "state": "MT",
+    "stadium": "Estádio Dutrinha",
+    "stadiumCapacity": 7500,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#94A3B8"
+    },
+    "ficName": "Tigre da Vargas",
+    "ficShort": "TDV"
+  },
+  "Luverdense": {
+    "city": "Lucas do Rio Verde",
+    "state": "MT",
+    "stadium": "Estádio Passo das Emas",
+    "stadiumCapacity": 10000,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Verdão do Norte MT",
+    "ficShort": "VNM"
+  },
+  "Pouso Alegre": {
+    "city": "Pouso Alegre",
+    "state": "MG",
+    "stadium": "Estádio Manduzão",
+    "stadiumCapacity": 26000,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Dragão do Sul de Minas",
+    "ficShort": "DSM"
+  },
+  "URT": {
+    "city": "Patos de Minas",
+    "state": "MG",
+    "stadium": "Estádio Zama Maciel",
+    "stadiumCapacity": 4858,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Trovão Azul",
+    "ficShort": "TRV"
+  },
+  "North": {
+    "city": "Montes Claros",
+    "state": "MG",
+    "stadium": "Arena Credinor",
+    "stadiumCapacity": 5000,
+    "colors": {
+      "primary": "#003A8C",
+      "secondary": "#111111",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Gladiador do Norte",
+    "ficShort": "GDN"
+  },
+  "Madureira": {
+    "city": "Rio de Janeiro",
+    "state": "RJ",
+    "stadium": "Estádio Conselheiro Galvão",
+    "stadiumCapacity": 5014,
+    "colors": {
+      "primary": "#7A1C24",
+      "secondary": "#003A8C",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Tricolor Suburbano",
+    "ficShort": "TSB"
+  },
+  "Boavista": {
+    "city": "Saquarema",
+    "state": "RJ",
+    "stadium": "Estádio Elcyr Resende",
+    "stadiumCapacity": 4315,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Verdão de Saquarema",
+    "ficShort": "VSQ"
+  },
+  "Capivariano": {
+    "city": "Capivari",
+    "state": "SP",
+    "stadium": "Arena Capivari",
+    "stadiumCapacity": 14651,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Leão da Sorocabana",
+    "ficShort": "LSR"
+  },
+  "Primavera-SP": {
+    "city": "Indaiatuba",
+    "state": "SP",
+    "stadium": "Estádio Ítalo Mário Limongi",
+    "stadiumCapacity": 7820,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Fantasma da Ituana",
+    "ficShort": "FDI"
+  },
+  "São José-SP": {
+    "city": "São José dos Campos",
+    "state": "SP",
+    "stadium": "Estádio Martins Pereira",
+    "stadiumCapacity": 12234,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFC53D",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Águia do Paraíba",
+    "ficShort": "AGP"
+  },
+  "XV de Piracicaba": {
+    "city": "Piracicaba",
+    "state": "SP",
+    "stadium": "Estádio Barão da Serra Negra",
+    "stadiumCapacity": 18000,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#94A3B8"
+    },
+    "ficName": "Nhô Quim de Piracicaba",
+    "ficShort": "NHQ"
+  },
+  "FC Cascavel": {
+    "city": "Cascavel",
+    "state": "PR",
+    "stadium": "Estádio Olímpico Regional",
+    "stadiumCapacity": 28125,
+    "colors": {
+      "primary": "#FFC53D",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Serpente Aurinegra",
+    "ficShort": "SRP"
+  },
+  "Santa Catarina": {
+    "city": "Rio do Sul",
+    "state": "SC",
+    "stadium": "Estádio Alfredo João Krieck",
+    "stadiumCapacity": 4000,
+    "colors": {
+      "primary": "#E56728",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Águia do Alto Vale",
+    "ficShort": "AAL"
+  },
+  "Marcílio Dias": {
+    "city": "Itajaí",
+    "state": "SC",
+    "stadium": "Estádio Dr. Hercílio Luz",
+    "stadiumCapacity": 6010,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#003A8C",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Marinheiro de Itajaí",
+    "ficShort": "MRJ"
+  },
+  "Guarany de Bagé": {
+    "city": "Bagé",
+    "state": "RS",
+    "stadium": "Estádio Estrela D'Alva",
+    "stadiumCapacity": 10000,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Índio da Fronteira",
+    "ficShort": "IDF"
+  },
+  "São Luiz": {
+    "city": "Ijuí",
+    "state": "RS",
+    "stadium": "Estádio 19 de Outubro",
+    "stadiumCapacity": 5217,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Rubro de Ijuí",
+    "ficShort": "RBI"
+  },
+  "São José-RS": {
+    "city": "Porto Alegre",
+    "state": "RS",
+    "stadium": "Estádio Passo d'Areia",
+    "stadiumCapacity": 10646,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Zequinha da Zona Norte",
+    "ficShort": "ZQN"
+  },
+  "Novo Hamburgo": {
+    "city": "Novo Hamburgo",
+    "state": "RS",
+    "stadium": "Estádio do Vale",
+    "stadiumCapacity": 5196,
+    "colors": {
+      "primary": "#0047AB",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Nóia do Vale",
+    "ficShort": "NDV"
+  },
+  "CA River Plate": {
+    "city": "Buenos Aires",
+    "state": "AR",
+    "stadium": "Mâs Monumental",
+    "stadiumCapacity": 84567,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#C8102E",
+      "accent": "#111111"
+    },
+    "ficName": "Milionários de Buenos Aires",
+    "ficShort": "MBA"
+  },
+  "CA Boca Juniors": {
+    "city": "Buenos Aires",
+    "state": "AR",
+    "stadium": "La Bombonera",
+    "stadiumCapacity": 54000,
+    "colors": {
+      "primary": "#003A8C",
+      "secondary": "#FFC53D",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Xeneizes de Buenos Aires",
+    "ficShort": "XBA"
+  },
+  "Racing Club": {
+    "city": "Avellaneda",
+    "state": "AR",
+    "stadium": "El Cilindro",
+    "stadiumCapacity": 55000,
+    "colors": {
+      "primary": "#6CC4F5",
+      "secondary": "#FFFFFF",
+      "accent": "#0B1220"
+    },
+    "ficName": "Academia de Avellaneda",
+    "ficShort": "AAV"
+  },
+  "CA Independiente": {
+    "city": "Avellaneda",
+    "state": "AR",
+    "stadium": "Libertadores de América",
+    "stadiumCapacity": 42069,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Diabos de Avellaneda",
+    "ficShort": "DAV"
+  },
+  "CA San Lorenzo de Almagro": {
+    "city": "Buenos Aires",
+    "state": "AR",
+    "stadium": "Nuevo Gasómetro",
+    "stadiumCapacity": 47964,
+    "colors": {
+      "primary": "#003A8C",
+      "secondary": "#C8102E",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Ciclone de Boedo",
+    "ficShort": "CBO"
+  },
+  "Estudiantes de La Plata": {
+    "city": "La Plata",
+    "state": "AR",
+    "stadium": "Estadio UNO",
+    "stadiumCapacity": 32530,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Pincharratas de La Plata",
+    "ficShort": "PLP"
+  },
+  "Argentinos Juniors": {
+    "city": "Buenos Aires",
+    "state": "AR",
+    "stadium": "Diego Armando Maradona",
+    "stadiumCapacity": 26000,
+    "colors": {
+      "primary": "#D51E2B",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Bichos da Paternal",
+    "ficShort": "BDP"
+  },
+  "Atlético Tucumán": {
+    "city": "San Miguel de Tucumán",
+    "state": "AR",
+    "stadium": "Monumental José Fierro",
+    "stadiumCapacity": 35200,
+    "colors": {
+      "primary": "#5BC2E7",
+      "secondary": "#FFFFFF",
+      "accent": "#003A8C"
+    },
+    "ficName": "Decano de Tucumán",
+    "ficShort": "DTU"
+  },
+  "Banfield": {
+    "city": "Banfield",
+    "state": "AR",
+    "stadium": "Florencio Sola",
+    "stadiumCapacity": 34901,
+    "colors": {
+      "primary": "#007A3D",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Taladro de Banfield",
+    "ficShort": "TDB"
+  },
+  "Barracas Central": {
+    "city": "Buenos Aires",
+    "state": "AR",
+    "stadium": "Claudio Chiqui Tapia",
+    "stadiumCapacity": 12000,
+    "colors": {
+      "primary": "#D21F2B",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Guapo de Barracas",
+    "ficShort": "GBA"
+  },
+  "Belgrano": {
+    "city": "Córdoba",
+    "state": "AR",
+    "stadium": "Julio César Villagra",
+    "stadiumCapacity": 38000,
+    "colors": {
+      "primary": "#47A8E5",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Pirata de Córdoba",
+    "ficShort": "PCO"
+  },
+  "Central Córdoba SdE": {
+    "city": "Santiago del Estero",
+    "state": "AR",
+    "stadium": "Único Madre de Ciudades",
+    "stadiumCapacity": 30000,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#C8102E"
+    },
+    "ficName": "Ferroviário de Santiago",
+    "ficShort": "FDS"
+  },
+  "Defensa y Justicia": {
+    "city": "Florencio Varela",
+    "state": "AR",
+    "stadium": "Norberto Tomaghello",
+    "stadiumCapacity": 20000,
+    "colors": {
+      "primary": "#F5D000",
+      "secondary": "#006B3F",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Falcão de Varela",
+    "ficShort": "FDV"
+  },
+  "Deportivo Madryn": {
+    "city": "Puerto Madryn",
+    "state": "AR",
+    "stadium": "Abel Sastre",
+    "stadiumCapacity": 12000,
+    "colors": {
+      "primary": "#F5C400",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Aurinegro de Madryn",
+    "ficShort": "ADM"
+  },
+  "Deportivo Riestra": {
+    "city": "Buenos Aires",
+    "state": "AR",
+    "stadium": "Guillermo Laza",
+    "stadiumCapacity": 4000,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#C8102E"
+    },
+    "ficName": "Malevos de Pompeya",
+    "ficShort": "MDP"
+  },
+  "Gimnasia La Plata": {
+    "city": "La Plata",
+    "state": "AR",
+    "stadium": "Juan Carmelo Zerillo",
+    "stadiumCapacity": 31460,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#002B5C",
+      "accent": "#111111"
+    },
+    "ficName": "Lobo de La Plata",
+    "ficShort": "LLP"
+  },
+  "Gimnasia Mendoza": {
+    "city": "Mendoza",
+    "state": "AR",
+    "stadium": "Víctor Antonio Legrotaglie",
+    "stadiumCapacity": 14000,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#B89B5E"
+    },
+    "ficName": "Lobo de Mendoza",
+    "ficShort": "LMZ"
+  },
+  "Godoy Cruz": {
+    "city": "Mendoza",
+    "state": "AR",
+    "stadium": "Feliciano Gambarte",
+    "stadiumCapacity": 21000,
+    "colors": {
+      "primary": "#004B9B",
+      "secondary": "#FFFFFF",
+      "accent": "#0B1D3A"
+    },
+    "ficName": "Tomba de Mendoza",
+    "ficShort": "TMZ"
+  },
+  "Huracán": {
+    "city": "Buenos Aires",
+    "state": "AR",
+    "stadium": "Tomás Adolfo Ducó",
+    "stadiumCapacity": 48314,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#D51E2B",
+      "accent": "#111111"
+    },
+    "ficName": "Globo de Parque Patricios",
+    "ficShort": "GPP"
+  },
+  "Independiente Rivadavia": {
+    "city": "Mendoza",
+    "state": "AR",
+    "stadium": "Bautista Gargantini",
+    "stadiumCapacity": 24000,
+    "colors": {
+      "primary": "#002B6B",
+      "secondary": "#FFFFFF",
+      "accent": "#47A8E5"
+    },
+    "ficName": "Lepra de Mendoza",
+    "ficShort": "LPM"
+  },
+  "Instituto": {
+    "city": "Córdoba",
+    "state": "AR",
+    "stadium": "Juan Domingo Perón",
+    "stadiumCapacity": 26535,
+    "colors": {
+      "primary": "#D21F2B",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Glória de Córdoba",
+    "ficShort": "GCO"
+  },
+  "Lanús": {
+    "city": "Lanús",
+    "state": "AR",
+    "stadium": "Ciudad de Lanús",
+    "stadiumCapacity": 47027,
+    "colors": {
+      "primary": "#6E1326",
+      "secondary": "#FFFFFF",
+      "accent": "#D4AF37"
+    },
+    "ficName": "Granate de Lanús",
+    "ficShort": "GRL"
+  },
+  "Newell's Old Boys": {
+    "city": "Rosário",
+    "state": "AR",
+    "stadium": "Marcelo Bielsa",
+    "stadiumCapacity": 42000,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Leprosos de Rosário",
+    "ficShort": "LRO"
+  },
+  "Platense": {
+    "city": "Vicente López",
+    "state": "AR",
+    "stadium": "Ciudad de Vicente López",
+    "stadiumCapacity": 34530,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#5C3317",
+      "accent": "#111111"
+    },
+    "ficName": "Calamar de Vicente López",
+    "ficShort": "CVL"
+  },
+  "Rosario Central": {
+    "city": "Rosário",
+    "state": "AR",
+    "stadium": "Gigante de Arroyito",
+    "stadiumCapacity": 47000,
+    "colors": {
+      "primary": "#003A8C",
+      "secondary": "#FFD100",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Canallas de Rosário",
+    "ficShort": "CRO"
+  },
+  "Sarmiento": {
+    "city": "Junín",
+    "state": "AR",
+    "stadium": "Eva Perón",
+    "stadiumCapacity": 23000,
+    "colors": {
+      "primary": "#007A3D",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Verde de Junín",
+    "ficShort": "VDJ"
+  },
+  "Talleres Córdoba": {
+    "city": "Córdoba",
+    "state": "AR",
+    "stadium": "Mario Alberto Kempes",
+    "stadiumCapacity": 57000,
+    "colors": {
+      "primary": "#002B5C",
+      "secondary": "#FFFFFF",
+      "accent": "#47A8E5"
+    },
+    "ficName": "Matador de Córdoba",
+    "ficShort": "MCO"
+  },
+  "Tigre": {
+    "city": "Victoria",
+    "state": "AR",
+    "stadium": "José Dellagiovanna",
+    "stadiumCapacity": 26282,
+    "colors": {
+      "primary": "#003DA5",
+      "secondary": "#D51E2B",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Matador de Victoria",
+    "ficShort": "MDV"
+  },
+  "Unión Santa Fe": {
+    "city": "Santa Fe",
+    "state": "AR",
+    "stadium": "15 de Abril",
+    "stadiumCapacity": 30000,
+    "colors": {
+      "primary": "#D21F2B",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Tatengue de Santa Fe",
+    "ficShort": "TSF"
+  },
+  "Vélez Sarsfield": {
+    "city": "Buenos Aires",
+    "state": "AR",
+    "stadium": "José Amalfitani",
+    "stadiumCapacity": 49540,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#0047AB",
+      "accent": "#0B1D3A"
+    },
+    "ficName": "Fortín de Liniers",
+    "ficShort": "FDL"
+  },
+  "CA Peñarol": {
+    "city": "Montevidéu",
+    "state": "UY",
+    "stadium": "Campeón del Siglo",
+    "stadiumCapacity": 40700,
+    "colors": {
+      "primary": "#FFC53D",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Carboneros de Montevidéu",
+    "ficShort": "CMO"
+  },
+  "Club Nacional de Football": {
+    "city": "Montevidéu",
+    "state": "UY",
+    "stadium": "Gran Parque Central",
+    "stadiumCapacity": 34000,
+    "colors": {
+      "primary": "#003A8C",
+      "secondary": "#FFFFFF",
+      "accent": "#C8102E"
+    },
+    "ficName": "Tricolor de Montevidéu",
+    "ficShort": "TMO"
+  },
+  "CSD Colo-Colo": {
+    "city": "Santiago",
+    "state": "CL",
+    "stadium": "Estadio Monumental",
+    "stadiumCapacity": 43667,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#111111",
+      "accent": "#C8102E"
+    },
+    "ficName": "Cacique de Santiago",
+    "ficShort": "CSG"
+  },
+  "Atlético Nacional": {
+    "city": "Medellín",
+    "state": "CO",
+    "stadium": "Atanasio Girardot",
+    "stadiumCapacity": 44739,
+    "colors": {
+      "primary": "#006B3F",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Verdolagas de Medellín",
+    "ficShort": "VDM"
+  },
+  "LDU Quito": {
+    "city": "Quito",
+    "state": "EC",
+    "stadium": "Rodrigo Paz Delgado",
+    "stadiumCapacity": 41575,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#C8102E",
+      "accent": "#003A8C"
+    },
+    "ficName": "Albos de Quito",
+    "ficShort": "ADQ"
+  },
+  "Club Olimpia": {
+    "city": "Assunção",
+    "state": "PY",
+    "stadium": "Defensores del Chaco",
+    "stadiumCapacity": 42354,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#111111",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Decano de Assunção",
+    "ficShort": "DAS"
+  },
+  "Real Madrid CF": {
+    "city": "Madri",
+    "state": "ES",
+    "stadium": "Santiago Bernabéu",
+    "stadiumCapacity": 81044,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#003A8C",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Merengues de Madri",
+    "ficShort": "MMD"
+  },
+  "FC Barcelona": {
+    "city": "Barcelona",
+    "state": "ES",
+    "stadium": "Spotify Camp Nou",
+    "stadiumCapacity": 99354,
+    "colors": {
+      "primary": "#004D98",
+      "secondary": "#A50044",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Blaugrana de Barcelona",
+    "ficShort": "BLG"
+  },
+  "Atlético de Madrid": {
+    "city": "Madri",
+    "state": "ES",
+    "stadium": "Riyadh Air Metropolitano",
+    "stadiumCapacity": 70460,
+    "colors": {
+      "primary": "#CB3524",
+      "secondary": "#FFFFFF",
+      "accent": "#272E61"
+    },
+    "ficName": "Colchoneros de Madri",
+    "ficShort": "CMD"
+  },
+  "Athletic Club": {
+    "city": "Bilbao",
+    "state": "ES",
+    "stadium": "San Mamés",
+    "stadiumCapacity": 53289,
+    "colors": {
+      "primary": "#EE2523",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Leões de Bilbao",
+    "ficShort": "LBI"
+  },
+  "Real Sociedad": {
+    "city": "San Sebastián",
+    "state": "ES",
+    "stadium": "Reale Arena",
+    "stadiumCapacity": 39313,
+    "colors": {
+      "primary": "#0067B1",
+      "secondary": "#FFFFFF",
+      "accent": "#0B1220"
+    },
+    "ficName": "Txuri-Urdin de San Sebastián",
+    "ficShort": "TXU"
+  },
+  "Villarreal CF": {
+    "city": "Vila-real",
+    "state": "ES",
+    "stadium": "Estadio de la Cerámica",
+    "stadiumCapacity": 23008,
+    "colors": {
+      "primary": "#FFE667",
+      "secondary": "#005187",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Submarino de Vila-real",
+    "ficShort": "SVL"
+  },
+  "Deportivo Alavés": {
+    "city": "Vitoria-Gasteiz",
+    "state": "ES",
+    "stadium": "Estadio de Mendizorrotza",
+    "stadiumCapacity": 19840,
+    "colors": {
+      "primary": "#0057A3",
+      "secondary": "#FFFFFF",
+      "accent": "#0B1F3A"
+    },
+    "ficName": "Babazorros de Vitoria",
+    "ficShort": "BBZ"
+  },
+  "RC Celta de Vigo": {
+    "city": "Vigo",
+    "state": "ES",
+    "stadium": "Estadio de Balaídos",
+    "stadiumCapacity": 24791,
+    "colors": {
+      "primary": "#8AC3EE",
+      "secondary": "#FFFFFF",
+      "accent": "#E52546"
+    },
+    "ficName": "Celtas de Vigo",
+    "ficShort": "CVG"
+  },
+  "RC Deportivo La Coruña": {
+    "city": "La Coruña",
+    "state": "ES",
+    "stadium": "Estadio Riazor",
+    "stadiumCapacity": 32490,
+    "colors": {
+      "primary": "#0057B8",
+      "secondary": "#FFFFFF",
+      "accent": "#E5B82A"
+    },
+    "ficName": "Galegos de La Coruña",
+    "ficShort": "GLC"
+  },
+  "Elche CF": {
+    "city": "Elche",
+    "state": "ES",
+    "stadium": "Estadio Martínez Valero",
+    "stadiumCapacity": 31388,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#008542",
+      "accent": "#111111"
+    },
+    "ficName": "Franjiverdes de Elche",
+    "ficShort": "FVE"
+  },
+  "RCD Espanyol de Barcelona": {
+    "city": "Barcelona",
+    "state": "ES",
+    "stadium": "RCDE Stadium",
+    "stadiumCapacity": 40000,
+    "colors": {
+      "primary": "#007FC8",
+      "secondary": "#FFFFFF",
+      "accent": "#F2C94C"
+    },
+    "ficName": "Pericos de Barcelona",
+    "ficShort": "PBC"
+  },
+  "Getafe CF": {
+    "city": "Getafe",
+    "state": "ES",
+    "stadium": "Coliseum",
+    "stadiumCapacity": 16500,
+    "colors": {
+      "primary": "#005999",
+      "secondary": "#FFFFFF",
+      "accent": "#E30613"
+    },
+    "ficName": "Azulões de Getafe",
+    "ficShort": "AGT"
+  },
+  "Levante UD": {
+    "city": "Valência",
+    "state": "ES",
+    "stadium": "Estadi Ciutat de València",
+    "stadiumCapacity": 26354,
+    "colors": {
+      "primary": "#005CA9",
+      "secondary": "#A50044",
+      "accent": "#F7C600"
+    },
+    "ficName": "Granotas de Valência",
+    "ficShort": "GVL"
+  },
+  "Málaga CF": {
+    "city": "Málaga",
+    "state": "ES",
+    "stadium": "Estadio La Rosaleda",
+    "stadiumCapacity": 30044,
+    "colors": {
+      "primary": "#009ADE",
+      "secondary": "#FFFFFF",
+      "accent": "#003A70"
+    },
+    "ficName": "Boquerones de Málaga",
+    "ficShort": "BML"
+  },
+  "CA Osasuna": {
+    "city": "Pamplona",
+    "state": "ES",
+    "stadium": "Estadio El Sadar",
+    "stadiumCapacity": 23576,
+    "colors": {
+      "primary": "#D91A21",
+      "secondary": "#0A346F",
+      "accent": "#F2C94C"
+    },
+    "ficName": "Rojillos de Pamplona",
+    "ficShort": "RJP"
+  },
+  "Rayo Vallecano de Madrid": {
+    "city": "Madri",
+    "state": "ES",
+    "stadium": "Estadio de Vallecas",
+    "stadiumCapacity": 14708,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#E53027",
+      "accent": "#111111"
+    },
+    "ficName": "Franjirrojos de Vallecas",
+    "ficShort": "FVL"
+  },
+  "Real Betis Balompié": {
+    "city": "Sevilha",
+    "state": "ES",
+    "stadium": "Estadio Benito Villamarín",
+    "stadiumCapacity": 60721,
+    "colors": {
+      "primary": "#0BB363",
+      "secondary": "#FFFFFF",
+      "accent": "#F5C518"
+    },
+    "ficName": "Verdibrancos de Sevilha",
+    "ficShort": "VBS"
+  },
+  "Real Racing Club de Santander": {
+    "city": "Santander",
+    "state": "ES",
+    "stadium": "Campos de Sport de El Sardinero",
+    "stadiumCapacity": 22222,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#00843D",
+      "accent": "#111111"
+    },
+    "ficName": "Montañeses de Santander",
+    "ficShort": "MSN"
+  },
+  "Sevilla FC": {
+    "city": "Sevilha",
+    "state": "ES",
+    "stadium": "Estadio Ramón Sánchez-Pizjuán",
+    "stadiumCapacity": 43883,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#D4001F",
+      "accent": "#F2C94C"
+    },
+    "ficName": "Nervión de Sevilha",
+    "ficShort": "NSV"
+  },
+  "Valencia CF": {
+    "city": "Valência",
+    "state": "ES",
+    "stadium": "Estadio de Mestalla",
+    "stadiumCapacity": 49430,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#111111",
+      "accent": "#EE3524"
+    },
+    "ficName": "Morcegos de Valência",
+    "ficShort": "MVL"
+  },
+  "Manchester City FC": {
+    "city": "Manchester",
+    "state": "EN",
+    "stadium": "Etihad Stadium",
+    "stadiumCapacity": 53400,
+    "colors": {
+      "primary": "#6CC4F5",
+      "secondary": "#FFFFFF",
+      "accent": "#1C2C5B"
+    },
+    "ficName": "Celestes de Manchester",
+    "ficShort": "CMN"
+  },
+  "Liverpool FC": {
+    "city": "Liverpool",
+    "state": "EN",
+    "stadium": "Anfield",
+    "stadiumCapacity": 61276,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#FFFFFF",
+      "accent": "#00B2A9"
+    },
+    "ficName": "Reds de Liverpool",
+    "ficShort": "RLV"
+  },
+  "Arsenal FC": {
+    "city": "Londres",
+    "state": "EN",
+    "stadium": "Emirates Stadium",
+    "stadiumCapacity": 60704,
+    "colors": {
+      "primary": "#EF0107",
+      "secondary": "#FFFFFF",
+      "accent": "#063672"
+    },
+    "ficName": "Artilheiros de Londres",
+    "ficShort": "ALD"
+  },
+  "Chelsea FC": {
+    "city": "Londres",
+    "state": "EN",
+    "stadium": "Stamford Bridge",
+    "stadiumCapacity": 40341,
+    "colors": {
+      "primary": "#034694",
+      "secondary": "#FFFFFF",
+      "accent": "#DBA111"
+    },
+    "ficName": "Azuis de Londres",
+    "ficShort": "AZL"
+  },
+  "Manchester United FC": {
+    "city": "Manchester",
+    "state": "EN",
+    "stadium": "Old Trafford",
+    "stadiumCapacity": 74310,
+    "colors": {
+      "primary": "#DA291C",
+      "secondary": "#111111",
+      "accent": "#FBE122"
+    },
+    "ficName": "Diabos de Manchester",
+    "ficShort": "DMN"
+  },
+  "Tottenham Hotspur FC": {
+    "city": "Londres",
+    "state": "EN",
+    "stadium": "Tottenham Hotspur Stadium",
+    "stadiumCapacity": 62850,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#132257",
+      "accent": "#94A3B8"
+    },
+    "ficName": "Spurs do Norte de Londres",
+    "ficShort": "SNL"
+  },
+  "Aston Villa FC": {
+    "city": "Birmingham",
+    "state": "EN",
+    "stadium": "Villa Park",
+    "stadiumCapacity": 42657,
+    "colors": {
+      "primary": "#670E36",
+      "secondary": "#95BFE5",
+      "accent": "#FEE505"
+    },
+    "ficName": "Villans de Birmingham",
+    "ficShort": "VBM"
+  },
+  "AFC Bournemouth": {
+    "city": "Bournemouth",
+    "state": "EN",
+    "stadium": "Vitality Stadium",
+    "stadiumCapacity": 11307,
+    "colors": {
+      "primary": "#DA291C",
+      "secondary": "#111111",
+      "accent": "#D4AF37"
+    },
+    "ficName": "Cerejas de Bournemouth",
+    "ficShort": "CBM"
+  },
+  "Brentford FC": {
+    "city": "Londres",
+    "state": "EN",
+    "stadium": "Gtech Community Stadium",
+    "stadiumCapacity": 17250,
+    "colors": {
+      "primary": "#E30613",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Abelhas de Londres",
+    "ficShort": "ABL"
+  },
+  "Brighton & Hove Albion FC": {
+    "city": "Brighton",
+    "state": "EN",
+    "stadium": "Amex Stadium",
+    "stadiumCapacity": 31876,
+    "colors": {
+      "primary": "#0057B8",
+      "secondary": "#FFFFFF",
+      "accent": "#FFCD00"
+    },
+    "ficName": "Gaivotas de Brighton",
+    "ficShort": "GBT"
+  },
+  "Coventry City FC": {
+    "city": "Coventry",
+    "state": "EN",
+    "stadium": "Coventry Building Society Arena",
+    "stadiumCapacity": 32609,
+    "colors": {
+      "primary": "#5BC2E7",
+      "secondary": "#FFFFFF",
+      "accent": "#1C2C5B"
+    },
+    "ficName": "Celestes de Coventry",
+    "ficShort": "CCV"
+  },
+  "Crystal Palace FC": {
+    "city": "Londres",
+    "state": "EN",
+    "stadium": "Selhurst Park",
+    "stadiumCapacity": 25486,
+    "colors": {
+      "primary": "#1B458F",
+      "secondary": "#C4122E",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Águias do Sul de Londres",
+    "ficShort": "ASL"
+  },
+  "Everton FC": {
+    "city": "Liverpool",
+    "state": "EN",
+    "stadium": "Hill Dickinson Stadium",
+    "stadiumCapacity": 52888,
+    "colors": {
+      "primary": "#003399",
+      "secondary": "#FFFFFF",
+      "accent": "#F2C94C"
+    },
+    "ficName": "Toffees de Liverpool",
+    "ficShort": "TLV"
+  },
+  "Fulham FC": {
+    "city": "Londres",
+    "state": "EN",
+    "stadium": "Craven Cottage",
+    "stadiumCapacity": 25700,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#111111",
+      "accent": "#CC0000"
+    },
+    "ficName": "Cottagers de Londres",
+    "ficShort": "CTL"
+  },
+  "Hull City AFC": {
+    "city": "Kingston upon Hull",
+    "state": "EN",
+    "stadium": "MKM Stadium",
+    "stadiumCapacity": 25586,
+    "colors": {
+      "primary": "#F5A12D",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Tigres de Hull",
+    "ficShort": "TGH"
+  },
+  "Ipswich Town FC": {
+    "city": "Ipswich",
+    "state": "EN",
+    "stadium": "Portman Road",
+    "stadiumCapacity": 30056,
+    "colors": {
+      "primary": "#0044A9",
+      "secondary": "#FFFFFF",
+      "accent": "#E30613"
+    },
+    "ficName": "Tratores de Ipswich",
+    "ficShort": "TIP"
+  },
+  "Leeds United FC": {
+    "city": "Leeds",
+    "state": "EN",
+    "stadium": "Elland Road",
+    "stadiumCapacity": 37608,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#1D428A",
+      "accent": "#FFCD00"
+    },
+    "ficName": "Brancos de Leeds",
+    "ficShort": "BLD"
+  },
+  "Newcastle United FC": {
+    "city": "Newcastle",
+    "state": "EN",
+    "stadium": "St James' Park",
+    "stadiumCapacity": 52258,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#41B6E6"
+    },
+    "ficName": "Magpies de Newcastle",
+    "ficShort": "MGN"
+  },
+  "Nottingham Forest FC": {
+    "city": "Nottingham",
+    "state": "EN",
+    "stadium": "City Ground",
+    "stadiumCapacity": 30404,
+    "colors": {
+      "primary": "#DD0000",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Floresta de Nottingham",
+    "ficShort": "FNT"
+  },
+  "Sunderland AFC": {
+    "city": "Sunderland",
+    "state": "EN",
+    "stadium": "Stadium of Light",
+    "stadiumCapacity": 48707,
+    "colors": {
+      "primary": "#EB172B",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Gatos Negros de Sunderland",
+    "ficShort": "GNS"
+  },
+  "Paris Saint-Germain": {
+    "city": "Paris",
+    "state": "FR",
+    "stadium": "Parc des Princes",
+    "stadiumCapacity": 47929,
+    "colors": {
+      "primary": "#004170",
+      "secondary": "#DA291C",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Parisienses de Paris",
+    "ficShort": "PRS"
+  },
+  "Olympique de Marseille": {
+    "city": "Marselha",
+    "state": "FR",
+    "stadium": "Orange Vélodrome",
+    "stadiumCapacity": 67394,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#2FAEE0",
+      "accent": "#0B1220"
+    },
+    "ficName": "Focenses de Marselha",
+    "ficShort": "FMR"
+  },
+  "AS Monaco": {
+    "city": "Mônaco",
+    "state": "FR",
+    "stadium": "Stade Louis-II",
+    "stadiumCapacity": 18523,
+    "colors": {
+      "primary": "#E51B22",
+      "secondary": "#FFFFFF",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Principado de Mônaco",
+    "ficShort": "PMN"
+  },
+  "Olympique Lyonnais": {
+    "city": "Lyon",
+    "state": "FR",
+    "stadium": "Groupama Stadium",
+    "stadiumCapacity": 59186,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#14387F",
+      "accent": "#DA291C"
+    },
+    "ficName": "Gones de Lyon",
+    "ficShort": "GNL"
+  },
+  "LOSC Lille": {
+    "city": "Lille",
+    "state": "FR",
+    "stadium": "Stade Pierre-Mauroy",
+    "stadiumCapacity": 50186,
+    "colors": {
+      "primary": "#E01E13",
+      "secondary": "#242C4F",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Dogues de Lille",
+    "ficShort": "DGL"
+  },
+  "OGC Nice": {
+    "city": "Nice",
+    "state": "FR",
+    "stadium": "Allianz Riviera",
+    "stadiumCapacity": 36178,
+    "colors": {
+      "primary": "#C8102E",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Águias de Nice",
+    "ficShort": "AGN"
+  },
+  "Angers SCO": {
+    "city": "Angers",
+    "state": "FR",
+    "stadium": "Stade Raymond-Kopa",
+    "stadiumCapacity": 19800,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#D4AF37"
+    },
+    "ficName": "Angevins de Angers",
+    "ficShort": "ANG"
+  },
+  "AJ Auxerre": {
+    "city": "Auxerre",
+    "state": "FR",
+    "stadium": "Stade de l'Abbé-Deschamps",
+    "stadiumCapacity": 18541,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#0055A4",
+      "accent": "#1C2C5B"
+    },
+    "ficName": "Diplomatas de Auxerre",
+    "ficShort": "DAX"
+  },
+  "Stade Brestois 29": {
+    "city": "Brest",
+    "state": "FR",
+    "stadium": "Stade Francis-Le Blé",
+    "stadiumCapacity": 15220,
+    "colors": {
+      "primary": "#E30613",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Piratas de Brest",
+    "ficShort": "PBR"
+  },
+  "Le Havre AC": {
+    "city": "Le Havre",
+    "state": "FR",
+    "stadium": "Stade Océane",
+    "stadiumCapacity": 25178,
+    "colors": {
+      "primary": "#1A3A6E",
+      "secondary": "#7BC1E9",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Decanos de Le Havre",
+    "ficShort": "DLH"
+  },
+  "Le Mans FC": {
+    "city": "Le Mans",
+    "state": "FR",
+    "stadium": "Stade Marie-Marvingt",
+    "stadiumCapacity": 25064,
+    "colors": {
+      "primary": "#E30613",
+      "secondary": "#FFCD00",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Manceaux de Le Mans",
+    "ficShort": "MLM"
+  },
+  "FC Lorient": {
+    "city": "Lorient",
+    "state": "FR",
+    "stadium": "Stade du Moustoir",
+    "stadiumCapacity": 16787,
+    "colors": {
+      "primary": "#F37021",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Merlus de Lorient",
+    "ficShort": "MLR"
+  },
+  "Paris FC": {
+    "city": "Paris",
+    "state": "FR",
+    "stadium": "Stade Jean-Bouin",
+    "stadiumCapacity": 20000,
+    "colors": {
+      "primary": "#002B5C",
+      "secondary": "#FFFFFF",
+      "accent": "#00A3E0"
+    },
+    "ficName": "Metrópole de Paris",
+    "ficShort": "MPR"
+  },
+  "Racing Club de Lens": {
+    "city": "Lens",
+    "state": "FR",
+    "stadium": "Stade Bollaert-Delelis",
+    "stadiumCapacity": 38223,
+    "colors": {
+      "primary": "#E30613",
+      "secondary": "#FFD100",
+      "accent": "#111111"
+    },
+    "ficName": "Sangue e Ouro de Lens",
+    "ficShort": "SOL"
+  },
+  "Stade Rennais FC 1901": {
+    "city": "Rennes",
+    "state": "FR",
+    "stadium": "Roazhon Park",
+    "stadiumCapacity": 29778,
+    "colors": {
+      "primary": "#E30613",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Bretões de Rennes",
+    "ficShort": "BRN"
+  },
+  "RC Strasbourg Alsace": {
+    "city": "Estrasburgo",
+    "state": "FR",
+    "stadium": "Stade de la Meinau",
+    "stadiumCapacity": 26109,
+    "colors": {
+      "primary": "#009FE3",
+      "secondary": "#FFFFFF",
+      "accent": "#003A70"
+    },
+    "ficName": "Alsacianos de Estrasburgo",
+    "ficShort": "ALS"
+  },
+  "Toulouse FC": {
+    "city": "Toulouse",
+    "state": "FR",
+    "stadium": "Stadium de Toulouse",
+    "stadiumCapacity": 33150,
+    "colors": {
+      "primary": "#5C2D91",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Violetas de Toulouse",
+    "ficShort": "VTL"
+  },
+  "ES Troyes AC": {
+    "city": "Troyes",
+    "state": "FR",
+    "stadium": "Stade de l'Aube",
+    "stadiumCapacity": 20400,
+    "colors": {
+      "primary": "#0055A4",
+      "secondary": "#FFFFFF",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Troianos de Troyes",
+    "ficShort": "TRY"
+  },
+  "FC Bayern München": {
+    "city": "Munique",
+    "state": "DE",
+    "stadium": "Allianz Arena",
+    "stadiumCapacity": 75024,
+    "colors": {
+      "primary": "#DC052D",
+      "secondary": "#FFFFFF",
+      "accent": "#0066B2"
+    },
+    "ficName": "Bávaros de Munique",
+    "ficShort": "BMQ"
+  },
+  "Bayer 04 Leverkusen": {
+    "city": "Leverkusen",
+    "state": "DE",
+    "stadium": "BayArena",
+    "stadiumCapacity": 30210,
+    "colors": {
+      "primary": "#E32221",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Farmacêuticos de Leverkusen",
+    "ficShort": "FLV"
+  },
+  "Borussia Dortmund": {
+    "city": "Dortmund",
+    "state": "DE",
+    "stadium": "Signal Iduna Park",
+    "stadiumCapacity": 81365,
+    "colors": {
+      "primary": "#FDE100",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Aurinegros de Dortmund",
+    "ficShort": "ADT"
+  },
+  "RB Leipzig": {
+    "city": "Leipzig",
+    "state": "DE",
+    "stadium": "Red Bull Arena",
+    "stadiumCapacity": 47069,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#DD0741",
+      "accent": "#001F47"
+    },
+    "ficName": "Touros de Leipzig",
+    "ficShort": "TLP"
+  },
+  "Eintracht Frankfurt": {
+    "city": "Frankfurt",
+    "state": "DE",
+    "stadium": "Deutsche Bank Park",
+    "stadiumCapacity": 58000,
+    "colors": {
+      "primary": "#E1000F",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Águias de Frankfurt",
+    "ficShort": "AGF"
+  },
+  "VfB Stuttgart": {
+    "city": "Stuttgart",
+    "state": "DE",
+    "stadium": "MHPArena",
+    "stadiumCapacity": 60058,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#E32219",
+      "accent": "#111111"
+    },
+    "ficName": "Suábios de Stuttgart",
+    "ficShort": "SST"
+  },
+  "FC Augsburg": {
+    "city": "Augsburg",
+    "state": "DE",
+    "stadium": "WWK Arena",
+    "stadiumCapacity": 30660,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#BA3733",
+      "accent": "#007A3D"
+    },
+    "ficName": "Rubro-Verdes de Augsburg",
+    "ficShort": "RVA"
+  },
+  "SV Werder Bremen": {
+    "city": "Bremen",
+    "state": "DE",
+    "stadium": "Weserstadion",
+    "stadiumCapacity": 42100,
+    "colors": {
+      "primary": "#1D9053",
+      "secondary": "#FFFFFF",
+      "accent": "#F37021"
+    },
+    "ficName": "Verdes de Bremen",
+    "ficShort": "VBR"
+  },
+  "SV 07 Elversberg": {
+    "city": "Spiesen-Elversberg",
+    "state": "DE",
+    "stadium": "Ursapharm-Arena an der Kaiserlinde",
+    "stadiumCapacity": 10000,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#005CA9"
+    },
+    "ficName": "Sarrenses de Elversberg",
+    "ficShort": "SEL"
+  },
+  "1. FC Köln": {
+    "city": "Colônia",
+    "state": "DE",
+    "stadium": "RheinEnergieStadion",
+    "stadiumCapacity": 50000,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#ED1C24",
+      "accent": "#111111"
+    },
+    "ficName": "Bodes de Colônia",
+    "ficShort": "BCL"
+  },
+  "SC Freiburg": {
+    "city": "Freiburg",
+    "state": "DE",
+    "stadium": "Europa-Park Stadion",
+    "stadiumCapacity": 34700,
+    "colors": {
+      "primary": "#E30613",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Breisgau de Freiburg",
+    "ficShort": "BFR"
+  },
+  "TSG 1899 Hoffenheim": {
+    "city": "Sinsheim",
+    "state": "DE",
+    "stadium": "PreZero Arena",
+    "stadiumCapacity": 30150,
+    "colors": {
+      "primary": "#1961B5",
+      "secondary": "#FFFFFF",
+      "accent": "#0A2A52"
+    },
+    "ficName": "Kraichgau de Sinsheim",
+    "ficShort": "KSH"
+  },
+  "Hamburger SV": {
+    "city": "Hamburgo",
+    "state": "DE",
+    "stadium": "Volksparkstadion",
+    "stadiumCapacity": 57000,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#0A3F86",
+      "accent": "#111111"
+    },
+    "ficName": "Dinossauros de Hamburgo",
+    "ficShort": "DHB"
+  },
+  "Borussia Mönchengladbach": {
+    "city": "Mönchengladbach",
+    "state": "DE",
+    "stadium": "Borussia-Park",
+    "stadiumCapacity": 54042,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#111111",
+      "accent": "#009E49"
+    },
+    "ficName": "Potros de Gladbach",
+    "ficShort": "PGL"
+  },
+  "1. FSV Mainz 05": {
+    "city": "Mainz",
+    "state": "DE",
+    "stadium": "MEWA Arena",
+    "stadiumCapacity": 33305,
+    "colors": {
+      "primary": "#C3141E",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Carnavalescos de Mainz",
+    "ficShort": "CMZ"
+  },
+  "SC Paderborn 07": {
+    "city": "Paderborn",
+    "state": "DE",
+    "stadium": "Home Deluxe Arena",
+    "stadiumCapacity": 15000,
+    "colors": {
+      "primary": "#005CA9",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Vestfalianos de Paderborn",
+    "ficShort": "VPB"
+  },
+  "FC Schalke 04": {
+    "city": "Gelsenkirchen",
+    "state": "DE",
+    "stadium": "Veltins-Arena",
+    "stadiumCapacity": 62271,
+    "colors": {
+      "primary": "#004D9D",
+      "secondary": "#FFFFFF",
+      "accent": "#0B1F3A"
+    },
+    "ficName": "Mineiros de Gelsenkirchen",
+    "ficShort": "MGL"
+  },
+  "1. FC Union Berlin": {
+    "city": "Berlim",
+    "state": "DE",
+    "stadium": "Stadion An der Alten Försterei",
+    "stadiumCapacity": 22012,
+    "colors": {
+      "primary": "#D4011D",
+      "secondary": "#FFFFFF",
+      "accent": "#F7C600"
+    },
+    "ficName": "Ferroviários de Berlim",
+    "ficShort": "FBL"
+  },
+  "FC Internazionale Milano": {
+    "city": "Milão",
+    "state": "IT",
+    "stadium": "Giuseppe Meazza",
+    "stadiumCapacity": 75817,
+    "colors": {
+      "primary": "#010E80",
+      "secondary": "#111111",
+      "accent": "#6CC4F5"
+    },
+    "ficName": "Nerazzurri de Milão",
+    "ficShort": "NML"
+  },
+  "AC Milan": {
+    "city": "Milão",
+    "state": "IT",
+    "stadium": "San Siro",
+    "stadiumCapacity": 75817,
+    "colors": {
+      "primary": "#FB090B",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Rossoneri de Milão",
+    "ficShort": "RML"
+  },
+  "Juventus FC": {
+    "city": "Turim",
+    "state": "IT",
+    "stadium": "Allianz Stadium",
+    "stadiumCapacity": 41507,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#FFC53D"
+    },
+    "ficName": "Bianconeri de Turim",
+    "ficShort": "BTR"
+  },
+  "SSC Napoli": {
+    "city": "Nápoles",
+    "state": "IT",
+    "stadium": "Diego Armando Maradona",
+    "stadiumCapacity": 54726,
+    "colors": {
+      "primary": "#12A0D7",
+      "secondary": "#FFFFFF",
+      "accent": "#003A8C"
+    },
+    "ficName": "Partenopei de Nápoles",
+    "ficShort": "PNP"
+  },
+  "Atalanta BC": {
+    "city": "Bérgamo",
+    "state": "IT",
+    "stadium": "Gewiss Stadium",
+    "stadiumCapacity": 24950,
+    "colors": {
+      "primary": "#1E71B8",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Deusa de Bérgamo",
+    "ficShort": "DBG"
+  },
+  "AS Roma": {
+    "city": "Roma",
+    "state": "IT",
+    "stadium": "Stadio Olimpico",
+    "stadiumCapacity": 70634,
+    "colors": {
+      "primary": "#8E1F2F",
+      "secondary": "#F0BC42",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Loba de Roma",
+    "ficShort": "LRM"
+  },
+  "Bologna FC 1909": {
+    "city": "Bolonha",
+    "state": "IT",
+    "stadium": "Stadio Renato Dall'Ara",
+    "stadiumCapacity": 36462,
+    "colors": {
+      "primary": "#9F1F33",
+      "secondary": "#1A2F48",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Felsinei de Bolonha",
+    "ficShort": "FBO"
+  },
+  "Cagliari Calcio": {
+    "city": "Cagliari",
+    "state": "IT",
+    "stadium": "Unipol Domus",
+    "stadiumCapacity": 16416,
+    "colors": {
+      "primary": "#A6192E",
+      "secondary": "#002B5C",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Sardos de Cagliari",
+    "ficShort": "SCG"
+  },
+  "Como 1907": {
+    "city": "Como",
+    "state": "IT",
+    "stadium": "Stadio Giuseppe Sinigaglia",
+    "stadiumCapacity": 13602,
+    "colors": {
+      "primary": "#0055A4",
+      "secondary": "#FFFFFF",
+      "accent": "#0B1F3A"
+    },
+    "ficName": "Lariani de Como",
+    "ficShort": "LCM"
+  },
+  "ACF Fiorentina": {
+    "city": "Florença",
+    "state": "IT",
+    "stadium": "Stadio Artemio Franchi",
+    "stadiumCapacity": 43147,
+    "colors": {
+      "primary": "#4B2E83",
+      "secondary": "#FFFFFF",
+      "accent": "#D4AF37"
+    },
+    "ficName": "Viola de Florença",
+    "ficShort": "VFL"
+  },
+  "Frosinone Calcio": {
+    "city": "Frosinone",
+    "state": "IT",
+    "stadium": "Stadio Benito Stirpe",
+    "stadiumCapacity": 16227,
+    "colors": {
+      "primary": "#FFD100",
+      "secondary": "#0055A4",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Canários de Frosinone",
+    "ficShort": "CFR"
+  },
+  "Genoa CFC": {
+    "city": "Gênova",
+    "state": "IT",
+    "stadium": "Stadio Luigi Ferraris",
+    "stadiumCapacity": 33205,
+    "colors": {
+      "primary": "#A6192E",
+      "secondary": "#002B5C",
+      "accent": "#F2C94C"
+    },
+    "ficName": "Grifos de Gênova",
+    "ficShort": "GGN"
+  },
+  "SS Lazio": {
+    "city": "Roma",
+    "state": "IT",
+    "stadium": "Stadio Olimpico",
+    "stadiumCapacity": 70634,
+    "colors": {
+      "primary": "#87D8F7",
+      "secondary": "#FFFFFF",
+      "accent": "#002B5C"
+    },
+    "ficName": "Biancocelesti de Roma",
+    "ficShort": "BCR"
+  },
+  "US Lecce": {
+    "city": "Lecce",
+    "state": "IT",
+    "stadium": "Stadio Via del Mare",
+    "stadiumCapacity": 31533,
+    "colors": {
+      "primary": "#FFCD00",
+      "secondary": "#DA291C",
+      "accent": "#003A70"
+    },
+    "ficName": "Salentinos de Lecce",
+    "ficShort": "SLC"
+  },
+  "AC Monza": {
+    "city": "Monza",
+    "state": "IT",
+    "stadium": "U-Power Stadium",
+    "stadiumCapacity": 17102,
+    "colors": {
+      "primary": "#E30613",
+      "secondary": "#FFFFFF",
+      "accent": "#111111"
+    },
+    "ficName": "Brianzoli de Monza",
+    "ficShort": "BMZ"
+  },
+  "Parma Calcio 1913": {
+    "city": "Parma",
+    "state": "IT",
+    "stadium": "Stadio Ennio Tardini",
+    "stadiumCapacity": 22352,
+    "colors": {
+      "primary": "#FFFFFF",
+      "secondary": "#111111",
+      "accent": "#FFCD00"
+    },
+    "ficName": "Ducali de Parma",
+    "ficShort": "DPM"
+  },
+  "US Sassuolo Calcio": {
+    "city": "Sassuolo",
+    "state": "IT",
+    "stadium": "Mapei Stadium - Città del Tricolore",
+    "stadiumCapacity": 21525,
+    "colors": {
+      "primary": "#00A752",
+      "secondary": "#111111",
+      "accent": "#FFFFFF"
+    },
+    "ficName": "Neroverdi de Sassuolo",
+    "ficShort": "NSS"
+  },
+  "Torino FC": {
+    "city": "Turim",
+    "state": "IT",
+    "stadium": "Stadio Olimpico Grande Torino",
+    "stadiumCapacity": 28177,
+    "colors": {
+      "primary": "#8A1E03",
+      "secondary": "#FFFFFF",
+      "accent": "#D4AF37"
+    },
+    "ficName": "Granata de Turim",
+    "ficShort": "GTR"
+  },
+  "Udinese Calcio": {
+    "city": "Údine",
+    "state": "IT",
+    "stadium": "Bluenergy Stadium",
+    "stadiumCapacity": 25144,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#FFFFFF",
+      "accent": "#D4AF37"
+    },
+    "ficName": "Friulanos de Údine",
+    "ficShort": "FUD"
+  },
+  "Venezia FC": {
+    "city": "Veneza",
+    "state": "IT",
+    "stadium": "Stadio Pier Luigi Penzo",
+    "stadiumCapacity": 12048,
+    "colors": {
+      "primary": "#111111",
+      "secondary": "#F37021",
+      "accent": "#00843D"
+    },
+    "ficName": "Leões de Veneza",
+    "ficShort": "LVN"
+  }
+}

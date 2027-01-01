@@ -78,14 +78,22 @@
     user-select: text;
   }
 
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(44, 66, 97, 0.78) transparent;
+  /* Scrollbar estilo console/FIFA: invisível em repouso, filete discreto de 4px só ao rolar ou arrastar */
+  @supports (-moz-appearance: none) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+
+    *[data-scrolling='true'],
+    *:hover {
+      scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    }
   }
 
   *::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 4px;
+    height: 4px;
   }
 
   *::-webkit-scrollbar-track {
@@ -93,15 +101,18 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: rgba(44, 66, 97, 0.78);
-    border-radius: 9999px;
-    border: 1px solid transparent;
-    background-clip: content-box;
-    transition: background-color 160ms ease;
+    background-color: transparent;
+    border-radius: 2px;
+    transition: background-color 220ms ease;
   }
 
-  *::-webkit-scrollbar-thumb:hover {
-    background-color: #6CC4F5;
+  *[data-scrolling='true']::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.22);
+  }
+
+  *::-webkit-scrollbar-thumb:hover,
+  *::-webkit-scrollbar-thumb:active {
+    background-color: rgba(255, 255, 255, 0.42);
   }
 
   *::-webkit-scrollbar-corner {

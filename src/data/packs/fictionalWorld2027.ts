@@ -4,6 +4,35 @@ import fictionalWorld2027Json from './fictionalWorld2027.json';
 
 const WORLD_2027 = fictionalWorld2027Json as DataPack;
 
+const WORLD_2027_CLUB_BY_ID = new Map(WORLD_2027.clubs.map((club) => [club.id, club]));
+
+export function getFictional2027ClubById(clubId: string) {
+  return WORLD_2027_CLUB_BY_ID.get(clubId);
+}
+
+export function needsLegacyFictionalClubRepair(club: {
+  id?: string;
+  name?: string;
+  shortName?: string;
+  city?: string;
+  state?: string;
+  stadium?: string;
+}): boolean {
+  if (!club.id || !WORLD_2027_CLUB_BY_ID.has(club.id)) return false;
+  const name = String(club.name ?? '');
+  const shortName = String(club.shortName ?? '');
+  const city = String(club.city ?? '');
+  const stadium = String(club.stadium ?? '');
+  return (
+    /n[ãa]o informad/i.test(`${name} ${city} ${stadium}`) ||
+    /\s\d+$/.test(name) ||
+    /^FIC/i.test(shortName) ||
+    /\d/.test(shortName) ||
+    club.state === '—' ||
+    /^(Laranja e preto|Azul e Branco|Rubro-Branco|Dourado e verde|Verde e dourado) de /i.test(name)
+  );
+}
+
 const REGION_NAMES: Record<RegionId, string> = {
   brasil: 'Brasil',
   america_sul: 'América do Sul',

@@ -18,6 +18,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "data" / "packs" / "privateRealWorld2027_1.json"
 OUTPUT = ROOT / "src" / "data" / "packs" / "fictionalWorld2027.json"
+CURATED_CLUBS_PATH = ROOT / "scripts" / "curated-club-identities-2027.json"
 PARTICLES = {"da", "das", "de", "del", "della", "di", "do", "dos", "du", "la", "le", "van", "von", "bin", "al"}
 NAME_SUFFIXES = {"jr", "junior", "júnior", "sr", "senior", "sênior", "ii", "iii", "iv"}
 NATIONALITY_ALIASES = {
@@ -323,13 +324,41 @@ def unique_club_alias(base: str, used: set[str]) -> str:
     return candidate
 
 
+def load_curated_club_identities() -> dict[str, dict[str, Any]]:
+    if not CURATED_CLUBS_PATH.exists():
+        return {}
+    raw = json.loads(CURATED_CLUBS_PATH.read_text(encoding="utf-8"))
+    return {normalized(name): entry for name, entry in raw.items() if isinstance(entry, dict)}
+
+
 def build_club_aliases(clubs: list[dict[str, Any]]) -> dict[str, tuple[str, str]]:
+    curated_by_name = load_curated_club_identities()
     legacy_by_name = {normalized(source): alias for source, alias in LEGACY_CLUB_ALIASES.items()}
     source_short_names = {normalized(str(club.get("shortName", ""))) for club in clubs}
     assigned: dict[str, str] = {}
+    assigned_shorts: dict[str, str] = {}
     used_names: set[str] = set()
+    used_short_names: set[str] = set()
+
     for club in clubs:
-        legacy = legacy_by_name.get(normalized(str(club.get("name", ""))))
+        key = normalized(str(club.get("name", "")))
+        curated = curated_by_name.get(key)
+        if curated and isinstance(curated.get("ficName"), str):
+            fic_name = curated["ficName"].strip()
+            if fic_name and normalized(fic_name) not in used_names:
+                assigned[club["id"]] = fic_name
+                used_names.add(normalized(fic_name))
+                fic_short = str(curated.get("ficShort", "")).strip().upper()
+                if (
+                    re.fullmatch(r"[A-Z]{3}", fic_short)
+                    and not fic_short.startswith("FIC")
+                    and normalized(fic_short) not in used_short_names
+                    and normalized(fic_short) not in source_short_names
+                ):
+                    assigned_shorts[club["id"]] = fic_short
+                    used_short_names.add(normalized(fic_short))
+                continue
+        legacy = legacy_by_name.get(key)
         if legacy and normalized(legacy) not in used_names:
             assigned[club["id"]] = legacy
             used_names.add(normalized(legacy))
@@ -337,20 +366,25 @@ def build_club_aliases(clubs: list[dict[str, Any]]) -> dict[str, tuple[str, str]
     for club in clubs:
         if club["id"] in assigned:
             continue
-        city = str(club.get("city") or club.get("country") or "Mundo")
-        base = f"{club_color_epithet(club)} de {city}"
+        raw_city = str(club.get("city") or "").strip()
+        if not raw_city or "nao informad" in normalized(raw_city):
+            raw_city = str(club.get("country") or "Brasil").strip()
+        base = f"{club_color_epithet(club)} de {raw_city}"
         alias = unique_club_alias(base, used_names)
         assigned[club["id"]] = alias
         used_names.add(normalized(alias))
 
     aliases: dict[str, tuple[str, str]] = {}
-    used_short_names: set[str] = set()
     for club in clubs:
         alias = assigned[club["id"]]
+        if club["id"] in assigned_shorts:
+            aliases[club["id"]] = (alias, assigned_shorts[club["id"]])
+            continue
         words = [word for word in re.findall(r"[^\W_]+", alias, flags=re.UNICODE) if normalized(word) not in PARTICLES]
         code = "".join(word[0] for word in words[:3]).upper() or "GEN"
-        if normalized(code) in source_short_names:
-            code = f"FIC{code}"
+        if normalized(code) in source_short_names or len(code) < 3:
+            letters = "".join(re.findall(r"[A-Z]", normalized(alias).upper()))
+            code = (letters + "XYZ")[:3]
         base_code = code
         suffix = 2
         while normalized(code) in used_short_names or normalized(code) in source_short_names:

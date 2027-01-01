@@ -597,17 +597,26 @@ select option {
   border-color: var(--color-border);
 }
 
-/* Scrollbar discreta estilo jogo de PC/Steam */
+/* Scrollbar estilo console/FIFA: filete de 4px que some em repouso e aparece suavemente ao rolar */
 .game-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(44, 66, 97, 0.82) transparent;
   scroll-behavior: smooth;
   overscroll-behavior: contain;
 }
 
+@supports (-moz-appearance: none) {
+  .game-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .game-scrollbar[data-scrolling='true'] {
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  }
+}
+
 .game-scrollbar::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 4px;
+  height: 4px;
 }
 
 .game-scrollbar::-webkit-scrollbar-track {
@@ -615,19 +624,33 @@ select option {
 }
 
 .game-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(44, 66, 97, 0.82);
-  border-radius: 9999px;
-  border: 1px solid transparent;
-  background-clip: content-box;
-  transition: background-color 160ms ease;
+  background-color: transparent;
+  border-radius: 2px;
+  transition: background-color 220ms ease;
 }
 
-.game-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #6CC4F5;
+.game-scrollbar[data-scrolling='true']::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+
+.game-scrollbar::-webkit-scrollbar-thumb:hover,
+.game-scrollbar::-webkit-scrollbar-thumb:active {
+  background-color: rgba(255, 255, 255, 0.44);
 }
 
 .game-scrollbar::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* Modais em papel jornal: filete grafite discreto ao rolar, vermelho editorial ao arrastar */
+.newsprint-frontpage.game-scrollbar[data-scrolling='true']::-webkit-scrollbar-thumb,
+.newsprint-frontpage[data-scrolling='true']::-webkit-scrollbar-thumb {
+  background-color: rgba(26, 26, 26, 0.26);
+}
+
+.newsprint-frontpage.game-scrollbar::-webkit-scrollbar-thumb:hover,
+.newsprint-frontpage::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(192, 57, 43, 0.72);
 }
 
 /* Animação do celular girando para modo paisagem (estilo Champman 16) */
