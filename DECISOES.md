@@ -64,3 +64,8 @@
 - Migração (`migration.ts`): ao carregar save antigo, o overall gravado é substituído pelo calculado dos atributos salvos; o potencial é elevado quando ficaria abaixo do overall recalculado.
 - Calibração: ajuste global `raw − 4` + ajuste por posição (GK +3, CM +4, CB −2, LB/RB −1) para igualar as médias por posição à faixa antiga — sem isso, CM ficava ~4 pontos abaixo e GK ~6 abaixo, o que quebrava seleção de comprador e parada por contrato expirando (overall ≥ 72).
 - Validação: `tsc --noEmit --skipLibCheck`, suíte completa 324/324, uiAntiAiGuard 7/7 e build de produção.
+
+## 2027-01-01 — Acordeão sem seleção de texto ao abrir (Mercado/Bosman)
+- Ao clicar para abrir/fechar “Comparador Avançado e Mercado Raiz (Bosman e Empréstimos)” no Mercado, a tela inteira ficava selecionada (efeito Ctrl+A). A causa raiz é o arraste/seleção do navegador sobre o texto selecionável do conteúdo do acordeão ao montar no clique.
+- Correção em `DeepAnalysisSection` (`src/components/ui/PranchetaUI.tsx`, usada por todos os acordeões de profundidade): o conteúdo aberto ganhou `select-none` (com exceção para inputs/textarea/contenteditable, que seguem selecionáveis) e o toggle limpa qualquer seleção com `removeAllRanges()` — abrir/fechar camada é gesto de navegação, nunca de leitura.
+- Validado: `tsc --noEmit --skipLibCheck`, uiAntiAiGuard 7/7, teste do Mercado Raiz (evolutionPacks123) e conferência em navegador real (Chrome headless via DevTools): abrir/fechar alterna `aria-expanded` corretamente, conteúdo com `user-select: none` e seleção sempre zerada após o clique.

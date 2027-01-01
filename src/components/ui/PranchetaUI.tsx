@@ -701,6 +701,11 @@ export function DeepAnalysisSection({
       setInternalOpen(next);
     }
     onOpenChange?.(next);
+    // Abrir/fechar é um gesto de navegação, não de leitura: qualquer
+    // seleção de texto que o clique tenha arrastado (ex.: arraste iniciado
+    // sobre o título ou sobre texto vizinho) é descartada, para a tela
+    // nunca "selecionar tudo" ao alternar uma camada de profundidade.
+    window.getSelection()?.removeAllRanges();
   };
 
   return (
@@ -758,7 +763,7 @@ export function DeepAnalysisSection({
         <div
           id={contentId}
           className={cn(
-            'p-depth-reveal border-t border-[var(--border-calm,rgba(255,255,255,0.07))] px-3.5 py-3 sm:px-4 sm:py-3.5',
+            'p-depth-reveal select-none border-t border-[var(--border-calm,rgba(255,255,255,0.07))] px-3.5 py-3 sm:px-4 sm:py-3.5 [&_input]:select-text [&_textarea]:select-text [&_[contenteditable="true"]]:select-text',
             contentClassName
           )}
         >
