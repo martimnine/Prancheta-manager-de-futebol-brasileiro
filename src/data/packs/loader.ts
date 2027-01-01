@@ -41,6 +41,7 @@ import {
   type ClubSquadIdentity,
 } from '../../game/squadPopulation';
 import { ensureRealisticPlayerEconomics } from '../../game/marketDealsEngine';
+import { calculateOverall } from '../../game/playerOverall';
 import { reserveAllPrivateRealCatalogNames } from './privateRealCatalog';
 import type { DataPack, PlayerSeed, StaffSeed } from './types';
 import { validateDataPack } from './validator';
@@ -77,11 +78,18 @@ function makeShortName(fullName: string): string {
 }
 
 function hydrateNamedPlayer(seed: PlayerSeed, rng: () => number): Player {
-  const overall = clamp(seed.overall, 45, 96);
-  const potential = clamp(seed.potential ?? Math.max(overall, overall + 3), overall, 97);
+  // O overall do seed/pack é apenas a ÂNCORA de geração dos atributos.
+  // O overall final do jogador é CALCULADO a partir dos atributos
+  // (fonte única de verdade), nunca o inverso.
+  const anchorOverall = clamp(seed.overall, 45, 96);
+  const anchorPotential = clamp(
+    seed.potential ?? Math.max(anchorOverall, anchorOverall + 3),
+    anchorOverall,
+    97,
+  );
   const isYouth = Boolean(seed.isYouthProspect);
 
-  const generated = buildPositionAttributes(seed.position, overall, seed.age, rng);
+  const generated = buildPositionAttributes(seed.position, anchorOverall, seed.age, rng);
   const pac = clamp(seed.attributes?.pac ?? generated.pac, 35, 98);
   const sho = clamp(seed.attributes?.sho ?? generated.sho, 30, 98);
   const pas = clamp(seed.attributes?.pas ?? generated.pas, 35, 98);
@@ -92,6 +100,28 @@ function hydrateNamedPlayer(seed: PlayerSeed, rng: () => number): Player {
   const dec = clamp(seed.attributes?.dec ?? generated.dec, 38, 97);
   const ldr = clamp(seed.attributes?.ldr ?? generated.ldr, 30, 96);
   const gk = clamp(seed.attributes?.gk ?? generated.gk, 15, 97);
+
+  const attributes: Player['attributes'] = {
+    pac,
+    sho,
+    pas,
+    dri,
+    def,
+    phy,
+    vis,
+    dec,
+    ldr,
+    gk,
+    crossing: seed.attributes?.crossing ?? generated.crossing,
+    longShot: seed.attributes?.longShot ?? generated.longShot,
+    firstTouch: seed.attributes?.firstTouch ?? generated.firstTouch,
+    movement: seed.attributes?.movement ?? generated.movement,
+    staminaAttr: seed.attributes?.staminaAttr ?? generated.staminaAttr,
+    heading: seed.attributes?.heading ?? generated.heading,
+    marking: seed.attributes?.marking ?? generated.marking,
+  };
+  const overall = calculateOverall(seed.position, attributes);
+  const potential = clamp(Math.max(anchorPotential, overall), overall, 97);
 
   const economics = ensureRealisticPlayerEconomics({
     overall,
@@ -151,25 +181,7 @@ function hydrateNamedPlayer(seed: PlayerSeed, rng: () => number): Player {
     cleanSheets: 0,
     internationalCaps: 0,
     internationalGoals: 0,
-    attributes: {
-      pac,
-      sho,
-      pas,
-      dri,
-      def,
-      phy,
-      vis,
-      dec,
-      ldr,
-      gk,
-      crossing: seed.attributes?.crossing ?? generated.crossing,
-      longShot: seed.attributes?.longShot ?? generated.longShot,
-      firstTouch: seed.attributes?.firstTouch ?? generated.firstTouch,
-      movement: seed.attributes?.movement ?? generated.movement,
-      staminaAttr: seed.attributes?.staminaAttr ?? generated.staminaAttr,
-      heading: seed.attributes?.heading ?? generated.heading,
-      marking: seed.attributes?.marking ?? generated.marking,
-    },
+    attributes,
   };
 }
 

@@ -1,4 +1,5 @@
 import { resolvePlayer3DAppearance, type Player3DAppearance } from './playerAppearance';
+import { calculateOverall } from './playerOverall';
 import type { Club, GameState, Player, PlayerAttributes, PlayerPosition } from './types';
 
 function clampInt(val: number, min: number, max: number): number {
@@ -314,8 +315,15 @@ export function applyPlayerEdit(
 
   const nextPos = positionChanged ? patch.position! : player.position;
   const nextAge = ageChanged ? candidateAge : player.age;
-  const nextOvr = overallChanged ? candidateOvr : player.overall;
   const nextPot = potentialChanged ? candidatePot : player.potential;
+
+  // Overall é calculado dos atributos: se o editor pediu um overall-alvo,
+  // os atributos são reconstruídos nessa faixa e o overall final é o cálculo.
+  const rebuiltAttributes =
+    positionChanged || overallChanged
+      ? buildBalancedAttributesForPosition(nextPos, overallChanged ? candidateOvr : player.overall)
+      : player.attributes;
+  const nextOvr = calculateOverall(nextPos, rebuiltAttributes);
 
   const nextPlayer: Player = {
     ...player,
@@ -325,10 +333,7 @@ export function applyPlayerEdit(
     age: nextAge,
     overall: nextOvr,
     potential: nextPot,
-    attributes:
-      positionChanged || overallChanged
-        ? buildBalancedAttributesForPosition(nextPos, nextOvr)
-        : player.attributes,
+    attributes: rebuiltAttributes,
     marketValue:
       overallChanged || ageChanged || potentialChanged
         ? estimateEditedMarketValue(nextOvr, nextAge, nextPot)

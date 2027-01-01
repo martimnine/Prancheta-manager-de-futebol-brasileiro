@@ -25,6 +25,7 @@ import {
   computeRealisticMarketValue,
   computeRealisticWeeklyWage,
 } from './marketDealsEngine';
+import { calculateOverall } from './playerOverall';
 import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile } from '../sim';
 import { deriveClubOpeningDebt } from '../sim/club/finance';
 import { buildOpeningCareerNews } from './careerNews';
@@ -39,6 +40,7 @@ import type {
   GameState,
   MatchFixture,
   Player,
+  PlayerAttributes,
   PlayerImportance,
   PlayerPosition,
   PositionGroup,
@@ -226,7 +228,7 @@ function makeShortName(fullName: string): string {
 export function buildGeneratedPlayer(
   id: string,
   position: PlayerPosition,
-  baseTarget: number,
+  targetAttributeBase: number,
   rng: () => number,
   usedNames: Set<string>,
   options?: { isYouth?: boolean; squadRole?: Player['squadRole']; club?: ClubSquadIdentity }
@@ -237,6 +239,8 @@ export function buildGeneratedPlayer(
     ? pickClubPlayerName(rng, usedNames, id, club, position, isYouth)
     : pickUniqueBrazilianName(rng, usedNames, id, clubNameFlavor({ country: 'Brasil' }, position, isYouth));
 
+  // O alvo de reputação ancora os ATRIBUTOS; o overall é calculado deles depois.
+  const baseTarget = targetAttributeBase;
   const variance = Math.floor(rng() * 11) - 5;
   const minOverall = baseTarget < 55 ? (isYouth ? 48 : 52) : (isYouth ? 54 : 60);
   const overall = clamp(baseTarget + variance, minOverall, 90);
@@ -311,8 +315,35 @@ export function buildGeneratedPlayer(
     96
   );
 
-  const marketValue = computeRealisticMarketValue({ overall, age, potential, isYouth });
-  const weeklyWage = computeRealisticWeeklyWage({ overall, age, marketValue, isYouth });
+  const attributes: PlayerAttributes = {
+    pac,
+    sho,
+    pas,
+    dri,
+    def,
+    phy,
+    vis,
+    dec,
+    ldr,
+    gk,
+    crossing,
+    longShot,
+    firstTouch,
+    movement,
+    staminaAttr,
+    heading,
+    marking,
+  };
+  // Overall derivado dos atributos (nunca o inverso): o sorteio acima apenas
+  // ancora a faixa dos atributos na reputação do clube.
+  const calculatedOverall = calculateOverall(position, attributes);
+  const finalPotential = clamp(
+    Math.max(calculatedOverall, potential),
+    calculatedOverall,
+    94
+  );
+  const marketValue = computeRealisticMarketValue({ overall: calculatedOverall, age, potential: finalPotential, isYouth });
+  const weeklyWage = computeRealisticWeeklyWage({ overall: calculatedOverall, age, marketValue, isYouth });
   const secPool = SECONDARY_MAP[position];
   const secondaryPositions = secPool.length > 0 && rng() > 0.3 ? [secPool[0]] : [];
   const preferredFoot: Player['preferredFoot'] =
@@ -336,8 +367,8 @@ export function buildGeneratedPlayer(
     position,
     secondaryPositions,
     preferredFoot,
-    overall,
-    potential,
+    overall: calculatedOverall,
+    potential: finalPotential,
     stamina: clamp(86 + rng() * 14, 76, 100),
     morale: clamp(72 + rng() * 18, 60, 95),
     form: clamp(68 + rng() * 18, 55, 90),
@@ -356,25 +387,7 @@ export function buildGeneratedPlayer(
     status: 'active',
     transferListed: false,
     isYouthProspect: isYouth,
-    attributes: {
-      pac,
-      sho,
-      pas,
-      dri,
-      def,
-      phy,
-      vis,
-      dec,
-      ldr,
-      gk,
-      crossing,
-      longShot,
-      firstTouch,
-      movement,
-      staminaAttr,
-      heading,
-      marking,
-    },
+    attributes,
   };
 }
 

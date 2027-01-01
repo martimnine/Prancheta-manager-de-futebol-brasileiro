@@ -1,5 +1,6 @@
 import { createSeededRng, type SeededRng } from '../sim';
 import type { Club, Player, PlayerAttributes, PlayerPosition } from './types';
+import { applyAttributeDelta } from './playerOverall';
 import { buildGeneratedPlayer, pickBestLineup } from './worldGenerator';
 import type { ClubSquadIdentity } from './squadPopulation';
 import { reserveAllPrivateRealCatalogNames } from '../data/packs/privateRealCatalog';
@@ -9,31 +10,6 @@ const YOUTH_POSITIONS: PlayerPosition[] = ['GK', 'CB', 'CM', 'LW', 'ST'];
 
 function clampAttr(n: number): number {
   return Math.max(12, Math.min(97, Math.round(n)));
-}
-
-function scaleAttributes(attrs: PlayerAttributes, delta: number): PlayerAttributes {
-  if (delta === 0) return attrs;
-  const next: PlayerAttributes = {
-    ...attrs,
-    pac: clampAttr(attrs.pac + delta),
-    sho: clampAttr(attrs.sho + delta),
-    pas: clampAttr(attrs.pas + delta),
-    dri: clampAttr(attrs.dri + delta),
-    def: clampAttr(attrs.def + delta),
-    phy: clampAttr(attrs.phy + delta),
-    vis: clampAttr(attrs.vis + delta),
-    dec: clampAttr(attrs.dec + delta),
-    ldr: clampAttr(attrs.ldr + delta),
-    gk: clampAttr(attrs.gk + (attrs.gk >= 40 ? delta : 0)),
-  };
-  if (attrs.crossing !== undefined) next.crossing = clampAttr(attrs.crossing + delta);
-  if (attrs.longShot !== undefined) next.longShot = clampAttr(attrs.longShot + delta);
-  if (attrs.firstTouch !== undefined) next.firstTouch = clampAttr(attrs.firstTouch + delta);
-  if (attrs.movement !== undefined) next.movement = clampAttr(attrs.movement + delta);
-  if (attrs.staminaAttr !== undefined) next.staminaAttr = clampAttr(attrs.staminaAttr + delta);
-  if (attrs.heading !== undefined) next.heading = clampAttr(attrs.heading + delta);
-  if (attrs.marking !== undefined) next.marking = clampAttr(attrs.marking + delta);
-  return next;
 }
 
 function recomputeMarketValue(player: Player): number {
@@ -146,34 +122,36 @@ export function computeSeasonOverallDelta(player: Player): number {
 function ageSeniorPlayer(player: Player): Player {
   const nextAge = player.age + 1;
   const delta = computeSeasonOverallDelta(player);
-  const nextOvr = Math.max(50, Math.min(94, player.overall + delta));
-  const appliedDelta = nextOvr - player.overall;
-  const aged: Player = {
+  // Atributos primeiro; overall é recalculado a partir deles.
+  const agedBase: Player = {
     ...resetSeasonCounters(player),
     age: nextAge,
-    overall: nextOvr,
-    attributes: scaleAttributes(player.attributes, appliedDelta),
     contractYears: Math.max(0, player.contractYears - 1),
   };
-  aged.marketValue = recomputeMarketValue(aged);
-  aged.weeklyWage = Math.round(aged.marketValue * 0.0052 + 4800);
-  return aged;
+  const evolved = applyAttributeDelta(agedBase, delta);
+  const cappedOverall = Math.max(50, Math.min(94, evolved.overall));
+  const finalPlayer: Player =
+    cappedOverall === evolved.overall ? evolved : { ...evolved, overall: cappedOverall };
+  finalPlayer.marketValue = recomputeMarketValue(finalPlayer);
+  finalPlayer.weeklyWage = Math.round(finalPlayer.marketValue * 0.0052 + 4800);
+  return finalPlayer;
 }
 
 function ageYouthPlayer(player: Player): Player {
   const nextAge = player.age + 1;
-  const grown = player.overall < player.potential ? Math.min(player.potential, player.overall + 1) : player.overall;
-  const delta = grown - player.overall;
-  const aged: Player = {
+  const delta = player.overall < player.potential ? 1 : 0;
+  const agedBase: Player = {
     ...resetSeasonCounters(player),
     age: nextAge,
-    overall: grown,
-    attributes: scaleAttributes(player.attributes, delta),
     isYouthProspect: true,
     squadRole: 'Jovem',
   };
-  aged.marketValue = recomputeMarketValue(aged);
-  return aged;
+  const evolved = applyAttributeDelta(agedBase, delta);
+  const cappedOverall = Math.max(48, Math.min(player.potential, evolved.overall));
+  const finalPlayer: Player =
+    cappedOverall === evolved.overall ? evolved : { ...evolved, overall: cappedOverall };
+  finalPlayer.marketValue = recomputeMarketValue(finalPlayer);
+  return finalPlayer;
 }
 
 function collectUsedNames(clubs: Club[], freeAgents: Player[]): Set<string> {

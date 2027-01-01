@@ -55,3 +55,12 @@
 - Medição em navegador real (Chrome headless via DevTools): centro da navegação com offset 0px em todas as larguras; header 46px; sem overflow nas abas e sem corte no nome do clube.
 - Modal de configurações validado ponta a ponta: botão Ajustes do rodapé (position static, no fluxo) abre o PRANCHETA PAUSA com Modo de Tela, Tema, Texto, nível dos rivais, volume e toggles.
 - Reforço: nome/subline do clube usam truncate (elipse) em vez de nowrap para clubes longos em telas menores.
+
+## 2027-01-01 — Overall calculado a partir dos atributos (inversão)
+- Antes o overall era sorteado primeiro (âncora de reputação) e os atributos derivavam dele. Agora os atributos são a fonte única de verdade e o overall é uma média ponderada por posição, centralizada na escala histórica (faixa 45–96), em `src/game/playerOverall.ts` (`calculateOverall`, `withCalculatedOverall`, `applyAttributeDelta`).
+- Geração (`worldGenerator.ts`, loader de packs em `src/data/packs/loader.ts`): a reputação/seed do pack ancora os ATRIBUTOS; potencial, valor de mercado e salário derivam do overall calculado. No loader, o overall do seed virou apenas âncora de geração.
+- Evolução e bumps (`playerRollover.ts`, `clubLifeEngine.ts`): o delta entra primeiro nos atributos e o overall é recalculado; regras de delta por idade/minutos/nota/gols+assistências inalteradas.
+- Editor de clube (`clubEditorEngine.ts`): editar o overall reconstrói os atributos na posição e o overall final é sempre o calculado.
+- Migração (`migration.ts`): ao carregar save antigo, o overall gravado é substituído pelo calculado dos atributos salvos; o potencial é elevado quando ficaria abaixo do overall recalculado.
+- Calibração: ajuste global `raw − 4` + ajuste por posição (GK +3, CM +4, CB −2, LB/RB −1) para igualar as médias por posição à faixa antiga — sem isso, CM ficava ~4 pontos abaixo e GK ~6 abaixo, o que quebrava seleção de comprador e parada por contrato expirando (overall ≥ 72).
+- Validação: `tsc --noEmit --skipLibCheck`, suíte completa 324/324, uiAntiAiGuard 7/7 e build de produção.

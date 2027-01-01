@@ -14,6 +14,7 @@ import type {
   TrainingFocus,
 } from './types';
 import { computePlayerPersonality } from './deepSystems';
+import { calculateOverall } from './playerOverall';
 import { buildMediaOutlet, makeClubHandle, prependSocialPosts } from './socialNetwork';
 
 function updatePlayerRelationship(
@@ -787,17 +788,21 @@ export function processDailyClubLife(state: GameState): GameState {
 
     // Mentoring completion reward
     if (completedMentees.has(updated.id)) {
-      const nextOvr = Math.min(updated.potential, updated.overall + 1);
+      const mentoredAttributes = {
+        ...updated.attributes,
+        dec: Math.min(99, updated.attributes.dec + 2),
+        ldr: Math.min(99, updated.attributes.ldr + 2),
+        vis: Math.min(99, updated.attributes.vis + 1),
+      };
+      const nextOvr = Math.min(
+        updated.potential,
+        calculateOverall(updated.position, mentoredAttributes)
+      );
       updated = {
         ...updated,
         overall: nextOvr,
         morale: Math.min(100, updated.morale + 6),
-        attributes: {
-          ...updated.attributes,
-          dec: Math.min(99, updated.attributes.dec + 2),
-          ldr: Math.min(99, updated.attributes.ldr + 2),
-          vis: Math.min(99, updated.attributes.vis + 1),
-        },
+        attributes: mentoredAttributes,
       };
     } else if (menteeIds.has(updated.id) && state.currentDay % 10 === 0) {
       updated = {
@@ -1494,12 +1499,15 @@ export function evaluateDailyDynamicClubEvent(state: GameState): DynamicClubEven
 
         const upgradeProspect = (p: Player): Player => {
           if (p.id !== prospect.id) return p;
+          const boostedAttributes = boostYouthTrainingAttribute(p);
           return {
             ...p,
-            overall: canBumpOvr ? Math.min(p.potential, p.overall + 1) : p.overall,
+            overall: canBumpOvr
+              ? Math.min(p.potential, calculateOverall(p.position, boostedAttributes))
+              : p.overall,
             form: Math.min(95, p.form + 4),
             morale: Math.min(100, p.morale + 5),
-            attributes: boostYouthTrainingAttribute(p),
+            attributes: boostedAttributes,
           };
         };
 

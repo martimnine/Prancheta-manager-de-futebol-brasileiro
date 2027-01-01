@@ -30,6 +30,7 @@ import type {
 } from './types';
 import { normalizePresentationQueue } from './presentationQueue';
 import { deriveDefaultAiCoachDetails, deriveDefaultClubProfile, SIM_FORMATION_SLOTS } from '../sim';
+import { calculateOverall } from './playerOverall';
 import { deriveClubOpeningDebt } from '../sim/club/finance';
 import { ensureCareerSocialFeed } from './socialNetwork';
 import { rewriteStockCareerNews } from './careerNews';
@@ -502,11 +503,20 @@ export function migrateGameState(rawSave: GameState): GameState {
 
   const sanitizePlayer = (rawP: Player): Player => {
     const p = sanitizePlayerName(rawP);
+    // Saves antigos guardavam o overall sorteado: ele passa a ser recalculado
+    // dos atributos salvos (fonte única de verdade), sem tocar nos atributos.
+    const storedOverall = Math.round(finiteOr(p.overall, 68, 1, 99));
+    const calculated = p.attributes ? calculateOverall(p.position, p.attributes) : storedOverall;
+    const safeOverall = Number.isFinite(calculated) && calculated > 0 ? calculated : storedOverall;
+    // O potencial nunca pode ficar abaixo do overall recalculado (o overall
+    // pode ter subido alguns pontos ao derivar dos atributos salvos).
+    const storedPotential = Math.round(finiteOr(p.potential, Math.max(safeOverall, 68), 1, 99));
+    const safePotential = Math.max(safeOverall, Math.min(97, storedPotential));
     return {
       ...p,
       age: Math.round(finiteOr(p.age, 24, 15, 50)),
-      overall: Math.round(finiteOr(p.overall, 68, 1, 99)),
-      potential: Math.round(finiteOr(p.potential, Math.max(68, finiteOr(p.overall, 68, 1, 99)), 1, 99)),
+      overall: safeOverall,
+      potential: safePotential,
       stamina: Math.round(finiteOr(p.stamina, 85, 0, 100)),
       morale: Math.round(finiteOr(p.morale, 75, 0, 100)),
       form: Math.round(finiteOr(p.form, 70, 0, 100)),
