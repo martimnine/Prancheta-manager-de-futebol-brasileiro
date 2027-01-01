@@ -2249,7 +2249,7 @@ function TacticsViewLegacyImpl({ state, onUpdateTactics, onSwapPlayers }: Tactic
                   <th scope="col" className="w-12 px-1.5 py-2 text-right">Fam%</th>
                   <th scope="col" className="px-2 py-2">Nome</th>
                   <th scope="col" className="w-14 px-1.5 py-2 text-center">Pos</th>
-                  <th scope="col" className="w-14 px-1.5 py-2 text-center">OVR</th>
+                  <th scope="col" className="w-14 px-1.5 py-2 text-center">GER</th>
                   <th scope="col" className="w-24 px-2 py-2 text-right">Cond%</th>
                   <th scope="col" className="w-12 py-2 pl-1.5 pr-3 text-right">Nota</th>
                 </tr>
@@ -3554,7 +3554,7 @@ function TacticsViewLegacyImpl({ state, onUpdateTactics, onSwapPlayers }: Tactic
                     {inspectedSuitability}% Adeq.
                   </div>
                   <div className="text-[10px] text-white/50">
-                    OVR {inspectedStarter.overall}
+                    GER {inspectedStarter.overall}
                   </div>
                 </div>
               </div>

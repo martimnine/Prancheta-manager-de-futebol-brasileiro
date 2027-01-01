@@ -883,7 +883,7 @@ export function ClubOpsView({
 
   const marketSortSelectValue = `${marketSort.key}:${marketSort.dir}`;
   const MARKET_SORT_PRESETS: ReadonlyArray<{ value: string; label: string }> = [
-    { value: 'overall:desc', label: 'Ordenar: Maior OVR' },
+    { value: 'overall:desc', label: 'Ordenar: Maior GER' },
     { value: 'potential:desc', label: 'Ordenar: Maior Potencial' },
     { value: 'price:asc', label: 'Ordenar: Menor Pedida' },
     { value: 'age:asc', label: 'Ordenar: Mais Jovem' },
@@ -898,7 +898,7 @@ export function ClubOpsView({
     name: 'Atleta',
     clubName: 'Clube',
     age: 'Idade',
-    overall: 'OVR',
+    overall: 'GER',
     potential: 'POT',
     contractYears: 'Contrato',
     weeklyWage: 'Salário',
@@ -1560,7 +1560,7 @@ export function ClubOpsView({
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-[2px] bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/90">
-                            {offer.playerPosition} · OVR {offer.playerOverall} · {offer.playerAge}a
+                            {offer.playerPosition} · GER {offer.playerOverall} · {offer.playerAge}a
                           </span>
                           <strong className="font-display text-sm font-extrabold uppercase tracking-wide text-white sm:text-base">
                             {offer.playerName}
@@ -1921,15 +1921,15 @@ export function ClubOpsView({
               </select>
 
               <select
-                aria-label="Overall mínimo"
+                aria-label="GER mínimo"
                 value={minOvrFilter}
                 onChange={(e) => setMinOvrFilter(Number(e.target.value))}
                 className="focus-ring min-h-[40px] rounded-[2px] border border-white/[0.1] bg-[#191C1A] px-2.5 py-1 text-xs font-semibold text-white sm:min-h-0"
               >
-                <option value={0}>OVR: Qualquer</option>
-                <option value={70}>OVR 70+</option>
-                <option value={75}>OVR 75+</option>
-                <option value={80}>OVR 80+</option>
+                <option value={0}>GER: Qualquer</option>
+                <option value={70}>GER 70+</option>
+                <option value={75}>GER 75+</option>
+                <option value={80}>GER 80+</option>
               </select>
 
               <select
@@ -2050,7 +2050,7 @@ export function ClubOpsView({
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <div className="rounded-[10px] border border-white/[0.06] bg-[#151816]/80 p-2.5">
-                    <div className="text-white/50">OVR / POT Estimado</div>
+                    <div className="text-white/50">GER / POT Estimado</div>
                     <div className="mt-0.5 font-bold tabular-nums text-white">
                       {report.estimatedOverallRange[0]}-{report.estimatedOverallRange[1]} /{' '}
                       {report.estimatedPotentialRange[0]}-{report.estimatedPotentialRange[1]}
@@ -2202,7 +2202,7 @@ export function ClubOpsView({
                         {renderSortHeaderButton(
                           scoutHitsSort,
                           'overall',
-                          'OVR',
+                          'GER',
                           () =>
                             setScoutHitsSort((prev) =>
                               prev.key === 'overall'
@@ -2438,7 +2438,7 @@ export function ClubOpsView({
                       {renderSortHeaderButton(
                         marketSort,
                         'overall',
-                        'OVR',
+                        'GER',
                         () => toggleMarketSort('overall', 'desc'),
                         'right'
                       )}
@@ -3021,7 +3021,7 @@ export function ClubOpsView({
                         {renderSortHeaderButton(
                           youthSort,
                           'overall',
-                          'OVR',
+                          'GER',
                           () =>
                             setYouthSort((prev) =>
                               prev.key === 'overall'
@@ -3144,7 +3144,7 @@ export function ClubOpsView({
                               {reg?.name ?? assignment.regionId} · {assignment.scoutName}
                             </div>
                             <div className="text-[11px] text-white/65">
-                              Progresso: {assignment.progressDays}/{assignment.durationDays} dias (Olheiro OVR{' '}
+                              Progresso: {assignment.progressDays}/{assignment.durationDays} dias (Olheiro GER{' '}
                               {assignment.scoutRating})
                             </div>
                           </div>
@@ -3268,7 +3268,7 @@ export function ClubOpsView({
                             {reg?.name ?? report.regionId} · Confiança {report.confidencePct}%
                           </div>
                           <div className="mt-0.5 text-[11px] font-semibold tabular-nums text-[#10B981]">
-                            OVR est. {report.estimatedOverallRange[0]}–{report.estimatedOverallRange[1]} ·
+                            GER est. {report.estimatedOverallRange[0]}–{report.estimatedOverallRange[1]} ·
                             POT est.{' '}
                             {formatAcademyPotentialObservation(
                               academyRangeForReport(state, report) ?? report.estimatedPotentialRange
@@ -4548,7 +4548,7 @@ export function ClubOpsView({
                       {
                         kind: 'comissao',
                         title: 'Ampliar Comissão Técnica',
-                        effect: 'Eleva comissão (+2 OVR) com verba dedicada.',
+                        effect: 'Eleva comissão (+2 GER) com verba dedicada.',
                         minConfidence: 58,
                       },
                       {

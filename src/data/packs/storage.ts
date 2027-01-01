@@ -85,6 +85,10 @@ export function setActiveDataProfile(profile: DataProfileId): void {
 }
 
 const privatePackCache = new Map<string, DataPack>();
+const builtIn2026PackCache = new Map<RegionId, DataPack>();
+let cachedStoredPacksRaw: string | null | undefined = undefined;
+let cachedStoredPacksLegacyRaw: string | null | undefined = undefined;
+let cachedStoredPacksList: DataPack[] = [];
 
 function privatePackIdentity(pack: Pick<DataPack, 'id' | 'season'>): string {
   return `${pack.id}::${pack.season}`;
@@ -120,27 +124,37 @@ function isAvailableInRegion(pack: DataPack, region: RegionId): boolean {
 function readPrivateDataPacks(): DataPack[] {
   if (isStorePublicBuild()) return [];
 
-  let packs: DataPack[] = [];
+  let raw: string | null = null;
+  let legacyRaw: string | null = null;
   try {
-    const raw = window.localStorage.getItem(PRIVATE_DATAPACKS_STORAGE_KEY);
-    if (raw) {
+    raw = window.localStorage.getItem(PRIVATE_DATAPACKS_STORAGE_KEY);
+    legacyRaw = window.localStorage.getItem(PRIVATE_DATAPACK_STORAGE_KEY);
+  } catch {
+    return [];
+  }
+
+  if (raw === cachedStoredPacksRaw && legacyRaw === cachedStoredPacksLegacyRaw) {
+    return cachedStoredPacksList;
+  }
+
+  let packs: DataPack[] = [];
+  if (raw) {
+    try {
       const parsed: unknown = JSON.parse(raw);
       if (Array.isArray(parsed)) packs = parsed.filter(isUsablePrivatePack);
+    } catch {
+      // Recover from the legacy slot below when possible.
     }
-  } catch {
-    // Recover from the legacy slot below when possible.
   }
 
   let legacyPack: DataPack | null = null;
-  let legacyRaw: string | null = null;
-  try {
-    legacyRaw = window.localStorage.getItem(PRIVATE_DATAPACK_STORAGE_KEY);
-    if (legacyRaw) {
+  if (legacyRaw) {
+    try {
       const parsed: unknown = JSON.parse(legacyRaw);
       if (isUsablePrivatePack(parsed)) legacyPack = parsed;
+    } catch {
+      // Ignore malformed legacy data and fall back to the built-in private blueprint.
     }
-  } catch {
-    // Ignore malformed legacy data and fall back to the built-in private blueprint.
   }
 
   let migrated = false;
@@ -152,7 +166,9 @@ function readPrivateDataPacks(): DataPack[] {
   if (legacyPack && legacyRaw) {
     try {
       if (migrated) {
-        window.localStorage.setItem(PRIVATE_DATAPACKS_STORAGE_KEY, JSON.stringify(packs));
+        const serialized = JSON.stringify(packs);
+        window.localStorage.setItem(PRIVATE_DATAPACKS_STORAGE_KEY, serialized);
+        raw = serialized;
       }
       const activeIdentity = window.localStorage.getItem(ACTIVE_PRIVATE_DATAPACK_STORAGE_KEY);
       if (!activeIdentity) {
@@ -163,11 +179,15 @@ function readPrivateDataPacks(): DataPack[] {
       }
       // The new registry now contains the legacy pack; removing the duplicate is safe.
       window.localStorage.removeItem(PRIVATE_DATAPACK_STORAGE_KEY);
+      legacyRaw = null;
     } catch {
       // Keep returning the in-memory merged list if storage is unavailable or full.
     }
   }
 
+  cachedStoredPacksRaw = raw;
+  cachedStoredPacksLegacyRaw = legacyRaw;
+  cachedStoredPacksList = packs;
   return packs;
 }
 
@@ -196,7 +216,11 @@ function getActivePrivatePackIdentity(): string | null {
 }
 
 function getBuiltInPrivatePack(region: RegionId): DataPack {
-  return buildPrivateRealBlueprintPack(region, 2026);
+  const cached = builtIn2026PackCache.get(region);
+  if (cached) return cached;
+  const built = buildPrivateRealBlueprintPack(region, 2026);
+  builtIn2026PackCache.set(region, built);
+  return built;
 }
 
 function buildBuiltInPrivate2027Pack(region: RegionId): DataPack {
@@ -249,10 +273,8 @@ function buildBuiltInPrivate2027Pack(region: RegionId): DataPack {
 }
 
 function getBuiltInPrivatePacks(region: RegionId): DataPack[] {
-  return [
-    getBuiltInPrivatePack(region),
-    buildBuiltInPrivate2027Pack(region),
-  ].filter((pack) => isAvailableInRegion(pack, region));
+  const pack2027 = buildBuiltInPrivate2027Pack(region);
+  return isAvailableInRegion(pack2027, region) ? [pack2027] : [];
 }
 
 export function loadPrivateDataPack(region: RegionId = 'brasil'): DataPack {
@@ -260,8 +282,19 @@ export function loadPrivateDataPack(region: RegionId = 'brasil'): DataPack {
     return buildFictional2027DataPack(region);
   }
 
+  // Garante migração legada antes de resolver a identidade ativa (O(1) via memoização de raw string)
   const packs = readPrivateDataPacks();
   const activeIdentity = getActivePrivatePackIdentity();
+  const masterIdentity = privatePackIdentity(BUILT_IN_PRIVATE_WORLD_2027_1);
+
+  // Fast-path O(1): evita parse redundante ou geração 2026 quando a base padrão 2027.1 está ativa
+  if (activeIdentity === masterIdentity) {
+    const override = packs.find(
+      (pack) => privatePackIdentity(pack) === activeIdentity && isAvailableInRegion(pack, region)
+    );
+    return override ?? buildBuiltInPrivate2027Pack(region);
+  }
+
   const selected = packs.find(
     (pack) => privatePackIdentity(pack) === activeIdentity && isAvailableInRegion(pack, region)
   );
@@ -277,20 +310,10 @@ export function loadPrivateDataPack(region: RegionId = 'brasil'): DataPack {
     (pack) => privatePackIdentity(pack) === activeIdentity
   );
   if (builtInSelected) {
-    const cacheKey = `${region}:builtin:${privatePackIdentity(builtInSelected)}:${builtInSelected.players.length}`;
-    const cached = privatePackCache.get(cacheKey);
-    if (cached) return cached;
-    privatePackCache.set(cacheKey, builtInSelected);
     return builtInSelected;
   }
 
-  const built = buildBuiltInPrivate2027Pack(region);
-  if (activeIdentity === privatePackIdentity(built)) return built;
-  const cacheKey = `${region}:builtin:${built.id}`;
-  const cached = privatePackCache.get(cacheKey);
-  if (cached) return cached;
-  privatePackCache.set(cacheKey, built);
-  return built;
+  return buildBuiltInPrivate2027Pack(region);
 }
 
 export function hasCustomUploadedPrivatePack(id?: string, season?: number): boolean {

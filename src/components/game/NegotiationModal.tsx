@@ -382,7 +382,7 @@ export function NegotiationModal({
                 {player.name}
               </div>
               <div style={{ color: 'var(--color-text-secondary)' }}>
-                {sellerClub.name} · {player.age} anos · OVR {player.overall} · POT {player.potential}
+                {sellerClub.name} · {player.age} anos · GER {player.overall} · POT {player.potential}
               </div>
             </div>
           </div>
@@ -522,7 +522,7 @@ export function NegotiationModal({
                     <div className="flex items-center justify-between text-[10px] tabular-nums">
                       <span className="text-[#A8ACA8]">Vestiário</span>
                       <span className="truncate pl-1 font-bold text-[#4ADE80]">
-                        {ovrDelta >= 0 ? `+${ovrDelta} OVR` : `${ovrDelta} OVR`}
+                        {ovrDelta >= 0 ? `+${ovrDelta} GER` : `${ovrDelta} GER`}
                       </span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-sm bg-[#111412]">
@@ -730,7 +730,7 @@ export function NegotiationModal({
                 <option value="">Somente dinheiro</option>
                 {eligibleSwapPlayers.slice(0, 14).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {POSITION_LABEL_PT[p.position]} · {p.shortName} (OVR {p.overall} · {formatCurrencyShortBRL(Math.round(p.marketValue * 0.88))})
+                    {POSITION_LABEL_PT[p.position]} · {p.shortName} (GER {p.overall} · {formatCurrencyShortBRL(Math.round(p.marketValue * 0.88))})
                   </option>
                 ))}
               </select>

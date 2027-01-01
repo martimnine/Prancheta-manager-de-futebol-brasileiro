@@ -84,7 +84,11 @@ export const FICTIONAL_WORLD_2027_COUNTS: Record<RegionId, { clubs: number; comp
   mundo: { clubs: 250, competitions: 11 },
 };
 
+const FICTIONAL_2027_REGION_CACHE = new Map<RegionId, DataPack>();
+
 export function buildFictional2027DataPack(region: RegionId): DataPack {
+  const cached = FICTIONAL_2027_REGION_CACHE.get(region);
+  if (cached) return cached;
   const competitionIds = new Set(REGION_COMPETITION_IDS[region]);
   const competitions = WORLD_2027.competitions.filter((competition) => competitionIds.has(competition.id));
   const allowedClubIds = new Set(competitions.flatMap((competition) => competition.clubIds ?? []));
@@ -112,7 +116,7 @@ export function buildFictional2027DataPack(region: RegionId): DataPack {
       || hasApprovedNationalTeamCoverage(team.country, players);
   });
 
-  return {
+  const built: DataPack = {
     ...WORLD_2027,
     id: `prancheta-fictional-2027-${region}`,
     name: `Universo Fictício Prancheta 2027 · ${REGION_NAMES[region]}`,
@@ -127,4 +131,6 @@ export function buildFictional2027DataPack(region: RegionId): DataPack {
     nationalTeams,
     historicalRecords: [],
   };
+  FICTIONAL_2027_REGION_CACHE.set(region, built);
+  return built;
 }

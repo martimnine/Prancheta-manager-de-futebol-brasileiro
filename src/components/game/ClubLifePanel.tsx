@@ -273,7 +273,7 @@ export function ClubLifePanel({
                   Mentoria de Veteranos
                 </h4>
                 <p className="text-[11px] text-[#9EB2C9]">
-                  Experiente (26+) apadrinha jovem (até 23) acelerando decisão, liderança e OVR.
+                  Experiente (26+) apadrinha jovem (até 23) acelerando decisão, liderança e GER.
                 </p>
               </div>
               <span className="text-xs text-[#9EB2C9] tabular-nums">
@@ -382,7 +382,7 @@ export function ClubLifePanel({
                 >
                   <div>
                     <div className="text-xs font-bold text-white">
-                      {p.name} ({POSITION_LABEL_PT[p.position]} · OVR {p.overall})
+                      {p.name} ({POSITION_LABEL_PT[p.position]} · GER {p.overall})
                     </div>
                     <div className="text-[11px] text-[#9EB2C9] mt-0.5 tabular-nums">
                       {p.playingOnInjection

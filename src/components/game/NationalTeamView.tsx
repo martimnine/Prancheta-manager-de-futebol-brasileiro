@@ -265,7 +265,7 @@ export function NationalTeamView({
       },
       {
         id: 'overall',
-        label: 'OVR',
+        label: 'GER',
         essential: true,
         align: 'right',
         render: (e) => (
@@ -1068,7 +1068,7 @@ export function NationalTeamView({
                           <span className="font-semibold text-white/80">{entry.clubShortName}</span>
                           <span>{entry.player.age}a</span>
                           <span>
-                            OVR <strong className="text-[#E5B869]">{entry.player.overall}</strong>
+                            GER <strong className="text-[#E5B869]">{entry.player.overall}</strong>
                           </span>
                           <span>
                             {entry.player.appearances}J · {entry.player.goals}G · {entry.player.assists}A

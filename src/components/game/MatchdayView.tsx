@@ -2132,7 +2132,7 @@ export function MatchdayView({
                             if (!p) return null;
                             return (
                               <option key={id} value={id}>
-                                {POSITION_LABEL_PT[p.position]} · {p.shortName} (OVR {p.overall})
+                                {POSITION_LABEL_PT[p.position]} · {p.shortName} (GER {p.overall})
                               </option>
                             );
                           })}
@@ -3158,7 +3158,7 @@ export function MatchdayView({
                           if (!p) return null;
                           return (
                             <option key={id} value={id}>
-                              {POSITION_LABEL_PT[p.position]} · {p.shortName} (OVR {p.overall})
+                              {POSITION_LABEL_PT[p.position]} · {p.shortName} (GER {p.overall})
                             </option>
                           );
                         })}

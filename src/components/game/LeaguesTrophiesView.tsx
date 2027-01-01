@@ -624,7 +624,7 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                           Idade
                         </th>
                         <th scope="col" className="px-2 py-2.5 text-right sm:py-3">
-                          OVR
+                          GER
                         </th>
                         <th scope="col" className="px-2.5 py-2.5 text-right sm:px-4 sm:py-3">
                           Salário/sem

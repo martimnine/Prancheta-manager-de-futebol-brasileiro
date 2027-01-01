@@ -251,7 +251,7 @@ export function SquadDataCenter({
       },
       {
         id: 'overall',
-        label: 'OVR',
+        label: 'GER',
         essential: true,
         align: 'right',
         render: (r) => <span className="font-bold tabular-nums text-white">{r.overall}</span>,
@@ -687,15 +687,15 @@ export function SquadDataCenter({
             </select>
 
             <select
-              aria-label="Filtrar por overall mínimo"
+              aria-label="Filtrar por GER mínimo"
               value={minOvr}
               onChange={(e) => setMinOvr(Number(e.target.value))}
               className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
             >
-              <option value={0}>OVR mín.: Todos</option>
-              <option value={65}>OVR 65+</option>
-              <option value={72}>OVR 72+</option>
-              <option value={78}>OVR 78+</option>
+              <option value={0}>GER mín.: Todos</option>
+              <option value={65}>GER 65+</option>
+              <option value={72}>GER 72+</option>
+              <option value={78}>GER 78+</option>
             </select>
 
             <select
@@ -768,7 +768,7 @@ export function SquadDataCenter({
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {[
-                      ['OVR / POT', (p: SquadTableRow) => `${p.overall} / ${p.potential}`],
+                      ['GER / POT', (p: SquadTableRow) => `${p.overall} / ${p.potential}`],
                       ['Idade · Fôlego', (p: SquadTableRow) => `${p.age}a · ${p.stamina}%`],
                       ['Forma · Moral', (p: SquadTableRow) => `${Math.round(p.form)} · ${p.morale}`],
                       ['Encaixe Tático', (p: SquadTableRow) => `${p.tacticCompatibilityPct}%`],
@@ -821,7 +821,7 @@ export function SquadDataCenter({
                 <div className="flex items-center gap-2 min-w-0">
                   <StarCrestIcon className="h-3.5 w-3.5 shrink-0 text-[#FFC53D]" filled aria-hidden="true" />
                   <span className="truncate font-bold text-white">
-                    {sel.name} ({sel.positionLabel} · OVR {sel.overall} · Encaixe {sel.tacticCompatibilityPct}%)
+                    {sel.name} ({sel.positionLabel} · GER {sel.overall} · Encaixe {sel.tacticCompatibilityPct}%)
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">

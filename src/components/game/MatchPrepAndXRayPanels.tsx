@@ -330,7 +330,7 @@ export function PreMatchDossierCard({
               <option value="">Nenhuma (zona livre)</option>
               {opponentOutfield.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.shortName} ({POSITION_LABEL_PT[p.position]} · OVR {p.overall})
+                  {p.shortName} ({POSITION_LABEL_PT[p.position]} · GER {p.overall})
                 </option>
               ))}
             </select>

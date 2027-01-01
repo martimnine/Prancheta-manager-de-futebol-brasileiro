@@ -183,7 +183,7 @@ function CoachPanel({ note }: { note: SeasonHubScoutNote }) {
         )}
       </div>
       <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#D97706]/25 pt-2 text-[10px] text-[#B8AE93] sm:flex-col sm:items-end sm:border-0 sm:pt-0">
-        <span className="whitespace-nowrap">Esquema {note.formation} · OVR {note.averageOverall}</span>
+        <span className="whitespace-nowrap">Esquema {note.formation} · GER {note.averageOverall}</span>
         <span className="inline-flex items-center gap-1 font-bold uppercase tracking-wide text-[#EEC14B]">
           <TacticsBoardIcon className="h-3.5 w-3.5" />
           Preparação tática

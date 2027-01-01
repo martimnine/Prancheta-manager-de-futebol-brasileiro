@@ -95,6 +95,19 @@ export function TransferHubView({
   const [sectorFilter, setSectorFilter] = useState<HubPositionFilter>('ALL');
   const [freeOnly, setFreeOnly] = useState(false);
   const [negTarget, setNegTarget] = useState<{ clubId: string; player: Player } | null>(null);
+
+  // Fecha automaticamente a Mesa de Negociação assim que o atleta for contratado (entrou no elenco)
+  // ou quando a cerimônia de apresentação abrir, evitando modal preso sobre a apresentação
+  useEffect(() => {
+    if (!negTarget) return;
+    const alreadySigned = userClub.players.some((p) => p.id === negTarget.player.id);
+    const hasPresentation = Boolean(
+      state.pendingPresentationEvents && state.pendingPresentationEvents.length > 0
+    );
+    if (alreadySigned || hasPresentation) {
+      setNegTarget(null);
+    }
+  }, [negTarget, userClub.players, state.pendingPresentationEvents]);
   const [toast, setToast] = useState<string | null>(null);
 
   const notify = useCallback((msg: string) => setToast(msg), []);

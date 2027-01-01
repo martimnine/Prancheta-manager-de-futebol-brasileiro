@@ -52,7 +52,7 @@ const COLUMNS: SortColumnDef[] = [
   { key: 'position', label: 'Pos', align: 'left' },
   { key: 'name', label: 'Atleta', align: 'left' },
   { key: 'age', label: 'Idade', align: 'center', visibilityClass: 'hidden xl:flex' },
-  { key: 'overall', label: 'OVR', align: 'center' },
+  { key: 'overall', label: 'GER', align: 'center' },
   { key: 'role', label: 'Papel', align: 'center', visibilityClass: 'hidden sm:flex' },
   { key: 'form', label: 'Forma', align: 'center', visibilityClass: 'hidden sm:flex' },
   { key: 'morale', label: 'Moral', align: 'center' },

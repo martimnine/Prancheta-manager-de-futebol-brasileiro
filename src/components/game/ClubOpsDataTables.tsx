@@ -109,7 +109,7 @@ export function ScoutingDataTable({
         align: 'center',
         render: (r) => <span className="tabular-nums font-bold text-[#6CC4F5]">{r.positionLabel}</span>,
       },
-      { id: 'overall', label: 'OVR Atual', essential: true, align: 'right', render: (r) => <span className="tabular-nums font-bold text-white">{r.overallDisplay}</span> },
+      { id: 'overall', label: 'GER Atual', essential: true, align: 'right', render: (r) => <span className="tabular-nums font-bold text-white">{r.overallDisplay}</span> },
       {
         id: 'potential',
         label: 'POT Est.',

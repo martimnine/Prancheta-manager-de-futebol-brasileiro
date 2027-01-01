@@ -272,7 +272,7 @@ export function MarketComparisonCenter({
       },
       {
         id: 'overall',
-        label: 'OVR',
+        label: 'GER',
         essential: true,
         align: 'right',
         render: (r) => <span className="font-bold tabular-nums text-white">{r.overall}</span>,
@@ -580,15 +580,15 @@ export function MarketComparisonCenter({
         </select>
 
         <select
-          aria-label="Filtrar mercado por OVR mínimo"
+          aria-label="Filtrar mercado por GER mínimo"
           value={minOvr}
           onChange={(e) => setMinOvr(Number(e.target.value))}
           className="min-h-[34px] rounded-md border border-white/15 bg-[#151816] px-2 text-[11px] text-white"
         >
-          <option value={0}>OVR: Todos</option>
-          <option value={68}>OVR 68+</option>
-          <option value={74}>OVR 74+</option>
-          <option value={78}>OVR 78+</option>
+          <option value={0}>GER: Todos</option>
+          <option value={68}>GER 68+</option>
+          <option value={74}>GER 74+</option>
+          <option value={78}>GER 78+</option>
         </select>
 
         <select
@@ -700,7 +700,7 @@ export function MarketComparisonCenter({
           <div className="xl:col-span-4">
             <TablePreviewDock
               title={previewRow.player.name}
-              subtitle={`${previewRow.positionLabel} · ${previewRow.age}a · ${previewRow.clubName} · OVR ${previewRow.overall} / POT ${previewRow.potential}`}
+              subtitle={`${previewRow.positionLabel} · ${previewRow.age}a · ${previewRow.clubName} · GER ${previewRow.overall} / POT ${previewRow.potential}`}
               open
               onClose={() => setPreviewId(null)}
               footer={

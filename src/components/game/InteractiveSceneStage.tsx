@@ -1351,7 +1351,7 @@ export function TransferPresentationOverlay({
               </div>
             </div>
             <span className="rounded-[2px] border border-white/20 bg-white/5 px-2 py-0.5 font-display text-xs font-bold tracking-[0.12em] text-white/90 uppercase tabular-nums">
-              OVR {payload.overall} · #{shirtNum}
+              GER {payload.overall} · #{shirtNum}
             </span>
           </div>
 
@@ -1599,7 +1599,7 @@ export function TransferPresentationOverlay({
           </div>
 
           <span className="rounded-[2px] border border-white/25 bg-black/45 px-2.5 py-0.5 font-display text-xs font-bold tracking-[0.14em] text-white/95 uppercase tabular-nums backdrop-blur-sm">
-            OVR {payload.overall} · #{shirtNum}
+            GER {payload.overall} · #{shirtNum}
           </span>
         </div>
 
@@ -1861,7 +1861,7 @@ export function PlayerFarewellOverlay({
                 {payload.playerName}
               </h2>
               <p className="mt-0.5 text-xs font-medium tabular-nums text-white/70">
-                {payload.playerPosition} · Camisa #{shirtNum} · OVR {payload.overall}
+                {payload.playerPosition} · Camisa #{shirtNum} · GER {payload.overall}
               </p>
 
               {/* Barra de Amor pelo Clube */}
@@ -2074,7 +2074,7 @@ export function PlayerFarewellOverlay({
                   {payload.playerName}
                 </h2>
                 <span className="font-display text-sm font-bold tracking-[0.14em] text-white/80 uppercase tabular-nums">
-                  {payload.playerPosition} · #{shirtNum} · OVR {payload.overall}
+                  {payload.playerPosition} · #{shirtNum} · GER {payload.overall}
                 </span>
               </div>
 

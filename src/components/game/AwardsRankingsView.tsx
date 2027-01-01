@@ -333,7 +333,7 @@ export function AwardsRankingsView({
           heightCm: star.heightCm,
           isCaptain: userClub.captainId === star.id,
         },
-        statsSummary: `OVR ${star.overall} · Nota ${star.averageRating.toFixed(1)}`,
+        statsSummary: `GER ${star.overall} · Nota ${star.averageRating.toFixed(1)}`,
       });
     }
   };
@@ -484,7 +484,7 @@ export function AwardsRankingsView({
       },
       {
         id: 'ovr',
-        label: 'OVR',
+        label: 'GER',
         essential: true,
         align: 'right',
         sortable: false,
@@ -849,7 +849,7 @@ export function AwardsRankingsView({
               <option value="goals">Ordenar por Gols</option>
               <option value="xg">Ordenar por xG</option>
               <option value="xa">Ordenar por xA</option>
-              <option value="overall">Ordenar por Nota Geral (OVR)</option>
+              <option value="overall">Ordenar por Nota Geral (GER)</option>
             </select>
           </div>
 

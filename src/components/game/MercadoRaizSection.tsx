@@ -111,7 +111,7 @@ export function MercadoRaizSection({
             {userExpiring.map((p) => (
               <div key={p.id} className="inline-flex items-center gap-2">
                 <span className="text-white">
-                  {p.shortName} <span className="text-[#9EB2C9]">({POSITION_LABEL_PT[p.position]} · OVR {p.overall})</span>
+                  {p.shortName} <span className="text-[#9EB2C9]">({POSITION_LABEL_PT[p.position]} · GER {p.overall})</span>
                 </span>
                 {onRenewOwnPlayer && (
                   <button
@@ -175,7 +175,7 @@ export function MercadoRaizSection({
           <span className="font-bold text-[#36D399]">Chegam grátis em {state.seasonYear + 1}:</span>
           {pendingArrivals.map((pc) => (
             <span key={pc.id} className="tabular-nums">
-              {pc.playerName} ({POSITION_LABEL_PT[pc.position]} · OVR {pc.overall} · ex-{pc.fromClubName})
+              {pc.playerName} ({POSITION_LABEL_PT[pc.position]} · GER {pc.overall} · ex-{pc.fromClubName})
             </span>
           ))}
         </div>

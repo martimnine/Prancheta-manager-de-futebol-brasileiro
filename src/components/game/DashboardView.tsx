@@ -464,7 +464,7 @@ export function DashboardView({
           },
           {
             label: 'Abrir Elenco e Vestiário',
-            hint: `OVR ${avgOverall} · Moral ${avgMorale}%`,
+            hint: `GER ${avgOverall} · Moral ${avgMorale}%`,
             onClick: () => onNavigate('squad', { squadTab: 'conversas' }),
           },
         ],
@@ -475,7 +475,7 @@ export function DashboardView({
         stampLabel: 'ELENCO · PRIORIDADE TÁTICA',
         tone: 'blue',
         title: `Ajuste no plantel: ${sanitizeDisplayText(narrative.squad.urgentGapLabel)}`,
-        detail: `${sanitizeDisplayText(narrative.squad.headline)} OVR médio ${avgOverall} e moral do grupo em ${avgMorale}%.`,
+        detail: `${sanitizeDisplayText(narrative.squad.headline)} GER médio ${avgOverall} e moral do grupo em ${avgMorale}%.`,
         options: [
           {
             label: 'Ajustar Escalação na Tática',
@@ -495,7 +495,7 @@ export function DashboardView({
         stampLabel: 'ESCALAÇÃO · PREPARAÇÃO',
         tone: 'blue',
         title: `11 titulares prontos no ${userClub.formation}`,
-        detail: `Plantel equilibrado (OVR médio ${avgOverall}, moral ${avgMorale}%). Ajuste instruções de jogo ou carga de treino para o próximo duelo.`,
+        detail: `Plantel equilibrado (GER médio ${avgOverall}, moral ${avgMorale}%). Ajuste instruções de jogo ou carga de treino para o próximo duelo.`,
         options: [
           {
             label: 'Ajustar Escalação na Tática',
@@ -1716,7 +1716,7 @@ export function DashboardView({
             <footer className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#D97706]/25 pt-2">
               <span className="min-w-0 truncate text-[10px] font-medium text-[#B8AE93]">
                 {oppScoutReport
-                  ? `Rival: ${oppScoutReport.opponentFormation} · OVR ${oppScoutReport.avgOverall}`
+                  ? `Rival: ${oppScoutReport.opponentFormation} · GER ${oppScoutReport.avgOverall}`
                   : `Esquema atual: ${userClub.formation}`}
               </span>
               <button

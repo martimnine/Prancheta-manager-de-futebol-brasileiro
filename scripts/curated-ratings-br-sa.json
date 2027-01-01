@@ -1,0 +1,2297 @@
+{
+  "2027-pl-real-flamengo-lucas-paqueta": {
+    "name": "Lucas Paquetá",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "AM",
+    "age": 29,
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-flamengo-giorgian-de-arrascaeta": {
+    "name": "Giorgian de Arrascaeta",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "AM",
+    "age": 32,
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-flamengo-pedro": {
+    "name": "Pedro",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "ST",
+    "age": 29,
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-flamengo-samuel-lino": {
+    "name": "Samuel Lino",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "LW",
+    "age": 27,
+    "overall": 80,
+    "potential": 82
+  },
+  "2027-pl-real-flamengo-nicolas-de-la-cruz": {
+    "name": "Nicolás de la Cruz",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "CM",
+    "age": 29,
+    "overall": 79,
+    "potential": 80
+  },
+  "2027-pl-real-flamengo-jorginho": {
+    "name": "Jorginho",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "DM",
+    "age": 35,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-flamengo-saul-niguez": {
+    "name": "Saúl Ñíguez",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "CM",
+    "age": 32,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-flamengo-leo-ortiz": {
+    "name": "Léo Ortiz",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "CB",
+    "age": 30,
+    "overall": 78,
+    "potential": 79
+  },
+  "2027-pl-real-flamengo-agustin-rossi": {
+    "name": "Agustín Rossi",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "GK",
+    "age": 31,
+    "overall": 78,
+    "potential": 79
+  },
+  "2027-pl-real-flamengo-danilo": {
+    "name": "Danilo",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "CB",
+    "age": 35,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-flamengo-alex-sandro": {
+    "name": "Alex Sandro",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "LB",
+    "age": 35,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-flamengo-leo-pereira": {
+    "name": "Léo Pereira",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "CB",
+    "age": 30,
+    "overall": 77,
+    "potential": 78
+  },
+  "2027-pl-real-flamengo-emerson-royal": {
+    "name": "Emerson Royal",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "RB",
+    "age": 27,
+    "overall": 77,
+    "potential": 78
+  },
+  "2027-pl-real-flamengo-erick-pulgar": {
+    "name": "Erick Pulgar",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "DM",
+    "age": 32,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-flamengo-gonzalo-plata": {
+    "name": "Gonzalo Plata",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "RW",
+    "age": 26,
+    "overall": 77,
+    "potential": 81
+  },
+  "2027-pl-real-flamengo-jorge-carrascal": {
+    "name": "Jorge Carrascal",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "AM",
+    "age": 28,
+    "overall": 77,
+    "potential": 79
+  },
+  "2027-pl-real-flamengo-luiz-araujo": {
+    "name": "Luiz Araújo",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "RW",
+    "age": 30,
+    "overall": 76,
+    "potential": 77
+  },
+  "2027-pl-real-flamengo-ayrton-lucas": {
+    "name": "Ayrton Lucas",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "LB",
+    "age": 29,
+    "overall": 76,
+    "potential": 77
+  },
+  "2027-pl-real-flamengo-bruno-henrique": {
+    "name": "Bruno Henrique",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "LW",
+    "age": 36,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-flamengo-vitao": {
+    "name": "Vitão",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "CB",
+    "age": 26,
+    "overall": 76,
+    "potential": 79
+  },
+  "2027-pl-real-flamengo-matias-vina": {
+    "name": "Matías Viña",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "LB",
+    "age": 29,
+    "overall": 76,
+    "potential": 77
+  },
+  "2027-pl-real-flamengo-evertton-araujo": {
+    "name": "Evertton Araújo",
+    "clubId": "real-flamengo",
+    "clubName": "CR Flamengo",
+    "position": "DM",
+    "age": 23,
+    "overall": 73,
+    "potential": 81
+  },
+  "2027-pl-real-palmeiras-gustavo-gomez": {
+    "name": "Gustavo Gómez",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "CB",
+    "age": 33,
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-palmeiras-vitor-roque": {
+    "name": "Vitor Roque",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "ST",
+    "age": 21,
+    "overall": 79,
+    "potential": 88
+  },
+  "2027-pl-real-palmeiras-paulinho": {
+    "name": "Paulinho",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "LW",
+    "age": 26,
+    "overall": 79,
+    "potential": 82
+  },
+  "2027-pl-real-palmeiras-jhon-arias": {
+    "name": "Jhon Arias",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "RW",
+    "age": 29,
+    "overall": 79,
+    "potential": 80
+  },
+  "2027-pl-real-palmeiras-raphael-veiga": {
+    "name": "Raphael Veiga",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "AM",
+    "age": 31,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-palmeiras-andreas-pereira": {
+    "name": "Andreas Pereira",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "CM",
+    "age": 30,
+    "overall": 78,
+    "potential": 79
+  },
+  "2027-pl-real-palmeiras-joaquin-piquerez": {
+    "name": "Joaquín Piquerez",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "LB",
+    "age": 28,
+    "overall": 78,
+    "potential": 79
+  },
+  "2027-pl-real-palmeiras-felipe-anderson": {
+    "name": "Felipe Anderson",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "RW",
+    "age": 33,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-palmeiras-murilo": {
+    "name": "Murilo",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "CB",
+    "age": 29,
+    "overall": 77,
+    "potential": 78
+  },
+  "2027-pl-real-palmeiras-ramon-sosa": {
+    "name": "Ramón Sosa",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "LW",
+    "age": 27,
+    "overall": 77,
+    "potential": 80
+  },
+  "2027-pl-real-palmeiras-mauricio": {
+    "name": "Maurício",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "AM",
+    "age": 25,
+    "overall": 77,
+    "potential": 80
+  },
+  "2027-pl-real-palmeiras-jose-manuel-lopez": {
+    "name": "José Manuel López",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "ST",
+    "age": 26,
+    "overall": 76,
+    "potential": 79
+  },
+  "2027-pl-real-palmeiras-carlos-miguel": {
+    "name": "Carlos Miguel",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "GK",
+    "age": 28,
+    "overall": 76,
+    "potential": 78
+  },
+  "2027-pl-real-palmeiras-marlon-freitas": {
+    "name": "Marlon Freitas",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "CM",
+    "age": 31,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-palmeiras-alexander-barboza": {
+    "name": "Alexander Barboza",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "CB",
+    "age": 31,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-palmeiras-emiliano-martinez": {
+    "name": "Emiliano Martínez",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "DM",
+    "age": 27,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-palmeiras-agustin-giay": {
+    "name": "Agustín Giay",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "RB",
+    "age": 22,
+    "overall": 74,
+    "potential": 83
+  },
+  "2027-pl-real-palmeiras-khellven": {
+    "name": "Khellven",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "RB",
+    "age": 25,
+    "overall": 74,
+    "potential": 78
+  },
+  "2027-pl-real-palmeiras-luighi": {
+    "name": "Luighi",
+    "clubId": "real-palmeiras",
+    "clubName": "SE Palmeiras",
+    "position": "ST",
+    "age": 20,
+    "overall": 71,
+    "potential": 83
+  },
+  "2027-pl-real-botafogo-hakim-ziyech": {
+    "name": "Hakim Ziyech",
+    "clubId": "real-botafogo",
+    "clubName": "Botafogo FR",
+    "position": "RW",
+    "age": 33,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-botafogo-alex-telles": {
+    "name": "Alex Telles",
+    "clubId": "real-botafogo",
+    "clubName": "Botafogo FR",
+    "position": "LB",
+    "age": 34,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-botafogo-arthur-cabral": {
+    "name": "Arthur Cabral",
+    "clubId": "real-botafogo",
+    "clubName": "Botafogo FR",
+    "position": "ST",
+    "age": 28,
+    "overall": 77,
+    "potential": 78
+  },
+  "2027-pl-real-botafogo-cristian-medina": {
+    "name": "Cristian Medina",
+    "clubId": "real-botafogo",
+    "clubName": "Botafogo FR",
+    "position": "CM",
+    "age": 24,
+    "overall": 76,
+    "potential": 82
+  },
+  "2027-pl-real-botafogo-nahuel-ferraresi": {
+    "name": "Nahuel Ferraresi",
+    "clubId": "real-botafogo",
+    "clubName": "Botafogo FR",
+    "position": "CB",
+    "age": 28,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-botafogo-vitinho": {
+    "name": "Vitinho",
+    "clubId": "real-botafogo",
+    "clubName": "Botafogo FR",
+    "position": "RB",
+    "age": 27,
+    "overall": 75,
+    "potential": 76
+  },
+  "2027-pl-real-botafogo-artur": {
+    "name": "Artur",
+    "clubId": "real-botafogo",
+    "clubName": "Botafogo FR",
+    "position": "RW",
+    "age": 28,
+    "overall": 75,
+    "potential": 76
+  },
+  "2027-pl-real-botafogo-matheus-martins": {
+    "name": "Matheus Martins",
+    "clubId": "real-botafogo",
+    "clubName": "Botafogo FR",
+    "position": "LW",
+    "age": 23,
+    "overall": 74,
+    "potential": 81
+  },
+  "2027-pl-real-botafogo-alvaro-montoro": {
+    "name": "Álvaro Montoro",
+    "clubId": "real-botafogo",
+    "clubName": "Botafogo FR",
+    "position": "AM",
+    "age": 19,
+    "overall": 73,
+    "potential": 84
+  },
+  "2027-pl-real-botafogo-mateo-ponte": {
+    "name": "Mateo Ponte",
+    "clubId": "real-botafogo",
+    "clubName": "Botafogo FR",
+    "position": "RB",
+    "age": 23,
+    "overall": 73,
+    "potential": 80
+  },
+  "2027-pl-real-atletico-mg-fred": {
+    "name": "Fred",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "CM",
+    "age": 33,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-atletico-mg-renan-lodi": {
+    "name": "Renan Lodi",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "LB",
+    "age": 28,
+    "overall": 78,
+    "potential": 79
+  },
+  "2027-pl-real-atletico-mg-everson": {
+    "name": "Everson",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "GK",
+    "age": 36,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-atletico-mg-gustavo-scarpa": {
+    "name": "Gustavo Scarpa",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "AM",
+    "age": 32,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-atletico-mg-mateo-cassierra": {
+    "name": "Mateo Cassierra",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "ST",
+    "age": 29,
+    "overall": 77,
+    "potential": 78
+  },
+  "2027-pl-real-atletico-mg-lyanco": {
+    "name": "Lyanco",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "CB",
+    "age": 29,
+    "overall": 76,
+    "potential": 77
+  },
+  "2027-pl-real-atletico-mg-kevin-castano": {
+    "name": "Kevin Castaño",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "DM",
+    "age": 26,
+    "overall": 76,
+    "potential": 80
+  },
+  "2027-pl-real-atletico-mg-alan-franco": {
+    "name": "Alan Franco",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "DM",
+    "age": 28,
+    "overall": 76,
+    "potential": 77
+  },
+  "2027-pl-real-atletico-mg-angelo-preciado": {
+    "name": "Ángelo Preciado",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "RB",
+    "age": 28,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-atletico-mg-tomas-cuello": {
+    "name": "Tomás Cuello",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "LW",
+    "age": 26,
+    "overall": 75,
+    "potential": 78
+  },
+  "2027-pl-real-atletico-mg-dudu": {
+    "name": "Dudu",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "LW",
+    "age": 34,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-atletico-mg-junior-santos": {
+    "name": "Júnior Santos",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "RW",
+    "age": 32,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-atletico-mg-alexsander": {
+    "name": "Alexsander",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "DM",
+    "age": 23,
+    "overall": 74,
+    "potential": 81
+  },
+  "2027-pl-real-atletico-mg-alan-minda": {
+    "name": "Alan Minda",
+    "clubId": "real-atletico-mg",
+    "clubName": "Clube Atlético Mineiro",
+    "position": "RW",
+    "age": 23,
+    "overall": 74,
+    "potential": 81
+  },
+  "2027-pl-real-saopaulo-lucas-moura": {
+    "name": "Lucas Moura",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "AM",
+    "age": 34,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-saopaulo-jonathan-calleri": {
+    "name": "Jonathan Calleri",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "ST",
+    "age": 33,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-saopaulo-robert-arboleda": {
+    "name": "Robert Arboleda",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "CB",
+    "age": 35,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-saopaulo-wendell": {
+    "name": "Wendell",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "LB",
+    "age": 33,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-saopaulo-pablo-maia": {
+    "name": "Pablo Maia",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "DM",
+    "age": 24,
+    "overall": 76,
+    "potential": 82
+  },
+  "2027-pl-real-saopaulo-marcos-antonio": {
+    "name": "Marcos Antônio",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "CM",
+    "age": 26,
+    "overall": 76,
+    "potential": 79
+  },
+  "2027-pl-real-saopaulo-luciano": {
+    "name": "Luciano",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "ST",
+    "age": 33,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-saopaulo-rafael": {
+    "name": "Rafael",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "GK",
+    "age": 37,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-saopaulo-enzo-diaz": {
+    "name": "Enzo Díaz",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "LB",
+    "age": 31,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-saopaulo-damian-bobadilla": {
+    "name": "Damián Bobadilla",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "DM",
+    "age": 25,
+    "overall": 75,
+    "potential": 79
+  },
+  "2027-pl-real-saopaulo-pedro-lima": {
+    "name": "Pedro Lima",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "RB",
+    "age": 20,
+    "overall": 72,
+    "potential": 83
+  },
+  "2027-pl-real-saopaulo-ryan-francisco": {
+    "name": "Ryan Francisco",
+    "clubId": "real-saopaulo",
+    "clubName": "São Paulo FC",
+    "position": "ST",
+    "age": 20,
+    "overall": 71,
+    "potential": 83
+  },
+  "2027-pl-real-corinthians-memphis-depay": {
+    "name": "Memphis Depay",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "ST",
+    "age": 32,
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-corinthians-rodrigo-garro": {
+    "name": "Rodrigo Garro",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "AM",
+    "age": 28,
+    "overall": 79,
+    "potential": 81
+  },
+  "2027-pl-real-corinthians-hugo-souza": {
+    "name": "Hugo Souza",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "GK",
+    "age": 27,
+    "overall": 77,
+    "potential": 80
+  },
+  "2027-pl-real-corinthians-andre-carrillo": {
+    "name": "André Carrillo",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "CM",
+    "age": 35,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-corinthians-gabriel-paulista": {
+    "name": "Gabriel Paulista",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "CB",
+    "age": 36,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-corinthians-andre-ramalho": {
+    "name": "André Ramalho",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "CB",
+    "age": 34,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-corinthians-raniele": {
+    "name": "Raniele",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "DM",
+    "age": 30,
+    "overall": 75,
+    "potential": 76
+  },
+  "2027-pl-real-corinthians-matheuzinho": {
+    "name": "Matheuzinho",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "RB",
+    "age": 26,
+    "overall": 75,
+    "potential": 78
+  },
+  "2027-pl-real-corinthians-felix-torres": {
+    "name": "Félix Torres",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "CB",
+    "age": 29,
+    "overall": 75,
+    "potential": 76
+  },
+  "2027-pl-real-corinthians-jesse-lingard": {
+    "name": "Jesse Lingard",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "AM",
+    "age": 34,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-corinthians-breno-bidon": {
+    "name": "Breno Bidon",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "CM",
+    "age": 21,
+    "overall": 74,
+    "potential": 84
+  },
+  "2027-pl-real-corinthians-matheus-bidu": {
+    "name": "Matheus Bidu",
+    "clubId": "real-corinthians",
+    "clubName": "SC Corinthians Paulista",
+    "position": "LB",
+    "age": 27,
+    "overall": 74,
+    "potential": 76
+  },
+  "2027-pl-real-internacional-alan-patrick": {
+    "name": "Alan Patrick",
+    "clubId": "real-internacional",
+    "clubName": "SC Internacional",
+    "position": "AM",
+    "age": 35,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-internacional-antonio-sanabria": {
+    "name": "Antonio Sanabria",
+    "clubId": "real-internacional",
+    "clubName": "SC Internacional",
+    "position": "ST",
+    "age": 30,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-internacional-guillermo-maripan": {
+    "name": "Guillermo Maripán",
+    "clubId": "real-internacional",
+    "clubName": "SC Internacional",
+    "position": "CB",
+    "age": 32,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-internacional-alexandro-bernabei": {
+    "name": "Alexandro Bernabei",
+    "clubId": "real-internacional",
+    "clubName": "SC Internacional",
+    "position": "LB",
+    "age": 26,
+    "overall": 76,
+    "potential": 79
+  },
+  "2027-pl-real-internacional-niclas-eliasson": {
+    "name": "Niclas Eliasson",
+    "clubId": "real-internacional",
+    "clubName": "SC Internacional",
+    "position": "RW",
+    "age": 31,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-internacional-johan-carbonero": {
+    "name": "Johan Carbonero",
+    "clubId": "real-internacional",
+    "clubName": "SC Internacional",
+    "position": "LW",
+    "age": 27,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-internacional-rodrigo-villagra": {
+    "name": "Rodrigo Villagra",
+    "clubId": "real-internacional",
+    "clubName": "SC Internacional",
+    "position": "DM",
+    "age": 25,
+    "overall": 75,
+    "potential": 79
+  },
+  "2027-pl-real-internacional-braian-aguirre": {
+    "name": "Braian Aguirre",
+    "clubId": "real-internacional",
+    "clubName": "SC Internacional",
+    "position": "RB",
+    "age": 26,
+    "overall": 74,
+    "potential": 77
+  },
+  "2027-pl-real-gremio-weverton": {
+    "name": "Weverton",
+    "clubId": "real-gremio",
+    "clubName": "Grêmio FBPA",
+    "position": "GK",
+    "age": 39,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-gremio-mathias-villasanti": {
+    "name": "Mathías Villasanti",
+    "clubId": "real-gremio",
+    "clubName": "Grêmio FBPA",
+    "position": "DM",
+    "age": 29,
+    "overall": 77,
+    "potential": 78
+  },
+  "2027-pl-real-gremio-tete": {
+    "name": "Tetê",
+    "clubId": "real-gremio",
+    "clubName": "Grêmio FBPA",
+    "position": "RW",
+    "age": 26,
+    "overall": 77,
+    "potential": 80
+  },
+  "2027-pl-real-gremio-martin-braithwaite": {
+    "name": "Martin Braithwaite",
+    "clubId": "real-gremio",
+    "clubName": "Grêmio FBPA",
+    "position": "ST",
+    "age": 35,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-gremio-juan-nardoni": {
+    "name": "Juan Nardoni",
+    "clubId": "real-gremio",
+    "clubName": "Grêmio FBPA",
+    "position": "CM",
+    "age": 24,
+    "overall": 76,
+    "potential": 82
+  },
+  "2027-pl-real-gremio-cristian-olivera": {
+    "name": "Cristian Olivera",
+    "clubId": "real-gremio",
+    "clubName": "Grêmio FBPA",
+    "position": "RW",
+    "age": 24,
+    "overall": 76,
+    "potential": 81
+  },
+  "2027-pl-real-gremio-fabian-balbuena": {
+    "name": "Fabián Balbuena",
+    "clubId": "real-gremio",
+    "clubName": "Grêmio FBPA",
+    "position": "CB",
+    "age": 35,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-gremio-marlon": {
+    "name": "Marlon",
+    "clubId": "real-gremio",
+    "clubName": "Grêmio FBPA",
+    "position": "LB",
+    "age": 29,
+    "overall": 75,
+    "potential": 76
+  },
+  "2027-pl-real-gremio-alexander-aravena": {
+    "name": "Alexander Aravena",
+    "clubId": "real-gremio",
+    "clubName": "Grêmio FBPA",
+    "position": "LW",
+    "age": 24,
+    "overall": 74,
+    "potential": 80
+  },
+  "2027-pl-real-gremio-walter-kannemann": {
+    "name": "Walter Kannemann",
+    "clubId": "real-gremio",
+    "clubName": "Grêmio FBPA",
+    "position": "CB",
+    "age": 35,
+    "overall": 74,
+    "potential": 74
+  },
+  "2027-pl-real-cruzeiro-gerson": {
+    "name": "Gerson",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "CM",
+    "age": 29,
+    "overall": 80,
+    "potential": 81
+  },
+  "2027-pl-real-cruzeiro-matheus-pereira": {
+    "name": "Matheus Pereira",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "AM",
+    "age": 30,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-cruzeiro-luis-sinisterra": {
+    "name": "Luis Sinisterra",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "LW",
+    "age": 27,
+    "overall": 79,
+    "potential": 81
+  },
+  "2027-pl-real-cruzeiro-fabricio-bruno": {
+    "name": "Fabrício Bruno",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "CB",
+    "age": 30,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-cruzeiro-gabriel-pec": {
+    "name": "Gabriel Pec",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "RW",
+    "age": 25,
+    "overall": 77,
+    "potential": 81
+  },
+  "2027-pl-real-cruzeiro-matheus-henrique": {
+    "name": "Matheus Henrique",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "CM",
+    "age": 29,
+    "overall": 77,
+    "potential": 78
+  },
+  "2027-pl-real-cruzeiro-kaio-jorge": {
+    "name": "Kaio Jorge",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "ST",
+    "age": 24,
+    "overall": 76,
+    "potential": 81
+  },
+  "2027-pl-real-cruzeiro-william": {
+    "name": "William",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "RB",
+    "age": 31,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-cruzeiro-cassio": {
+    "name": "Cássio",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "GK",
+    "age": 39,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-cruzeiro-luciano-rodriguez": {
+    "name": "Luciano Rodríguez",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "ST",
+    "age": 23,
+    "overall": 75,
+    "potential": 84
+  },
+  "2027-pl-real-cruzeiro-lucas-romero": {
+    "name": "Lucas Romero",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "DM",
+    "age": 32,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-cruzeiro-walace": {
+    "name": "Walace",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "DM",
+    "age": 31,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-cruzeiro-keny-arroyo": {
+    "name": "Keny Arroyo",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "LW",
+    "age": 20,
+    "overall": 73,
+    "potential": 84
+  },
+  "2027-pl-real-cruzeiro-neiser-villarreal": {
+    "name": "Néiser Villarreal",
+    "clubId": "real-cruzeiro",
+    "clubName": "Cruzeiro EC",
+    "position": "ST",
+    "age": 21,
+    "overall": 72,
+    "potential": 84
+  },
+  "2027-pl-real-fluminense-thiago-silva": {
+    "name": "Thiago Silva",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "CB",
+    "age": 42,
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-fluminense-hulk": {
+    "name": "Hulk",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "ST",
+    "age": 40,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-fluminense-guilherme-arana": {
+    "name": "Guilherme Arana",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "LB",
+    "age": 29,
+    "overall": 78,
+    "potential": 79
+  },
+  "2027-pl-real-fluminense-lucho-acosta": {
+    "name": "Lucho Acosta",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "AM",
+    "age": 32,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-fluminense-jefferson-savarino": {
+    "name": "Jefferson Savarino",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "LW",
+    "age": 30,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-fluminense-fabio": {
+    "name": "Fábio",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "GK",
+    "age": 46,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-fluminense-yeferson-soteldo": {
+    "name": "Yeferson Soteldo",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "LW",
+    "age": 29,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-fluminense-matheus-martinelli": {
+    "name": "Matheus Martinelli",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "CM",
+    "age": 25,
+    "overall": 76,
+    "potential": 79
+  },
+  "2027-pl-real-fluminense-agustin-canobbio": {
+    "name": "Agustín Canobbio",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "RW",
+    "age": 28,
+    "overall": 75,
+    "potential": 76
+  },
+  "2027-pl-real-fluminense-hercules": {
+    "name": "Hércules",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "DM",
+    "age": 26,
+    "overall": 75,
+    "potential": 79
+  },
+  "2027-pl-real-fluminense-german-cano": {
+    "name": "Germán Cano",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "ST",
+    "age": 38,
+    "overall": 74,
+    "potential": 74
+  },
+  "2027-pl-real-fluminense-john-kennedy": {
+    "name": "John Kennedy",
+    "clubId": "real-fluminense",
+    "clubName": "Fluminense FC",
+    "position": "ST",
+    "age": 24,
+    "overall": 74,
+    "potential": 79
+  },
+  "2027-pl-real-bahia-jean-lucas": {
+    "name": "Jean Lucas",
+    "clubId": "real-bahia",
+    "clubName": "EC Bahia",
+    "position": "CM",
+    "age": 28,
+    "overall": 77,
+    "potential": 78
+  },
+  "2027-pl-real-bahia-caio-alexandre": {
+    "name": "Caio Alexandre",
+    "clubId": "real-bahia",
+    "clubName": "EC Bahia",
+    "position": "DM",
+    "age": 27,
+    "overall": 76,
+    "potential": 77
+  },
+  "2027-pl-real-bahia-luciano-juba": {
+    "name": "Luciano Juba",
+    "clubId": "real-bahia",
+    "clubName": "EC Bahia",
+    "position": "LB",
+    "age": 27,
+    "overall": 76,
+    "potential": 77
+  },
+  "2027-pl-real-bahia-erick-pulga": {
+    "name": "Erick Pulga",
+    "clubId": "real-bahia",
+    "clubName": "EC Bahia",
+    "position": "LW",
+    "age": 26,
+    "overall": 75,
+    "potential": 79
+  },
+  "2027-pl-real-bahia-wagner-leonardo": {
+    "name": "Wagner Leonardo",
+    "clubId": "real-bahia",
+    "clubName": "EC Bahia",
+    "position": "CB",
+    "age": 27,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-bahia-alejo-veliz": {
+    "name": "Alejo Véliz",
+    "clubId": "real-bahia",
+    "clubName": "EC Bahia",
+    "position": "ST",
+    "age": 23,
+    "overall": 74,
+    "potential": 83
+  },
+  "2027-pl-real-bahia-rodrigo-nestor": {
+    "name": "Rodrigo Nestor",
+    "clubId": "real-bahia",
+    "clubName": "EC Bahia",
+    "position": "CM",
+    "age": 26,
+    "overall": 74,
+    "potential": 77
+  },
+  "2027-pl-real-bahia-guido-herrera": {
+    "name": "Guido Herrera",
+    "clubId": "real-bahia",
+    "clubName": "EC Bahia",
+    "position": "GK",
+    "age": 34,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-fortaleza-joao-ricardo": {
+    "name": "João Ricardo",
+    "clubId": "real-fortaleza",
+    "clubName": "Fortaleza EC",
+    "position": "GK",
+    "age": 38,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-fortaleza-tomas-pochettino": {
+    "name": "Tomás Pochettino",
+    "clubId": "real-fortaleza",
+    "clubName": "Fortaleza EC",
+    "position": "AM",
+    "age": 30,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-fortaleza-benjamin-kuscevic": {
+    "name": "Benjamín Kuscevic",
+    "clubId": "real-fortaleza",
+    "clubName": "Fortaleza EC",
+    "position": "CB",
+    "age": 30,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-fortaleza-eros-mancuso": {
+    "name": "Eros Mancuso",
+    "clubId": "real-fortaleza",
+    "clubName": "Fortaleza EC",
+    "position": "RB",
+    "age": 27,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-fortaleza-gabriel-fuentes": {
+    "name": "Gabriel Fuentes",
+    "clubId": "real-fortaleza",
+    "clubName": "Fortaleza EC",
+    "position": "LB",
+    "age": 29,
+    "overall": 74,
+    "potential": 75
+  },
+  "2027-pl-real-fortaleza-matheus-pereira": {
+    "name": "Matheus Pereira",
+    "clubId": "real-fortaleza",
+    "clubName": "Fortaleza EC",
+    "position": "AM",
+    "age": 28,
+    "overall": 74,
+    "potential": 76
+  },
+  "2027-pl-real-vasco-leo-jardim": {
+    "name": "Léo Jardim",
+    "clubId": "real-vasco",
+    "clubName": "CR Vasco da Gama",
+    "position": "GK",
+    "age": 31,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-vasco-carlos-cuesta": {
+    "name": "Carlos Cuesta",
+    "clubId": "real-vasco",
+    "clubName": "CR Vasco da Gama",
+    "position": "CB",
+    "age": 27,
+    "overall": 77,
+    "potential": 79
+  },
+  "2027-pl-real-vasco-lucas-piton": {
+    "name": "Lucas Piton",
+    "clubId": "real-vasco",
+    "clubName": "CR Vasco da Gama",
+    "position": "LB",
+    "age": 26,
+    "overall": 76,
+    "potential": 79
+  },
+  "2027-pl-real-vasco-santiago-sosa": {
+    "name": "Santiago Sosa",
+    "clubId": "real-vasco",
+    "clubName": "CR Vasco da Gama",
+    "position": "DM",
+    "age": 27,
+    "overall": 76,
+    "potential": 78
+  },
+  "2027-pl-real-vasco-facundo-colidio": {
+    "name": "Facundo Colidio",
+    "clubId": "real-vasco",
+    "clubName": "CR Vasco da Gama",
+    "position": "ST",
+    "age": 26,
+    "overall": 76,
+    "potential": 79
+  },
+  "2027-pl-real-vasco-carlos-vinicius": {
+    "name": "Carlos Vinícius",
+    "clubId": "real-vasco",
+    "clubName": "CR Vasco da Gama",
+    "position": "ST",
+    "age": 31,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-vasco-brenner": {
+    "name": "Brenner",
+    "clubId": "real-vasco",
+    "clubName": "CR Vasco da Gama",
+    "position": "ST",
+    "age": 26,
+    "overall": 75,
+    "potential": 78
+  },
+  "2027-pl-real-vasco-robert-renan": {
+    "name": "Robert Renan",
+    "clubId": "real-vasco",
+    "clubName": "CR Vasco da Gama",
+    "position": "CB",
+    "age": 23,
+    "overall": 74,
+    "potential": 83
+  },
+  "2027-pl-real-vasco-andres-gomez": {
+    "name": "Andrés Gómez",
+    "clubId": "real-vasco",
+    "clubName": "CR Vasco da Gama",
+    "position": "RW",
+    "age": 24,
+    "overall": 74,
+    "potential": 80
+  },
+  "2027-pl-real-vasco-cuiabano": {
+    "name": "Cuiabano",
+    "clubId": "real-vasco",
+    "clubName": "CR Vasco da Gama",
+    "position": "LB",
+    "age": 23,
+    "overall": 74,
+    "potential": 80
+  },
+  "2027-pl-real-santos-neymar": {
+    "name": "Neymar",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "AM",
+    "age": 34,
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-santos-philippe-coutinho": {
+    "name": "Philippe Coutinho",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "AM",
+    "age": 34,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-santos-everton-cebolinha": {
+    "name": "Everton Cebolinha",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "LW",
+    "age": 30,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-santos-gabriel-barbosa": {
+    "name": "Gabriel Barbosa",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "ST",
+    "age": 30,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-santos-arthur": {
+    "name": "Arthur",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "CM",
+    "age": 30,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-santos-lucas-verissimo": {
+    "name": "Lucas Veríssimo",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "CB",
+    "age": 31,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-santos-gabriel-brazao": {
+    "name": "Gabriel Brazão",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "GK",
+    "age": 26,
+    "overall": 76,
+    "potential": 80
+  },
+  "2027-pl-real-santos-benjamin-rollheiser": {
+    "name": "Benjamín Rollheiser",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "AM",
+    "age": 26,
+    "overall": 76,
+    "potential": 80
+  },
+  "2027-pl-real-santos-rodinei": {
+    "name": "Rodinei",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "RB",
+    "age": 34,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-santos-alvaro-barreal": {
+    "name": "Álvaro Barreal",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "LW",
+    "age": 26,
+    "overall": 75,
+    "potential": 78
+  },
+  "2027-pl-real-santos-rony": {
+    "name": "Rony",
+    "clubId": "real-santos",
+    "clubName": "Santos FC",
+    "position": "RW",
+    "age": 31,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-athletico-pr-lucas-esquivel": {
+    "name": "Lucas Esquivel",
+    "clubId": "real-athletico-pr",
+    "clubName": "Club Athletico Paranaense",
+    "position": "LB",
+    "age": 25,
+    "overall": 75,
+    "potential": 79
+  },
+  "2027-pl-real-athletico-pr-bruno-zapelli": {
+    "name": "Bruno Zapelli",
+    "clubId": "real-athletico-pr",
+    "clubName": "Club Athletico Paranaense",
+    "position": "AM",
+    "age": 24,
+    "overall": 75,
+    "potential": 81
+  },
+  "2027-pl-real-athletico-pr-mycael": {
+    "name": "Mycael",
+    "clubId": "real-athletico-pr",
+    "clubName": "Club Athletico Paranaense",
+    "position": "GK",
+    "age": 22,
+    "overall": 74,
+    "potential": 82
+  },
+  "2027-pl-real-athletico-pr-juan-portilla": {
+    "name": "Juan Portilla",
+    "clubId": "real-athletico-pr",
+    "clubName": "Club Athletico Paranaense",
+    "position": "DM",
+    "age": 28,
+    "overall": 74,
+    "potential": 75
+  },
+  "2027-pl-real-athletico-pr-luiz-gustavo": {
+    "name": "Luiz Gustavo",
+    "clubId": "real-athletico-pr",
+    "clubName": "Club Athletico Paranaense",
+    "position": "DM",
+    "age": 39,
+    "overall": 74,
+    "potential": 74
+  },
+  "2027-pl-real-athletico-pr-luan-candido": {
+    "name": "Luan Cândido",
+    "clubId": "real-athletico-pr",
+    "clubName": "Club Athletico Paranaense",
+    "position": "LB",
+    "age": 25,
+    "overall": 74,
+    "potential": 77
+  },
+  "2027-pl-real-bragantino-cleiton": {
+    "name": "Cleiton",
+    "clubId": "real-bragantino",
+    "clubName": "Red Bull Bragantino",
+    "position": "GK",
+    "age": 29,
+    "overall": 76,
+    "potential": 77
+  },
+  "2027-pl-real-bragantino-juninho-capixaba": {
+    "name": "Juninho Capixaba",
+    "clubId": "real-bragantino",
+    "clubName": "Red Bull Bragantino",
+    "position": "LB",
+    "age": 29,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-bragantino-isidro-pitta": {
+    "name": "Isidro Pitta",
+    "clubId": "real-bragantino",
+    "clubName": "Red Bull Bragantino",
+    "position": "ST",
+    "age": 27,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-bragantino-eduardo-sasha": {
+    "name": "Eduardo Sasha",
+    "clubId": "real-bragantino",
+    "clubName": "Red Bull Bragantino",
+    "position": "ST",
+    "age": 34,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-bragantino-eric-ramires": {
+    "name": "Eric Ramires",
+    "clubId": "real-bragantino",
+    "clubName": "Red Bull Bragantino",
+    "position": "CM",
+    "age": 26,
+    "overall": 74,
+    "potential": 78
+  },
+  "2027-pl-real-bragantino-vanderlan": {
+    "name": "Vanderlan",
+    "clubId": "real-bragantino",
+    "clubName": "Red Bull Bragantino",
+    "position": "LB",
+    "age": 24,
+    "overall": 74,
+    "potential": 79
+  },
+  "2027-pl-real-vitoria-lucas-arcanjo": {
+    "name": "Lucas Arcanjo",
+    "clubId": "real-vitoria",
+    "clubName": "EC Vitória",
+    "position": "GK",
+    "age": 28,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-vitoria-matheuzinho": {
+    "name": "Matheuzinho",
+    "clubId": "real-vitoria",
+    "clubName": "EC Vitória",
+    "position": "AM",
+    "age": 29,
+    "overall": 75,
+    "potential": 76
+  },
+  "2027-pl-real-coritiba-lucas-ronier": {
+    "name": "Lucas Ronier",
+    "clubId": "real-coritiba",
+    "clubName": "Coritiba FBC",
+    "position": "RW",
+    "age": 22,
+    "overall": 73,
+    "potential": 81
+  },
+  "2027-pl-real-coritiba-pedro-morisco": {
+    "name": "Pedro Morisco",
+    "clubId": "real-coritiba",
+    "clubName": "Coritiba FBC",
+    "position": "GK",
+    "age": 22,
+    "overall": 73,
+    "potential": 81
+  },
+  "2027-pl-real-mirassol-walter": {
+    "name": "Walter",
+    "clubId": "real-mirassol",
+    "clubName": "Mirassol FC",
+    "position": "GK",
+    "age": 39,
+    "overall": 74,
+    "potential": 74
+  },
+  "2027-pl-real-mirassol-reinaldo": {
+    "name": "Reinaldo",
+    "clubId": "real-mirassol",
+    "clubName": "Mirassol FC",
+    "position": "LB",
+    "age": 37,
+    "overall": 74,
+    "potential": 74
+  },
+  "2027-pl-real-sport-kervin-andrade": {
+    "name": "Kervin Andrade",
+    "clubId": "real-sport",
+    "clubName": "Sport Club do Recife",
+    "position": "AM",
+    "age": 21,
+    "overall": 73,
+    "potential": 82
+  },
+  "2027-pl-real-ceara-vinicius-zanocelo": {
+    "name": "Vinicius Zanocelo",
+    "clubId": "real-ceara",
+    "clubName": "Ceará SC",
+    "position": "CM",
+    "age": 25,
+    "overall": 73,
+    "potential": 77
+  },
+  "2027-pl-real-river-plate-t-almada": {
+    "name": "T. Almada",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "RW",
+    "age": 25,
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-river-plate-angel-correa": {
+    "name": "Ángel Correa",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "ST",
+    "age": 31,
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-river-plate-nicolas-otamendi": {
+    "name": "Nicolás Otamendi",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "CB",
+    "age": 38,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-river-plate-marcos-acuna": {
+    "name": "Marcos Acuña",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "LB",
+    "age": 35,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-river-plate-gonzalo-montiel": {
+    "name": "Gonzalo Montiel",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "RB",
+    "age": 29,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-river-plate-lucas-martinez-quarta": {
+    "name": "Lucas Martínez Quarta",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "CB",
+    "age": 30,
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-river-plate-anibal-moreno": {
+    "name": "Aníbal Moreno",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "CM",
+    "age": 27,
+    "overall": 78,
+    "potential": 80
+  },
+  "2027-pl-real-river-plate-mauro-arambarri": {
+    "name": "Mauro Arambarri",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "CM",
+    "age": 31,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-river-plate-lucas-beltran": {
+    "name": "Lucas Beltrán",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "ST",
+    "age": 25,
+    "overall": 78,
+    "potential": 81
+  },
+  "2027-pl-real-river-plate-j-quintero": {
+    "name": "J. Quintero",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "LW",
+    "age": 33,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-river-plate-sebastian-driussi": {
+    "name": "Sebastián Driussi",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "ST",
+    "age": 30,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-river-plate-rafael-borre": {
+    "name": "Rafael Borré",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "ST",
+    "age": 31,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-river-plate-p-diaz": {
+    "name": "P. Díaz",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "CB",
+    "age": 31,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-river-plate-g-pezzella": {
+    "name": "G. Pezzella",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "CB",
+    "age": 35,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-river-plate-k-paez": {
+    "name": "K. Páez",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "LW",
+    "age": 19,
+    "overall": 75,
+    "potential": 87
+  },
+  "2027-pl-real-river-plate-agustin-ruberto": {
+    "name": "Agustín Ruberto",
+    "clubId": "real-river-plate",
+    "clubName": "CA River Plate",
+    "position": "ST",
+    "age": 20,
+    "overall": 72,
+    "potential": 84
+  },
+  "2027-pl-real-boca-juniors-leandro-paredes": {
+    "name": "Leandro Paredes",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "CM",
+    "age": 32,
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-boca-juniors-e-cavani": {
+    "name": "E. Cavani",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "ST",
+    "age": 39,
+    "overall": 78,
+    "potential": 78
+  },
+  "2027-pl-real-boca-juniors-santiago-ascacibar": {
+    "name": "Santiago Ascacíbar",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "CM",
+    "age": 29,
+    "overall": 77,
+    "potential": 78
+  },
+  "2027-pl-real-boca-juniors-miguel-merentiel": {
+    "name": "Miguel Merentiel",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "ST",
+    "age": 30,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-boca-juniors-ander-herrera": {
+    "name": "Ander Herrera",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "RW",
+    "age": 36,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-boca-juniors-enner-valencia": {
+    "name": "Enner Valencia",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "ST",
+    "age": 37,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-boca-juniors-k-zenon": {
+    "name": "K. Zenón",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "LW",
+    "age": 25,
+    "overall": 76,
+    "potential": 81
+  },
+  "2027-pl-real-boca-juniors-alan-velasco": {
+    "name": "Alan Velasco",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "LW",
+    "age": 24,
+    "overall": 76,
+    "potential": 81
+  },
+  "2027-pl-real-boca-juniors-e-zeballos": {
+    "name": "E. Zeballos",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "RW",
+    "age": 24,
+    "overall": 75,
+    "potential": 81
+  },
+  "2027-pl-real-boca-juniors-carlos-palacios": {
+    "name": "Carlos Palacios",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "AM",
+    "age": 26,
+    "overall": 75,
+    "potential": 79
+  },
+  "2027-pl-real-boca-juniors-leandro-brey": {
+    "name": "Leandro Brey",
+    "clubId": "real-boca-juniors",
+    "clubName": "CA Boca Juniors",
+    "position": "GK",
+    "age": 24,
+    "overall": 74,
+    "potential": 81
+  },
+  "2027-pl-real-racing-adrian-martinez": {
+    "name": "Adrián Martínez",
+    "clubId": "real-racing",
+    "clubName": "Racing Club",
+    "position": "ST",
+    "age": 34,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-racing-valentin-carboni": {
+    "name": "Valentín Carboni",
+    "clubId": "real-racing",
+    "clubName": "Racing Club",
+    "position": "RW",
+    "age": 21,
+    "overall": 76,
+    "potential": 86
+  },
+  "2027-pl-real-racing-marco-di-cesare": {
+    "name": "Marco Di Césare",
+    "clubId": "real-racing",
+    "clubName": "Racing Club",
+    "position": "CB",
+    "age": 24,
+    "overall": 76,
+    "potential": 82
+  },
+  "2027-pl-real-racing-matias-zaracho": {
+    "name": "Matías Zaracho",
+    "clubId": "real-racing",
+    "clubName": "Racing Club",
+    "position": "CM",
+    "age": 28,
+    "overall": 76,
+    "potential": 77
+  },
+  "2027-pl-real-racing-g-martirena": {
+    "name": "G. Martirena",
+    "clubId": "real-racing",
+    "clubName": "Racing Club",
+    "position": "RB",
+    "age": 26,
+    "overall": 76,
+    "potential": 79
+  },
+  "2027-pl-real-racing-facundo-cambeses": {
+    "name": "Facundo Cambeses",
+    "clubId": "real-racing",
+    "clubName": "Racing Club",
+    "position": "GK",
+    "age": 24,
+    "overall": 75,
+    "potential": 79
+  },
+  "2027-pl-real-racing-j-nardoni": {
+    "name": "J. Nardoni",
+    "clubId": "real-racing",
+    "clubName": "Racing Club",
+    "position": "CM",
+    "age": 24,
+    "overall": 76,
+    "potential": 81
+  },
+  "2027-pl-real-independiente-k-lomonaco": {
+    "name": "K. Lomónaco",
+    "clubId": "real-independiente",
+    "clubName": "CA Independiente",
+    "position": "CB",
+    "age": 24,
+    "overall": 76,
+    "potential": 82
+  },
+  "2027-pl-real-independiente-santiago-mele": {
+    "name": "Santiago Mele",
+    "clubId": "real-independiente",
+    "clubName": "CA Independiente",
+    "position": "GK",
+    "age": 24,
+    "overall": 76,
+    "potential": 80
+  },
+  "2027-pl-real-independiente-maximiliano-meza": {
+    "name": "Maximiliano Meza",
+    "clubId": "real-independiente",
+    "clubName": "CA Independiente",
+    "position": "AM",
+    "age": 33,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-independiente-santiago-arias": {
+    "name": "Santiago Arias",
+    "clubId": "real-independiente",
+    "clubName": "CA Independiente",
+    "position": "RB",
+    "age": 34,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-san-lorenzo-j-romana": {
+    "name": "J. Romaña",
+    "clubId": "real-san-lorenzo",
+    "clubName": "CA San Lorenzo de Almagro",
+    "position": "CB",
+    "age": 27,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-san-lorenzo-gaston-hernandez": {
+    "name": "Gastón Hernández",
+    "clubId": "real-san-lorenzo",
+    "clubName": "CA San Lorenzo de Almagro",
+    "position": "CB",
+    "age": 28,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-san-lorenzo-f-farias": {
+    "name": "F. Farías",
+    "clubId": "real-san-lorenzo",
+    "clubName": "CA San Lorenzo de Almagro",
+    "position": "AM",
+    "age": 24,
+    "overall": 74,
+    "potential": 80
+  },
+  "2027-pl-real-estudiantes-agustin-marchesin": {
+    "name": "Agustín Marchesín",
+    "clubId": "real-estudiantes",
+    "clubName": "Estudiantes de La Plata",
+    "position": "GK",
+    "age": 24,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-estudiantes-m-rojo": {
+    "name": "M. Rojo",
+    "clubId": "real-estudiantes",
+    "clubName": "Estudiantes de La Plata",
+    "position": "CB",
+    "age": 36,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-estudiantes-lucas-alario": {
+    "name": "Lucas Alario",
+    "clubId": "real-estudiantes",
+    "clubName": "Estudiantes de La Plata",
+    "position": "ST",
+    "age": 34,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-estudiantes-tomas-palacios": {
+    "name": "Tomás Palacios",
+    "clubId": "real-estudiantes",
+    "clubName": "Estudiantes de La Plata",
+    "position": "CB",
+    "age": 23,
+    "overall": 73,
+    "potential": 83
+  },
+  "2027-pl-real-source-2027-arg-primera-rosario-central-angel-di-maria": {
+    "name": "Ángel Di María",
+    "clubId": "real-source-2027-arg-primera-rosario-central",
+    "clubName": "Rosario Central",
+    "position": "LW",
+    "age": 38,
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-source-2027-arg-primera-rosario-central-jeremias-ledesma": {
+    "name": "Jeremías Ledesma",
+    "clubId": "real-source-2027-arg-primera-rosario-central",
+    "clubName": "Rosario Central",
+    "position": "GK",
+    "age": 24,
+    "overall": 77,
+    "potential": 79
+  },
+  "2027-pl-real-source-2027-arg-primera-velez-sarsfield-lucas-robertone": {
+    "name": "Lucas Robertone",
+    "clubId": "real-source-2027-arg-primera-velez-sarsfield",
+    "clubName": "Vélez Sarsfield",
+    "position": "CM",
+    "age": 29,
+    "overall": 77,
+    "potential": 78
+  },
+  "2027-pl-real-source-2027-arg-primera-velez-sarsfield-manuel-lanzini": {
+    "name": "Manuel Lanzini",
+    "clubId": "real-source-2027-arg-primera-velez-sarsfield",
+    "clubName": "Vélez Sarsfield",
+    "position": "AM",
+    "age": 33,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-source-2027-arg-primera-lanus-marcelino-moreno": {
+    "name": "Marcelino Moreno",
+    "clubId": "real-source-2027-arg-primera-lanus",
+    "clubName": "Lanús",
+    "position": "AM",
+    "age": 31,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-penarol-leonardo-fernandez": {
+    "name": "Leonardo Fernández",
+    "clubId": "real-penarol",
+    "clubName": "CA Peñarol",
+    "position": "AM",
+    "age": 28,
+    "overall": 77,
+    "potential": 79
+  },
+  "2027-pl-real-penarol-matias-arezo": {
+    "name": "Matías Arezo",
+    "clubId": "real-penarol",
+    "clubName": "CA Peñarol",
+    "position": "ST",
+    "age": 24,
+    "overall": 75,
+    "potential": 80
+  },
+  "2027-pl-real-penarol-diego-laxalt": {
+    "name": "Diego Laxalt",
+    "clubId": "real-penarol",
+    "clubName": "CA Peñarol",
+    "position": "LB",
+    "age": 33,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-penarol-washington-aguerre": {
+    "name": "Washington Aguerre",
+    "clubId": "real-penarol",
+    "clubName": "CA Peñarol",
+    "position": "GK",
+    "age": 24,
+    "overall": 75,
+    "potential": 77
+  },
+  "2027-pl-real-nacional-uy-s-coates": {
+    "name": "S. Coates",
+    "clubId": "real-nacional-uy",
+    "clubName": "Club Nacional de Football",
+    "position": "CB",
+    "age": 36,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-nacional-uy-n-lopez": {
+    "name": "N. López",
+    "clubId": "real-nacional-uy",
+    "clubName": "Club Nacional de Football",
+    "position": "ST",
+    "age": 32,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-nacional-uy-agustin-rogel": {
+    "name": "Agustín Rogel",
+    "clubId": "real-nacional-uy",
+    "clubName": "Club Nacional de Football",
+    "position": "CB",
+    "age": 29,
+    "overall": 74,
+    "potential": 76
+  },
+  "2027-pl-real-colo-colo-arturo-vidal": {
+    "name": "Arturo Vidal",
+    "clubId": "real-colo-colo",
+    "clubName": "CSD Colo-Colo",
+    "position": "CB",
+    "age": 39,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-colo-colo-claudio-aquino": {
+    "name": "Claudio Aquino",
+    "clubId": "real-colo-colo",
+    "clubName": "CSD Colo-Colo",
+    "position": "RW",
+    "age": 35,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-colo-colo-javier-correa": {
+    "name": "Javier Correa",
+    "clubId": "real-colo-colo",
+    "clubName": "CSD Colo-Colo",
+    "position": "ST",
+    "age": 34,
+    "overall": 74,
+    "potential": 74
+  },
+  "2027-pl-real-atletico-nacional-franco-armani": {
+    "name": "Franco Armani",
+    "clubId": "real-atletico-nacional",
+    "clubName": "Atlético Nacional",
+    "position": "GK",
+    "age": 24,
+    "overall": 77,
+    "potential": 77
+  },
+  "2027-pl-real-atletico-nacional-david-ospina": {
+    "name": "David Ospina",
+    "clubId": "real-atletico-nacional",
+    "clubName": "Atlético Nacional",
+    "position": "GK",
+    "age": 24,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-atletico-nacional-matheus-uribe": {
+    "name": "Matheus Uribe",
+    "clubId": "real-atletico-nacional",
+    "clubName": "Atlético Nacional",
+    "position": "CM",
+    "age": 35,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-atletico-nacional-alfredo-morelos": {
+    "name": "Alfredo Morelos",
+    "clubId": "real-atletico-nacional",
+    "clubName": "Atlético Nacional",
+    "position": "ST",
+    "age": 30,
+    "overall": 76,
+    "potential": 77
+  },
+  "2027-pl-real-atletico-nacional-cristian-arango": {
+    "name": "Cristian Arango",
+    "clubId": "real-atletico-nacional",
+    "clubName": "Atlético Nacional",
+    "position": "ST",
+    "age": 31,
+    "overall": 76,
+    "potential": 76
+  },
+  "2027-pl-real-ldu-quito-alexander-dominguez": {
+    "name": "Alexander Domínguez",
+    "clubId": "real-ldu-quito",
+    "clubName": "LDU Quito",
+    "position": "GK",
+    "age": 24,
+    "overall": 75,
+    "potential": 75
+  },
+  "2027-pl-real-olimpia-py-richard-sanchez": {
+    "name": "Richard Sánchez",
+    "clubId": "real-olimpia-py",
+    "clubName": "Club Olimpia",
+    "position": "CM",
+    "age": 30,
+    "overall": 75,
+    "potential": 76
+  }
+}

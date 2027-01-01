@@ -314,7 +314,7 @@ export function ClubEditorModal({
       };
     }
 
-    const msg = `Atleta ${playerName.trim()} atualizado no ${selectedClub.shortName} (OVR, potencial e idade preservados).`;
+    const msg = `Atleta ${playerName.trim()} atualizado no ${selectedClub.shortName} (GER, potencial e idade preservados).`;
     setFeedback(msg);
     onApplyState(nextState, msg);
   };
@@ -335,7 +335,7 @@ export function ClubEditorModal({
       setError(res.error ?? 'Não foi possível criar o atleta.');
       return;
     }
-    const msg = `${res.createdPlayer.name} (${res.createdPlayer.overall} OVR / POT ${res.createdPlayer.potential}) adicionado ao ${selectedClub.shortName}.`;
+    const msg = `${res.createdPlayer.name} (${res.createdPlayer.overall} GER / POT ${res.createdPlayer.potential}) adicionado ao ${selectedClub.shortName}.`;
     setFeedback(msg);
     setNewName('');
     onApplyState(res.state, msg);
@@ -549,7 +549,7 @@ export function ClubEditorModal({
                 >
                   {sortedClubPlayers.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {POSITION_LABEL_PT[p.position]} · {p.name} · OVR {p.overall} / POT {p.potential} ({p.age}a)
+                      {POSITION_LABEL_PT[p.position]} · {p.name} · GER {p.overall} / POT {p.potential} ({p.age}a)
                     </option>
                   ))}
                 </select>
@@ -599,7 +599,7 @@ export function ClubEditorModal({
                         </div>
                       </div>
                       <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
-                        <div className="text-[10px] text-white/50">Nota Geral (OVR)</div>
+                        <div className="text-[10px] text-white/50">Nota Geral (GER)</div>
                         <div className="font-bold tabular-nums text-[#6CC4F5]">
                           {selectedPlayer.overall}
                         </div>
@@ -727,7 +727,7 @@ export function ClubEditorModal({
                   </div>
                   <div className="mt-2 grid grid-cols-3 gap-2">
                     <div className="rounded-[8px] border border-white/[0.06] bg-white/[0.03] px-2.5 py-1.5">
-                      <div className="text-[10px] text-white/50">OVR estimado</div>
+                      <div className="text-[10px] text-white/50">GER estimado</div>
                       <div className="text-sm font-bold tabular-nums text-[#6CC4F5]">
                         {autoCreatedPreview.overall}
                       </div>

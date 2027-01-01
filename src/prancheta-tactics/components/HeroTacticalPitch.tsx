@@ -939,7 +939,7 @@ const HeroTacticalPitchImpl: React.FC<HeroTacticalPitchProps> = ({
                   type="button"
                   data-testid={`pitch-marker-${player.id}`}
                   aria-pressed={isSelected}
-                  aria-label={`${player.name}, ${liveMeta.label}, OVR ${player.ovr}${
+                  aria-label={`${player.name}, ${liveMeta.label}, GER ${player.ovr}${
                     isCaptain ? ', Capitão' : ''
                   }`}
                   onPointerDown={(e) => onStartPitchDrag(player, slot.index, e)}

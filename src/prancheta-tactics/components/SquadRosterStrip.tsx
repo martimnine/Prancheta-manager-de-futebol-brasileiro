@@ -292,7 +292,7 @@ const SquadRosterStripImpl: React.FC<SquadRosterStripProps> = ({
           <span>Pos</span>
           <span>Atleta & Função</span>
           <span className="text-right">Fam</span>
-          <span className="text-right">OVR</span>
+          <span className="text-right">GER</span>
           <span>Condição</span>
           <span className="text-center">Tarefa</span>
           <span className="sr-only">Trocar</span>

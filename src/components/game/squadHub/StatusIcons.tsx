@@ -172,7 +172,7 @@ export function OvrRingBadge({ averageOvr }: { averageOvr: number }) {
   return (
     <div
       className="relative flex h-10 w-10 shrink-0 items-center justify-center"
-      title={`OVR Médio do elenco: ${averageOvr}`}
+      title={`GER Médio do elenco: ${averageOvr}`}
     >
       <svg viewBox="0 0 40 40" className="h-10 w-10 -rotate-90" aria-hidden="true">
         <circle

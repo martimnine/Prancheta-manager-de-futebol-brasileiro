@@ -976,7 +976,7 @@ export function SquadHubInspector({
             <div className="mt-3 flex items-center justify-between border-t border-white/[0.08] pt-3 text-[12.5px]">
               <span className="text-[#8e929a]">Teto de Potencial</span>
               <span className="font-bold tabular-nums text-[#28d157]">
-                {player.potential} OVR
+                {player.potential} GER
               </span>
             </div>
           </div>

@@ -1,0 +1,1932 @@
+{
+  "2027-pl-real-real-madrid-kylian-mbappe": {
+    "name": "Kylian Mbappé",
+    "overall": 91,
+    "potential": 93
+  },
+  "2027-pl-real-real-madrid-vinicius-junior": {
+    "name": "Vinicius Junior",
+    "overall": 90,
+    "potential": 92
+  },
+  "2027-pl-real-real-madrid-jude-bellingham": {
+    "name": "Jude Bellingham",
+    "overall": 90,
+    "potential": 94
+  },
+  "2027-pl-real-real-madrid-thibaut-courtois": {
+    "name": "Thibaut Courtois",
+    "overall": 89,
+    "potential": 89
+  },
+  "2027-pl-real-real-madrid-federico-valverde": {
+    "name": "Federico Valverde",
+    "overall": 88,
+    "potential": 90
+  },
+  "2027-pl-real-real-madrid-antonio-rudiger": {
+    "name": "Antonio Rüdiger",
+    "overall": 87,
+    "potential": 87
+  },
+  "2027-pl-real-real-madrid-trent-alexander-arnold": {
+    "name": "Trent Alexander-Arnold",
+    "overall": 87,
+    "potential": 88
+  },
+  "2027-pl-real-real-madrid-bernardo-silva": {
+    "name": "Bernardo Silva",
+    "overall": 87,
+    "potential": 87
+  },
+  "2027-pl-real-real-madrid-rodrygo": {
+    "name": "Rodrygo",
+    "overall": 86,
+    "potential": 89
+  },
+  "2027-pl-real-real-madrid-eder-militao": {
+    "name": "Éder Militão",
+    "overall": 85,
+    "potential": 87
+  },
+  "2027-pl-real-real-madrid-ibrahima-konate": {
+    "name": "Ibrahima Konaté",
+    "overall": 85,
+    "potential": 87
+  },
+  "2027-pl-real-real-madrid-aurelien-tchouameni": {
+    "name": "Aurélien Tchouameni",
+    "overall": 85,
+    "potential": 88
+  },
+  "2027-pl-real-real-madrid-eduardo-camavinga": {
+    "name": "Eduardo Camavinga",
+    "overall": 85,
+    "potential": 89
+  },
+  "2027-pl-real-real-madrid-cucurella": {
+    "name": "Cucurella",
+    "overall": 84,
+    "potential": 85
+  },
+  "2027-pl-real-real-madrid-denzel-dumfries": {
+    "name": "Denzel Dumfries",
+    "overall": 84,
+    "potential": 84
+  },
+  "2027-pl-real-real-madrid-brahim-diaz": {
+    "name": "Brahim Diaz",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-real-madrid-ferland-mendy": {
+    "name": "Ferland Mendy",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-real-madrid-andriy-lunin": {
+    "name": "Andriy Lunin",
+    "overall": 82,
+    "potential": 85
+  },
+  "2027-pl-real-real-madrid-arda-guler": {
+    "name": "Arda Guler",
+    "overall": 82,
+    "potential": 90
+  },
+  "2027-pl-real-real-madrid-dean-huijsen": {
+    "name": "Dean Huijsen",
+    "overall": 81,
+    "potential": 89
+  },
+  "2027-pl-real-real-madrid-alvaro-carreras": {
+    "name": "Álvaro Carreras",
+    "overall": 80,
+    "potential": 86
+  },
+  "2027-pl-real-real-madrid-endrick": {
+    "name": "Endrick",
+    "overall": 79,
+    "potential": 90
+  },
+  "2027-pl-real-barcelona-rodri": {
+    "name": "Rodri",
+    "overall": 91,
+    "potential": 91
+  },
+  "2027-pl-real-barcelona-pedri": {
+    "name": "Pedri",
+    "overall": 88,
+    "potential": 92
+  },
+  "2027-pl-real-barcelona-lamine-yamal": {
+    "name": "Lamine Yamal",
+    "overall": 87,
+    "potential": 95
+  },
+  "2027-pl-real-barcelona-raphinha": {
+    "name": "Raphinha",
+    "overall": 87,
+    "potential": 88
+  },
+  "2027-pl-real-barcelona-jules-kounde": {
+    "name": "Jules Koundé",
+    "overall": 86,
+    "potential": 87
+  },
+  "2027-pl-real-barcelona-frenkie-de-jong": {
+    "name": "Frenkie de Jong",
+    "overall": 86,
+    "potential": 87
+  },
+  "2027-pl-real-barcelona-dani-olmo": {
+    "name": "Dani Olmo",
+    "overall": 85,
+    "potential": 86
+  },
+  "2027-pl-real-barcelona-pablo-gavira": {
+    "name": "Pablo Gavira",
+    "overall": 84,
+    "potential": 90
+  },
+  "2027-pl-real-barcelona-anthony-gordon": {
+    "name": "Anthony Gordon",
+    "overall": 84,
+    "potential": 87
+  },
+  "2027-pl-real-barcelona-pau-cubarsi": {
+    "name": "Pau Cubarsí",
+    "overall": 83,
+    "potential": 91
+  },
+  "2027-pl-real-barcelona-alex-balde": {
+    "name": "Álex Balde",
+    "overall": 83,
+    "potential": 88
+  },
+  "2027-pl-real-barcelona-joan-garcia": {
+    "name": "Joan García",
+    "overall": 83,
+    "potential": 88
+  },
+  "2027-pl-real-barcelona-fermin-lopez": {
+    "name": "Fermín López",
+    "overall": 82,
+    "potential": 88
+  },
+  "2027-pl-real-barcelona-karim-adeyemi": {
+    "name": "Karim Adeyemi",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-barcelona-gabriel-jesus": {
+    "name": "Gabriel Jesus",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-barcelona-joao-cancelo": {
+    "name": "João Cancelo",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-barcelona-andreas-christensen": {
+    "name": "Andreas Christensen",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-barcelona-wojciech-szczesny": {
+    "name": "Wojciech Szczęsny",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-barcelona-eric-garcia": {
+    "name": "Eric García",
+    "overall": 80,
+    "potential": 83
+  },
+  "2027-pl-real-barcelona-marc-bernal": {
+    "name": "Marc Bernal",
+    "overall": 78,
+    "potential": 88
+  },
+  "2027-pl-real-atletico-madrid-jan-oblak": {
+    "name": "Jan Oblak",
+    "overall": 88,
+    "potential": 88
+  },
+  "2027-pl-real-atletico-madrid-julian-alvarez": {
+    "name": "Julián Álvarez",
+    "overall": 87,
+    "potential": 90
+  },
+  "2027-pl-real-atletico-madrid-christian-romero": {
+    "name": "Christian Romero",
+    "overall": 86,
+    "potential": 87
+  },
+  "2027-pl-real-atletico-madrid-ademola-lookman": {
+    "name": "Ademola Lookman",
+    "overall": 85,
+    "potential": 86
+  },
+  "2027-pl-real-atletico-madrid-alejandro-grimaldo": {
+    "name": "Alejandro Grimaldo",
+    "overall": 85,
+    "potential": 85
+  },
+  "2027-pl-real-atletico-madrid-alejandro-baena": {
+    "name": "Alejandro Baena",
+    "overall": 84,
+    "potential": 88
+  },
+  "2027-pl-real-atletico-madrid-jonathan-david": {
+    "name": "Jonathan David",
+    "overall": 84,
+    "potential": 86
+  },
+  "2027-pl-real-atletico-madrid-alexander-srloth": {
+    "name": "Alexander Sørloth",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-atletico-madrid-robin-le-normand": {
+    "name": "Robin Le Normand",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-atletico-madrid-marcos-llorente": {
+    "name": "Marcos Llorente",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-atletico-madrid-david-hancko": {
+    "name": "Dávid Hancko",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-atletico-madrid-morten-hjulmand": {
+    "name": "Morten Hjulmand",
+    "overall": 83,
+    "potential": 86
+  },
+  "2027-pl-real-atletico-madrid-pablo-barrios": {
+    "name": "Pablo Barrios",
+    "overall": 81,
+    "potential": 87
+  },
+  "2027-pl-real-atletico-madrid-kang-in-lee": {
+    "name": "Kang-in Lee",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-atletico-madrid-giuliano-simeone": {
+    "name": "Giuliano Simeone",
+    "overall": 80,
+    "potential": 85
+  },
+  "2027-pl-real-atletico-madrid-johnny": {
+    "name": "Johnny",
+    "overall": 80,
+    "potential": 84
+  },
+  "2027-pl-real-atletico-madrid-koke": {
+    "name": "Koke",
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-athletic-bilbao-nico-williams": {
+    "name": "Nico Williams",
+    "overall": 86,
+    "potential": 90
+  },
+  "2027-pl-real-athletic-bilbao-unai-simon": {
+    "name": "Unai Simón",
+    "overall": 85,
+    "potential": 86
+  },
+  "2027-pl-real-athletic-bilbao-oihan-sancet": {
+    "name": "Oihan Sancet",
+    "overall": 84,
+    "potential": 87
+  },
+  "2027-pl-real-athletic-bilbao-daniel-vivian": {
+    "name": "Daniel Vivian",
+    "overall": 83,
+    "potential": 85
+  },
+  "2027-pl-real-athletic-bilbao-aymeric-laporte": {
+    "name": "Aymeric Laporte",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-athletic-bilbao-inaki-williams": {
+    "name": "Iñaki Williams",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-real-sociedad-takefusa-kubo": {
+    "name": "Takefusa Kubo",
+    "overall": 83,
+    "potential": 87
+  },
+  "2027-pl-real-real-sociedad-mikel-oyarzabal": {
+    "name": "Mikel Oyarzabal",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-real-sociedad-alex-remiro": {
+    "name": "Álex Remiro",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-real-sociedad-igor-zubeldia": {
+    "name": "Igor Zubeldía",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-real-sociedad-luka-sucic": {
+    "name": "Luka Sučić",
+    "overall": 80,
+    "potential": 85
+  },
+  "2027-pl-real-villarreal-ayoze-perez": {
+    "name": "Ayoze Pérez",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-villarreal-georges-mikautadze": {
+    "name": "Georges Mikautadze",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-villarreal-juan-foyth": {
+    "name": "Juan Foyth",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-villarreal-gerard-moreno": {
+    "name": "Gerard Moreno",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-villarreal-alberto-moleiro": {
+    "name": "Alberto Moleiro",
+    "overall": 80,
+    "potential": 86
+  },
+  "2027-pl-real-villarreal-pape-gueye": {
+    "name": "Pape Gueye",
+    "overall": 80,
+    "potential": 82
+  },
+  "2027-pl-real-source-2027-esp-laliga-real-betis-balompie-isco": {
+    "name": "Isco",
+    "overall": 84,
+    "potential": 84
+  },
+  "2027-pl-real-source-2027-esp-laliga-real-betis-balompie-giovani-lo-celso": {
+    "name": "Giovani Lo Celso",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-source-2027-esp-laliga-real-betis-balompie-antony": {
+    "name": "Antony",
+    "overall": 81,
+    "potential": 84
+  },
+  "2027-pl-real-source-2027-esp-laliga-real-betis-balompie-dani-ceballos": {
+    "name": "Dani Ceballos",
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-source-2027-esp-laliga-real-betis-balompie-cucho-hernandez": {
+    "name": "Cucho Hernández",
+    "overall": 80,
+    "potential": 82
+  },
+  "2027-pl-real-source-2027-esp-laliga-sevilla-fc-youssouf-fofana": {
+    "name": "Youssouf Fofana",
+    "overall": 82,
+    "potential": 84
+  },
+  "2027-pl-real-man-city-erling-haaland": {
+    "name": "Erling Haaland",
+    "overall": 91,
+    "potential": 93
+  },
+  "2027-pl-real-man-city-gianluigi-donnarumma": {
+    "name": "Gianluigi Donnarumma",
+    "overall": 89,
+    "potential": 90
+  },
+  "2027-pl-real-man-city-phil-foden": {
+    "name": "Phil Foden",
+    "overall": 88,
+    "potential": 90
+  },
+  "2027-pl-real-man-city-ruben-dias": {
+    "name": "Rúben Dias",
+    "overall": 88,
+    "potential": 88
+  },
+  "2027-pl-real-man-city-josko-gvardiol": {
+    "name": "Joško Gvardiol",
+    "overall": 86,
+    "potential": 90
+  },
+  "2027-pl-real-man-city-enzo-fernandez": {
+    "name": "Enzo Fernández",
+    "overall": 85,
+    "potential": 88
+  },
+  "2027-pl-real-man-city-marc-guehi": {
+    "name": "Marc Guéhi",
+    "overall": 84,
+    "potential": 86
+  },
+  "2027-pl-real-man-city-jeremy-doku": {
+    "name": "Jeremy Doku",
+    "overall": 83,
+    "potential": 88
+  },
+  "2027-pl-real-man-city-rayan-cherki": {
+    "name": "Rayan Cherki",
+    "overall": 83,
+    "potential": 89
+  },
+  "2027-pl-real-man-city-mateo-kovacic": {
+    "name": "Mateo Kovačić",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-man-city-rayan-ait-nouri": {
+    "name": "Rayan Aït Nouri",
+    "overall": 82,
+    "potential": 85
+  },
+  "2027-pl-real-man-city-antoine-semenyo": {
+    "name": "Antoine Semenyo",
+    "overall": 82,
+    "potential": 85
+  },
+  "2027-pl-real-man-city-matheus-nunes": {
+    "name": "Matheus Nunes",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-man-city-rico-lewis": {
+    "name": "Rico Lewis",
+    "overall": 80,
+    "potential": 86
+  },
+  "2027-pl-real-man-city-iliman-ndiaye": {
+    "name": "Iliman Ndiaye",
+    "overall": 80,
+    "potential": 83
+  },
+  "2027-pl-real-man-city-abdukodir-khusanov": {
+    "name": "Abdukodir Khusanov",
+    "overall": 79,
+    "potential": 86
+  },
+  "2027-pl-real-man-city-elliot-anderson": {
+    "name": "Elliot Anderson",
+    "overall": 79,
+    "potential": 84
+  },
+  "2027-pl-real-man-city-vitor-reis": {
+    "name": "Vitor Reis",
+    "overall": 78,
+    "potential": 87
+  },
+  "2027-pl-real-man-city-ayyoub-bouaddi": {
+    "name": "Ayyoub Bouaddi",
+    "overall": 78,
+    "potential": 88
+  },
+  "2027-pl-real-liverpool-alisson-becker": {
+    "name": "Alisson Becker",
+    "overall": 89,
+    "potential": 89
+  },
+  "2027-pl-real-liverpool-florian-wirtz": {
+    "name": "Florian Wirtz",
+    "overall": 88,
+    "potential": 93
+  },
+  "2027-pl-real-liverpool-virgil-van-dijk": {
+    "name": "Virgil van Dijk",
+    "overall": 88,
+    "potential": 88
+  },
+  "2027-pl-real-liverpool-alexander-isak": {
+    "name": "Alexander Isak",
+    "overall": 88,
+    "potential": 90
+  },
+  "2027-pl-real-liverpool-alexis-mac-allister": {
+    "name": "Alexis Mac Allister",
+    "overall": 87,
+    "potential": 88
+  },
+  "2027-pl-real-liverpool-ronald-araujo": {
+    "name": "Ronald Araújo",
+    "overall": 86,
+    "potential": 88
+  },
+  "2027-pl-real-liverpool-ryan-gravenberch": {
+    "name": "Ryan Gravenberch",
+    "overall": 85,
+    "potential": 89
+  },
+  "2027-pl-real-liverpool-bradley-barcola": {
+    "name": "Bradley Barcola",
+    "overall": 85,
+    "potential": 90
+  },
+  "2027-pl-real-liverpool-cody-gakpo": {
+    "name": "Cody Gakpo",
+    "overall": 85,
+    "potential": 86
+  },
+  "2027-pl-real-liverpool-dominik-szoboszlai": {
+    "name": "Dominik Szoboszlai",
+    "overall": 84,
+    "potential": 87
+  },
+  "2027-pl-real-liverpool-jeremie-frimpong": {
+    "name": "Jeremie Frimpong",
+    "overall": 84,
+    "potential": 87
+  },
+  "2027-pl-real-liverpool-giorgi-mamardashvili": {
+    "name": "Giorgi Mamardashvili",
+    "overall": 84,
+    "potential": 87
+  },
+  "2027-pl-real-liverpool-milos-kerkez": {
+    "name": "Milos Kerkez",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-liverpool-hugo-ekitike": {
+    "name": "Hugo Ekitike",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-liverpool-federico-chiesa": {
+    "name": "Federico Chiesa",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-liverpool-conor-bradley": {
+    "name": "Conor Bradley",
+    "overall": 80,
+    "potential": 86
+  },
+  "2027-pl-real-liverpool-joe-gomez": {
+    "name": "Joe Gomez",
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-liverpool-wataru-endo": {
+    "name": "Wataru Endō",
+    "overall": 79,
+    "potential": 79
+  },
+  "2027-pl-real-arsenal-william-saliba": {
+    "name": "William Saliba",
+    "overall": 88,
+    "potential": 91
+  },
+  "2027-pl-real-arsenal-declan-rice": {
+    "name": "Declan Rice",
+    "overall": 88,
+    "potential": 89
+  },
+  "2027-pl-real-arsenal-martin-degaard": {
+    "name": "Martin Ødegaard",
+    "overall": 88,
+    "potential": 89
+  },
+  "2027-pl-real-arsenal-bukayo-saka": {
+    "name": "Bukayo Saka",
+    "overall": 87,
+    "potential": 90
+  },
+  "2027-pl-real-arsenal-gabriel-magalhaes": {
+    "name": "Gabriel Magalhães",
+    "overall": 87,
+    "potential": 88
+  },
+  "2027-pl-real-arsenal-viktor-gyokeres": {
+    "name": "Viktor Gyökeres",
+    "overall": 87,
+    "potential": 88
+  },
+  "2027-pl-real-arsenal-david-raya": {
+    "name": "David Raya",
+    "overall": 86,
+    "potential": 86
+  },
+  "2027-pl-real-arsenal-bruno-guimaraes": {
+    "name": "Bruno Guimarães",
+    "overall": 85,
+    "potential": 86
+  },
+  "2027-pl-real-arsenal-martin-zubimendi": {
+    "name": "Martín Zubimendi",
+    "overall": 85,
+    "potential": 87
+  },
+  "2027-pl-real-arsenal-eberechi-eze": {
+    "name": "Eberechi Eze",
+    "overall": 84,
+    "potential": 85
+  },
+  "2027-pl-real-arsenal-jurrien-timber": {
+    "name": "Jurrien Timber",
+    "overall": 84,
+    "potential": 87
+  },
+  "2027-pl-real-arsenal-kai-havertz": {
+    "name": "Kai Havertz",
+    "overall": 84,
+    "potential": 85
+  },
+  "2027-pl-real-arsenal-ben-white": {
+    "name": "Ben White",
+    "overall": 84,
+    "potential": 84
+  },
+  "2027-pl-real-arsenal-piero-hincapie": {
+    "name": "Piero Hincapié",
+    "overall": 83,
+    "potential": 87
+  },
+  "2027-pl-real-arsenal-ezri-konsa": {
+    "name": "Ezri Konsa",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-arsenal-riccardo-calafiori": {
+    "name": "Riccardo Calafiori",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-arsenal-mikel-merino": {
+    "name": "Mikel Merino",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-arsenal-noni-madueke": {
+    "name": "Noni Madueke",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-arsenal-myles-lewis-skelly": {
+    "name": "Myles Lewis-Skelly",
+    "overall": 80,
+    "potential": 88
+  },
+  "2027-pl-real-chelsea-emiliano-martinez": {
+    "name": "Emiliano Martínez",
+    "overall": 87,
+    "potential": 87
+  },
+  "2027-pl-real-chelsea-cole-palmer": {
+    "name": "Cole Palmer",
+    "overall": 86,
+    "potential": 90
+  },
+  "2027-pl-real-chelsea-moises-caicedo": {
+    "name": "Moisés Caicedo",
+    "overall": 86,
+    "potential": 89
+  },
+  "2027-pl-real-chelsea-reece-james": {
+    "name": "Reece James",
+    "overall": 84,
+    "potential": 86
+  },
+  "2027-pl-real-chelsea-levi-colwill": {
+    "name": "Levi Colwill",
+    "overall": 83,
+    "potential": 88
+  },
+  "2027-pl-real-chelsea-pedro-neto": {
+    "name": "Pedro Neto",
+    "overall": 83,
+    "potential": 85
+  },
+  "2027-pl-real-chelsea-joao-pedro": {
+    "name": "João Pedro",
+    "overall": 82,
+    "potential": 86
+  },
+  "2027-pl-real-chelsea-morgan-rogers": {
+    "name": "Morgan Rogers",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-chelsea-malo-gusto": {
+    "name": "Malo Gusto",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-chelsea-wesley-fofana": {
+    "name": "Wesley Fofana",
+    "overall": 82,
+    "potential": 85
+  },
+  "2027-pl-real-chelsea-maxence-lacroix": {
+    "name": "Maxence Lacroix",
+    "overall": 82,
+    "potential": 84
+  },
+  "2027-pl-real-chelsea-estevao": {
+    "name": "Estevao",
+    "overall": 80,
+    "potential": 91
+  },
+  "2027-pl-real-chelsea-romeo-lavia": {
+    "name": "Romeo Lavia",
+    "overall": 80,
+    "potential": 87
+  },
+  "2027-pl-real-chelsea-jamie-bynoe-gittens": {
+    "name": "Jamie Bynoe-Gittens",
+    "overall": 80,
+    "potential": 87
+  },
+  "2027-pl-real-chelsea-jorrel-hato": {
+    "name": "Jorrel Hato",
+    "overall": 80,
+    "potential": 88
+  },
+  "2027-pl-real-chelsea-geovany-quenda": {
+    "name": "Geovany Quenda",
+    "overall": 79,
+    "potential": 89
+  },
+  "2027-pl-real-man-utd-bruno-fernandes": {
+    "name": "Bruno Fernandes",
+    "overall": 87,
+    "potential": 87
+  },
+  "2027-pl-real-man-utd-lisandro-martinez": {
+    "name": "Lisandro Martínez",
+    "overall": 84,
+    "potential": 85
+  },
+  "2027-pl-real-man-utd-matthijs-de-ligt": {
+    "name": "Matthijs de Ligt",
+    "overall": 84,
+    "potential": 86
+  },
+  "2027-pl-real-man-utd-benjamin-sesko": {
+    "name": "Benjamin Šeško",
+    "overall": 83,
+    "potential": 89
+  },
+  "2027-pl-real-man-utd-bryan-mbeumo": {
+    "name": "Bryan Mbeumo",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-man-utd-matheus-cunha": {
+    "name": "Matheus Cunha",
+    "overall": 83,
+    "potential": 85
+  },
+  "2027-pl-real-man-utd-kobbie-mainoo": {
+    "name": "Kobbie Mainoo",
+    "overall": 82,
+    "potential": 89
+  },
+  "2027-pl-real-man-utd-amad-diallo": {
+    "name": "Amad Diallo",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-man-utd-carlos-baleba": {
+    "name": "Carlos Baleba",
+    "overall": 82,
+    "potential": 88
+  },
+  "2027-pl-real-man-utd-manuel-ugarte": {
+    "name": "Manuel Ugarte",
+    "overall": 82,
+    "potential": 85
+  },
+  "2027-pl-real-man-utd-diogo-dalot": {
+    "name": "Diogo Dalot",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-man-utd-noussair-mazraoui": {
+    "name": "Noussair Mazraoui",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-man-utd-youri-tielemans": {
+    "name": "Youri Tielemans",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-man-utd-leny-yoro": {
+    "name": "Leny Yoro",
+    "overall": 81,
+    "potential": 89
+  },
+  "2027-pl-real-man-utd-marcus-rashford": {
+    "name": "Marcus Rashford",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-man-utd-harry-maguire": {
+    "name": "Harry Maguire",
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-man-utd-joshua-zirkzee": {
+    "name": "Joshua Zirkzee",
+    "overall": 80,
+    "potential": 84
+  },
+  "2027-pl-real-man-utd-andrey-santos": {
+    "name": "Andrey Santos",
+    "overall": 79,
+    "potential": 86
+  },
+  "2027-pl-real-tottenham-omar-marmoush": {
+    "name": "Omar Marmoush",
+    "overall": 85,
+    "potential": 87
+  },
+  "2027-pl-real-tottenham-xavi-simons": {
+    "name": "Xavi Simons",
+    "overall": 85,
+    "potential": 90
+  },
+  "2027-pl-real-tottenham-sandro-tonali": {
+    "name": "Sandro Tonali",
+    "overall": 85,
+    "potential": 87
+  },
+  "2027-pl-real-tottenham-mickey-van-de-ven": {
+    "name": "Mickey van de Ven",
+    "overall": 84,
+    "potential": 88
+  },
+  "2027-pl-real-tottenham-dejan-kulusevski": {
+    "name": "Dejan Kulusevski",
+    "overall": 84,
+    "potential": 86
+  },
+  "2027-pl-real-tottenham-pedro-porro": {
+    "name": "Pedro Porro",
+    "overall": 83,
+    "potential": 85
+  },
+  "2027-pl-real-tottenham-james-maddison": {
+    "name": "James Maddison",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-tottenham-mohammed-kudus": {
+    "name": "Mohammed Kudus",
+    "overall": 83,
+    "potential": 86
+  },
+  "2027-pl-real-tottenham-dominic-solanke": {
+    "name": "Dominic Solanke",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-tottenham-andrew-robertson": {
+    "name": "Andrew Robertson",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-tottenham-destiny-udogie": {
+    "name": "Destiny Udogie",
+    "overall": 82,
+    "potential": 86
+  },
+  "2027-pl-real-tottenham-rodrigo-bentancur": {
+    "name": "Rodrigo Bentancur",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-tottenham-conor-gallagher": {
+    "name": "Conor Gallagher",
+    "overall": 82,
+    "potential": 84
+  },
+  "2027-pl-real-tottenham-savio": {
+    "name": "Sávio",
+    "overall": 81,
+    "potential": 88
+  },
+  "2027-pl-real-tottenham-jan-paul-van-hecke": {
+    "name": "Jan Paul van Hecke",
+    "overall": 81,
+    "potential": 84
+  },
+  "2027-pl-real-tottenham-richarlison": {
+    "name": "Richarlison",
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-tottenham-mathys-tel": {
+    "name": "Mathys Tel",
+    "overall": 79,
+    "potential": 87
+  },
+  "2027-pl-real-tottenham-archie-gray": {
+    "name": "Archie Gray",
+    "overall": 79,
+    "potential": 87
+  },
+  "2027-pl-real-tottenham-lucas-bergvall": {
+    "name": "Lucas Bergvall",
+    "overall": 79,
+    "potential": 87
+  },
+  "2027-pl-real-source-2027-eng-premier-aston-villa-fc-pau-torres": {
+    "name": "Pau Torres",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-source-2027-eng-premier-aston-villa-fc-amadou-onana": {
+    "name": "Amadou Onana",
+    "overall": 82,
+    "potential": 86
+  },
+  "2027-pl-real-source-2027-eng-premier-aston-villa-fc-boubacar-kamara": {
+    "name": "Boubacar Kamara",
+    "overall": 82,
+    "potential": 84
+  },
+  "2027-pl-real-source-2027-eng-premier-aston-villa-fc-leon-goretzka": {
+    "name": "Leon Goretzka",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-source-2027-eng-premier-aston-villa-fc-nicolas-jackson": {
+    "name": "Nicolas Jackson",
+    "overall": 82,
+    "potential": 85
+  },
+  "2027-pl-real-source-2027-eng-premier-aston-villa-fc-john-mcginn": {
+    "name": "John McGinn",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-source-2027-eng-premier-aston-villa-fc-joao-gomes": {
+    "name": "João Gomes",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-source-2027-eng-premier-aston-villa-fc-alejandro-garnacho": {
+    "name": "Alejandro Garnacho",
+    "overall": 81,
+    "potential": 88
+  },
+  "2027-pl-real-source-2027-eng-premier-newcastle-united-fc-sven-botman": {
+    "name": "Sven Botman",
+    "overall": 83,
+    "potential": 86
+  },
+  "2027-pl-real-source-2027-eng-premier-newcastle-united-fc-nick-pope": {
+    "name": "Nick Pope",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-source-2027-eng-premier-newcastle-united-fc-joelinton": {
+    "name": "Joelinton",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-source-2027-eng-premier-newcastle-united-fc-nico-gonzalez": {
+    "name": "Nico Gonzalez",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-source-2027-eng-premier-newcastle-united-fc-yoane-wissa": {
+    "name": "Yoane Wissa",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-source-2027-eng-premier-newcastle-united-fc-valentino-livramento": {
+    "name": "Valentino Livramento",
+    "overall": 81,
+    "potential": 86
+  },
+  "2027-pl-real-source-2027-eng-premier-newcastle-united-fc-lewis-hall": {
+    "name": "Lewis Hall",
+    "overall": 80,
+    "potential": 86
+  },
+  "2027-pl-real-source-2027-eng-premier-newcastle-united-fc-anthony-elanga": {
+    "name": "Anthony Elanga",
+    "overall": 80,
+    "potential": 84
+  },
+  "2027-pl-real-source-2027-eng-premier-brighton-hove-albion-fc-kaoru-mitoma": {
+    "name": "Kaoru Mitoma",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-source-2027-eng-premier-brighton-hove-albion-fc-bart-verbruggen": {
+    "name": "Bart Verbruggen",
+    "overall": 81,
+    "potential": 86
+  },
+  "2027-pl-real-source-2027-eng-premier-brighton-hove-albion-fc-ferdi-kadoglu": {
+    "name": "Ferdi Kadıoğlu",
+    "overall": 81,
+    "potential": 83
+  },
+  "2027-pl-real-source-2027-eng-premier-crystal-palace-fc-jean-philippe-mateta": {
+    "name": "Jean-Philippe Mateta",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-source-2027-eng-premier-crystal-palace-fc-adam-wharton": {
+    "name": "Adam Wharton",
+    "overall": 81,
+    "potential": 87
+  },
+  "2027-pl-real-source-2027-eng-premier-crystal-palace-fc-dean-henderson": {
+    "name": "Dean Henderson",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-source-2027-eng-premier-crystal-palace-fc-quinten-timber": {
+    "name": "Quinten Timber",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-source-2027-eng-premier-everton-fc-jordan-pickford": {
+    "name": "Jordan Pickford",
+    "overall": 84,
+    "potential": 84
+  },
+  "2027-pl-real-source-2027-eng-premier-everton-fc-jarrad-branthwaite": {
+    "name": "Jarrad Branthwaite",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-source-2027-eng-premier-everton-fc-jack-grealish": {
+    "name": "Jack Grealish",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-source-2027-eng-premier-nottingham-forest-fc-morgan-gibbs-white": {
+    "name": "Morgan Gibbs-White",
+    "overall": 83,
+    "potential": 86
+  },
+  "2027-pl-real-source-2027-eng-premier-nottingham-forest-fc-murillo": {
+    "name": "Murillo",
+    "overall": 82,
+    "potential": 88
+  },
+  "2027-pl-real-source-2027-eng-premier-nottingham-forest-fc-nikola-milenkovic": {
+    "name": "Nikola Milenković",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-source-2027-eng-premier-nottingham-forest-fc-ousmane-diomande": {
+    "name": "Ousmane Diomande",
+    "overall": 81,
+    "potential": 87
+  },
+  "2027-pl-real-source-2027-eng-premier-fulham-fc-antonee-robinson": {
+    "name": "Antonee Robinson",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-bayern-harry-kane": {
+    "name": "Harry Kane",
+    "overall": 90,
+    "potential": 90
+  },
+  "2027-pl-real-bayern-jamal-musiala": {
+    "name": "Jamal Musiala",
+    "overall": 88,
+    "potential": 93
+  },
+  "2027-pl-real-bayern-joshua-kimmich": {
+    "name": "Joshua Kimmich",
+    "overall": 87,
+    "potential": 87
+  },
+  "2027-pl-real-bayern-michael-olise": {
+    "name": "Michael Olise",
+    "overall": 86,
+    "potential": 90
+  },
+  "2027-pl-real-bayern-luis-diaz": {
+    "name": "Luis Díaz",
+    "overall": 86,
+    "potential": 86
+  },
+  "2027-pl-real-bayern-jonathan-tah": {
+    "name": "Jonathan Tah",
+    "overall": 85,
+    "potential": 86
+  },
+  "2027-pl-real-bayern-alphonso-davies": {
+    "name": "Alphonso Davies",
+    "overall": 85,
+    "potential": 88
+  },
+  "2027-pl-real-bayern-dayot-upamecano": {
+    "name": "Dayot Upamecano",
+    "overall": 85,
+    "potential": 87
+  },
+  "2027-pl-real-bayern-min-jae-kim": {
+    "name": "Min-Jae Kim",
+    "overall": 84,
+    "potential": 85
+  },
+  "2027-pl-real-bayern-manuel-neuer": {
+    "name": "Manuel Neuer",
+    "overall": 84,
+    "potential": 84
+  },
+  "2027-pl-real-bayern-aleksandar-pavlovic": {
+    "name": "Aleksandar Pavlović",
+    "overall": 82,
+    "potential": 88
+  },
+  "2027-pl-real-bayern-konrad-laimer": {
+    "name": "Konrad Laimer",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-bayern-serge-gnabry": {
+    "name": "Serge Gnabry",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-bayern-josip-stanisic": {
+    "name": "Josip Stanišić",
+    "overall": 81,
+    "potential": 84
+  },
+  "2027-pl-real-bayern-hiroki-ito": {
+    "name": "Hiroki Ito",
+    "overall": 80,
+    "potential": 82
+  },
+  "2027-pl-real-leverkusen-edmond-tapsoba": {
+    "name": "Edmond Tapsoba",
+    "overall": 84,
+    "potential": 86
+  },
+  "2027-pl-real-leverkusen-victor-boniface": {
+    "name": "Victor Boniface",
+    "overall": 83,
+    "potential": 86
+  },
+  "2027-pl-real-leverkusen-patrik-schick": {
+    "name": "Patrik Schick",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-leverkusen-moussa-diaby": {
+    "name": "Moussa Diaby",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-leverkusen-robert-andrich": {
+    "name": "Robert Andrich",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-leverkusen-aleix-garcia": {
+    "name": "Aleix García",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-leverkusen-miguel-gutierrez": {
+    "name": "Miguel Gutiérrez",
+    "overall": 82,
+    "potential": 86
+  },
+  "2027-pl-real-leverkusen-facundo-medina": {
+    "name": "Facundo Medina",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-leverkusen-loic-bade": {
+    "name": "Loïc Bade",
+    "overall": 81,
+    "potential": 84
+  },
+  "2027-pl-real-leverkusen-mark-flekken": {
+    "name": "Mark Flekken",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-leverkusen-eliesse-ben-seghir": {
+    "name": "Eliesse Ben Seghir",
+    "overall": 80,
+    "potential": 87
+  },
+  "2027-pl-real-dortmund-gregor-kobel": {
+    "name": "Gregor Kobel",
+    "overall": 87,
+    "potential": 88
+  },
+  "2027-pl-real-dortmund-nico-schlotterbeck": {
+    "name": "Nico Schlotterbeck",
+    "overall": 86,
+    "potential": 88
+  },
+  "2027-pl-real-dortmund-sehrou-guirassy": {
+    "name": "Sehrou Guirassy",
+    "overall": 85,
+    "potential": 85
+  },
+  "2027-pl-real-dortmund-waldemar-anton": {
+    "name": "Waldemar Anton",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-dortmund-marcel-sabitzer": {
+    "name": "Marcel Sabitzer",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-dortmund-maximilian-beier": {
+    "name": "Maximilian Beier",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-dortmund-felix-kalu-nmecha": {
+    "name": "Felix Kalu Nmecha",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-dortmund-joey-veerman": {
+    "name": "Joey Veerman",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-dortmund-julian-ryerson": {
+    "name": "Julian Ryerson",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-dortmund-ethan-nwaneri": {
+    "name": "Ethan Nwaneri",
+    "overall": 79,
+    "potential": 89
+  },
+  "2027-pl-real-dortmund-jobe-bellingham": {
+    "name": "Jobe Bellingham",
+    "overall": 78,
+    "potential": 86
+  },
+  "2027-pl-real-rb-leipzig-castello-lukeba": {
+    "name": "Castello Lukeba",
+    "overall": 83,
+    "potential": 88
+  },
+  "2027-pl-real-rb-leipzig-david-raum": {
+    "name": "David Raum",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-rb-leipzig-christopher-nkunku": {
+    "name": "Christopher Nkunku",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-rb-leipzig-willi-orban": {
+    "name": "Willi Orban",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-rb-leipzig-johan-bakayoko": {
+    "name": "Johan Bakayoko",
+    "overall": 81,
+    "potential": 87
+  },
+  "2027-pl-real-rb-leipzig-christoph-baumgartner": {
+    "name": "Christoph Baumgartner",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-rb-leipzig-antonio-nusa": {
+    "name": "Antonio Nusa",
+    "overall": 80,
+    "potential": 87
+  },
+  "2027-pl-real-frankfurt-jonathan-burkardt": {
+    "name": "Jonathan Burkardt",
+    "overall": 81,
+    "potential": 84
+  },
+  "2027-pl-real-frankfurt-robin-koch": {
+    "name": "Robin Koch",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-frankfurt-ritsu-doan": {
+    "name": "Ritsu Doan",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-frankfurt-can-uzun": {
+    "name": "Can Uzun",
+    "overall": 79,
+    "potential": 87
+  },
+  "2027-pl-real-stuttgart-angelo-stiller": {
+    "name": "Angelo Stiller",
+    "overall": 83,
+    "potential": 87
+  },
+  "2027-pl-real-stuttgart-deniz-undav": {
+    "name": "Deniz Undav",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-stuttgart-maximilian-mittelstadt": {
+    "name": "Maximilian Mittelstädt",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-stuttgart-ermedin-demirovic": {
+    "name": "Ermedin Demirovic",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-inter-milan-lautaro-martinez": {
+    "name": "Lautaro Martínez",
+    "overall": 89,
+    "potential": 90
+  },
+  "2027-pl-real-inter-milan-alessandro-bastoni": {
+    "name": "Alessandro Bastoni",
+    "overall": 88,
+    "potential": 90
+  },
+  "2027-pl-real-inter-milan-nicolo-barella": {
+    "name": "Nicolò Barella",
+    "overall": 88,
+    "potential": 89
+  },
+  "2027-pl-real-inter-milan-federico-dimarco": {
+    "name": "Federico Dimarco",
+    "overall": 86,
+    "potential": 87
+  },
+  "2027-pl-real-inter-milan-marcus-thuram-ulien": {
+    "name": "Marcus Thuram-Ulien",
+    "overall": 85,
+    "potential": 86
+  },
+  "2027-pl-real-inter-milan-hakan-calhanoglu": {
+    "name": "Hakan Çalhanoğlu",
+    "overall": 85,
+    "potential": 85
+  },
+  "2027-pl-real-inter-milan-manuel-akanji": {
+    "name": "Manuel Akanji",
+    "overall": 84,
+    "potential": 84
+  },
+  "2027-pl-real-inter-milan-benjamin-pavard": {
+    "name": "Benjamin Pavard",
+    "overall": 84,
+    "potential": 84
+  },
+  "2027-pl-real-inter-milan-john-stones": {
+    "name": "John Stones",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-inter-milan-yann-aurel-bisseck": {
+    "name": "Yann Aurel Bisseck",
+    "overall": 82,
+    "potential": 86
+  },
+  "2027-pl-real-inter-milan-piotr-zielinski": {
+    "name": "Piotr Zieliński",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-inter-milan-curtis-jones": {
+    "name": "Curtis Jones",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-inter-milan-ivan-provedel": {
+    "name": "Ivan Provedel",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-inter-milan-carlos": {
+    "name": "Carlos",
+    "overall": 80,
+    "potential": 82
+  },
+  "2027-pl-real-ac-milan-mike-maignan": {
+    "name": "Mike Maignan",
+    "overall": 87,
+    "potential": 88
+  },
+  "2027-pl-real-ac-milan-christian-pulisic": {
+    "name": "Christian Pulisic",
+    "overall": 85,
+    "potential": 86
+  },
+  "2027-pl-real-ac-milan-adrien-rabiot": {
+    "name": "Adrien Rabiot",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-ac-milan-fikayo-tomori": {
+    "name": "Fikayo Tomori",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-ac-milan-goncalo-ramos": {
+    "name": "Gonçalo Ramos",
+    "overall": 83,
+    "potential": 86
+  },
+  "2027-pl-real-ac-milan-luka-modric": {
+    "name": "Luka Modrić",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-ac-milan-pervis-estupinan": {
+    "name": "Pervis Estupiñán",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-ac-milan-strahinja-pavlovic": {
+    "name": "Strahinja Pavlović",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-ac-milan-ruben-loftus-cheek": {
+    "name": "Ruben Loftus-Cheek",
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-ac-milan-matteo-gabbia": {
+    "name": "Matteo Gabbia",
+    "overall": 80,
+    "potential": 82
+  },
+  "2027-pl-real-ac-milan-francesco-camarda": {
+    "name": "Francesco Camarda",
+    "overall": 76,
+    "potential": 89
+  },
+  "2027-pl-real-juventus-bremer": {
+    "name": "Bremer",
+    "overall": 86,
+    "potential": 87
+  },
+  "2027-pl-real-juventus-guglielmo-vicario": {
+    "name": "Guglielmo Vicario",
+    "overall": 84,
+    "potential": 85
+  },
+  "2027-pl-real-juventus-kenan-yldz": {
+    "name": "Kenan Yıldız",
+    "overall": 83,
+    "potential": 90
+  },
+  "2027-pl-real-juventus-teun-koopmeiners": {
+    "name": "Teun Koopmeiners",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-juventus-andrea-cambiaso": {
+    "name": "Andrea Cambiaso",
+    "overall": 83,
+    "potential": 86
+  },
+  "2027-pl-real-juventus-manuel-locatelli": {
+    "name": "Manuel Locatelli",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-juventus-randal-kolo-muani": {
+    "name": "Randal Kolo Muani",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-juventus-khephren-thuram-ulie": {
+    "name": "Khéphren Thuram-Ulie",
+    "overall": 82,
+    "potential": 86
+  },
+  "2027-pl-real-juventus-francisco-conceicao": {
+    "name": "Francisco Conceição",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-juventus-douglas-luiz": {
+    "name": "Douglas Luiz",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-juventus-nicolas-gonzalez": {
+    "name": "Nicolás González",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-juventus-federico-gatti": {
+    "name": "Federico Gatti",
+    "overall": 81,
+    "potential": 83
+  },
+  "2027-pl-real-juventus-pierre-kalulu": {
+    "name": "Pierre Kalulu",
+    "overall": 81,
+    "potential": 83
+  },
+  "2027-pl-real-juventus-edon-zhegrova": {
+    "name": "Edon Zhegrova",
+    "overall": 81,
+    "potential": 83
+  },
+  "2027-pl-real-juventus-nick-woltemade": {
+    "name": "Nick Woltemade",
+    "overall": 80,
+    "potential": 86
+  },
+  "2027-pl-real-napoli-kevin-de-bruyne": {
+    "name": "Kevin De Bruyne",
+    "overall": 86,
+    "potential": 86
+  },
+  "2027-pl-real-napoli-alessandro-buongiorno": {
+    "name": "Alessandro Buongiorno",
+    "overall": 84,
+    "potential": 87
+  },
+  "2027-pl-real-napoli-scott-mctominay": {
+    "name": "Scott McTominay",
+    "overall": 84,
+    "potential": 85
+  },
+  "2027-pl-real-napoli-stanislav-lobotka": {
+    "name": "Stanislav Lobotka",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-napoli-andre-zambo-anguissa": {
+    "name": "André Zambo Anguissa",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-napoli-alex-meret": {
+    "name": "Alex Meret",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-napoli-giovanni-di-lorenzo": {
+    "name": "Giovanni Di Lorenzo",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-napoli-rasmus-hjlund": {
+    "name": "Rasmus Højlund",
+    "overall": 81,
+    "potential": 87
+  },
+  "2027-pl-real-napoli-amir-rrahmani": {
+    "name": "Amir Rrahmani",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-napoli-david-neres": {
+    "name": "David Neres",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-napoli-vanja-milinkovic-savic": {
+    "name": "Vanja Milinković-Savić",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-atalanta-ederson": {
+    "name": "Éderson",
+    "overall": 84,
+    "potential": 86
+  },
+  "2027-pl-real-atalanta-charles-de-ketelaere": {
+    "name": "Charles De Ketelaere",
+    "overall": 83,
+    "potential": 86
+  },
+  "2027-pl-real-atalanta-marco-carnesecchi": {
+    "name": "Marco Carnesecchi",
+    "overall": 83,
+    "potential": 87
+  },
+  "2027-pl-real-atalanta-giorgio-scalvini": {
+    "name": "Giorgio Scalvini",
+    "overall": 82,
+    "potential": 88
+  },
+  "2027-pl-real-atalanta-gianluca-scamacca": {
+    "name": "Gianluca Scamacca",
+    "overall": 82,
+    "potential": 84
+  },
+  "2027-pl-real-atalanta-isak-hien": {
+    "name": "Isak Hien",
+    "overall": 82,
+    "potential": 84
+  },
+  "2027-pl-real-atalanta-franck-kessie": {
+    "name": "Franck Kessié",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-atalanta-raoul-bellanova": {
+    "name": "Raoul Bellanova",
+    "overall": 81,
+    "potential": 84
+  },
+  "2027-pl-real-as-roma-paulo-dybala": {
+    "name": "Paulo Dybala",
+    "overall": 85,
+    "potential": 85
+  },
+  "2027-pl-real-as-roma-mile-svilar": {
+    "name": "Mile Svilar",
+    "overall": 84,
+    "potential": 87
+  },
+  "2027-pl-real-as-roma-gianluca-mancini": {
+    "name": "Gianluca Mancini",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-as-roma-evan-n-dicka": {
+    "name": "Evan N'Dicka",
+    "overall": 83,
+    "potential": 85
+  },
+  "2027-pl-real-as-roma-manu-kone": {
+    "name": "Manu Koné",
+    "overall": 83,
+    "potential": 86
+  },
+  "2027-pl-real-as-roma-lorenzo-pellegrini": {
+    "name": "Lorenzo Pellegrini",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-as-roma-donyell-malen": {
+    "name": "Donyell Malen",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-as-roma-matias-soule": {
+    "name": "Matias Soule",
+    "overall": 81,
+    "potential": 87
+  },
+  "2027-pl-real-as-roma-nahuel-molina": {
+    "name": "Nahuel Molina",
+    "overall": 81,
+    "potential": 82
+  },
+  "2027-pl-real-as-roma-rodrigo-mora": {
+    "name": "Rodrigo Mora",
+    "overall": 79,
+    "potential": 89
+  },
+  "2027-pl-real-source-2027-ita-seriea-ss-lazio-davide-frattesi": {
+    "name": "Davide Frattesi",
+    "overall": 82,
+    "potential": 84
+  },
+  "2027-pl-real-source-2027-ita-seriea-ss-lazio-mattia-zaccagni": {
+    "name": "Mattia Zaccagni",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-source-2027-ita-seriea-ss-lazio-nicolo-rovella": {
+    "name": "Nicolò Rovella",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-source-2027-ita-seriea-acf-fiorentina-david-de-gea": {
+    "name": "David De Gea",
+    "overall": 83,
+    "potential": 83
+  },
+  "2027-pl-real-source-2027-ita-seriea-acf-fiorentina-pedro-goncalves": {
+    "name": "Pedro Gonçalves",
+    "overall": 83,
+    "potential": 84
+  },
+  "2027-pl-real-source-2027-ita-seriea-acf-fiorentina-franco-mastantuono": {
+    "name": "Franco Mastantuono",
+    "overall": 79,
+    "potential": 89
+  },
+  "2027-pl-real-source-2027-ita-seriea-como-1907-nico-paz": {
+    "name": "Nico Paz",
+    "overall": 82,
+    "potential": 89
+  },
+  "2027-pl-real-source-2027-ita-seriea-como-1907-moise-kean": {
+    "name": "Moise Kean",
+    "overall": 82,
+    "potential": 85
+  },
+  "2027-pl-real-source-2027-ita-seriea-como-1907-samuele-ricci": {
+    "name": "Samuele Ricci",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-source-2027-ita-seriea-bologna-fc-1909-riccardo-orsolini": {
+    "name": "Riccardo Orsolini",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-source-2027-ita-seriea-bologna-fc-1909-artem-dovbyk": {
+    "name": "Artem Dovbyk",
+    "overall": 82,
+    "potential": 83
+  },
+  "2027-pl-real-psg-ousmane-dembele": {
+    "name": "Ousmane Dembélé",
+    "overall": 89,
+    "potential": 90
+  },
+  "2027-pl-real-psg-vitinha": {
+    "name": "Vitinha",
+    "overall": 88,
+    "potential": 90
+  },
+  "2027-pl-real-psg-achraf-hakimi": {
+    "name": "Achraf Hakimi",
+    "overall": 88,
+    "potential": 89
+  },
+  "2027-pl-real-psg-khvicha-kvaratskhelia": {
+    "name": "Khvicha Kvaratskhelia",
+    "overall": 87,
+    "potential": 90
+  },
+  "2027-pl-real-psg-marquinhos": {
+    "name": "Marquinhos",
+    "overall": 87,
+    "potential": 87
+  },
+  "2027-pl-real-psg-nuno-mendes": {
+    "name": "Nuno Mendes",
+    "overall": 86,
+    "potential": 90
+  },
+  "2027-pl-real-psg-joao-neves": {
+    "name": "Joao Neves",
+    "overall": 85,
+    "potential": 91
+  },
+  "2027-pl-real-psg-fabian-ruiz": {
+    "name": "Fabián Ruiz",
+    "overall": 85,
+    "potential": 85
+  },
+  "2027-pl-real-psg-william-pacho": {
+    "name": "William Pacho",
+    "overall": 84,
+    "potential": 88
+  },
+  "2027-pl-real-psg-desire-doue": {
+    "name": "Desire Doue",
+    "overall": 83,
+    "potential": 91
+  },
+  "2027-pl-real-psg-warren-zaire-emery": {
+    "name": "Warren Zaïre-Emery",
+    "overall": 83,
+    "potential": 89
+  },
+  "2027-pl-real-psg-lucas-chevalier": {
+    "name": "Lucas Chevalier",
+    "overall": 83,
+    "potential": 88
+  },
+  "2027-pl-real-psg-illia-zabarnyi": {
+    "name": "Illia Zabarnyi",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-psg-ferran-torres": {
+    "name": "Ferrán Torres",
+    "overall": 82,
+    "potential": 84
+  },
+  "2027-pl-real-psg-maghnes-akliouche": {
+    "name": "Maghnes Akliouche",
+    "overall": 82,
+    "potential": 87
+  },
+  "2027-pl-real-psg-lucas-hernandez": {
+    "name": "Lucas Hernández",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-psg-lucas-beraldo": {
+    "name": "Lucas Beraldo",
+    "overall": 80,
+    "potential": 86
+  },
+  "2027-pl-real-marseille-pierre-emile-hjbjerg": {
+    "name": "Pierre Emile Højbjerg",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-marseille-amine-gouiri": {
+    "name": "Amine Gouiri",
+    "overall": 81,
+    "potential": 84
+  },
+  "2027-pl-real-marseille-nayef-aguerd": {
+    "name": "Nayef Aguerd",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-marseille-igor-paixao": {
+    "name": "Igor Paixão",
+    "overall": 80,
+    "potential": 84
+  },
+  "2027-pl-real-monaco-denis-zakaria": {
+    "name": "Denis Zakaria",
+    "overall": 82,
+    "potential": 82
+  },
+  "2027-pl-real-monaco-aleksandr-golovin": {
+    "name": "Aleksandr Golovin",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-monaco-vanderson": {
+    "name": "Vanderson",
+    "overall": 81,
+    "potential": 85
+  },
+  "2027-pl-real-monaco-folarin-balogun": {
+    "name": "Folarin Balogun",
+    "overall": 80,
+    "potential": 84
+  },
+  "2027-pl-real-monaco-lamine-camara": {
+    "name": "Lamine Camara",
+    "overall": 80,
+    "potential": 86
+  },
+  "2027-pl-real-monaco-ansu-fati": {
+    "name": "Ansu Fati",
+    "overall": 79,
+    "potential": 83
+  },
+  "2027-pl-real-lyon-lois-openda": {
+    "name": "Loïs Openda",
+    "overall": 84,
+    "potential": 86
+  },
+  "2027-pl-real-lyon-corentin-tolisso": {
+    "name": "Corentin Tolisso",
+    "overall": 81,
+    "potential": 81
+  },
+  "2027-pl-real-lyon-nicolas-tagliafico": {
+    "name": "Nicolás Tagliafico",
+    "overall": 80,
+    "potential": 80
+  },
+  "2027-pl-real-lille-tiago-santos": {
+    "name": "Tiago Santos",
+    "overall": 80,
+    "potential": 85
+  },
+  "2027-pl-real-lille-alexsandro-ribeiro": {
+    "name": "Alexsandro Ribeiro",
+    "overall": 80,
+    "potential": 82
+  }
+}
