@@ -19,6 +19,7 @@ import { formatCurrencyShortBRL } from '../../game/simulationLoop';
 import type { Club, CompetitionState, GameState, TrophyRecord } from '../../game/types';
 import { POSITION_LABEL_PT } from '../../game/worldGenerator';
 import { ClubCrest } from './ClubCrest';
+import { TrophyModelPreview } from './TrophyModelPreview';
 
 const LazyCeremony3DStage = React.lazy(() =>
   import('./Ceremony3DStage').then((m) => ({ default: m.Ceremony3DStage }))
@@ -35,46 +36,6 @@ interface LeaguesTrophiesViewProps {
 function sanitizeUiText(value?: string | null): string {
   if (!value) return '';
   return value.replace(/\s*&\s*/g, ' e ');
-}
-
-function TrophySvg({ earned, tier }: { earned: boolean; tier: 1 | 2 | 3 | 4 }) {
-  const gold =
-    tier === 1 ? '#FFC53D' : tier === 2 ? '#CBD5E1' : tier === 3 ? '#D97706' : '#94A3B8';
-  const accent = earned ? '#10B981' : '#475569';
-  return (
-    <svg
-      width="56"
-      height="64"
-      viewBox="0 0 56 64"
-      aria-hidden="true"
-      className={earned ? 'shrink-0' : 'shrink-0 opacity-45 grayscale'}
-    >
-      <rect x="14" y="50" width="28" height="8" rx="2" fill="#1E2C43" stroke={gold} strokeWidth="1.5" />
-      <rect x="23" y="39" width="10" height="11" fill={gold} />
-      <path
-        d="M14 10 H42 V24 C42 33 35 40 28 40 C21 40 14 33 14 24 Z"
-        fill={gold}
-        stroke="#FFFFFF"
-        strokeOpacity="0.35"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M14 14 H7 C7 24 10 28 14 28"
-        fill="none"
-        stroke={gold}
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      <path
-        d="M42 14 H49 C49 24 46 28 42 28"
-        fill="none"
-        stroke={gold}
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      <circle cx="28" cy="24" r="6" fill={accent} />
-    </svg>
-  );
 }
 
 export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
@@ -195,7 +156,13 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
               key={t.id}
               className="flex items-start gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3 sm:gap-4 sm:p-4"
             >
-              <TrophySvg earned={true} tier={t.tier} />
+              <TrophyModelPreview
+                earned
+                title={t.title}
+                competition={t.competition}
+                tier={t.tier}
+                className="shrink-0"
+              />
               <div className="min-w-0 flex-1 text-xs">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.1em] tabular-nums text-[#10B981]">
                   Conquistado · {t.year}
@@ -231,7 +198,15 @@ export function LeaguesTrophiesView({ state }: LeaguesTrophiesViewProps) {
                   key={comp.id}
                   className="flex items-center gap-3 rounded-[10px] border border-white/[0.07] bg-white/[0.025] p-3 sm:gap-4 sm:p-4"
                 >
-                  <TrophySvg earned={false} tier={comp.tier === 1 ? 1 : 2} />
+                  <TrophyModelPreview
+                    earned={false}
+                    competition={comp.name}
+                    shortName={comp.shortName}
+                    competitionId={comp.id}
+                    type={comp.type}
+                    tier={comp.tier}
+                    className="shrink-0"
+                  />
                   <div className="min-w-0 text-xs">
                     <div
                       className="text-[11px] font-semibold uppercase tracking-[0.1em] tabular-nums"

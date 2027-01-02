@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { TrophyRecord } from '../../game/types';
+import { resolveTrophyModelUrl } from '../../game/trophyCatalog';
 import { isWebGLAvailable } from './PressConference3DStage';
+import { applyTrophyEnvironment, cloneTrophyModel, tintUnearnedTrophy } from './trophyGltf';
 
 type TrophyStyleKind = 'continental' | 'league' | 'cup' | 'state';
 
@@ -303,6 +305,7 @@ export function TrophyRoom3DStage({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0E1210');
     scene.fog = new THREE.FogExp2('#0E1210', 0.048);
+    const envTarget = applyTrophyEnvironment(renderer, scene, 0.9);
 
     const initialW = container.clientWidth || 680;
     const initialH = container.clientHeight || 290;
@@ -425,11 +428,37 @@ export function TrophyRoom3DStage({
       plaque.position.set(px, 0.64, 0.19);
       roomGroup.add(plaque);
 
-      // Trophy Mesh
-      const tMesh = createTrophyMesh(slot.kind, slot.tier, clubPrimary || '#2EA043', slot.earned);
+      // Trophy Mesh: fallback procedural imediato, depois o GLB da competição
+      const tMesh = new THREE.Group();
       tMesh.position.set(px, 1.0, pz);
+      const fallback = createTrophyMesh(slot.kind, slot.tier, clubPrimary || '#2EA043', slot.earned);
+      tMesh.add(fallback);
       roomGroup.add(tMesh);
       trophyGroups.push(tMesh);
+
+      const modelUrl = resolveTrophyModelUrl({
+        title: slot.title,
+        competition: slot.competition,
+        tier: slot.tier,
+      });
+      cloneTrophyModel(modelUrl)
+        .then((model) => {
+          if (disposed) return;
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          const scale = 0.86 / Math.max(size.y, 0.001);
+          model.scale.setScalar(scale);
+          const scaled = new THREE.Box3().setFromObject(model);
+          model.position.y -= scaled.min.y;
+          if (!slot.earned) tintUnearnedTrophy(model);
+          tMesh.remove(fallback);
+          disposeObjectTree(fallback);
+          tMesh.add(model);
+        })
+        .catch(() => {
+          // Mantém o fallback procedural se o GLB falhar
+        });
 
       // Soft overhead spotlight cone for earned trophies
       if (slot.earned) {
@@ -496,6 +525,7 @@ export function TrophyRoom3DStage({
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       disposeObjectTree(roomGroup);
+      envTarget.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
