@@ -176,8 +176,9 @@ export function inferRoleFromPitchCoords(
   y: number,
   slotIndex?: number
 ): SimPosition {
-  if (slotIndex === 0 && x < 145) return 'GK';
-  if (x < 126 && y >= 130 && y <= 330) return 'GK';
+  // Strictly 1 Goalkeeper slot in football: slot 0 is ALWAYS GK (any player, including an
+  // emergency outfielder, can occupy slot 0), while slots 1..10 can NEVER become GK.
+  if (slotIndex === 0) return 'GK';
   if (x < 285) {
     if (y < 128) return 'LB';
     if (y > 332) return 'RB';
@@ -203,12 +204,59 @@ export function inferRoleFromPitchCoords(
   return 'ST';
 }
 
+/**
+ * Enforces the universal football rule of strictly 1 Goalkeeper (slot 0) and 10 outfield
+ * slots (slots 1..10), clamping outfield coordinates outside the goalkeeper box so legacy
+ * or dragged custom tactics can never produce 2+ goalkeepers.
+ */
+export function sanitizeCustomTacticSlots(
+  customSlots: SimCustomTacticSlot[] | null | undefined,
+  formation: SimFormationId = '4-3-3'
+): SimCustomTacticSlot[] | null {
+  if (!Array.isArray(customSlots) || customSlots.length !== 11) return null;
+  const fallback = buildPresetCustomSlots(formation);
+  return customSlots.map((slot, idx) => {
+    const rawX = Number.isFinite(slot?.x) ? slot.x : fallback[idx].x;
+    const rawY = Number.isFinite(slot?.y) ? slot.y : fallback[idx].y;
+    if (idx === 0) {
+      return {
+        x: Math.max(44, Math.min(130, rawX)),
+        y: Math.max(150, Math.min(310, rawY)),
+        role: 'GK',
+      };
+    }
+    const clampedX = Math.max(134, Math.min(720, rawX));
+    const clampedY = Math.max(36, Math.min(424, rawY));
+    const safeRole: SimPosition =
+      slot?.role && slot.role !== 'GK'
+        ? slot.role
+        : inferRoleFromPitchCoords(clampedX, clampedY, idx);
+    return {
+      x: clampedX,
+      y: clampedY,
+      role: safeRole,
+    };
+  });
+}
+
+export function resolveFormationPitchCoords(
+  formation: SimFormationId,
+  customSlots?: SimCustomTacticSlot[] | null
+): Array<{ x: number; y: number }> {
+  const sanitized = sanitizeCustomTacticSlots(customSlots, formation);
+  if (sanitized) {
+    return sanitized.map((s) => ({ x: s.x, y: s.y }));
+  }
+  return FORMATION_PITCH_COORDS[formation] ?? FORMATION_PITCH_COORDS['4-3-3'];
+}
+
 export function resolveTacticalSlots(
   formation: SimFormationId,
   customSlots?: SimCustomTacticSlot[] | null
 ): SimPosition[] {
-  if (Array.isArray(customSlots) && customSlots.length === 11) {
-    return customSlots.map((s) => s.role);
+  const sanitized = sanitizeCustomTacticSlots(customSlots, formation);
+  if (sanitized) {
+    return sanitized.map((s) => s.role);
   }
   return SIM_FORMATION_SLOTS[formation] ?? SIM_FORMATION_SLOTS['4-3-3'];
 }

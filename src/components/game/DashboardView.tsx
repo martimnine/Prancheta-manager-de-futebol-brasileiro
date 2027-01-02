@@ -72,6 +72,7 @@ interface DashboardViewProps {
   onAdvanceDay: () => void;
   onAdvanceToMatchday?: () => void;
   onAdvanceToNextEvent?: () => void;
+  onOpenHoliday?: () => void;
   onDismissOnboarding?: () => void;
   onOnboardingEvent?: (patch: Partial<OnboardingProgressState>) => void;
   onResolveScene?: (choiceId: string) => void;
@@ -207,6 +208,7 @@ export function DashboardView({
   onAdvanceDay,
   onAdvanceToMatchday,
   onAdvanceToNextEvent,
+  onOpenHoliday,
   onDismissOnboarding,
   onResolveScene,
   onSkipScene,
@@ -2091,7 +2093,11 @@ export function DashboardView({
 
             {/* ABA 2: CALENDÁRIO E JANELAS */}
             {deepTab === 'calendar' && (
-              <SeasonCalendarPanel state={state} onNavigate={onNavigate} />
+              <SeasonCalendarPanel
+                state={state}
+                onNavigate={onNavigate}
+                onOpenHoliday={onOpenHoliday}
+              />
             )}
 
             {/* ABA 3: REDE SOCIAL COMPLETA */}

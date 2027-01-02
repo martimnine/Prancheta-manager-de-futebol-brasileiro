@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { TrophyRecord } from '../../game/types';
 import { isWebGLAvailable } from './PressConference3DStage';
+import { applyStudioEnvironment } from '../../3d/stylizedPbrTextures';
 
 type TrophyStyleKind = 'continental' | 'league' | 'cup' | 'state';
 
@@ -303,6 +304,7 @@ export function TrophyRoom3DStage({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0E1210');
     scene.fog = new THREE.FogExp2('#0E1210', 0.048);
+    const disposeEnv = applyStudioEnvironment(renderer, scene, { intensity: 0.72, exposure: 1.14 });
 
     const initialW = container.clientWidth || 680;
     const initialH = container.clientHeight || 290;
@@ -496,6 +498,7 @@ export function TrophyRoom3DStage({
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       disposeObjectTree(roomGroup);
+      disposeEnv();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

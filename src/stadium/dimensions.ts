@@ -163,7 +163,23 @@ export const DEFAULT_CAMERA: CameraPreset = {
   maxAzimuthAngle: 0.48,
 };
 
-export type StadiumViewMode = 'maquette' | 'exterior' | 'interior' | 'shell';
+/**
+ * Inside-stadium TV Broadcast Gantry camera perched cleanly BELOW any roof
+ * overhang/dome (y = 17.5m, z = 48m inside the bowl) so covered arenas
+ * (e.g. Arena da Baixada, Allianz Parque, Neo Química Arena) never block the view.
+ */
+export const BROADCAST_CAMERA: CameraPreset = {
+  fov: 46,
+  position: [0, 17.5, 48.0],
+  target: [0, 1.2, -4.0],
+  minDistance: 28,
+  maxDistance: 74,
+  minPolarAngle: 0.72,
+  maxPolarAngle: 1.42,
+  maxAzimuthAngle: 0.68,
+};
+
+export type StadiumViewMode = 'maquette' | 'exterior' | 'interior' | 'broadcast' | 'shell';
 
 /**
  * Wide elevated establishing shot showing the full stadium exterior shell,

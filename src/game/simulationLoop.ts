@@ -1,3 +1,6 @@
+import {
+  sanitizeCustomTacticSlots,
+} from '../sim';
 import { computeStandings, mapSimResultToLegacy, simulateMatch } from './matchEngine';
 import {
   buildAppearanceBonusRecord,
@@ -418,6 +421,303 @@ export function assignSigningShirtNumber(
   };
 }
 
+export interface ShirtNumberChangePreview {
+  targetPlayerId: string;
+  targetPlayerName: string;
+  targetOvr: number;
+  chosenNumber: number;
+  isIconic: boolean;
+  previousOwner: {
+    id: string;
+    name: string;
+    overall: number;
+    newNumber: number;
+  } | null;
+  targetMoraleDelta: number;
+  previousOwnerMoraleDelta: number;
+  tone: 'positive' | 'neutral' | 'warning' | 'danger';
+  headline: string;
+  detail: string;
+}
+
+const ICONIC_SHIRT_NUMBERS = new Set<number>([1, 7, 9, 10, 11]);
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function findFreeShirtNumberForReassignment(
+  players: readonly Player[],
+  excludeIds: ReadonlySet<string>,
+  reservedNumbers: ReadonlySet<number>,
+  preferredNumber?: number,
+): number {
+  const used = new Set<number>(reservedNumbers);
+  for (const p of players) {
+    if (
+      !excludeIds.has(p.id) &&
+      typeof p.shirtNumber === 'number' &&
+      Number.isFinite(p.shirtNumber) &&
+      p.shirtNumber >= 1 &&
+      p.shirtNumber <= 99
+    ) {
+      used.add(Math.floor(p.shirtNumber));
+    }
+  }
+
+  if (
+    typeof preferredNumber === 'number' &&
+    Number.isFinite(preferredNumber) &&
+    preferredNumber >= 1 &&
+    preferredNumber <= 99 &&
+    !used.has(Math.floor(preferredNumber))
+  ) {
+    return Math.floor(preferredNumber);
+  }
+
+  for (let n = 12; n <= 99; n += 1) {
+    if (!used.has(n)) return n;
+  }
+  for (let n = 1; n <= 99; n += 1) {
+    if (!used.has(n)) return n;
+  }
+  return 99;
+}
+
+export function previewSquadShirtNumberChange(
+  state: GameState,
+  playerId: string,
+  chosenNumber: number,
+): ShirtNumberChangePreview | null {
+  const userClub = getUserClub(state);
+  const targetPlayer = userClub.players.find((p) => p.id === playerId);
+  if (!targetPlayer) return null;
+
+  if (typeof chosenNumber !== 'number' || !Number.isFinite(chosenNumber)) {
+    return null;
+  }
+  const normalizedChosen = clampNumber(Math.floor(chosenNumber), 1, 99);
+  const isIconic = ICONIC_SHIRT_NUMBERS.has(normalizedChosen);
+  const targetName = targetPlayer.shortName || targetPlayer.name;
+  const currentTargetNumber =
+    typeof targetPlayer.shirtNumber === 'number' &&
+    Number.isFinite(targetPlayer.shirtNumber) &&
+    targetPlayer.shirtNumber >= 1 &&
+    targetPlayer.shirtNumber <= 99
+      ? Math.floor(targetPlayer.shirtNumber)
+      : undefined;
+
+  if (currentTargetNumber === normalizedChosen) {
+    return {
+      targetPlayerId: targetPlayer.id,
+      targetPlayerName: targetName,
+      targetOvr: targetPlayer.overall,
+      chosenNumber: normalizedChosen,
+      isIconic,
+      previousOwner: null,
+      targetMoraleDelta: 0,
+      previousOwnerMoraleDelta: 0,
+      tone: 'neutral',
+      headline: `${targetName} já veste a camisa #${normalizedChosen}`,
+      detail: 'Selecione outro número na grade para simular a troca e o impacto no vestiário.',
+    };
+  }
+
+  const conflictPlayer =
+    userClub.players.find((p) => p.id !== playerId && p.shirtNumber === normalizedChosen) ?? null;
+
+  let previousOwner: ShirtNumberChangePreview['previousOwner'] = null;
+  if (conflictPlayer) {
+    const excludeIds = new Set<string>([playerId, conflictPlayer.id]);
+    const reserved = new Set<number>([normalizedChosen]);
+    const swapCandidate =
+      currentTargetNumber !== undefined &&
+      currentTargetNumber !== normalizedChosen &&
+      (conflictPlayer.position === 'GK' || currentTargetNumber !== 1)
+        ? currentTargetNumber
+        : undefined;
+    const newNumber = findFreeShirtNumberForReassignment(
+      userClub.players,
+      excludeIds,
+      reserved,
+      swapCandidate,
+    );
+    previousOwner = {
+      id: conflictPlayer.id,
+      name: conflictPlayer.shortName || conflictPlayer.name,
+      overall: conflictPlayer.overall,
+      newNumber,
+    };
+  }
+
+  const weight = normalizedChosen === 10 ? 1.5 : isIconic ? 1.15 : 1;
+  let targetMoraleDelta = 0;
+  let previousOwnerMoraleDelta = 0;
+  let tone: ShirtNumberChangePreview['tone'] = 'neutral';
+  let headline = '';
+  let detail = '';
+
+  if (isIconic) {
+    if (conflictPlayer && conflictPlayer.overall > targetPlayer.overall) {
+      // Caso A: tirando número icônico de alguém com GER maior
+      const diff = conflictPlayer.overall - targetPlayer.overall;
+      previousOwnerMoraleDelta = -clampNumber(Math.round((8 + diff * 1.1) * weight), 8, 18);
+      targetMoraleDelta = diff >= 8 ? 2 : diff >= 4 ? 3 : 5;
+      tone = 'danger';
+      headline = `Clima tenso: ${previousOwner!.name} perde a #${normalizedChosen}`;
+      detail = `Retirar a histórica #${normalizedChosen} de ${previousOwner!.name} (GER ${conflictPlayer.overall}) para entregá-la a ${targetName} (GER ${targetPlayer.overall}) gera desconforto forte no vestiário.`;
+    } else if (conflictPlayer && targetPlayer.overall > conflictPlayer.overall) {
+      // Caso B: tirando número icônico de alguém com GER menor
+      const diff = targetPlayer.overall - conflictPlayer.overall;
+      targetMoraleDelta = clampNumber(Math.round((6 + diff * 0.7) * weight), 6, 14);
+      previousOwnerMoraleDelta = diff >= 5 ? 0 : diff === 4 ? -1 : diff === 3 ? -2 : diff === 2 ? -3 : -4;
+      tone = 'positive';
+      headline = `Hierarquia técnica: ${targetName} assume a #${normalizedChosen}`;
+      detail =
+        previousOwnerMoraleDelta === 0
+          ? `${targetName} (GER ${targetPlayer.overall}) ganha respaldo para vestir a #${normalizedChosen}, e ${previousOwner!.name} (GER ${conflictPlayer.overall}) aceita a hierarquia com profissionalismo.`
+          : `${targetName} (GER ${targetPlayer.overall}) se motiva com a #${normalizedChosen}, enquanto ${previousOwner!.name} (GER ${conflictPlayer.overall}) sente uma leve queda de moral.`;
+    } else if (conflictPlayer) {
+      // Caso C: tirando número icônico de alguém com GER igual
+      previousOwnerMoraleDelta = normalizedChosen === 10 ? -8 : -6;
+      targetMoraleDelta = 5;
+      tone = 'warning';
+      headline = `Disputa de protagonismo pela #${normalizedChosen}`;
+      detail = `Com GER igual (${targetPlayer.overall}), ${previousOwner!.name} se incomoda ao perder a #${normalizedChosen} para ${targetName}.`;
+    } else {
+      // Caso D: número icônico vago
+      targetMoraleDelta = normalizedChosen === 10 ? 8 : 6;
+      previousOwnerMoraleDelta = 0;
+      tone = 'positive';
+      headline = `${targetName} herda a camisa #${normalizedChosen}`;
+      detail = `A camisa #${normalizedChosen} estava vaga e eleva a confiança de ${targetName} diante do grupo.`;
+    }
+  } else if (conflictPlayer && conflictPlayer.overall - targetPlayer.overall >= 5) {
+    // Caso E (atrito leve em número comum ocupado por jogador muito superior)
+    previousOwnerMoraleDelta = -3;
+    targetMoraleDelta = 2;
+    tone = 'warning';
+    headline = `Atrito leve na troca pela #${normalizedChosen}`;
+    detail = `${previousOwner!.name} (GER ${conflictPlayer.overall}) não gostou de ceder a #${normalizedChosen} para ${targetName} (GER ${targetPlayer.overall}).`;
+  } else {
+    // Caso E (número comum sem drama)
+    targetMoraleDelta = 1;
+    previousOwnerMoraleDelta = 0;
+    tone = 'neutral';
+    headline = previousOwner
+      ? `Troca direta entre #${normalizedChosen} e #${previousOwner.newNumber}`
+      : `${targetName} passa a vestir a #${normalizedChosen}`;
+    detail = previousOwner
+      ? `${targetName} e ${previousOwner.name} realizam a troca de numeração sem atritos no vestiário.`
+      : `Numeração atualizada com tranquilidade para ${targetName}.`;
+  }
+
+  return {
+    targetPlayerId: targetPlayer.id,
+    targetPlayerName: targetName,
+    targetOvr: targetPlayer.overall,
+    chosenNumber: normalizedChosen,
+    isIconic,
+    previousOwner,
+    targetMoraleDelta,
+    previousOwnerMoraleDelta,
+    tone,
+    headline,
+    detail,
+  };
+}
+
+export function reassignSquadShirtNumber(
+  state: GameState,
+  playerId: string,
+  chosenNumber: number,
+): { state: GameState; preview: ShirtNumberChangePreview | null } {
+  const preview = previewSquadShirtNumberChange(state, playerId, chosenNumber);
+  if (!preview) {
+    return { state, preview: null };
+  }
+
+  const userClub = getUserClub(state);
+  const targetPlayer = userClub.players.find((p) => p.id === playerId);
+  if (!targetPlayer || targetPlayer.shirtNumber === preview.chosenNumber) {
+    return { state, preview };
+  }
+
+  const assignedNumbers = new Set<number>([preview.chosenNumber]);
+  if (preview.previousOwner) {
+    assignedNumbers.add(preview.previousOwner.newNumber);
+  }
+
+  const nextPlayers = userClub.players.map((p) => {
+    if (p.id === playerId) {
+      return {
+        ...p,
+        shirtNumber: preview.chosenNumber,
+        morale: clampNumber(p.morale + preview.targetMoraleDelta, 0, 100),
+      };
+    }
+    if (preview.previousOwner && p.id === preview.previousOwner.id) {
+      return {
+        ...p,
+        shirtNumber: preview.previousOwner.newNumber,
+        morale: clampNumber(p.morale + preview.previousOwnerMoraleDelta, 0, 100),
+      };
+    }
+    // Garante zero números duplicados caso algum legado colida
+    if (typeof p.shirtNumber === 'number' && assignedNumbers.has(p.shirtNumber)) {
+      const fallback = findFreeShirtNumberForReassignment(
+        userClub.players,
+        new Set<string>([p.id]),
+        assignedNumbers,
+      );
+      assignedNumbers.add(fallback);
+      return {
+        ...p,
+        shirtNumber: fallback,
+      };
+    }
+    if (typeof p.shirtNumber === 'number' && p.shirtNumber >= 1 && p.shirtNumber <= 99) {
+      assignedNumbers.add(Math.floor(p.shirtNumber));
+    }
+    return p;
+  });
+
+  const nextClubs = state.clubs.map((c) =>
+    c.id === userClub.id
+      ? {
+          ...c,
+          players: nextPlayers,
+        }
+      : c,
+  );
+
+  const shouldLogNews =
+    preview.previousOwnerMoraleDelta <= -6 || preview.targetMoraleDelta >= 7;
+
+  const nextNews = shouldLogNews
+    ? prependCareerNews(state.news, [
+        {
+          id: `news-shirt-${state.seasonYear}-${state.currentDay}-${playerId}-${preview.chosenNumber}`,
+          day: state.currentDay,
+          category: 'clube',
+          title: preview.headline,
+          body: preview.detail,
+          read: false,
+        },
+      ])
+    : state.news;
+
+  return {
+    state: {
+      ...state,
+      clubs: nextClubs,
+      news: nextNews,
+      updatedAt: new Date().toISOString(),
+    },
+    preview,
+  };
+}
+
 function enqueuePlayerFarewellPresentation(
   state: GameState,
   player: Player,
@@ -536,12 +836,13 @@ export function updateUserTactics(
   const clubs = state.clubs.map((club) => {
     if (club.id !== state.userClubId) return club;
     const nextFormation = patch.formation ?? club.formation;
-    const nextCustomSlots =
+    const rawCustomSlots =
       patch.customSlots !== undefined
         ? patch.customSlots
         : patch.formation && patch.formation !== club.formation
           ? null
           : club.customSlots ?? null;
+    const nextCustomSlots = sanitizeCustomTacticSlots(rawCustomSlots, nextFormation);
     const startingIds =
       patch.autoPick || (patch.formation && patch.formation !== club.formation)
         ? pickBestLineup(club.players, nextFormation, nextCustomSlots)

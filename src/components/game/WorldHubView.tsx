@@ -42,6 +42,7 @@ export interface WorldHubViewProps {
   onAcceptNationalTeamInvite?: (inviteId: string) => void;
   onDeclineNationalTeamInvite?: (inviteId: string) => void;
   nationalTeamFeedback?: string | null;
+  onOpenHoliday?: () => void;
 }
 
 function sanitizeUiText(value?: string | null): string {
@@ -63,6 +64,7 @@ export function WorldHubView({
   onAcceptNationalTeamInvite,
   onDeclineNationalTeamInvite,
   nationalTeamFeedback,
+  onOpenHoliday,
 }: WorldHubViewProps) {
   const [activeTab, setActiveTab] = useState<WorldTabId>(
     () => initialIntent?.worldTab ?? initialTab ?? 'standings'
@@ -189,7 +191,11 @@ export function WorldHubView({
         {activeTab === 'standings' && <StandingsView state={state} />}
 
         {activeTab === 'calendar' && (
-          <SeasonCalendarPanel state={state} onNavigate={onNavigate} />
+          <SeasonCalendarPanel
+            state={state}
+            onNavigate={onNavigate}
+            onOpenHoliday={onOpenHoliday}
+          />
         )}
 
         {activeTab === 'awards' && (

@@ -23,12 +23,13 @@ export function clampToPitchTrapezoid(
   rawY: number,
   isGk: boolean,
 ): Point2D {
-  const minY = isGk ? 68 : 3;
-  const maxY = isGk ? 97 : 97;
+  // Strictly 1 GK slot (locked to goal box); outfield players cannot enter the GK box
+  const minY = isGk ? 84 : 3;
+  const maxY = isGk ? 97 : 83;
   const y = Math.min(maxY, Math.max(minY, rawY));
 
-  const minX = isGk ? 18 : 3;
-  const maxX = isGk ? 82 : 97;
+  const minX = isGk ? 32 : 3;
+  const maxX = isGk ? 68 : 97;
 
   const x = Math.min(maxX, Math.max(minX, rawX));
 

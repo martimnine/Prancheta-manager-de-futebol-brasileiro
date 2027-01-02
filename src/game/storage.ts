@@ -27,6 +27,7 @@ import type { GameSettings, GameState, SaveSlotSummary, SlotKey } from './types'
 export const DEFAULT_SETTINGS: GameSettings = {
   soundEnabled: true,
   matchSpeed: '4x',
+  matchPaceScale: 0.75,
   theme: 'stadium',
   textSize: 'normal',
   layoutMode: 'auto',

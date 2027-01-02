@@ -1012,6 +1012,40 @@ export function TitleScreen({
                       style={{ background: sliderBg(crowdPct) }}
                     />
                   </label>
+                  <label className="block">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#1A1A1A]">
+                        Ritmo do relógio da partida
+                      </span>
+                      <span className="font-bold tabular-nums text-[#C0392B]">
+                        {(settings.matchPaceScale ?? 0.75).toFixed(2).replace('.', ',')}x
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={25}
+                      max={200}
+                      step={5}
+                      value={Math.round((settings.matchPaceScale ?? 0.75) * 100)}
+                      onChange={(e) =>
+                        onUpdateSettings({
+                          ...settings,
+                          matchPaceScale: Number(e.target.value) / 100,
+                        })
+                      }
+                      className="newsprint-range focus-ring mt-1.5 w-full"
+                      style={{
+                        background: sliderBg(
+                          Math.round((((settings.matchPaceScale ?? 0.75) - 0.25) / 1.75) * 100)
+                        ),
+                      }}
+                    />
+                    <div className="mt-0.5 flex items-center justify-between text-[10px] text-[#57534E]">
+                      <span>Cadenciado (0,25x)</span>
+                      <span>Padrão (1,00x)</span>
+                      <span>Rápido (2,00x)</span>
+                    </div>
+                  </label>
                 </div>
 
                 {/* 5 Checkboxes separados por filete fino 1px */}

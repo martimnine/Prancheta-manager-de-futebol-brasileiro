@@ -610,7 +610,8 @@ export function MatchdayView({
     }
 
     const playback = resolveMatchPlaybackConfig(liveSim.speed);
-    const delay = playback.tickDelayMs;
+    const paceScale = Math.max(0.25, Math.min(2.0, settings.matchPaceScale ?? 0.75));
+    const delay = Math.max(60, Math.round(playback.tickDelayMs / paceScale));
     const step = playback.minutesPerTick;
     const limit = liveSim.phase === 'first_half' ? 45 : 90;
 
@@ -785,7 +786,7 @@ export function MatchdayView({
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [liveSim, state, userClub.id, aiDifficultyMult, onCommitSimulatedState, settings.soundEnabled, active3DHighlight, activeEntrance3D, pauseOnDecisiveMoments, userPMap]);
+  }, [liveSim, state, userClub.id, aiDifficultyMult, onCommitSimulatedState, settings.soundEnabled, settings.matchPaceScale, active3DHighlight, activeEntrance3D, pauseOnDecisiveMoments, userPMap]);
 
   // Trigger 3D micro-scenes for key live match events (goal, penalty, highlighted chance)
   useEffect(() => {
@@ -2560,8 +2561,9 @@ export function MatchdayView({
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* Left 8 Cols: Animated 2D Pitch + Momentum + Touchline Shouts + Playback Controls */}
+            {/* Left 8 Cols: Animated 2D Pitch or Live 3D Stadium + Momentum + Touchline Shouts */}
             <div className="live-match-main space-y-3.5 lg:col-span-8">
+              {(pitchViewMode === '2d' || settings.economyMode) && (
               <div className="stadium-panel-alt flex flex-col gap-2.5 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#9EB2C9]">
@@ -2622,6 +2624,7 @@ export function MatchdayView({
                   </span>
                 )}
               </div>
+              )}
               <div ref={livePitchRef} className="live-match-pitch relative isolate overflow-hidden rounded-[6px]">
                 {pitchViewMode === '3d' && !settings.economyMode ? (
                   <React.Suspense

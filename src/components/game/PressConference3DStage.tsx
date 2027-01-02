@@ -2,6 +2,34 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {
+  applyHumanizedTestMode,
+  applyStudioEnvironment,
+  applyStylizedPbrToMaterial,
+  attachClothMotionShader,
+  attachHeroShirtNumberDecals,
+  computeBrowColor,
+  computeLipColor,
+  createCharacterLifeController,
+  ensureStylizedUVs,
+  getCoachSuitDetailTexture,
+  getHandPaintedHeroFaceTexture,
+  getHeroBootAlbedoTexture,
+  getHeroBootPbrMaps,
+  getHeroJerseyAlbedoTexture,
+  getHeroJerseyPbrMaps,
+  getHeroShortsDetailTexture,
+  getHeroSkinDetailTexture,
+  getHeroSocksDetailTexture,
+  getStylizedHairDetailTexture,
+  getStylizedIrisTexture,
+  isCachedStylizedTexture,
+  resolveHeroJerseyPattern,
+  type CharacterLifeController,
+  type StylizedMaterialKind,
+  type StylizedUvMode,
+} from '../../3d/stylizedPbrTextures';
+import { applyThreePillarStylizedLook } from '../../3d/stylizedLowPolyPipeline';
 import { getOrCreateTattooTexture, type TattooRegion } from './tattooTexture';
 import {
   clampRange,
@@ -941,28 +969,101 @@ function ensureLowPolyGlassesGroup(headRig: THREE.Object3D): THREE.Group {
 }
 
 /**
- * Generates cylindrical UV coordinates on a BufferGeometry when TEXCOORD_0 is absent
- * (e.g., Skin_Neck or arm meshes exported without UV maps in coach_3d.glb).
+ * Chooses the best procedural UV projection mode for a character mesh:
+ * - `'cylindrical'` for anatomical/fitted regions (skin, head, neck, torso, arms, legs, jersey, shorts, socks)
+ * - `'box'` for hair, beard, tailored suit/blazer, boots, shoes, accessories, and other props.
  */
-function ensureCylindricalUV(geometry: THREE.BufferGeometry): void {
-  if (geometry.attributes.uv) return;
-  const pos = geometry.attributes.position;
-  if (!pos || pos.count === 0) return;
-  geometry.computeBoundingBox();
-  const box = geometry.boundingBox;
-  if (!box) return;
-  const cx = (box.min.x + box.max.x) * 0.5;
-  const cz = (box.min.z + box.max.z) * 0.5;
-  const spanY = Math.max(1e-5, box.max.y - box.min.y);
-  const uvs = new Float32Array(pos.count * 2);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    uvs[i * 2] = Math.atan2(x - cx, z - cz) / (Math.PI * 2) + 0.5;
-    uvs[i * 2 + 1] = (y - box.min.y) / spanY;
+function resolveMeshUvMode(objNameLower: string, parentNameLower: string): StylizedUvMode {
+  const combined = `${objNameLower} ${parentNameLower}`;
+  if (
+    combined.includes('hair') ||
+    combined.includes('beard') ||
+    combined.includes('brow') ||
+    combined.includes('terno') ||
+    combined.includes('suit') ||
+    combined.includes('blazer') ||
+    combined.includes('jacket') ||
+    combined.includes('coat') ||
+    combined.includes('trouser') ||
+    combined.includes('boot') ||
+    combined.includes('shoe') ||
+    combined.includes('glove') ||
+    combined.includes('tie') ||
+    combined.includes('mic') ||
+    combined.includes('metal') ||
+    combined.includes('glass')
+  ) {
+    return 'box';
   }
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  if (
+    combined.includes('skin') ||
+    combined.includes('head') ||
+    combined.includes('neck') ||
+    combined.includes('face') ||
+    combined.includes('torso') ||
+    combined.includes('chest') ||
+    combined.includes('arm') ||
+    combined.includes('leg') ||
+    combined.includes('jersey') ||
+    combined.includes('shorts') ||
+    combined.includes('sock') ||
+    combined.includes('polo') ||
+    combined.includes('agasalho') ||
+    combined.includes('camisa') ||
+    combined.includes('body')
+  ) {
+    return 'cylindrical';
+  }
+  return 'box';
+}
+
+/**
+ * Resolves the PBR material category for secondary/prop materials that don't require
+ * custom color tinting (socks, suit, shirt, tie, leather boots/shoes, gloves, metal/mic).
+ */
+function resolveSecondaryPbrKind(
+  objNameLower: string,
+  matNameLower: string,
+  parentNameLower: string,
+): StylizedMaterialKind | null {
+  const combined = `${objNameLower} ${matNameLower} ${parentNameLower}`;
+  if (matNameLower.includes('mat_metal') || matNameLower.includes('mat_mic') || combined.includes('metal') || combined.includes('mic') || combined.includes('button')) {
+    return 'metal';
+  }
+  if (matNameLower.includes('mat_gloves') || combined.includes('glove')) {
+    return 'gloves';
+  }
+  if (matNameLower.includes('mat_boots') || matNameLower.includes('mat_shoes') || combined.includes('boot') || combined.includes('shoe')) {
+    return 'leather';
+  }
+  if (matNameLower.includes('mat_socks') || objNameLower.startsWith('socks_') || combined.includes('sock')) {
+    return 'socks';
+  }
+  if (matNameLower.includes('mat_shorts') || objNameLower.startsWith('shorts_')) {
+    return 'shorts';
+  }
+  if (matNameLower.includes('mat_jersey') || combined.includes('jersey')) {
+    return 'jersey';
+  }
+  if (matNameLower.includes('mat_tie') || combined.includes('tie')) {
+    return 'tie';
+  }
+  if (matNameLower.includes('mat_shirt') || objNameLower.startsWith('shirt_') || combined.includes('shirt')) {
+    return 'shirt';
+  }
+  if (
+    matNameLower.includes('mat_suit') ||
+    matNameLower.includes('mat_blazer') ||
+    matNameLower.includes('mat_trousers') ||
+    combined.includes('suit') ||
+    combined.includes('blazer') ||
+    combined.includes('trouser') ||
+    combined.includes('jacket') ||
+    combined.includes('coat')
+  ) {
+    return 'suit';
+  }
+  return null;
 }
 
 /**
@@ -1036,9 +1137,12 @@ export function applyCoachAppearanceToGltf(
   clubPrimary: string,
 ) {
   const skinCol = new THREE.Color(style.skinHex);
+  const lipCol = computeLipColor(style.skinHex);
   const hairCol = new THREE.Color(style.hairColor);
+  const browCol = computeBrowColor(style.hairColor);
   const eyeCol = new THREE.Color(style.eyeColor);
   const clubCol = new THREE.Color(clubPrimary || '#1D4ED8');
+  const accentHex = style.accentColor || clubPrimary || '#1D4ED8';
   const accentCol = style.accentColor ? new THREE.Color(style.accentColor) : clubCol.clone();
   const coachTattooStyle = style.tattooStyle ?? 'nenhuma';
   const coachTattooSeed =
@@ -1056,6 +1160,10 @@ export function applyCoachAppearanceToGltf(
   });
   const targetOutfit =
     style.outfit === 'camisa' && !hasCamisaOutfit ? 'polo' : style.outfit;
+  const primaryOutfitPbrKind: StylizedMaterialKind =
+    targetOutfit === 'terno' ? 'suit' : 'jersey';
+  const accentPbrKind: StylizedMaterialKind =
+    targetOutfit === 'terno' ? 'tie' : 'jersey';
 
   const outfitPrimaryCol = style.outfitColor
     ? new THREE.Color(style.outfitColor)
@@ -1133,10 +1241,29 @@ export function applyCoachAppearanceToGltf(
     obj.castShadow = true;
     obj.receiveShadow = true;
 
+    // Ensure valid UVs BEFORE applying stylized PBR maps (preserves native UVs when present)
+    const rawMatsForUv = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const isIrisMesh =
+      objNameLower.includes('iris') ||
+      parentNameLower.includes('iris') ||
+      rawMatsForUv.some(
+        (m) =>
+          m instanceof THREE.MeshStandardMaterial &&
+          ((m.name || '').toLowerCase().includes('mat_iris') ||
+            (m.name || '').toLowerCase().includes('iris')),
+      );
+    const isHeadSkinMesh =
+      objNameLower === 'skin_head' || objNameLower.startsWith('skin_head.');
+    ensureStylizedUVs(
+      obj.geometry,
+      isIrisMesh || isHeadSkinMesh
+        ? 'planar_front'
+        : resolveMeshUvMode(objNameLower, parentNameLower),
+    );
+
     // Procedural tattoos on Skin_Neck, Skin_Arm_L, and Skin_Arm_R (clone material so Skin_Head is never contaminated)
     const directTattooRegion = getSkinTattooRegion(objNameLower);
     if (directTattooRegion) {
-      ensureCylindricalUV(obj.geometry);
       const tattooTex = getOrCreateTattooTexture(
         style.skinHex,
         directTattooRegion,
@@ -1155,10 +1282,11 @@ export function applyCoachAppearanceToGltf(
           targetMat.map = tattooTex;
           targetMat.color.set('#FFFFFF');
         } else {
-          targetMat.map = null;
+          targetMat.map = getHeroSkinDetailTexture();
           targetMat.color.copy(skinCol);
         }
         targetMat.needsUpdate = true;
+        applyStylizedPbrToMaterial(targetMat, 'skin', { preserveExistingMap: true });
         return targetMat;
       });
       obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
@@ -1172,19 +1300,69 @@ export function applyCoachAppearanceToGltf(
     const updatedMaterials = rawMaterials.map((mat) => {
       if (!(mat instanceof THREE.MeshStandardMaterial)) return mat;
       const matNameLower = (mat.name || '').toLowerCase();
+      const hasNativeMap = Boolean(mat.map) && !isCachedStylizedTexture(mat.map);
 
-      // 1. Eyes / Iris (Mat_Iris / Iris_*)
+      // 1. Eyes (Pupil / Iris / Sclera — lively studio catchlight)
+      if (
+        matNameLower.includes('mat_pupil') ||
+        matNameLower.includes('pupil') ||
+        objNameLower.includes('pupil')
+      ) {
+        applyStylizedPbrToMaterial(mat, 'eye_pupil', { preserveExistingMap: true });
+        return mat;
+      }
       if (
         matNameLower.includes('mat_iris') ||
         matNameLower.includes('iris') ||
         objNameLower.startsWith('iris_') ||
         parentNameLower.startsWith('iris_')
       ) {
-        mat.color.copy(eyeCol);
+        ensureStylizedUVs(obj.geometry, 'planar_front');
+        if (!hasNativeMap) {
+          mat.map = getStylizedIrisTexture(style.eyeColor);
+          mat.color.set('#FFFFFF');
+          mat.needsUpdate = true;
+        } else {
+          mat.color.copy(eyeCol);
+        }
+        applyStylizedPbrToMaterial(mat, 'eye_iris', { preserveExistingMap: true });
+        return mat;
+      }
+      if (
+        matNameLower.includes('mat_sclera') ||
+        matNameLower.includes('sclera') ||
+        objNameLower.includes('sclera')
+      ) {
+        applyStylizedPbrToMaterial(mat, 'eye_sclera', { preserveExistingMap: true });
         return mat;
       }
 
-      // 2. Skin (Mat_Skin / Skin_*) — apply arm tattoos exclusively on Outfit_polo arm skin primitive
+      // 2. Lips / Mouth (natural skin-derived lip tone)
+      if (
+        matNameLower.includes('mat_lip') ||
+        matNameLower.includes('lip') ||
+        objNameLower.startsWith('mouth_') ||
+        objNameLower.includes('mouth') ||
+        parentNameLower.startsWith('mouth_')
+      ) {
+        mat.color.copy(lipCol);
+        applyStylizedPbrToMaterial(mat, 'lip', { preserveExistingMap: true });
+        return mat;
+      }
+
+      // 3. Eyebrows (natural hair-derived brow tone)
+      if (
+        matNameLower.includes('mat_brow') ||
+        matNameLower.includes('brow') ||
+        objNameLower.includes('brow') ||
+        parentNameLower.includes('brow')
+      ) {
+        mat.color.copy(browCol);
+        applyStylizedPbrToMaterial(mat, 'eyebrow', { preserveExistingMap: true });
+        return mat;
+      }
+
+      // 4. Skin (Mat_Skin / Skin_*) — apply arm tattoos exclusively on Outfit_polo arm skin primitive
       if (
         matNameLower.includes('mat_skin') ||
         Boolean(mat.userData.__isCoachPoloArmSkin) ||
@@ -1224,72 +1402,132 @@ export function applyCoachAppearanceToGltf(
               targetMat.map = tattooTex;
               targetMat.color.set('#FFFFFF');
             } else {
-              targetMat.map = null;
+              targetMat.map = getHeroSkinDetailTexture();
               targetMat.color.copy(skinCol);
             }
             targetMat.needsUpdate = true;
+            applyStylizedPbrToMaterial(targetMat, 'skin', { preserveExistingMap: true });
             return targetMat;
           }
 
           if (mat.userData.__isTattooCloned) {
-            mat.map = null;
+            mat.map = getHeroSkinDetailTexture();
             mat.color.copy(skinCol);
             mat.needsUpdate = true;
+            applyStylizedPbrToMaterial(mat, 'skin', { preserveExistingMap: true });
             return mat;
           }
         }
+        if (!mat.map || isCachedStylizedTexture(mat.map)) {
+          mat.map = isHeadSkinMesh
+            ? getHandPaintedHeroFaceTexture()
+            : getHeroSkinDetailTexture();
+          mat.needsUpdate = true;
+        }
         mat.color.copy(skinCol);
+        applyStylizedPbrToMaterial(mat, 'skin', { preserveExistingMap: true });
         return mat;
       }
 
-      // 3. Hair (Mat_Hair / Hair_*)
+      // 5. Hair (Mat_Hair / Hair_*)
       if (
         matNameLower.includes('mat_hair') ||
         objNameLower.startsWith('hair_') ||
         parentNameLower.startsWith('hair_')
       ) {
+        if (!hasNativeMap) {
+          mat.map = getStylizedHairDetailTexture();
+          mat.needsUpdate = true;
+        }
         mat.color.copy(hairCol);
+        applyStylizedPbrToMaterial(mat, 'hair', { preserveExistingMap: true });
         return mat;
       }
 
-      // 4. Beard (Mat_Beard / Beard_*)
+      // 6. Beard (Mat_Beard / Beard_*)
       if (
         matNameLower.includes('mat_beard') ||
         objNameLower.startsWith('beard_') ||
         parentNameLower.startsWith('beard_')
       ) {
+        if (!hasNativeMap) {
+          mat.map = getStylizedHairDetailTexture();
+          mat.needsUpdate = true;
+        }
         mat.color.copy(hairCol);
+        applyStylizedPbrToMaterial(mat, 'beard', { preserveExistingMap: true });
         return mat;
       }
 
-      // 5. Club Accent (Mat_Accent)
+      // 7. Club Accent / Tie (Mat_Accent)
       if (matNameLower.includes('mat_accent')) {
         mat.color.copy(accentCol);
+        applyStylizedPbrToMaterial(mat, accentPbrKind, { preserveExistingMap: true });
         return mat;
       }
 
-      // 6. Outfit Primary (Mat_Outfit_Primary)
-      if (matNameLower.includes('mat_outfit_primary')) {
+      // 8. Outfit Primary / Executive Suit / Reporter Blazer
+      if (
+        matNameLower.includes('mat_outfit_primary') ||
+        matNameLower.includes('mat_suit_executive') ||
+        matNameLower.includes('mat_blazer_reporter')
+      ) {
         mat.color.copy(outfitPrimaryCol);
+        if (!hasNativeMap) {
+          mat.map = getCoachSuitDetailTexture(accentHex);
+          mat.needsUpdate = true;
+        }
+        applyStylizedPbrToMaterial(mat, primaryOutfitPbrKind, { preserveExistingMap: true });
         return mat;
       }
 
-      // 7. Backward-compatibility fallback for older coach_3d.glb naming
+      // 9. Named secondary fabrics, shoes, shirts, metals
+      const secondaryKind = resolveSecondaryPbrKind(objNameLower, matNameLower, parentNameLower);
+      if (secondaryKind) {
+        if (secondaryKind === 'tie') {
+          mat.color.copy(accentCol);
+        } else if (secondaryKind === 'suit' && !hasNativeMap && (matNameLower.includes('mat_suit') || matNameLower.includes('mat_blazer'))) {
+          mat.color.copy(outfitPrimaryCol);
+          mat.map = getCoachSuitDetailTexture(accentHex);
+          mat.needsUpdate = true;
+        }
+        applyStylizedPbrToMaterial(mat, secondaryKind, { preserveExistingMap: true });
+        return mat;
+      }
+
+      // 10. Backward-compatibility fallback for older coach_3d.glb naming
       const combined = `${objNameLower} ${matNameLower}`;
       if (combined.includes('skin') || combined.includes('face') || combined.includes('head')) {
-        if (!mat.map) mat.color.copy(skinCol);
-      } else if (combined.includes('hair') || combined.includes('beard')) {
+        if (!hasNativeMap) {
+          mat.map = getHeroSkinDetailTexture();
+          mat.color.copy(skinCol);
+          mat.needsUpdate = true;
+        }
+        applyStylizedPbrToMaterial(mat, 'skin', { preserveExistingMap: true });
+      } else if (combined.includes('hair')) {
+        if (!hasNativeMap) {
+          mat.map = getStylizedHairDetailTexture();
+          mat.needsUpdate = true;
+        }
         mat.color.copy(hairCol);
-      } else if (combined.includes('tie') || combined.includes('accent') || combined.includes('trim')) {
+        applyStylizedPbrToMaterial(mat, 'hair', { preserveExistingMap: true });
+      } else if (combined.includes('beard')) {
+        if (!hasNativeMap) {
+          mat.map = getStylizedHairDetailTexture();
+          mat.needsUpdate = true;
+        }
+        mat.color.copy(hairCol);
+        applyStylizedPbrToMaterial(mat, 'beard', { preserveExistingMap: true });
+      } else if (combined.includes('accent') || combined.includes('trim')) {
         mat.color.copy(accentCol);
-      } else if (
-        combined.includes('suit') ||
-        combined.includes('jacket') ||
-        combined.includes('coat') ||
-        combined.includes('torso') ||
-        combined.includes('outfit')
-      ) {
-        if (!mat.map) mat.color.copy(outfitPrimaryCol);
+        applyStylizedPbrToMaterial(mat, accentPbrKind, { preserveExistingMap: true });
+      } else if (combined.includes('torso') || combined.includes('outfit')) {
+        if (!hasNativeMap) {
+          mat.map = getCoachSuitDetailTexture(accentHex);
+          mat.color.copy(outfitPrimaryCol);
+          mat.needsUpdate = true;
+        }
+        applyStylizedPbrToMaterial(mat, primaryOutfitPbrKind, { preserveExistingMap: true });
       }
       return mat;
     });
@@ -1420,7 +1658,9 @@ function applyInterlocutorAppearanceToGltf(
     : new THREE.Color('#F8FAFC');
 
   const skinCol = new THREE.Color(style.skinHex);
+  const lipCol = computeLipColor(style.skinHex);
   const hairCol = new THREE.Color(style.hairColor);
+  const browCol = computeBrowColor(style.hairColor);
   const eyeCol = new THREE.Color(style.eyeColor);
 
   // Detect modular hair & beard variants available on player_3d.glb (backward-compatible with Hair_Player)
@@ -1513,11 +1753,17 @@ function applyInterlocutorAppearanceToGltf(
           obj.userData.__baseScale = obj.scale.clone();
         }
         const headBase = obj.userData.__baseScale as THREE.Vector3;
+        const clampedFaceW = THREE.MathUtils.clamp(faceScaleX * style.faceWidth, 0.96, 1.05);
+        const clampedHeadH = THREE.MathUtils.clamp(style.headHeight, 0.94, 1.02);
+        const clampedFaceZ = THREE.MathUtils.clamp(faceScaleZ, 0.96, 1.04);
         obj.scale.set(
-          headBase.x * faceScaleX * style.faceWidth,
-          headBase.y * style.headHeight,
-          headBase.z * faceScaleZ,
+          headBase.x * clampedFaceW,
+          headBase.y * clampedHeadH,
+          headBase.z * clampedFaceZ,
         );
+        obj.userData.__humanizedScaleX = 1.0;
+        obj.userData.__humanizedScaleY = 1.0;
+        obj.userData.__humanizedScaleZ = 1.0;
       }
 
       // Modular hair visibility toggle (all 12 styles + fallback to Hair_curto / Hair_Player)
@@ -1559,6 +1805,26 @@ function applyInterlocutorAppearanceToGltf(
 
     const parentNameLower = getParentNameLower(obj);
 
+    // Ensure valid UVs BEFORE applying stylized PBR maps (fixes meshes without UV in player/president/reporter GLBs)
+    const rawMatsForUv = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const isIrisMesh =
+      objNameLower.includes('iris') ||
+      parentNameLower.includes('iris') ||
+      rawMatsForUv.some(
+        (m) =>
+          m instanceof THREE.MeshStandardMaterial &&
+          ((m.name || '').toLowerCase().includes('mat_iris') ||
+            (m.name || '').toLowerCase().includes('iris')),
+      );
+    const isHeadSkinMesh =
+      objNameLower === 'skin_head' || objNameLower.startsWith('skin_head.');
+    ensureStylizedUVs(
+      obj.geometry,
+      isIrisMesh || isHeadSkinMesh
+        ? 'planar_front'
+        : resolveMeshUvMode(objNameLower, parentNameLower),
+    );
+
     // Procedural tattoos on Skin_Arm_L, Skin_Arm_R, and Skin_Neck (clone material only when needed)
     const tattooRegion = role === 'player' ? getSkinTattooRegion(objNameLower) : null;
     if (tattooRegion) {
@@ -1581,21 +1847,24 @@ function applyInterlocutorAppearanceToGltf(
           targetMat.map = tattooTex;
           targetMat.color.set('#FFFFFF');
         } else {
-          targetMat.map = null;
+          targetMat.map = getHeroSkinDetailTexture();
           targetMat.color.copy(skinCol);
         }
         targetMat.needsUpdate = true;
+        applyStylizedPbrToMaterial(targetMat, 'skin', { preserveExistingMap: true });
         return targetMat;
       });
       obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
       return;
     }
 
+    const suitAccentHex = role === 'reporter' ? '#94A3B8' : clubPrimary || '#1D4ED8';
     const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const mat of materials) {
       if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
       const matNameLower = (mat.name || '').toLowerCase();
       const combined = `${objNameLower} ${matNameLower}`;
+      const hasNativeMap = Boolean(mat.map) && !isCachedStylizedTexture(mat.map);
 
       if (
         role === 'player' &&
@@ -1603,7 +1872,38 @@ function applyInterlocutorAppearanceToGltf(
           matNameLower.includes('jersey_primary') ||
           matNameLower.includes('mat_outfit_primary'))
       ) {
-        mat.color.copy(jerseyPrimaryCol);
+        const primaryHex = gkKit ? gkKit.primary : clubPrimary || '#1D4ED8';
+        const secondaryHex = gkKit ? gkKit.secondary : options?.clubSecondary || '#FFFFFF';
+        if (!hasNativeMap) {
+          const pattern = isGoalkeeper
+            ? 'solid_trim'
+            : resolveHeroJerseyPattern(options?.clubHint);
+          const clubCode = options?.clubHint?.shortName || options?.clubHint?.name;
+          mat.map = getHeroJerseyAlbedoTexture(
+            primaryHex,
+            secondaryHex,
+            pattern,
+            clubCode,
+            options?.shirtNumber,
+          );
+          mat.color.set('#FFFFFF');
+        } else {
+          mat.color.copy(jerseyPrimaryCol);
+        }
+        applyStylizedPbrToMaterial(mat, 'jersey', { preserveExistingMap: true });
+        const heroJerseyPbr = getHeroJerseyPbrMaps();
+        mat.bumpMap = heroJerseyPbr.bumpMap;
+        mat.bumpScale = 0.018;
+        mat.roughnessMap = heroJerseyPbr.roughnessMap;
+        mat.roughness = 1.0;
+        if (options?.clothUniforms) {
+          attachClothMotionShader(mat, options.clothUniforms, {
+            minY: 0.77,
+            maxY: 1.24,
+            swayStrength: 0.012,
+            rippleStrength: 0.0028,
+          });
+        }
         mat.needsUpdate = true;
       } else if (
         role === 'player' &&
@@ -1611,12 +1911,52 @@ function applyInterlocutorAppearanceToGltf(
           matNameLower.includes('jersey_secondary'))
       ) {
         mat.color.copy(jerseySecondaryCol);
-        mat.needsUpdate = true;
+        applyStylizedPbrToMaterial(mat, 'jersey', { preserveExistingMap: true });
       } else if (
         role === 'player' &&
         (matNameLower.includes('mat_shorts') || objNameLower.startsWith('shorts_'))
       ) {
+        const secondaryHex = gkKit ? gkKit.secondary : options?.clubSecondary || '#FFFFFF';
+        if (!hasNativeMap) {
+          mat.map = getHeroShortsDetailTexture(options?.shirtNumber, secondaryHex);
+        }
         mat.color.copy(shortsCol);
+        applyStylizedPbrToMaterial(mat, 'shorts', { preserveExistingMap: true });
+        if (options?.clothUniforms) {
+          attachClothMotionShader(mat, options.clothUniforms, {
+            minY: 0.53,
+            maxY: 0.78,
+            swayStrength: 0.006,
+            rippleStrength: 0.0018,
+          });
+        }
+      } else if (
+        role === 'player' &&
+        (matNameLower.includes('mat_socks') || objNameLower.startsWith('socks_') || combined.includes('sock'))
+      ) {
+        const secondaryHex = gkKit ? gkKit.secondary : options?.clubSecondary || '#FFFFFF';
+        if (!hasNativeMap) {
+          mat.map = getHeroSocksDetailTexture(secondaryHex);
+        }
+        applyStylizedPbrToMaterial(mat, 'socks', { preserveExistingMap: true });
+      } else if (
+        role === 'player' &&
+        (matNameLower.includes('mat_boots') ||
+          objNameLower.startsWith('boots_') ||
+          combined.includes('boot'))
+      ) {
+        const bootPrimary = gkKit ? '#181C26' : '#1A1F2B';
+        const bootSecondary = gkKit ? gkKit.primary : clubPrimary || '#F59E0B';
+        if (!hasNativeMap) {
+          mat.map = getHeroBootAlbedoTexture(bootPrimary, bootSecondary);
+          mat.color.set('#FFFFFF');
+        }
+        applyStylizedPbrToMaterial(mat, 'leather', { preserveExistingMap: true });
+        const heroBootPbr = getHeroBootPbrMaps();
+        mat.bumpMap = heroBootPbr.bumpMap;
+        mat.bumpScale = 0.018;
+        mat.roughnessMap = heroBootPbr.roughnessMap;
+        mat.roughness = 1.0;
         mat.needsUpdate = true;
       } else if (
         role === 'player' &&
@@ -1624,48 +1964,127 @@ function applyInterlocutorAppearanceToGltf(
           matchesNamedVariant(objNameLower, 'captain_armband'))
       ) {
         mat.color.copy(armbandCol);
-        mat.needsUpdate = true;
+        applyStylizedPbrToMaterial(mat, 'jersey', { preserveExistingMap: true });
       } else if (
         role === 'player' &&
         (matNameLower.includes('mat_gloves') ||
           matchesNamedVariant(objNameLower, 'gk_gloves'))
       ) {
         mat.color.copy(glovesCol);
-        mat.needsUpdate = true;
+        applyStylizedPbrToMaterial(mat, 'gloves', { preserveExistingMap: true });
+      } else if (
+        role !== 'player' &&
+        (matNameLower.includes('mat_outfit_primary') ||
+          matNameLower.includes('mat_suit_executive') ||
+          matNameLower.includes('mat_blazer_reporter'))
+      ) {
+        if (!hasNativeMap) {
+          mat.map = getCoachSuitDetailTexture(suitAccentHex);
+          mat.needsUpdate = true;
+        }
+        applyStylizedPbrToMaterial(mat, 'suit', { preserveExistingMap: true });
       } else if (
         role !== 'reporter' &&
         (matNameLower.includes('mat_accent') || matNameLower.includes('tie'))
       ) {
         mat.color.copy(clubCol);
-        mat.needsUpdate = true;
+        applyStylizedPbrToMaterial(mat, 'tie', { preserveExistingMap: true });
+      } else if (
+        matNameLower.includes('mat_pupil') ||
+        matNameLower.includes('pupil') ||
+        objNameLower.includes('pupil')
+      ) {
+        applyStylizedPbrToMaterial(mat, 'eye_pupil', { preserveExistingMap: true });
       } else if (
         matNameLower.includes('mat_iris') ||
         matNameLower.includes('iris') ||
         objNameLower.startsWith('iris_') ||
         parentNameLower.startsWith('iris_')
       ) {
-        mat.color.copy(eyeCol);
-        mat.needsUpdate = true;
+        ensureStylizedUVs(obj.geometry, 'planar_front');
+        if (!hasNativeMap) {
+          mat.map = getStylizedIrisTexture(style.eyeColor);
+          mat.color.set('#FFFFFF');
+          mat.needsUpdate = true;
+        } else {
+          mat.color.copy(eyeCol);
+        }
+        applyStylizedPbrToMaterial(mat, 'eye_iris', { preserveExistingMap: true });
+      } else if (
+        matNameLower.includes('mat_sclera') ||
+        matNameLower.includes('sclera') ||
+        objNameLower.includes('sclera')
+      ) {
+        applyStylizedPbrToMaterial(mat, 'eye_sclera', { preserveExistingMap: true });
+      } else if (
+        matNameLower.includes('mat_lip') ||
+        matNameLower.includes('lip') ||
+        objNameLower.startsWith('mouth_') ||
+        objNameLower.includes('mouth') ||
+        parentNameLower.startsWith('mouth_')
+      ) {
+        mat.color.copy(lipCol);
+        applyStylizedPbrToMaterial(mat, 'lip', { preserveExistingMap: true });
+      } else if (
+        matNameLower.includes('mat_brow') ||
+        matNameLower.includes('brow') ||
+        objNameLower.includes('brow') ||
+        parentNameLower.includes('brow')
+      ) {
+        mat.color.copy(browCol);
+        applyStylizedPbrToMaterial(mat, 'eyebrow', { preserveExistingMap: true });
       } else if (
         matNameLower.includes('mat_skin') ||
         objNameLower.startsWith('skin_') ||
         parentNameLower.startsWith('skin_') ||
-        (!mat.map && (combined.includes('skin') || combined.includes('face') || combined.includes('head')))
+        (!hasNativeMap && (combined.includes('skin') || combined.includes('face') || combined.includes('head')))
       ) {
+        if (!mat.map || isCachedStylizedTexture(mat.map)) {
+          mat.map = isHeadSkinMesh
+            ? getHandPaintedHeroFaceTexture()
+            : getHeroSkinDetailTexture();
+          mat.needsUpdate = true;
+        }
         mat.color.copy(skinCol);
-        mat.needsUpdate = true;
+        applyStylizedPbrToMaterial(mat, 'skin', { preserveExistingMap: true });
       } else if (
-        matNameLower.includes('mat_hair') ||
         matNameLower.includes('mat_beard') ||
-        objNameLower.startsWith('hair_') ||
         objNameLower.startsWith('beard_') ||
-        parentNameLower.startsWith('hair_') ||
         parentNameLower.startsWith('beard_') ||
-        combined.includes('hair') ||
         combined.includes('beard')
       ) {
+        if (!hasNativeMap) {
+          mat.map = getStylizedHairDetailTexture();
+          mat.needsUpdate = true;
+        }
         mat.color.copy(hairCol);
-        mat.needsUpdate = true;
+        applyStylizedPbrToMaterial(mat, 'beard', { preserveExistingMap: true });
+      } else if (
+        matNameLower.includes('mat_hair') ||
+        objNameLower.startsWith('hair_') ||
+        parentNameLower.startsWith('hair_') ||
+        combined.includes('hair')
+      ) {
+        if (!hasNativeMap) {
+          mat.map = getStylizedHairDetailTexture();
+          mat.needsUpdate = true;
+        }
+        mat.color.copy(hairCol);
+        applyStylizedPbrToMaterial(mat, 'hair', { preserveExistingMap: true });
+      } else {
+        const secondaryKind = resolveSecondaryPbrKind(objNameLower, matNameLower, parentNameLower);
+        if (secondaryKind) {
+          if (
+            role !== 'player' &&
+            secondaryKind === 'suit' &&
+            !hasNativeMap &&
+            (matNameLower.includes('mat_suit') || matNameLower.includes('mat_blazer'))
+          ) {
+            mat.map = getCoachSuitDetailTexture(suitAccentHex);
+            mat.needsUpdate = true;
+          }
+          applyStylizedPbrToMaterial(mat, secondaryKind, { preserveExistingMap: true });
+        }
       }
     }
   });
@@ -1682,9 +2101,51 @@ export function applyPlayerAppearanceToGltf(
   options?: Player3DAppearanceOptions,
 ) {
   applyInterlocutorAppearanceToGltf(model, 'player', style, clubPrimary, options);
+  const gkKit = options?.isGoalkeeper ? resolveGoalkeeperKitColors(clubPrimary) : null;
+  const jerseyHex = gkKit ? gkKit.primary : clubPrimary || '#1D4ED8';
+  const secondaryHex = gkKit ? gkKit.secondary : options?.clubSecondary || '#FFFFFF';
+  const shortsHex = gkKit ? gkKit.shorts : options?.clubSecondary || '#FFFFFF';
+  const clubCode = options?.clubHint?.shortName || options?.clubHint?.name;
+  attachHeroShirtNumberDecals(
+    model,
+    options?.shirtNumber,
+    jerseyHex,
+    shortsHex,
+    secondaryHex,
+    clubCode,
+  );
+  // Apply 3-pillar stylized low-poly pipeline:
+  // 1) Selective crease-angle smooth normals (28-46° per region, preserving hard edges on jaw/nose/collar)
+  // 2) Vertex-color vertical gradients & 3-tone per-face hair/beard volume
+  // 3) Age-driven subtle veteran silvering (33+)
+  applyThreePillarStylizedLook(model, {
+    playerAge: options?.playerAge,
+    heightCm: options?.heightCm,
+    weightKg: options?.weightKg,
+    position: options?.position,
+  });
+  if (options?.humanizedTestMode !== undefined) {
+    model.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m instanceof THREE.MeshStandardMaterial) {
+          m.userData.__humanizedActive = false;
+        }
+      }
+    });
+    applyHumanizedTestMode(model, options.humanizedTestMode);
+  }
 }
 
 export function disposeObject3D(root: THREE.Object3D) {
+  const safeDisposeTexture = (tex: THREE.Texture | null | undefined) => {
+    if (!tex) return;
+    if (tex.userData?.__cachedTattooTexture) return;
+    if (isCachedStylizedTexture(tex)) return;
+    tex.dispose();
+  };
+
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
       obj.geometry?.dispose();
@@ -1692,13 +2153,15 @@ export function disposeObject3D(root: THREE.Object3D) {
       for (const m of mats) {
         if (!m) continue;
         const std = m as THREE.MeshStandardMaterial;
-        if (std.map && !std.map.userData?.__cachedTattooTexture) {
-          std.map.dispose();
-        }
-        std.roughnessMap?.dispose();
-        std.bumpMap?.dispose();
-        std.normalMap?.dispose();
-        std.emissiveMap?.dispose();
+        safeDisposeTexture(std.map);
+        safeDisposeTexture(std.roughnessMap);
+        safeDisposeTexture(std.bumpMap);
+        safeDisposeTexture(std.normalMap);
+        safeDisposeTexture(std.emissiveMap);
+        safeDisposeTexture(std.aoMap);
+        safeDisposeTexture(std.metalnessMap);
+        safeDisposeTexture(std.alphaMap);
+        safeDisposeTexture(std.lightMap);
         m.dispose();
       }
     }
@@ -1872,6 +2335,7 @@ export function PressConference3DStage({
   clubPrimary,
   clubSecondary = '#FFFFFF',
   clubShortName,
+  clubName,
   sceneMode,
   actionCue,
   cameraShot,
@@ -2013,6 +2477,10 @@ export function PressConference3DStage({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0F1311');
     scene.fog = new THREE.FogExp2('#0F1311', 0.058);
+    const disposeEnv = applyStudioEnvironment(renderer, scene, {
+      intensity: 0.52,
+      exposure: 1.08,
+    });
 
     const initialW = container.clientWidth || 1200;
     const initialH = container.clientHeight || 675;
@@ -2086,8 +2554,9 @@ export function PressConference3DStage({
     // Subtle dark studio floor
     const floorMat = new THREE.MeshStandardMaterial({
       color: '#0A0F1A',
-      roughness: 0.72,
+      roughness: 0.32,
       metalness: 0.12,
+      envMapIntensity: 0.75,
     });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 12), floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -2100,8 +2569,9 @@ export function PressConference3DStage({
     const woodTex = createWoodDeskTexture();
     const woodTopMat = new THREE.MeshStandardMaterial({
       map: woodTex,
-      roughness: 0.34,
+      roughness: 0.32,
       metalness: 0.06,
+      envMapIntensity: 0.75,
     });
     const woodDarkMat = new THREE.MeshStandardMaterial({
       color: '#4B2B13',
@@ -2169,6 +2639,7 @@ export function PressConference3DStage({
 
     let proceduralCoach: ProceduralCharacterRig | null = null;
     let coachAnimCtrl: RiggedAnimationController | null = null;
+    let coachLifeCtrl: CharacterLifeController | null = null;
     let coachHeadNode: THREE.Object3D | null = null;
     let coachHeadBaseRot = new THREE.Euler();
     let coachGlbLoaded = false;
@@ -2188,6 +2659,10 @@ export function PressConference3DStage({
         coachAnchor.add(model);
         coachGltfModelRef.current = model;
         coachGlbLoaded = true;
+        coachLifeCtrl = createCharacterLifeController(model, {
+          blinkEnabled: true,
+          seed: hashSeed(`press-coach-${coachSeed}`),
+        });
         coachHeadNode = findHeadRigNode(model);
         if (coachHeadNode) {
           coachHeadBaseRot = coachHeadNode.rotation.clone();
@@ -2229,6 +2704,7 @@ export function PressConference3DStage({
 
     let proceduralInterlocutor: ProceduralCharacterRig | null = null;
     let interlocutorAnimCtrl: RiggedAnimationController | null = null;
+    let interlocutorLifeCtrl: CharacterLifeController | null = null;
     let interlocutorHeadNode: THREE.Object3D | null = null;
     let interlocutorHeadBaseRot = new THREE.Euler();
     let interlocutorGlbLoaded = false;
@@ -2251,11 +2727,19 @@ export function PressConference3DStage({
           effectiveInterlocutorRole,
           interlocutorStyle,
           clubPrimary,
-          { clubSecondary, interlocutorSeed },
+          {
+            clubSecondary,
+            interlocutorSeed,
+            clubHint: { name: clubName, shortName: clubShortName },
+          },
         );
 
         interlocutorAnchor.add(model);
         interlocutorGlbLoaded = true;
+        interlocutorLifeCtrl = createCharacterLifeController(model, {
+          blinkEnabled: true,
+          seed: hashSeed(`press-interlocutor-${interlocutorSeed}`),
+        });
         interlocutorHeadNode = findHeadRigNode(model);
         if (interlocutorHeadNode) {
           interlocutorHeadBaseRot = interlocutorHeadNode.rotation.clone();
@@ -2355,12 +2839,18 @@ export function PressConference3DStage({
         flashLightB.intensity = 0;
       }
 
-      // Update rigged GLB animation controllers
+      // Update rigged GLB animation controllers & procedural character life (organic blink)
       if (coachAnimCtrl) {
         coachAnimCtrl.update(delta);
       }
       if (interlocutorAnimCtrl) {
         interlocutorAnimCtrl.update(delta);
+      }
+      if (coachLifeCtrl) {
+        coachLifeCtrl.update(delta, elapsed);
+      }
+      if (interlocutorLifeCtrl) {
+        interlocutorLifeCtrl.update(delta, elapsed);
       }
 
       // Smooth procedural fallback when a GLB lacks a specific clip (e.g. Sign_Contract / React_Nod / Idle)
@@ -2534,6 +3024,9 @@ export function PressConference3DStage({
         interlocutorAnimCtrl.dispose();
         interlocutorAnimCtrl = null;
       }
+      coachLifeCtrl = null;
+      interlocutorLifeCtrl = null;
+      disposeEnv();
       disposeObject3D(scene);
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -2698,6 +3191,10 @@ export function Negotiation3DStage({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#131614');
     scene.fog = new THREE.FogExp2('#131614', 0.072);
+    const disposeEnv = applyStudioEnvironment(renderer, scene, {
+      intensity: 0.52,
+      exposure: 1.08,
+    });
 
     const initialW = container.clientWidth || 560;
     const initialH = container.clientHeight || 220;
@@ -2792,7 +3289,12 @@ export function Negotiation3DStage({
     // Boardroom floor
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(10, 8),
-      new THREE.MeshStandardMaterial({ color: '#0C1018', roughness: 0.8, metalness: 0.08 }),
+      new THREE.MeshStandardMaterial({
+        color: '#0C1018',
+        roughness: 0.32,
+        metalness: 0.08,
+        envMapIntensity: 0.75,
+      }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
@@ -2803,8 +3305,9 @@ export function Negotiation3DStage({
     const darkWoodTex = createExecutiveTableWoodTexture();
     const darkWoodMat = new THREE.MeshStandardMaterial({
       map: darkWoodTex,
-      roughness: 0.36,
+      roughness: 0.32,
       metalness: 0.1,
+      envMapIntensity: 0.75,
     });
     const glassTopMat = new THREE.MeshStandardMaterial({
       color: '#172230',
@@ -2884,6 +3387,7 @@ export function Negotiation3DStage({
     let coachHeadBaseRot = new THREE.Euler();
     let proceduralCoach: ProceduralCharacterRig | null = null;
     let coachAnimCtrl: RiggedAnimationController | null = null;
+    let coachLifeCtrl: CharacterLifeController | null = null;
 
     const loader = new GLTFLoader();
     loader.load(
@@ -2898,6 +3402,10 @@ export function Negotiation3DStage({
         applyCoachAppearanceToGltf(model, coachStyleRef.current, clubPrimary);
         coachAnchor.add(model);
         coachGltfRef.current = model;
+        coachLifeCtrl = createCharacterLifeController(model, {
+          blinkEnabled: true,
+          seed: hashSeed(`neg-coach-${coachSeed}`),
+        });
         coachHeadNode = findHeadRigNode(model);
         if (coachHeadNode) {
           coachHeadBaseRot = coachHeadNode.rotation.clone();
@@ -2940,6 +3448,7 @@ export function Negotiation3DStage({
     let directorHeadBaseRot = new THREE.Euler();
     let proceduralDirector: ProceduralCharacterRig | null = null;
     let directorAnimCtrl: RiggedAnimationController | null = null;
+    let directorLifeCtrl: CharacterLifeController | null = null;
 
     loader.load(
       '/assets/models/president_3d.glb',
@@ -2952,6 +3461,10 @@ export function Negotiation3DStage({
         normalizeGltfModel(model, 1.68);
         applyInterlocutorAppearanceToGltf(model, 'president', directorStyle, sellerClubPrimary);
         directorAnchor.add(model);
+        directorLifeCtrl = createCharacterLifeController(model, {
+          blinkEnabled: true,
+          seed: hashSeed(`neg-director-${sellerSeed}`),
+        });
         directorHeadNode = findHeadRigNode(model);
         if (directorHeadNode) {
           directorHeadBaseRot = directorHeadNode.rotation.clone();
@@ -3034,9 +3547,11 @@ export function Negotiation3DStage({
       moodLight.color.lerp(targetLightColor, lerpAlpha);
       moodLight.intensity = THREE.MathUtils.lerp(moodLight.intensity, targetLightIntensity, lerpAlpha);
 
-      // Update rigged GLB animation controllers if present
+      // Update rigged GLB animation controllers & procedural character life (organic blink)
       if (coachAnimCtrl) coachAnimCtrl.update(delta);
       if (directorAnimCtrl) directorAnimCtrl.update(delta);
+      if (coachLifeCtrl) coachLifeCtrl.update(delta, elapsed);
+      if (directorLifeCtrl) directorLifeCtrl.update(delta, elapsed);
 
       // Target body & head posture offsets by mood
       let coachPitch = 0;
@@ -3159,6 +3674,9 @@ export function Negotiation3DStage({
         directorAnimCtrl.dispose();
         directorAnimCtrl = null;
       }
+      coachLifeCtrl = null;
+      directorLifeCtrl = null;
+      disposeEnv();
       disposeObject3D(scene);
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

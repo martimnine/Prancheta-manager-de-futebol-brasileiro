@@ -878,6 +878,7 @@ export interface SeasonAwardsSummary {
 export interface GameSettings {
   soundEnabled: boolean;
   matchSpeed: '1x' | '2x' | '4x' | '8x' | 'highlights' | 'summary' | 'instant';
+  matchPaceScale?: number; // 0.25 (ultra cadenciado) .. 2.0 (acelerado), default 0.75
   matchPresentationMode?: MatchPresentationMode;
   theme: ThemeMode;
   textSize: TextScale;

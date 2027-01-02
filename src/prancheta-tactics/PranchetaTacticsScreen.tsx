@@ -539,26 +539,24 @@ export const PranchetaTacticsScreen: React.FC<PranchetaTacticsScreenProps> = ({
 
       // Hit-test 100% geométrico (retângulos cacheados): zero layout, zero
       // varredura de DOM por frame — é isso que mantém o arrasto liso.
-      const rosterRect = rosterRectRef.current;
-      const insideRoster =
-        rosterRect !== null &&
-        pending.x >= rosterRect.left && pending.x <= rosterRect.right &&
-        pending.y >= rosterRect.top && pending.y <= rosterRect.bottom;
       let hoverRosterPlayerId: string | null = null;
-      if (insideRoster) {
-        // A lista rola: o retângulo cacheado não muda, mas o scrollTop sim.
-        // Lê só o scrollTop atual (sem forçar layout) e mapeia para a linha.
-        const listEl = document.querySelector<HTMLElement>('[data-testid="roster-list-scroll"]');
-        const rowEl = listEl?.querySelector<HTMLElement>('[data-roster-player-id]');
-        if (listEl && rowEl) {
-          const rowRect = rowEl.getBoundingClientRect();
-          const rowH = rowRect.height || 36;
-          const relY = pending.y - rowRect.top;
-          const idx = Math.floor(relY / rowH);
-          const rows = listEl.querySelectorAll<HTMLElement>('[data-roster-player-id]');
-          const target = rows[idx];
-          const targetId = target?.dataset.rosterPlayerId ?? null;
-          if (targetId && targetId !== current.player.id) hoverRosterPlayerId = targetId;
+      const listEl = document.querySelector<HTMLElement>('[data-testid="roster-list-scroll"]');
+      const liveRosterRect = listEl ? listEl.getBoundingClientRect() : rosterRectRef.current;
+      const insideRoster =
+        liveRosterRect !== null &&
+        pending.x >= liveRosterRect.left && pending.x <= liveRosterRect.right &&
+        pending.y >= liveRosterRect.top && pending.y <= liveRosterRect.bottom;
+      if (insideRoster && listEl) {
+        const rows = listEl.querySelectorAll<HTMLElement>('[data-roster-player-id]');
+        for (let i = 0; i < rows.length; i += 1) {
+          const r = rows[i].getBoundingClientRect();
+          if (pending.y >= r.top && pending.y <= r.bottom) {
+            const targetId = rows[i].dataset.rosterPlayerId ?? null;
+            if (targetId && targetId !== current.player.id) {
+              hoverRosterPlayerId = targetId;
+            }
+            break;
+          }
         }
       }
 
@@ -706,16 +704,16 @@ export const PranchetaTacticsScreen: React.FC<PranchetaTacticsScreenProps> = ({
   return (
     <div
       data-testid="prancheta-tactics-root"
-      className={`relative flex flex-col text-white select-none ${dragState?.isDragging ? 'cursor-grabbing' : ''}`}
-      style={{ backgroundColor: '#111412' }}
+      className={`relative min-h-full w-full flex flex-col bg-[#111513] text-white select-none ${dragState?.isDragging ? 'cursor-grabbing' : ''}`}
+      style={{ backgroundColor: '#111513' }}
     >
       {confirmNotice && (
-        <div className="relative z-20 mx-3 mt-2 rounded-[4px] border border-[#FFC53D]/50 bg-[#282B28] px-3 py-2 text-[12px] font-semibold text-[#FFE9A8]" role="status">
+        <div className="relative z-20 mx-3 mt-2 rounded-[3px] border border-[#FFC53D]/45 bg-[#1B1F1C] px-3 py-2 text-[12px] font-semibold text-[#FFE9A8]" role="status">
           {confirmNotice}
         </div>
       )}
 
-      <main className="relative z-10 flex flex-col lg:flex-row">
+      <main className="relative z-10 flex-1 min-w-0 flex flex-col lg:flex-row lg:items-stretch">
         <CoachingControlsPanel
           settings={settings}
           onChangeSettings={handleSettingsChange}
@@ -728,7 +726,7 @@ export const PranchetaTacticsScreen: React.FC<PranchetaTacticsScreenProps> = ({
           advancedInstructionOptions={ADVANCED_INSTRUCTION_OPTIONS}
         />
 
-        <div className="flex-1 min-w-0 flex flex-col">
+        <div className="flex-1 min-w-0 flex flex-col bg-[#111513]">
           <HeroTacticalPitch
             pitchRef={pitchRef}
             formation={effectiveFormation}

@@ -56,6 +56,7 @@ export interface SquadViewProps {
   onHoldTeamMeeting?: (tone: TeamMeetingTone) => string;
   onPraisePlayer?: (playerId: string) => void;
   onCriticizePlayer?: (playerId: string) => void;
+  onReassignShirtNumber?: (playerId: string, chosenNumber: number) => void;
 }
 
 type DeepSquadTab = 'data_center' | 'dressing_room';
@@ -86,6 +87,7 @@ export function SquadView({
   onHoldTeamMeeting,
   onPraisePlayer,
   onCriticizePlayer,
+  onReassignShirtNumber,
 }: SquadViewProps) {
   const userClub = getUserClub(state);
   const marketOpen = getTransferWindowStatus(state.currentDay).isOpen;
@@ -607,6 +609,7 @@ export function SquadView({
                   onRegisterPromise={onRegisterPromise}
                   onPraisePlayer={onPraisePlayer}
                   onCriticizePlayer={onCriticizePlayer}
+                  onReassignShirtNumber={onReassignShirtNumber}
                   onInlineFeedback={setLocalToast}
                   onCloseMobileSheet={
                     mobileSheetOpen ? () => setMobileSheetOpen(false) : undefined

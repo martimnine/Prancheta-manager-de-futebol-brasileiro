@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LayersStackIcon, StaffGroupIcon } from './PranchetaIcons';
-import { FORMATION_PITCH_COORDS } from '../../sim';
+import { resolveFormationPitchCoords } from '../../sim';
 import type { LiveHalftimeSnapshot } from '../../game/matchEngine';
 import type { GameSettings, MatchEvent } from '../../game/types';
 import { getBallMotionDurationMs, getPlayerMotionDurationMs } from '../../game/matchPresentation/motionProfiles';
@@ -48,10 +48,14 @@ export function LiveMatchPitch({
 }: LiveMatchPitchProps) {
   const [pitchMode, setPitchMode] = useState<'pitch' | 'zones'>('pitch');
 
-  const homeCoords =
-    FORMATION_PITCH_COORDS[snapshot.homeSide.tactics.formation] ?? FORMATION_PITCH_COORDS['4-3-3'];
-  const awayCoords =
-    FORMATION_PITCH_COORDS[snapshot.awaySide.tactics.formation] ?? FORMATION_PITCH_COORDS['4-3-3'];
+  const homeCoords = resolveFormationPitchCoords(
+    snapshot.homeSide.tactics.formation,
+    snapshot.homeSide.tactics.customSlots,
+  );
+  const awayCoords = resolveFormationPitchCoords(
+    snapshot.awaySide.tactics.formation,
+    snapshot.awaySide.tactics.customSlots,
+  );
 
   const ballPctX = snapshot.ballX ?? 50;
   const ballPctY = snapshot.ballY ?? 50;

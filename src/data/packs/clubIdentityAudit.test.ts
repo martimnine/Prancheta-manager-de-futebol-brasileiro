@@ -108,3 +108,125 @@ test('migrateGameState repara automaticamente saves antigos com clubes "de Não 
   assert.equal(fixedClub.state, 'SP');
   assert.equal(fixedClub.stadium, 'Estádio Jorge Ismael de Biasi');
 });
+
+const INVALID_PLAYER_NAME_RE =
+  /\[FICT|FICT[ÍI]C|Reserva\s+|Jogador\s+|Atleta\s+|Placeholder|Unknown|Desconhecid|Sem nome|\bTBD\b|\bN\/A\b|\d|\[|\]/i;
+
+test('ZERO atletas nos packs 2027 contêm [FICT, Reserva, colchetes ou dígitos no nome', () => {
+  const packs = [
+    ['privateRealWorld2027_1.json', privateRealWorld2027_1Json as DataPack],
+    ['privateRealWorld2027.json', privateRealWorld2027Json as DataPack],
+    ['fictionalWorld2027.json', fictionalWorld2027Json as DataPack],
+  ] as const;
+
+  for (const [label, pack] of packs) {
+    assert.ok(pack.players.length > 0, `${label}: pack sem jogadores`);
+    for (const player of pack.players) {
+      assert.ok(
+        player.name && player.name.trim().length >= 2,
+        `${label}: nome vazio/curto em ${player.id}`
+      );
+      assert.equal(
+        INVALID_PLAYER_NAME_RE.test(player.name),
+        false,
+        `${label}: nome inválido/placeholder em ${player.id}: "${player.name}"`
+      );
+      if (typeof player.shortName === 'string') {
+        assert.equal(
+          INVALID_PLAYER_NAME_RE.test(player.shortName),
+          false,
+          `${label}: shortName inválido/placeholder em ${player.id}: "${player.shortName}"`
+        );
+      }
+    }
+  }
+});
+
+test('migrateGameState repara automaticamente saves antigos com jogadores [FICTÍCIO] Reserva em clubes e freeAgents', () => {
+  const pack = buildFictional2027DataPack('brasil');
+  const created = createGameStateFromDataPack(pack, {
+    userClubId: pack.clubs[0].id,
+    leagueId: pack.competitions[0].id,
+    coach: {
+      name: 'Treinador Teste',
+      nationality: 'Brasil',
+      philosophy: 'equilibrado',
+      outfit: 'agasalho',
+      assetOrigin: 'generated-fallback',
+    },
+    allowIncompleteFallback: true,
+    regionId: 'brasil',
+    seed: 2027,
+  });
+  assert.ok(created.state);
+
+  const firstClub = created.state.clubs[0];
+  const samplePlayerA = firstClub.players[0];
+  const samplePlayerB = firstClub.players[1];
+  const corruptedFreeAgent = {
+    ...firstClub.players[2],
+    id: 'legacy-fa-fict-01',
+    name: '[FICTÍCIO] Reserva GK 01',
+    shortName: 'F. 01',
+    nationality: 'Inglaterra',
+  };
+
+  const corrupted = {
+    ...created.state,
+    clubs: created.state.clubs.map((club, idx) =>
+      idx === 0
+        ? {
+            ...club,
+            players: club.players.map((p) => {
+              if (p.id === samplePlayerA.id) {
+                return {
+                  ...p,
+                  name: '[FICTÍCIO] Reserva CM 04',
+                  shortName: 'F. 04',
+                  nationality: 'Brasil',
+                };
+              }
+              if (p.id === samplePlayerB.id) {
+                return {
+                  ...p,
+                  name: '[FICTÍCIINHO] Reserva CB 01a',
+                  shortName: 'F. 01a',
+                  nationality: 'Argentina',
+                };
+              }
+              return p;
+            }),
+          }
+        : club
+    ),
+    freeAgents: [...created.state.freeAgents, corruptedFreeAgent],
+  };
+
+  const migrated = migrateGameState(corrupted);
+  const repairedClub = migrated.clubs[0];
+  const fixedA = repairedClub.players.find((p) => p.id === samplePlayerA.id);
+  const fixedB = repairedClub.players.find((p) => p.id === samplePlayerB.id);
+  const fixedFa = migrated.freeAgents.find((p) => p.id === 'legacy-fa-fict-01');
+
+  assert.ok(fixedA && fixedB && fixedFa);
+  for (const player of [fixedA, fixedB, fixedFa]) {
+    assert.equal(INVALID_PLAYER_NAME_RE.test(player.name), false, `nome ainda inválido: ${player.name}`);
+    assert.ok(player.shortName, `shortName ausente em ${player.id}`);
+    assert.equal(
+      INVALID_PLAYER_NAME_RE.test(player.shortName),
+      false,
+      `shortName ainda inválido: ${player.shortName}`
+    );
+  }
+
+  // Idempotência: segunda migração não altera nomes já reparados
+  const migratedTwice = migrateGameState(migrated);
+  assert.equal(
+    migratedTwice.clubs[0].players.find((p) => p.id === samplePlayerA.id)?.name,
+    fixedA.name
+  );
+  assert.equal(
+    migratedTwice.freeAgents.find((p) => p.id === 'legacy-fa-fict-01')?.name,
+    fixedFa.name
+  );
+});

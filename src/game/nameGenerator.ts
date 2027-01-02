@@ -33,7 +33,8 @@ export const BRAZILIAN_LAST_NAMES = [
 
 const SUFFIXES = ['Júnior', 'Filho', 'Neto'] as const;
 
-const PLACEHOLDER_NAME_RE = /^(?:Atleta|Prof\.)\s+[a-z0-9_-]+$/i;
+const PLACEHOLDER_NAME_RE =
+  /^(?:Atleta|Prof\.)\s+[a-z0-9_-]+$|\[FICT|\bFICT[ÍI]C|Reserva\s+(?:GK|CB|LB|RB|DM|CM|AM|LW|RW|ST)\s*\d+[a-z]?|\b(?:Placeholder|Unknown|Desconhecid[oa]?|Sem nome|TBD|N\/A)\b|\[|\]/i;
 
 function hashStringToUint32(input: string): number {
   let h = 2166136261 >>> 0;
@@ -121,6 +122,8 @@ const COUNTRY_FIRST_NAMES: Record<string, readonly string[]> = {
   Alemanha: ['Jonas', 'Lukas', 'Niklas', 'Maximilian', 'Timo', 'Julian', 'Moritz', 'Felix', 'Leon', 'Finn', 'Paul', 'Tim', 'Erik', 'Jonas'],
   França: ['Théo', 'Romain', 'Julien', 'Hugo', 'Adrien', 'Mathis', 'Enzo', 'Clément', 'Lucas', 'Antoine', 'Maxime', 'Bastien', 'Aurélien', 'Ibrahima'],
   Itália: ['Marco', 'Andrea', 'Lorenzo', 'Matteo', 'Davide', 'Simone', 'Filippo', 'Riccardo', 'Alessandro', 'Francesco', 'Nicolò', 'Giacomo', 'Tommaso', 'Federico'],
+  Portugal: ['Diogo', 'Tiago', 'João', 'Pedro', 'Gonçalo', 'Rúben', 'Bernardo', 'Rafael', 'Miguel', 'André', 'Francisco', 'Duarte', 'Tomás', 'Nuno'],
+  'Países Baixos': ['Daan', 'Sem', 'Lucas', 'Milan', 'Levi', 'Luuk', 'Bram', 'Finn', 'Jesse', 'Thijs', 'Stijn', 'Lars', 'Max', 'Sven'],
 };
 
 const COUNTRY_LAST_NAMES: Record<string, readonly string[]> = {
@@ -136,6 +139,8 @@ const COUNTRY_LAST_NAMES: Record<string, readonly string[]> = {
   Alemanha: ['Weber', 'Wagner', 'Becker', 'Hoffmann', 'Schäfer', 'Koch', 'Richter', 'Klein', 'Wolf', 'Schröder', 'Neumann', 'Braun', 'Krüger', 'Hartmann'],
   França: ['Martin', 'Bernard', 'Thomas', 'Robert', 'Petit', 'Durand', 'Moreau', 'Laurent', 'Simon', 'Michel', 'Lefevre', 'Garcia', 'Roux', 'Fournier'],
   Itália: ['Rossi', 'Russo', 'Ferrari', 'Esposito', 'Bianchi', 'Conti', 'Ricci', 'Greco', 'Bruno', 'Gallo', 'Costa', 'Fontana', 'Romano', 'Marino'],
+  Portugal: ['Silva', 'Santos', 'Ferreira', 'Pereira', 'Oliveira', 'Costa', 'Rodrigues', 'Martins', 'Sousa', 'Fernandes', 'Gonçalves', 'Gomes', 'Lopes', 'Almeida'],
+  'Países Baixos': ['de Jong', 'Jansen', 'de Vries', 'van Dijk', 'Bakker', 'Visser', 'Smit', 'Meijer', 'de Boer', 'Mulder', 'de Groot', 'Bos', 'Vos', 'Hendriks'],
 };
 
 function normalizeCountry(country?: string): string {
@@ -166,6 +171,11 @@ function normalizeCountry(country?: string): string {
     França: 'França',
     Italy: 'Itália',
     Itália: 'Itália',
+    Portugal: 'Portugal',
+    Netherlands: 'Países Baixos',
+    Holland: 'Países Baixos',
+    Holanda: 'Países Baixos',
+    'Países Baixos': 'Países Baixos',
   };
   return aliases[trimmed] ?? 'Brasil';
 }
@@ -313,13 +323,15 @@ export function pickUniqueClubPlayerName(
 }
 
 /**
- * Deterministically replaces a legacy placeholder name (e.g. "Atleta fa-2" or "Prof. rnc-st-1")
+ * Deterministically replaces a legacy placeholder name (e.g. "Atleta fa-2", "Prof. rnc-st-1",
+ * "[FICTÍCIO] Reserva CM 04", or "[FICTÍCIINHO] Reserva CB 01a")
  * using only the entity id so existing saved careers self-heal on load.
  */
 export function repairPlaceholderName(
   currentName: string,
   entityId: string,
-  usedNames: Set<string>
+  usedNames: Set<string>,
+  flavor?: PlayerNameFlavor
 ): string {
   if (!isPlaceholderPersonName(currentName)) {
     usedNames.add(currentName);
@@ -330,5 +342,5 @@ export function repairPlaceholderName(
     state = (state * 1664525 + 1013904223) >>> 0;
     return state / 4294967296;
   };
-  return pickUniqueBrazilianName(rng, usedNames, entityId);
+  return pickUniqueClubPlayerName(rng, usedNames, entityId, flavor);
 }

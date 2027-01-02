@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
+  BROADCAST_CAMERA,
   DEFAULT_CAMERA,
   EXTERIOR_CAMERA,
   MAQUETTE_CAMERA,
@@ -91,6 +92,7 @@ export class StadiumScene {
   private disposed = false;
 
   private isResetting = false;
+  private userDragging = false;
   private lastTickMs = 0;
   private readonly desiredPos = new THREE.Vector3(...MAQUETTE_CAMERA.position);
   private readonly desiredTarget = new THREE.Vector3(...MAQUETTE_CAMERA.target);
@@ -162,6 +164,10 @@ export class StadiumScene {
 
     this.controls.addEventListener('start', () => {
       this.isResetting = false;
+      this.userDragging = true;
+    });
+    this.controls.addEventListener('end', () => {
+      this.userDragging = false;
     });
     this.controls.addEventListener('change', () => {
       this.requestRender();
@@ -252,14 +258,15 @@ export class StadiumScene {
 
   private getCameraPresetForMode(mode: StadiumViewMode): CameraPreset {
     if (mode === 'maquette') return MAQUETTE_CAMERA;
+    if (mode === 'broadcast') return BROADCAST_CAMERA;
     if (mode === 'interior') return DEFAULT_CAMERA;
     return EXTERIOR_CAMERA;
   }
 
   private getFogDensityForMode(profile: ClubStadiumProfile): number {
     if (this.activeViewMode === 'maquette') return 0.0011;
-    return this.activeViewMode === 'interior'
-      ? profile.atmosphere.fogDensity
+    return this.activeViewMode === 'interior' || this.activeViewMode === 'broadcast'
+      ? profile.atmosphere.fogDensity * (this.activeViewMode === 'broadcast' ? 0.65 : 1.0)
       : profile.atmosphere.fogDensity * 0.48;
   }
 
@@ -269,7 +276,7 @@ export class StadiumScene {
     this.controls.maxDistance = preset.maxDistance;
     this.controls.minPolarAngle = preset.minPolarAngle;
     this.controls.maxPolarAngle = preset.maxPolarAngle;
-    if (mode === 'interior') {
+    if (mode === 'interior' || mode === 'broadcast') {
       this.controls.minAzimuthAngle = -preset.maxAzimuthAngle;
       this.controls.maxAzimuthAngle = preset.maxAzimuthAngle;
     } else {
@@ -280,11 +287,6 @@ export class StadiumScene {
 
   private applyVisibilityForMode(): void {
     const isMaquette = this.activeViewMode === 'maquette';
-    if (this.dynamicOverlayGroup.children.length > 0) {
-      disposeObjectSubtree(this.dynamicOverlayGroup);
-      this.dynamicOverlayGroup.clear();
-    }
-    this.scene.remove(this.dynamicOverlayGroup);
     if (this.stadiumRoot) {
       this.stadiumRoot.visible = !isMaquette;
     }
@@ -361,11 +363,6 @@ export class StadiumScene {
   }
 
   private mountStadium(profile: ClubStadiumProfile): void {
-    if (this.dynamicOverlayGroup.children.length > 0) {
-      disposeObjectSubtree(this.dynamicOverlayGroup);
-      this.dynamicOverlayGroup.clear();
-    }
-    this.scene.remove(this.dynamicOverlayGroup);
     if (this.stadiumRoot) {
       this.scene.remove(this.stadiumRoot);
       disposeObjectSubtree(this.stadiumRoot);
@@ -468,6 +465,52 @@ export class StadiumScene {
     this.isResetting = true;
     this.lastTickMs = performance.now();
     this.requestRender();
+  }
+
+  /**
+   * Gentle TV-broadcast pan in 'interior' mode that tracks play horizontally without fighting
+   * user mouse drags or camera resets.
+   */
+  public panMatchCamera(focusX: number, focusZ: number, dt: number): void {
+    const isMatchCam = this.activeViewMode === 'interior' || this.activeViewMode === 'broadcast';
+    if (
+      this.disposed ||
+      this.isSoftwareGl ||
+      !isMatchCam ||
+      this.userDragging ||
+      this.isResetting
+    ) {
+      return;
+    }
+
+    const safeDt = Math.min(0.05, Math.max(0.001, dt));
+    const isBroadcast = this.activeViewMode === 'broadcast';
+    const baseTargetZ = isBroadcast ? BROADCAST_CAMERA.target[2] : DEFAULT_CAMERA.target[2];
+    const targetX = isBroadcast
+      ? THREE.MathUtils.clamp(focusX * 0.56, -30, 30)
+      : THREE.MathUtils.clamp(focusX * 0.36, -19, 19);
+    const targetZ = isBroadcast
+      ? THREE.MathUtils.clamp(baseTargetZ + focusZ * 0.24, -14, 6)
+      : THREE.MathUtils.clamp(baseTargetZ + focusZ * 0.1, -9.5, 0.5);
+    const camX = isBroadcast
+      ? THREE.MathUtils.clamp(focusX * 0.48, -26, 26)
+      : THREE.MathUtils.clamp(focusX * 0.42, -22, 22);
+
+    const prevTargetX = this.controls.target.x;
+    const prevTargetZ = this.controls.target.z;
+    const prevCamX = this.camera.position.x;
+
+    this.controls.target.x = THREE.MathUtils.damp(prevTargetX, targetX, 2.6, safeDt);
+    this.controls.target.z = THREE.MathUtils.damp(prevTargetZ, targetZ, 2.2, safeDt);
+    this.camera.position.x = THREE.MathUtils.damp(prevCamX, camX, 2.6, safeDt);
+
+    if (
+      Math.abs(this.controls.target.x - prevTargetX) > 0.0015 ||
+      Math.abs(this.controls.target.z - prevTargetZ) > 0.0015 ||
+      Math.abs(this.camera.position.x - prevCamX) > 0.0015
+    ) {
+      this.requestRender();
+    }
   }
 
   public getCameraState(): { position: number[]; target: number[] } {

@@ -11,6 +11,11 @@ import {
   type Player3DAppearanceOptions,
   type ResolvedCharacterStyle,
 } from './PressConference3DStage';
+import {
+  applyStudioEnvironment,
+  getTurfPbrMaps,
+  isCachedStylizedTexture,
+} from '../../3d/stylizedPbrTextures';
 
 const PLAYER_MODEL_URL = '/assets/models/player_3d.glb';
 let cachedPlayerModelPromise: Promise<GLTF> | null = null;
@@ -46,19 +51,24 @@ function disposeHighlightScene(root: THREE.Object3D): void {
     for (const mat of mats) {
       if (!mat) continue;
       const std = mat as THREE.MeshStandardMaterial;
-      if (std.map && !cachedTemplateTextures.has(std.map) && !std.map.userData?.__cachedTattooTexture) {
+      if (
+        std.map &&
+        !cachedTemplateTextures.has(std.map) &&
+        !isCachedStylizedTexture(std.map) &&
+        !std.map.userData?.__cachedTattooTexture
+      ) {
         std.map.dispose();
       }
-      if (std.roughnessMap && !cachedTemplateTextures.has(std.roughnessMap)) {
+      if (std.roughnessMap && !cachedTemplateTextures.has(std.roughnessMap) && !isCachedStylizedTexture(std.roughnessMap)) {
         std.roughnessMap.dispose();
       }
-      if (std.bumpMap && !cachedTemplateTextures.has(std.bumpMap)) {
+      if (std.bumpMap && !cachedTemplateTextures.has(std.bumpMap) && !isCachedStylizedTexture(std.bumpMap)) {
         std.bumpMap.dispose();
       }
-      if (std.normalMap && !cachedTemplateTextures.has(std.normalMap)) {
+      if (std.normalMap && !cachedTemplateTextures.has(std.normalMap) && !isCachedStylizedTexture(std.normalMap)) {
         std.normalMap.dispose();
       }
-      if (std.emissiveMap && !cachedTemplateTextures.has(std.emissiveMap)) {
+      if (std.emissiveMap && !cachedTemplateTextures.has(std.emissiveMap) && !isCachedStylizedTexture(std.emissiveMap)) {
         std.emissiveMap.dispose();
       }
       mat.dispose();
@@ -786,9 +796,6 @@ export function MatchHighlight3DStage({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -797,6 +804,11 @@ export function MatchHighlight3DStage({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0E1315');
     scene.fog = new THREE.FogExp2('#0E1315', 0.025);
+
+    const disposeEnv = applyStudioEnvironment(renderer, scene, {
+      intensity: 0.48,
+      exposure: 1.06,
+    });
 
     const initialW = container.clientWidth || 640;
     const initialH = container.clientHeight || 360;
@@ -830,10 +842,17 @@ export function MatchHighlight3DStage({
 
     // ================= PITCH & BACKDROP =================
     const pitchTex = createPitchTexture(highlight.kind);
+    const turfMaps = getTurfPbrMaps();
+    turfMaps.bumpMap.repeat.set(6, 6);
+    turfMaps.roughnessMap.repeat.set(6, 6);
     const pitchMat = new THREE.MeshStandardMaterial({
       map: pitchTex,
-      roughness: 0.88,
-      metalness: 0.04,
+      bumpMap: turfMaps.bumpMap,
+      bumpScale: 0.045,
+      roughnessMap: turfMaps.roughnessMap,
+      roughness: 1.0,
+      metalness: 0.02,
+      envMapIntensity: 0.45,
     });
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), pitchMat);
     pitch.rotation.x = -Math.PI / 2;
@@ -1334,6 +1353,7 @@ export function MatchHighlight3DStage({
         m.stopAllAction();
       }
       disposeHighlightScene(scene);
+      disposeEnv();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

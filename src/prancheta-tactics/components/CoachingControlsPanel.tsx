@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
-  Compass,
-  Flag,
-  Shield,
-  Sliders,
-} from 'lucide-react';
+  ChevronDownIcon,
+  ChevronUpIcon,
+  MatchFlagIcon,
+  ShieldAlertIcon,
+  SlidersControlIcon,
+  TacticsBoardIcon,
+} from '../../components/game/PranchetaIcons';
 import type { AdvancedInstructionOption } from '../advancedInstructions';
 import type {
   DefensiveLineLevel,
@@ -62,14 +62,14 @@ function SegmentedRow<T extends string>({
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-slate-300">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-zinc-300">
           {label}
         </span>
-        <span className="font-mono-tabular text-[11px] font-semibold text-[#FFC53D]">
+        <span className="tabular-nums text-[11px] font-semibold text-[#FFC53D]">
           {value}
         </span>
       </div>
-      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-[4px] bg-[#111412] border border-[#333633]">
+      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-[3px] bg-[#111513] border border-white/[0.08]">
         {options.map((opt) => {
           const active = opt === value;
           return (
@@ -78,10 +78,10 @@ function SegmentedRow<T extends string>({
               type="button"
               onClick={() => onSelect(opt)}
               aria-pressed={active}
-              className={`py-1 px-1.5 rounded-[3px] text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`py-1 px-1.5 rounded-[2px] text-[11.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 active
-                  ? 'bg-[#FFC53D] text-white'
-                  : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
+                  ? 'bg-[#FFC53D] text-[#0D110E] font-bold'
+                  : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
               }`}
             >
               {opt}
@@ -95,7 +95,7 @@ function SegmentedRow<T extends string>({
           <div
             key={step}
             className={`rounded-full transition-colors ${
-              step <= activeIdx ? 'bg-[#FFC53D]' : 'bg-[#162640]'
+              step <= activeIdx ? 'bg-[#FFC53D]' : 'bg-white/[0.08]'
             }`}
           />
         ))}
@@ -130,25 +130,25 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
   return (
     <aside
       aria-label="Módulos de comando técnico"
-      className="w-full lg:w-[274px] xl:w-[288px] shrink-0 lg:h-full lg:overflow-y-auto no-scrollbar bg-[#191C1A] border-r border-[#2A2E2B] p-2.5 space-y-2.5"
+      className="w-full lg:w-[254px] xl:w-[274px] 2xl:w-[288px] shrink-0 bg-[#141816] border-b lg:border-b-0 lg:border-r border-white/[0.08] p-2.5 space-y-2.5"
     >
-      {/* MODULE 1: SISTEMA & MENTALIDADE */}
-      <section className="rounded-[5px] bg-[#1D201E] border border-[#2A2E2B] p-2.5 space-y-2.5">
+      {/* MODULE 1: SISTEMA E MENTALIDADE */}
+      <section className="rounded-[4px] bg-[#181D1A] border border-white/[0.08] p-2.5 space-y-2.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Compass className="w-4 h-4 text-[#FFC53D]" aria-hidden="true" />
+            <TacticsBoardIcon className="w-4 h-4 text-[#FFC53D]" aria-hidden="true" />
             <h2 className="font-display text-[15px] font-bold uppercase tracking-[0.08em] text-white">
-              Sistema & Estilo
+              Sistema e Estilo
             </h2>
           </div>
-          <span className="font-mono-tabular text-[11px] font-bold text-[#30E68E]">
+          <span className="tabular-nums text-[11px] font-bold text-[#4ADE80]">
             FAM. {familiarityAvg}%
           </span>
         </div>
 
         {/* Formation 4-button tactile selector */}
         <div className="space-y-1.5">
-          <span className="block text-[10.5px] font-semibold uppercase tracking-[0.07em] text-slate-400">
+          <span className="block text-[10.5px] font-semibold uppercase tracking-[0.07em] text-zinc-400">
             Formação
           </span>
           <div className="grid grid-cols-4 gap-1">
@@ -162,10 +162,10 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
                     onChangeSettings({ ...settings, formation: f.code as FormationCode })
                   }
                   aria-pressed={active}
-                  className={`py-1.5 rounded-[4px] font-display text-[14px] font-bold tracking-wide transition-colors cursor-pointer ${
+                  className={`py-1.5 rounded-[3px] font-display text-[14px] font-bold tracking-wide transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#FFC53D] text-white ring-1 ring-[#FFC53D]'
-                      : 'bg-[#141716] text-slate-300 border border-[#333633] hover:border-[#6CC4F5] hover:text-white'
+                      ? 'bg-[#FFC53D] text-[#0D110E] ring-1 ring-[#FFC53D]'
+                      : 'bg-[#111513] text-zinc-300 border border-white/[0.08] hover:border-white/25 hover:text-white'
                   }`}
                 >
                   {f.code}
@@ -179,7 +179,7 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
         <div className="space-y-1">
           <label
             htmlFor="prancheta-style-select"
-            className="block text-[10.5px] font-semibold uppercase tracking-[0.07em] text-slate-400"
+            className="block text-[10.5px] font-semibold uppercase tracking-[0.07em] text-zinc-400"
           >
             Estilo de Jogo
           </label>
@@ -189,7 +189,7 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
             onChange={(e) =>
               onChangeSettings({ ...settings, style: e.target.value as TacticalStyle })
             }
-            className="w-full px-2.5 py-1.5 rounded-[4px] bg-[#141716] border border-[#3A3E3B] text-[12.5px] font-semibold text-white focus:outline-none focus:border-[#FFC53D]"
+            className="w-full px-2.5 py-1.5 rounded-[3px] bg-[#111513] border border-white/[0.12] text-[12.5px] font-semibold text-white focus:outline-none focus:border-[#FFC53D]"
           >
             {STYLES.map((style) => (
               <option key={style} value={style}>
@@ -201,7 +201,7 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
 
         {/* Mentality Visual Coaching Selector */}
         <div className="space-y-1.5">
-          <span className="block text-[10.5px] font-semibold uppercase tracking-[0.07em] text-slate-400">
+          <span className="block text-[10.5px] font-semibold uppercase tracking-[0.07em] text-zinc-400">
             Mentalidade
           </span>
           <div className="space-y-1">
@@ -213,16 +213,16 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
                   type="button"
                   onClick={() => onChangeSettings({ ...settings, mentality: m.id })}
                   aria-pressed={active}
-                  className={`w-full px-2.5 py-1.5 rounded-[4px] flex items-center justify-between text-left transition-colors cursor-pointer ${
+                  className={`w-full px-2.5 py-1.5 rounded-[3px] flex items-center justify-between text-left transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#E5B32E] text-white ring-1 ring-[#FFC53D]'
-                      : 'bg-[#141716] text-slate-300 border border-[#333633] hover:border-[#4A4E4B]'
+                      ? 'bg-[#FFC53D] text-[#0D110E] ring-1 ring-[#FFC53D]'
+                      : 'bg-[#111513] text-zinc-300 border border-white/[0.08] hover:border-white/20 hover:text-white'
                   }`}
                 >
                   <span className="text-[12px] font-bold">{m.id}</span>
                   <span
                     className={`text-[11px] ${
-                      active ? 'text-sky-100' : 'text-slate-400'
+                      active ? 'text-[#0D110E]/80 font-medium' : 'text-zinc-400'
                     }`}
                   >
                     {m.desc}
@@ -235,9 +235,9 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
       </section>
 
       {/* MODULE 2: DINÂMICA DE JOGO (TEMPO / PRESSING / WIDTH / LINE) */}
-      <section className="rounded-[5px] bg-[#1D201E] border border-[#2A2E2B] p-2.5 space-y-2">
+      <section className="rounded-[4px] bg-[#181D1A] border border-white/[0.08] p-2.5 space-y-2">
         <div className="flex items-center gap-2">
-          <Sliders className="w-4 h-4 text-[#FFC53D]" aria-hidden="true" />
+          <SlidersControlIcon className="w-4 h-4 text-[#FFC53D]" aria-hidden="true" />
           <h2 className="font-display text-[15px] font-bold uppercase tracking-[0.08em] text-white">
             Dinâmica de Jogo
           </h2>
@@ -251,7 +251,7 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
         />
 
         <SegmentedRow<PressingLevel>
-          label="Pressão & Marcação"
+          label="Pressão e Marcação"
           options={['Baixa', 'Média', 'Alta']}
           value={settings.pressing}
           onSelect={(pressing) => onChangeSettings({ ...settings, pressing })}
@@ -274,16 +274,16 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
         />
       </section>
 
-      {/* MODULE 3: BOLAS PARADAS & LIDERANÇA */}
-      <section className="rounded-[5px] bg-[#1D201E] border border-[#2A2E2B] p-2.5 space-y-2">
+      {/* MODULE 3: BOLAS PARADAS E LIDERANÇA */}
+      <section className="rounded-[4px] bg-[#181D1A] border border-white/[0.08] p-2.5 space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Flag className="w-4 h-4 text-[#FFC53D]" aria-hidden="true" />
+            <MatchFlagIcon className="w-4 h-4 text-[#FFC53D]" aria-hidden="true" />
             <h2 className="font-display text-[15px] font-bold uppercase tracking-[0.08em] text-white">
               Bolas Paradas
             </h2>
           </div>
-          <span className="font-mono-tabular text-[11px] font-bold text-[#30E68E]">
+          <span className="tabular-nums text-[11px] font-bold text-[#4ADE80]">
             ATQ +{setPieceBonus}
           </span>
         </div>
@@ -316,7 +316,7 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
             <div key={key} className="flex items-center justify-between gap-2">
               <label
                 htmlFor={`setpiece-${key}`}
-                className="text-[11px] font-semibold uppercase tracking-wide text-slate-300 shrink-0"
+                className="text-[11px] font-semibold uppercase tracking-wide text-zinc-300 shrink-0"
               >
                 {label}
               </label>
@@ -326,7 +326,7 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
                 onChange={(e) =>
                   onChangeSetPieces({ ...setPieces, [key]: e.target.value })
                 }
-                className="w-[148px] px-2 py-1 rounded-[4px] bg-[#141716] border border-[#3A3E3B] text-[11.5px] font-medium text-white focus:outline-none focus:border-[#FFC53D]"
+                className="flex-1 min-w-0 max-w-[156px] px-2 py-1 rounded-[3px] bg-[#111513] border border-white/[0.12] text-[11.5px] font-medium text-white focus:outline-none focus:border-[#FFC53D]"
               >
                 {starters.map((player) => (
                   <option key={player.id} value={player.id}>
@@ -340,7 +340,7 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
       </section>
 
       {/* MODULE 4: INSTRUÇÕES AVANÇADAS */}
-      <section className="rounded-[5px] bg-[#1D201E] border border-[#2A2E2B] overflow-hidden">
+      <section className="rounded-[4px] bg-[#181D1A] border border-white/[0.08] overflow-hidden">
         <button
           type="button"
           onClick={() => setInstructionsOpen((prev) => !prev)}
@@ -348,23 +348,23 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
           className="w-full px-3 py-2.5 flex items-center justify-between text-left hover:bg-white/[0.03] transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#FFC53D]" aria-hidden="true" />
+            <ShieldAlertIcon className="w-4 h-4 text-[#FFC53D]" aria-hidden="true" />
             <span className="font-display text-[14.5px] font-bold uppercase tracking-[0.07em] text-white">
               Instruções Avançadas
             </span>
           </span>
-          <span className="flex items-center gap-1.5 text-[11px] font-mono-tabular text-[#FFC53D]">
+          <span className="flex items-center gap-1.5 text-[11px] tabular-nums text-[#FFC53D]">
             <span>{settings.advancedInstructions.length}</span>
             {instructionsOpen ? (
-              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              <ChevronUpIcon className="w-3.5 h-3.5" aria-hidden="true" />
             ) : (
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <ChevronDownIcon className="w-3.5 h-3.5" aria-hidden="true" />
             )}
           </span>
         </button>
 
         {instructionsOpen && (
-          <div className="px-3 pb-3 pt-1 border-t border-white/[0.06] space-y-1.5">
+          <div className="px-3 pb-3 pt-1.5 border-t border-white/[0.08] space-y-1.5">
             {advancedInstructionOptions.map((opt) => {
               const active = settings.advancedInstructions.includes(opt.id);
               return (
@@ -373,16 +373,16 @@ const CoachingControlsPanelImpl: React.FC<CoachingControlsPanelProps> = ({
                   type="button"
                   onClick={() => toggleInstruction(opt.id)}
                   aria-pressed={active}
-                  className={`w-full px-2.5 py-1.5 rounded-[4px] flex items-center justify-between text-[11.5px] transition-colors cursor-pointer ${
+                  className={`w-full px-2.5 py-1.5 rounded-[3px] flex items-center justify-between text-[11.5px] transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#333633] text-white ring-1 ring-[#FFC53D]'
-                      : 'bg-[#141716] text-slate-300 border border-[#333633] hover:border-[#4A4E4B]'
+                      ? 'bg-[#262318] text-white ring-1 ring-[#FFC53D]/80'
+                      : 'bg-[#111513] text-zinc-300 border border-white/[0.08] hover:border-white/20'
                   }`}
                 >
                   <span className="truncate font-medium">{opt.label}</span>
                   <span
-                    className={`text-[10px] font-semibold uppercase ml-2 ${
-                      active ? 'text-[#30E68E]' : 'text-slate-500'
+                    className={`text-[10px] font-semibold uppercase ml-2 shrink-0 ${
+                      active ? 'text-[#4ADE80]' : 'text-zinc-500'
                     }`}
                   >
                     {active ? 'Ativa' : opt.tag}

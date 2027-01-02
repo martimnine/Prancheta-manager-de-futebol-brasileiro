@@ -1,3 +1,4 @@
+import type { ClothUniforms } from '../../3d/stylizedPbrTextures';
 import type { CoachAppearance } from '../../game/types';
 import type { PortraitAppearance } from './PortraitAvatar';
 
@@ -64,8 +65,15 @@ export type Player3DTattooStyle =
 
 export interface Player3DAppearanceOptions {
   clubSecondary?: string;
+  clubHint?: {
+    id?: string;
+    name?: string;
+    shortName?: string;
+    badgePattern?: string;
+  };
   isGoalkeeper?: boolean;
   isCaptain?: boolean;
+  shirtNumber?: number;
   hairStyleOverride?: Player3DHairStyle | string;
   beardStyleOverride?: Player3DBeardStyle | string;
   faceShapeOverride?: 'oval' | 'quadrado' | 'afilado' | string;
@@ -73,6 +81,12 @@ export interface Player3DAppearanceOptions {
   tattooStyle?: Player3DTattooStyle | string;
   tattooSeed?: number;
   interlocutorSeed?: string | number;
+  clothUniforms?: ClothUniforms;
+  humanizedTestMode?: boolean;
+  playerAge?: number;
+  heightCm?: number;
+  weightKg?: number;
+  position?: string;
 }
 
 export type NegotiationMood = 'neutral' | 'thinking' | 'accepted' | 'rejected';

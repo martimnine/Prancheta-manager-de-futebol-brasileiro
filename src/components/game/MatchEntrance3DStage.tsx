@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { isWebGLAvailable } from './PressConference3DStage';
+import {
+  applyStudioEnvironment,
+  getTurfPbrMaps,
+  isCachedStylizedTexture,
+} from '../../3d/stylizedPbrTextures';
 
 export interface MatchEntrance3DData {
   homeName: string;
@@ -31,7 +36,18 @@ function disposeEntranceScene(root: THREE.Object3D): void {
     for (const mat of mats) {
       if (!mat) continue;
       const std = mat as THREE.MeshStandardMaterial;
-      std.map?.dispose();
+      const texList = [
+        std.map,
+        std.bumpMap,
+        std.roughnessMap,
+        std.normalMap,
+        std.emissiveMap,
+      ];
+      for (const tex of texList) {
+        if (tex && !isCachedStylizedTexture(tex)) {
+          tex.dispose();
+        }
+      }
       mat.dispose();
     }
   });
@@ -109,9 +125,6 @@ export function MatchEntrance3DStage({
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -120,6 +133,11 @@ export function MatchEntrance3DStage({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0E1315');
     scene.fog = new THREE.FogExp2('#0E1315', 0.028);
+
+    const disposeEnv = applyStudioEnvironment(renderer, scene, {
+      intensity: 0.46,
+      exposure: 1.05,
+    });
 
     const initialW = container.clientWidth || 640;
     const initialH = container.clientHeight || 360;
@@ -148,10 +166,25 @@ export function MatchEntrance3DStage({
     const stageGroup = new THREE.Group();
     scene.add(stageGroup);
 
-    // Pitch foreground
+    // Pitch foreground with stylized PBR turf maps (mowed stripes + grass micro-bump)
+    const turfMaps = getTurfPbrMaps();
+    turfMaps.bumpMap.repeat.set(6, 6);
+    turfMaps.roughnessMap.repeat.set(6, 6);
+    if (turfMaps.detailMap) {
+      turfMaps.detailMap.repeat.set(6, 6);
+    }
     const pitch = new THREE.Mesh(
       new THREE.PlaneGeometry(30, 18),
-      new THREE.MeshStandardMaterial({ color: '#1B7B3A', roughness: 0.9 }),
+      new THREE.MeshStandardMaterial({
+        color: '#1B7B3A',
+        map: turfMaps.detailMap ?? null,
+        bumpMap: turfMaps.bumpMap,
+        bumpScale: 0.048,
+        roughnessMap: turfMaps.roughnessMap,
+        roughness: 1.0,
+        metalness: 0.02,
+        envMapIntensity: 0.45,
+      }),
     );
     pitch.rotation.x = -Math.PI / 2;
     stageGroup.add(pitch);
@@ -362,6 +395,7 @@ export function MatchEntrance3DStage({
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       disposeEntranceScene(stageGroup);
+      disposeEnv();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

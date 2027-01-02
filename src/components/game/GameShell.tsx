@@ -69,6 +69,9 @@ interface GameShellProps {
   onSelectScreen: (screen: ScreenId, intent?: ScreenNavigationIntent) => void;
   onAdvanceDay: () => void;
   onAdvanceToMatchday?: () => void;
+  onOpenHoliday?: () => void;
+  holidayRunning?: boolean;
+  holidayPillSlot?: React.ReactNode;
   onTogglePause: (paused: boolean) => void;
   onSaveNow: () => void;
   onLoadSaveState: (loaded: GameState) => void;
@@ -195,6 +198,9 @@ export function GameShell({
   onSelectScreen,
   onAdvanceDay,
   onAdvanceToMatchday,
+  onOpenHoliday,
+  holidayRunning = false,
+  holidayPillSlot,
   onTogglePause,
   onSaveNow,
   onLoadSaveState,
@@ -615,6 +621,8 @@ export function GameShell({
           continueDisabled={isAdvancing}
           onClubClick={() => handleSelectScreen('dashboard')}
           onAdvanceDay={onAdvanceDay}
+          onOpenHoliday={onOpenHoliday}
+          holidayRunning={holidayRunning}
           onContinue={() => handleSelectScreen('matchday')}
           budgetDeltaSlot={
             budgetDelta && budgetDeltaLabel ? (
@@ -668,6 +676,8 @@ export function GameShell({
           continueDisabled={isAdvancing}
           onClubClick={() => handleSelectScreen('dashboard')}
           onAdvanceDay={onAdvanceDay}
+          onOpenHoliday={onOpenHoliday}
+          holidayRunning={holidayRunning}
           onContinue={onAdvanceToMatchday ?? onAdvanceDay}
           budgetDeltaSlot={
             budgetDelta && budgetDeltaLabel ? (
@@ -718,10 +728,15 @@ export function GameShell({
           clubAlert={hasClubAlert ? { color: clubAlertColor } : null}
           onClubClick={() => handleSelectScreen('dashboard')}
           onAdvanceDay={onAdvanceDay}
+          onOpenHoliday={onOpenHoliday}
+          holidayRunning={holidayRunning}
           onContinue={() => onOpenSeasonEnd?.()}
           utilitySlot={null}
         />
       )}
+
+      {/* Pílula minimizada do Modo Férias em segundo plano */}
+      {holidayPillSlot}
 
       {/* Faixa/Overlay Cinematográfica de Avanço de Calendário (estilo Champman 16 / FM) */}
       {advancingInfo && (
@@ -1258,6 +1273,33 @@ export function GameShell({
                       }}
                       className="w-full accent-[#2EA043]"
                     />
+                  </label>
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span>Ritmo do relógio da partida</span>
+                      <span className="font-bold tabular-nums text-[#6CC4F5]">
+                        {(settings.matchPaceScale ?? 0.75).toFixed(2).replace('.', ',')}x
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={25}
+                      max={200}
+                      step={5}
+                      value={Math.round((settings.matchPaceScale ?? 0.75) * 100)}
+                      onChange={(e) =>
+                        onUpdateSettings({
+                          ...settings,
+                          matchPaceScale: Number(e.target.value) / 100,
+                        })
+                      }
+                      className="w-full accent-[#2EA043]"
+                    />
+                    <div className="flex items-center justify-between text-[10px] text-[#9EA6A0]">
+                      <span>Mais cadenciado (0,25x)</span>
+                      <span>Padrão (1,00x)</span>
+                      <span>Acelerado (2,00x)</span>
+                    </div>
                   </label>
                 </div>
 

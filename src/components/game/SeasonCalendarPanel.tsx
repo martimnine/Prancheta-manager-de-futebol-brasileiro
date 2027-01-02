@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  CalendarClockIcon,
   CalendarMatchIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -16,6 +17,7 @@ import { ClubCrest } from './ClubCrest';
 interface SeasonCalendarPanelProps {
   state: GameState;
   onNavigate: (screen: ScreenId) => void;
+  onOpenHoliday?: () => void;
 }
 
 function cellTone(cell: SeasonCalendarDayCell): string {
@@ -27,7 +29,7 @@ function cellTone(cell: SeasonCalendarDayCell): string {
   return 'border-white/[0.06] bg-white/[0.02]';
 }
 
-export function SeasonCalendarPanel({ state, onNavigate }: SeasonCalendarPanelProps) {
+export function SeasonCalendarPanel({ state, onNavigate, onOpenHoliday }: SeasonCalendarPanelProps) {
   const calendar = useMemo(() => projectSeasonCalendar(state), [state]);
   const [monthIndex, setMonthIndex] = useState(calendar.currentMonthIndex);
   const [selectedDay, setSelectedDay] = useState<number | null>(state.currentDay);
@@ -109,9 +111,21 @@ export function SeasonCalendarPanel({ state, onNavigate }: SeasonCalendarPanelPr
           <CalendarMatchIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Calendário da temporada</span>
         </div>
-        <span className="tabular-nums text-[11px] font-semibold text-[#CBD5E1]">
-          {calendar.currentDateLabel}
-        </span>
+        <div className="flex items-center gap-2.5">
+          <span className="tabular-nums text-[11px] font-semibold text-[#CBD5E1]">
+            {calendar.currentDateLabel}
+          </span>
+          {onOpenHoliday && (
+            <button
+              type="button"
+              onClick={onOpenHoliday}
+              className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#F5C518]/40 bg-[#F5C518]/12 px-2.5 py-1 text-[11px] font-bold text-[#F5C518] transition-colors hover:bg-[#F5C518]/22"
+            >
+              <CalendarClockIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Simular Período / Férias</span>
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="grid grid-cols-1 gap-3 p-3 lg:grid-cols-[1.15fr_0.85fr] sm:p-4">

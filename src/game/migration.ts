@@ -488,14 +488,25 @@ export function migrateGameState(rawSave: GameState): GameState {
     if (st?.name && !isPlaceholderPersonName(st.name)) usedPersonNames.add(st.name);
   }
 
-  const sanitizePlayerName = (p: Player): Player => {
-    if (!isPlaceholderPersonName(p.name)) return p;
-    const fixed = repairPlaceholderName(p.name, p.id, usedPersonNames);
-    return {
-      ...p,
-      name: fixed,
-      shortName: formatShortPersonName(fixed),
-    };
+  const sanitizePlayerName = (p: Player, nationality: string): Player => {
+    if (isPlaceholderPersonName(p.name)) {
+      const fixed = repairPlaceholderName(p.name, p.id, usedPersonNames, {
+        country: nationality,
+        position: p.position,
+      });
+      return {
+        ...p,
+        name: fixed,
+        shortName: formatShortPersonName(fixed),
+      };
+    }
+    if (typeof p.shortName === 'string' && isPlaceholderPersonName(p.shortName)) {
+      return {
+        ...p,
+        shortName: formatShortPersonName(p.name),
+      };
+    }
+    return p;
   };
 
   const finiteOr = (val: unknown, fallback: number, min?: number, max?: number): number => {
@@ -505,8 +516,8 @@ export function migrateGameState(rawSave: GameState): GameState {
   };
 
   const sanitizePlayer = (rawP: Player, fallbackCountry = 'Brasil'): Player => {
-    const p = sanitizePlayerName(rawP);
-    const safeNationality = canonicalizeNationality(p.nationality, fallbackCountry);
+    const safeNationality = canonicalizeNationality(rawP.nationality, fallbackCountry);
+    const p = sanitizePlayerName(rawP, safeNationality);
     // Saves antigos guardavam o overall sorteado: ele passa a ser recalculado
     // dos atributos salvos (fonte única de verdade), sem tocar nos atributos.
     const storedOverall = Math.round(finiteOr(p.overall, 68, 1, 99));

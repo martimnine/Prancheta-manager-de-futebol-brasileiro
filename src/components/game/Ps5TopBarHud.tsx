@@ -23,6 +23,10 @@ export interface Ps5TopBarHudProps {
   dayTickKey?: number;
   onAdvanceDay?: () => void;
   onContinue?: () => void;
+  /** Abre o modal de Modo Férias / Simulador de Período (ou expande a pílula ativa). */
+  onOpenHoliday?: () => void;
+  /** Indica se a simulação de férias está ativa em segundo plano. */
+  holidayRunning?: boolean;
   /** Cores do clube do save (backend adaptado): wash/acentos por estado usam a cor primária quando o estado é neutro. */
   clubPrimary?: string;
   clubSecondary?: string;
@@ -54,6 +58,8 @@ export const Ps5TopBarHud: React.FC<Ps5TopBarHudProps> = ({
   dayTickKey = 0,
   onAdvanceDay,
   onContinue,
+  onOpenHoliday,
+  holidayRunning = false,
   clubPrimary,
   clubSecondary,
   clubAlert,
@@ -347,6 +353,33 @@ export const Ps5TopBarHud: React.FC<Ps5TopBarHudProps> = ({
               >
                 +1d
               </button>
+              {onOpenHoliday && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={compact ? 'hidden h-3.5 w-px shrink-0 bg-white/15 sm:block' : 'h-3.5 w-px shrink-0 bg-white/15'}
+                  />
+                  <button
+                    type="button"
+                    onClick={onOpenHoliday}
+                    aria-label="Modo Férias e Simulador de Período"
+                    title={holidayRunning ? 'Férias em andamento — clique para expandir' : 'Modo Férias e Simulador de Período'}
+                    className={`inline-flex h-full items-center gap-1 whitespace-nowrap px-2 text-[10px] font-semibold transition-all active:scale-95 ${
+                      holidayRunning
+                        ? 'bg-[#F5C518]/20 text-[#F5C518] hover:bg-[#F5C518]/30'
+                        : 'text-white/75 hover:bg-white/[0.08] hover:text-[#F5C518]'
+                    } ${compact ? 'hidden sm:inline-flex' : ''}`}
+                  >
+                    {holidayRunning && (
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#F5C518]"
+                      />
+                    )}
+                    <span>Férias</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
 

@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {
+  applyStudioEnvironment,
+  createCharacterLifeController,
+  createStudioContactShadow,
+  type CharacterLifeController,
+  type ClothUniforms,
+} from '../../3d/stylizedPbrTextures';
 import { resolvePlayer3DAppearance } from '../../game/playerAppearance';
 import { loadSettings } from '../../game/storage';
 import type { Player } from '../../game/types';
@@ -21,6 +28,11 @@ export interface Player3DPreviewProps {
   player: Player;
   clubPrimary: string;
   clubSecondary?: string;
+  clubId?: string;
+  clubName?: string;
+  clubShortName?: string;
+  clubBadgePattern?: string;
+  shirtNumber?: number;
   isCaptain?: boolean;
   economyMode?: boolean;
   fullBodyBorderless?: boolean;
@@ -41,6 +53,21 @@ interface ResolvedPlayer3DVisual {
 }
 
 const THREE_QUARTER_YAW = 0.32;
+
+function resolveStudioRimColor(
+  kitPrimary: string,
+  kitSecondary: string,
+  isGoalkeeper: boolean,
+): THREE.Color {
+  const secondary = new THREE.Color(kitSecondary || '#FFFFFF');
+  const hsl = { h: 0, s: 0, l: 0 };
+  secondary.getHSL(hsl);
+  const base =
+    !isGoalkeeper && hsl.l >= 0.28
+      ? secondary
+      : new THREE.Color(kitPrimary || '#6CC4F5').lerp(secondary, 0.35);
+  return base.lerp(new THREE.Color('#FFFFFF'), 0.38);
+}
 
 function toPortraitHairStyle(hairStyle: string): PortraitAppearance['hairStyle'] {
   switch (hairStyle) {
@@ -151,6 +178,11 @@ export function Player3DPreview({
   player,
   clubPrimary,
   clubSecondary = '#FFFFFF',
+  clubId,
+  clubName,
+  clubShortName,
+  clubBadgePattern,
+  shirtNumber,
   isCaptain = false,
   economyMode,
   fullBodyBorderless = false,
@@ -166,6 +198,10 @@ export function Player3DPreview({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const clothUniformsRef = useRef<ClothUniforms>({
+    uClothTime: { value: 0 },
+    uClothSpin: { value: 0 },
+  });
 
   const resolvedVisual = useMemo(
     () => buildResolvedPlayerVisual(player, isCaptain),
@@ -182,10 +218,26 @@ export function Player3DPreview({
 
   const visualRef = useRef<ResolvedPlayer3DVisual>(resolvedVisual);
   visualRef.current = resolvedVisual;
+  const effectiveShirtNumber = shirtNumber ?? player.shirtNumber;
+  const shirtNumberRef = useRef<number | undefined>(effectiveShirtNumber);
+  shirtNumberRef.current = effectiveShirtNumber;
+  const playerAgeRef = useRef<number>(player.age);
+  playerAgeRef.current = player.age;
   const clubPrimaryRef = useRef<string>(clubPrimary);
   clubPrimaryRef.current = clubPrimary;
   const clubSecondaryRef = useRef<string>(clubSecondary);
   clubSecondaryRef.current = clubSecondary;
+  const clubHint = useMemo(
+    () => ({
+      id: clubId,
+      name: clubName,
+      shortName: clubShortName,
+      badgePattern: clubBadgePattern,
+    }),
+    [clubId, clubName, clubShortName, clubBadgePattern],
+  );
+  const clubHintRef = useRef(clubHint);
+  clubHintRef.current = clubHint;
   const activeKitPrimaryRef = useRef<string>(activeKitPrimary);
   activeKitPrimaryRef.current = activeKitPrimary;
 
@@ -213,14 +265,24 @@ export function Player3DPreview({
   useEffect(() => {
     const options: Player3DAppearanceOptions = {
       clubSecondary,
+      clubHint,
       isGoalkeeper: resolvedVisual.isGoalkeeper,
       isCaptain: resolvedVisual.isCaptain,
+      shirtNumber: effectiveShirtNumber,
       hairStyleOverride: resolvedVisual.hairStyleOverride,
       beardStyleOverride: resolvedVisual.beardStyleOverride,
       faceShapeOverride: resolvedVisual.faceShapeOverride,
       heightScale: resolvedVisual.heightScale,
       tattooStyle: resolvedVisual.tattooStyle,
       tattooSeed: resolvedVisual.tattooSeed,
+      clothUniforms: clothUniformsRef.current,
+      playerAge: player.age,
+      heightCm: player.heightCm,
+      weightKg: Math.round(
+        ((player.heightCm ?? 180) / 100) ** 2 *
+          (22.6 + (((player.attributes?.phy ?? 68) - 65) / 35) * 1.8),
+      ),
+      position: player.position,
     };
 
     if (modelRef.current) {
@@ -233,9 +295,10 @@ export function Player3DPreview({
     }
 
     if (rimLightRef.current) {
-      const nextRim = new THREE.Color(activeKitPrimary).lerp(
-        new THREE.Color('#FFFFFF'),
-        0.24,
+      const nextRim = resolveStudioRimColor(
+        activeKitPrimary,
+        clubSecondary,
+        resolvedVisual.isGoalkeeper,
       );
       rimLightRef.current.color.copy(nextRim);
     }
@@ -243,7 +306,7 @@ export function Player3DPreview({
     if (pedestalRingMatRef.current) {
       pedestalRingMatRef.current.color.set(activeKitPrimary);
     }
-  }, [resolvedVisual, clubPrimary, clubSecondary, activeKitPrimary]);
+  }, [resolvedVisual, effectiveShirtNumber, clubPrimary, clubSecondary, clubHint, activeKitPrimary]);
 
   // One-time Three.js studio setup & player_3d.glb load
   useEffect(() => {
@@ -290,6 +353,10 @@ export function Player3DPreview({
       scene.background = new THREE.Color('#08111F');
       scene.fog = new THREE.FogExp2('#08111F', 0.13);
     }
+    const disposeEnv = applyStudioEnvironment(renderer, scene, {
+      intensity: 0.30,
+      exposure: 1.08,
+    });
 
     const initialW = container.clientWidth || 320;
     const initialH = container.clientHeight || (fullBodyBorderless ? 540 : 190);
@@ -316,13 +383,13 @@ export function Player3DPreview({
     applyCameraFraming(initialAspect);
     renderer.setSize(initialW, initialH, false);
 
-    // ================= STUDIO LIGHTING =================
-    const hemiLight = new THREE.HemisphereLight('#E0EEFF', '#0D1729', 0.78);
+    // ================= STUDIO 3-POINT LIGHTING (HIGH-CONTRAST LOW-POLY) =================
+    const hemiLight = new THREE.HemisphereLight('#CFE2FF', '#121A30', 0.40);
     scene.add(hemiLight);
 
-    // Soft warm key light (front-left)
-    const keyLight = new THREE.SpotLight('#FFF4E4', 34, 12, Math.PI / 3.0, 0.65, 1.35);
-    keyLight.position.set(-1.45, 2.85, 2.25);
+    // Warm key light (front-left 45° for crisp sculpted low-poly planes)
+    const keyLight = new THREE.SpotLight('#FFE8C8', 38, 12, Math.PI / 3.0, 0.45, 1.35);
+    keyLight.position.set(-1.80, 2.90, 1.95);
     keyLight.target.position.set(0, 1.12, 0);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -330,27 +397,28 @@ export function Player3DPreview({
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight, keyLight.target);
 
-    // Kit-colored rim light (back-right separation)
-    const initialRimColor = new THREE.Color(activeKitPrimaryRef.current).lerp(
-      new THREE.Color('#FFFFFF'),
-      0.24,
-    );
+    // Cool bluish rear rim light (#9BB8FF blended with studio club accent) to carve silhouette against dark UI
+    const initialRimColor = resolveStudioRimColor(
+      activeKitPrimaryRef.current,
+      clubSecondaryRef.current,
+      visualRef.current.isGoalkeeper,
+    ).lerp(new THREE.Color('#9BB8FF'), 0.55);
     const rimLight = new THREE.SpotLight(
       initialRimColor,
-      40,
-      10,
-      Math.PI / 2.6,
-      0.7,
-      1.25,
+      56,
+      10.5,
+      Math.PI / 2.5,
+      0.58,
+      1.2,
     );
-    rimLight.position.set(1.6, 2.3, -1.5);
-    rimLight.target.position.set(0, 1.18, 0);
+    rimLight.position.set(1.55, 2.25, -1.65);
+    rimLight.target.position.set(0, 1.16, 0);
     scene.add(rimLight, rimLight.target);
     rimLightRef.current = rimLight;
 
-    // Cool fill light (front-right)
-    const fillLight = new THREE.DirectionalLight('#B8D6FF', 0.82);
-    fillLight.position.set(2.0, 1.65, 1.8);
+    // Subtle cool side fill light (keeps shadow planes rich, never washed out)
+    const fillLight = new THREE.DirectionalLight('#6E9BE8', 0.34);
+    fillLight.position.set(2.55, 1.20, 0.70);
     scene.add(fillLight);
 
     // ================= STUDIO FLOOR & PEDESTAL RING =================
@@ -368,29 +436,7 @@ export function Player3DPreview({
       scene.add(floor);
     }
 
-    const contactCanvas = document.createElement('canvas');
-    contactCanvas.width = 256;
-    contactCanvas.height = 256;
-    const cctx = contactCanvas.getContext('2d');
-    if (cctx) {
-      const grad = cctx.createRadialGradient(128, 128, 14, 128, 128, 124);
-      grad.addColorStop(0, fullBodyBorderless ? 'rgba(0, 0, 0, 0.52)' : 'rgba(0, 0, 0, 0.65)');
-      grad.addColorStop(0.55, fullBodyBorderless ? 'rgba(0, 0, 0, 0.18)' : 'rgba(0, 0, 0, 0.25)');
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      cctx.fillStyle = grad;
-      cctx.fillRect(0, 0, 256, 256);
-    }
-    const contactTex = new THREE.CanvasTexture(contactCanvas);
-    const contactShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(fullBodyBorderless ? 1.05 : 1.2, fullBodyBorderless ? 0.75 : 1.2),
-      new THREE.MeshBasicMaterial({
-        map: contactTex,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
-    contactShadow.rotation.x = -Math.PI / 2;
-    contactShadow.position.y = 0.004;
+    const contactShadow = createStudioContactShadow(0.55, 0.50);
     scene.add(contactShadow);
 
     if (!fullBodyBorderless) {
@@ -416,6 +462,7 @@ export function Player3DPreview({
     scene.add(playerPivot);
 
     let mixer: THREE.AnimationMixer | null = null;
+    let lifeCtrl: CharacterLifeController | null = null;
     let hasIdleClip = false;
     const loader = new GLTFLoader();
 
@@ -432,18 +479,25 @@ export function Player3DPreview({
         const v = visualRef.current;
         applyPlayerAppearanceToGltf(model, v.style, clubPrimaryRef.current, {
           clubSecondary: clubSecondaryRef.current,
+          clubHint: clubHintRef.current,
           isGoalkeeper: v.isGoalkeeper,
           isCaptain: v.isCaptain,
+          shirtNumber: shirtNumberRef.current,
           hairStyleOverride: v.hairStyleOverride,
           beardStyleOverride: v.beardStyleOverride,
           faceShapeOverride: v.faceShapeOverride,
           heightScale: v.heightScale,
           tattooStyle: v.tattooStyle,
           tattooSeed: v.tattooSeed,
+          clothUniforms: clothUniformsRef.current,
         });
 
         playerPivot.add(model);
         modelRef.current = model;
+        lifeCtrl = createCharacterLifeController(model, {
+          blinkEnabled: true,
+          headMicroMotion: true,
+        });
 
         if (gltf.animations && gltf.animations.length > 0) {
           const idleClip =
@@ -485,6 +539,9 @@ export function Player3DPreview({
     // ================= ANIMATION LOOP =================
     let rafId = 0;
     let elapsed = 0;
+    let prevYaw = currentYawRef.current;
+    let clothSpinSpring = 0;
+    let clothSpinVel = 0;
     const timer = new THREE.Timer();
 
     const animate = () => {
@@ -507,6 +564,16 @@ export function Player3DPreview({
       );
       playerPivot.rotation.y = currentYawRef.current;
 
+      // Real-time cloth inertia driven by angular spin velocity + spring damping
+      const spinVel = (currentYawRef.current - prevYaw) / Math.max(0.008, delta);
+      prevYaw = currentYawRef.current;
+      const targetSpin = THREE.MathUtils.clamp(spinVel, -5.5, 5.5);
+      const springAccel = (targetSpin - clothSpinSpring) * 34.0 - clothSpinVel * 7.2;
+      clothSpinVel += springAccel * delta;
+      clothSpinSpring += clothSpinVel * delta;
+      clothUniformsRef.current.uClothSpin.value = clothSpinSpring;
+      clothUniformsRef.current.uClothTime.value = elapsed;
+
       if (mixer) {
         mixer.update(delta);
       } else if (!hasIdleClip && modelRef.current) {
@@ -514,6 +581,10 @@ export function Player3DPreview({
         const breath = Math.sin(elapsed * 2.2);
         playerPivot.position.y = breath * 0.006;
         playerPivot.scale.y = 1 + breath * 0.005;
+      }
+
+      if (lifeCtrl) {
+        lifeCtrl.update(delta, elapsed);
       }
 
       renderer.render(scene, camera);
@@ -526,12 +597,14 @@ export function Player3DPreview({
       modelRef.current = null;
       rimLightRef.current = null;
       pedestalRingMatRef.current = null;
+      lifeCtrl = null;
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       if (mixer) {
         mixer.stopAllAction();
         mixer = null;
       }
+      disposeEnv();
       disposeObject3D(scene);
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

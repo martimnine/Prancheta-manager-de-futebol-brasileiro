@@ -6,7 +6,11 @@ import {
   RETRAINABLE_POSITIONS_BY_BASE,
 } from '../../../game/clubLifeEngine';
 import { computePlayerPersonality } from '../../../game/deepSystems';
-import { formatCurrencyShortBRL, selectSaleBuyerClub } from '../../../game/simulationLoop';
+import {
+  formatCurrencyShortBRL,
+  previewSquadShirtNumberChange,
+  selectSaleBuyerClub,
+} from '../../../game/simulationLoop';
 import type {
   Club,
   GameState,
@@ -72,6 +76,7 @@ export interface SquadHubInspectorProps {
   onRegisterPromise?: (playerId: string, kind: PlayerPromise['kind']) => string;
   onPraisePlayer?: (playerId: string) => void;
   onCriticizePlayer?: (playerId: string) => void;
+  onReassignShirtNumber?: (playerId: string, chosenNumber: number) => void;
   onInlineFeedback?: (msg: string) => void;
   onCloseMobileSheet?: () => void;
 }
@@ -99,6 +104,7 @@ export function SquadHubInspector({
   onRegisterPromise,
   onPraisePlayer,
   onCriticizePlayer,
+  onReassignShirtNumber,
   onInlineFeedback,
   onCloseMobileSheet,
 }: SquadHubInspectorProps) {
@@ -117,6 +123,9 @@ export function SquadHubInspector({
   const [showDirectLoanBox, setShowDirectLoanBox] = useState(false);
   const [directLoanClubId, setDirectLoanClubId] = useState<string>('');
   const [confirmSell, setConfirmSell] = useState(false);
+  const [showShirtModal, setShowShirtModal] = useState(false);
+  const [selectedShirtNumber, setSelectedShirtNumber] = useState<number>(row.shirtNumber);
+  const [hoveredShirtNumber, setHoveredShirtNumber] = useState<number | null>(null);
 
   useEffect(() => {
     setShowPromiseBox(false);
@@ -125,7 +134,39 @@ export function SquadHubInspector({
     setConfirmSell(false);
     setRetrainTarget('');
     setSelectedMentorPartnerId('');
+    setShowShirtModal(false);
+    setSelectedShirtNumber(row.shirtNumber);
+    setHoveredShirtNumber(null);
   }, [player.id]);
+
+  useEffect(() => {
+    if (!showShirtModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowShirtModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showShirtModal]);
+
+  const ownerByShirtNumber = useMemo(() => {
+    const map = new Map<number, (typeof club.players)[number]>();
+    for (const p of club.players) {
+      if (typeof p.shirtNumber === 'number' && p.shirtNumber >= 1 && p.shirtNumber <= 99) {
+        map.set(Math.floor(p.shirtNumber), p);
+      }
+    }
+    return map;
+  }, [club.players]);
+
+  const shirtNumberPreview = useMemo(() => {
+    if (!showShirtModal) return null;
+    return previewSquadShirtNumberChange(state, player.id, selectedShirtNumber);
+  }, [showShirtModal, state, player.id, selectedShirtNumber]);
+
+  const inspectedShirtNumber = hoveredShirtNumber ?? selectedShirtNumber;
+  const inspectedShirtOwner = ownerByShirtNumber.get(inspectedShirtNumber) ?? null;
 
   const personality = useMemo(() => computePlayerPersonality(player), [player]);
   const detailedGroups = useMemo(
@@ -284,10 +325,27 @@ export function SquadHubInspector({
                 {row.positionLabel}
               </span>
             </div>
-            <span className="text-[11.5px] font-medium tabular-nums text-[#8d9199]">
-              Nº {row.shirtNumber}
-              {row.isStarter ? ' · Titular' : ''}
-            </span>
+            <div className="flex items-center gap-1.5 text-[11.5px] font-medium tabular-nums text-[#8d9199]">
+              {onReassignShirtNumber ? (
+                <button
+                  type="button"
+                  title="Alterar número da camisa"
+                  aria-label={`Alterar número da camisa de ${player.name}, atualmente ${row.shirtNumber}`}
+                  onClick={() => {
+                    setSelectedShirtNumber(row.shirtNumber);
+                    setHoveredShirtNumber(null);
+                    setShowShirtModal(true);
+                  }}
+                  className="focus-ring inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-[#e6e8ec] transition-colors hover:border-[#eab308]/60 hover:bg-white/[0.1] hover:text-white"
+                >
+                  <span>Nº {row.shirtNumber}</span>
+                  <span className="text-[10px] font-medium text-[#9b9fa7]">Alterar Nº</span>
+                </button>
+              ) : (
+                <span>Nº {row.shirtNumber}</span>
+              )}
+              {row.isStarter && <span>· Titular</span>}
+            </div>
           </div>
 
           {row.firstName && (
@@ -1286,7 +1344,7 @@ export function SquadHubInspector({
                     aria-label={pg.label}
                     title={pg.label}
                     onClick={() => onSelectTab(pg.id)}
-                    className={`h-2 w-2 rounded-full transition-colors ${
+                    className={`min-h-0 min-w-0 h-2 w-2 p-0 rounded-full transition-colors ${
                       idx === currentPageIndex
                         ? 'bg-[#DC2626] shadow-[0_0_6px_rgba(220,38,38,0.8)]'
                         : 'bg-white/30 hover:bg-white/65'
@@ -1322,12 +1380,252 @@ export function SquadHubInspector({
             player={player}
             clubPrimary={club.colors.primary}
             clubSecondary={club.colors.secondary}
+            clubId={club.id}
+            clubName={club.name}
+            clubShortName={club.shortName}
+            clubBadgePattern={club.badgePattern}
+            shirtNumber={row.shirtNumber}
             isCaptain={row.isCaptain}
             fullBodyBorderless
             className="h-full min-h-[340px]"
           />
         </Suspense>
       </div>
+
+      {/* Modal editorial compacto de numeração e impacto no vestiário */}
+      {showShirtModal && onReassignShirtNumber && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Alterar numeração de ${player.name}`}
+          onClick={() => setShowShirtModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90dvh] w-full max-w-[540px] flex-col overflow-hidden rounded-[6px] border border-white/[0.14] bg-[#111513] text-[#f4f5f7] shadow-[0_24px_64px_rgba(0,0,0,0.75)]"
+          >
+            {/* Cabeçalho */}
+            <div className="flex items-start justify-between gap-3 border-b border-white/[0.1] px-4 py-3">
+              <div className="min-w-0">
+                <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#9b9fa7]">
+                  Numeração do Elenco
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-baseline gap-2">
+                  <h3 className="truncate text-[16px] font-bold text-white">{player.name}</h3>
+                  <span className="text-[12px] font-semibold tabular-nums" style={{ color: ovrHex }}>
+                    GER {player.overall}
+                  </span>
+                  <span className="text-[11.5px] text-[#9b9fa7]">
+                    {row.positionLabel} · Atual Nº {row.shirtNumber}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar janela de numeração"
+                onClick={() => setShowShirtModal(false)}
+                className="focus-ring inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-white/10 bg-white/[0.04] text-[#9b9fa7] hover:bg-white/10 hover:text-white"
+              >
+                <CloseCrossIcon className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </div>
+
+            {/* Corpo rolável */}
+            <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto px-4 py-3">
+              {/* Legenda e status do número sob foco */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2 text-[11px]">
+                <div className="flex items-center gap-3 text-[#9b9fa7]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-[2px] border border-[#eab308] bg-[#eab308]/30" />
+                    <span>Icônicas (1, 7, 9, 10, 11)</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-1.5 w-1.5 rounded-full bg-white/55" />
+                    <span>Em uso</span>
+                  </span>
+                </div>
+                <div className="font-medium tabular-nums text-[#d8dbe2]">
+                  {inspectedShirtOwner ? (
+                    inspectedShirtOwner.id === player.id ? (
+                      <span>Nº {inspectedShirtNumber} · Atual deste atleta</span>
+                    ) : (
+                      <span>
+                        Nº {inspectedShirtNumber} · {inspectedShirtOwner.shortName} (GER{' '}
+                        {inspectedShirtOwner.overall})
+                      </span>
+                    )
+                  ) : (
+                    <span className="text-[#28d157]">Nº {inspectedShirtNumber} · Disponível</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Grade compacta 1-99 */}
+              <div className="grid grid-cols-10 gap-1 sm:grid-cols-11">
+                {Array.from({ length: 99 }, (_, idx) => {
+                  const num = idx + 1;
+                  const isIconic = num === 1 || num === 7 || num === 9 || num === 10 || num === 11;
+                  const owner = ownerByShirtNumber.get(num) ?? null;
+                  const isCurrent = num === row.shirtNumber;
+                  const isSelected = num === selectedShirtNumber;
+                  const isGkOnlyLocked = num === 1 && player.position !== 'GK';
+
+                  let cellClass =
+                    'border-white/[0.08] bg-white/[0.03] text-[#d5d8de] hover:border-white/30 hover:bg-white/[0.09]';
+                  if (isGkOnlyLocked) {
+                    cellClass =
+                      'border-white/[0.05] bg-white/[0.015] text-white/25 cursor-not-allowed';
+                  } else if (isSelected) {
+                    cellClass =
+                      'border-white bg-white text-[#111513] font-bold shadow-[0_0_0_1px_rgba(255,255,255,0.45)]';
+                  } else if (isCurrent) {
+                    cellClass =
+                      'border-[#28d157]/70 bg-[#28d157]/15 text-[#bbf7d0] font-semibold';
+                  } else if (isIconic) {
+                    cellClass =
+                      'border-[#eab308]/55 bg-[#eab308]/12 text-[#fde047] font-semibold hover:border-[#facc15] hover:bg-[#eab308]/22';
+                  } else if (owner) {
+                    cellClass =
+                      'border-white/[0.1] bg-white/[0.05] text-[#9fa4ae] hover:border-white/30 hover:text-white';
+                  }
+
+                  const tooltip = isGkOnlyLocked
+                    ? 'Camisa #1 exclusiva de goleiros'
+                    : owner
+                      ? owner.id === player.id
+                        ? `#${num} · Atual de ${player.shortName}`
+                        : `#${num} · ${owner.shortName} (GER ${owner.overall})`
+                      : `#${num} · Disponível`;
+
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      disabled={isGkOnlyLocked}
+                      title={tooltip}
+                      aria-label={tooltip}
+                      aria-pressed={isSelected}
+                      onMouseEnter={() => setHoveredShirtNumber(num)}
+                      onMouseLeave={() => setHoveredShirtNumber(null)}
+                      onFocus={() => setHoveredShirtNumber(num)}
+                      onClick={() => setSelectedShirtNumber(num)}
+                      className={`focus-ring relative flex h-7 cursor-pointer items-center justify-center rounded-[3px] border text-[11.5px] tabular-nums transition-colors ${cellClass}`}
+                    >
+                      <span>{num}</span>
+                      {owner && !isCurrent && !isSelected && !isGkOnlyLocked && (
+                        <span
+                          aria-hidden="true"
+                          className={`absolute right-0.5 bottom-0.5 h-1 w-1 rounded-full ${
+                            isIconic ? 'bg-[#facc15]' : 'bg-white/50'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Caixa de Preview de Impacto no Vestiário */}
+              {shirtNumberPreview && (
+                <div
+                  className={`rounded-[4px] border px-3.5 py-2.5 text-[12px] ${
+                    shirtNumberPreview.tone === 'danger'
+                      ? 'border-[#ef5b5b]/50 bg-[#ef5b5b]/12 text-[#fee2e2]'
+                      : shirtNumberPreview.tone === 'warning'
+                        ? 'border-[#eab308]/45 bg-[#eab308]/10 text-[#fef3c7]'
+                        : shirtNumberPreview.tone === 'positive'
+                          ? 'border-[#28d157]/40 bg-[#28d157]/10 text-[#d1fae5]'
+                          : 'border-white/[0.12] bg-white/[0.04] text-[#d5d8de]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-white">
+                      {shirtNumberPreview.headline}
+                    </span>
+                    {shirtNumberPreview.isIconic && (
+                      <span className="shrink-0 rounded-[3px] border border-[#eab308]/50 bg-[#eab308]/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#fde047]">
+                        Camisa Icônica
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[11.5px] leading-snug opacity-90">
+                    {shirtNumberPreview.detail}
+                  </p>
+
+                  {selectedShirtNumber !== row.shirtNumber && (
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-white/10 pt-2 text-[11.5px] font-semibold tabular-nums">
+                      {shirtNumberPreview.previousOwner && (
+                        <span
+                          className={
+                            shirtNumberPreview.previousOwnerMoraleDelta < 0
+                              ? 'text-[#fca5a5]'
+                              : 'text-[#d5d8de]'
+                          }
+                        >
+                          {shirtNumberPreview.previousOwner.name} (GER{' '}
+                          {shirtNumberPreview.previousOwner.overall}):{' '}
+                          {shirtNumberPreview.previousOwnerMoraleDelta > 0
+                            ? `+${shirtNumberPreview.previousOwnerMoraleDelta}`
+                            : shirtNumberPreview.previousOwnerMoraleDelta}{' '}
+                          Moral
+                        </span>
+                      )}
+                      {shirtNumberPreview.previousOwner && (
+                        <span className="text-white/35">·</span>
+                      )}
+                      <span
+                        className={
+                          shirtNumberPreview.targetMoraleDelta > 0
+                            ? 'text-[#86efac]'
+                            : shirtNumberPreview.targetMoraleDelta < 0
+                              ? 'text-[#fca5a5]'
+                              : 'text-[#d5d8de]'
+                        }
+                      >
+                        {shirtNumberPreview.targetPlayerName} (GER {shirtNumberPreview.targetOvr}):{' '}
+                        {shirtNumberPreview.targetMoraleDelta > 0
+                          ? `+${shirtNumberPreview.targetMoraleDelta}`
+                          : shirtNumberPreview.targetMoraleDelta}{' '}
+                        Moral
+                      </span>
+                    </div>
+                  )}
+
+                  {shirtNumberPreview.previousOwner && (
+                    <div className="mt-1 text-[11px] opacity-80 tabular-nums">
+                      Troca automática: {shirtNumberPreview.previousOwner.name} assume a Nº{' '}
+                      {shirtNumberPreview.previousOwner.newNumber}.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Rodapé de ações */}
+            <div className="flex items-center justify-end gap-2 border-t border-white/[0.1] bg-[#0e1210] px-4 py-2.5">
+              <button
+                type="button"
+                onClick={() => setShowShirtModal(false)}
+                className="focus-ring cursor-pointer rounded-[4px] border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-[12px] font-medium text-[#c5c8d0] transition-colors hover:bg-white/10 hover:text-white"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={selectedShirtNumber === row.shirtNumber}
+                onClick={() => {
+                  onReassignShirtNumber(player.id, selectedShirtNumber);
+                  setShowShirtModal(false);
+                }}
+                className="focus-ring cursor-pointer rounded-[4px] border border-white/20 bg-white px-4 py-1.5 text-[12px] font-bold tabular-nums text-[#111513] transition-colors hover:bg-[#e5e7eb] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Confirmar Nº {selectedShirtNumber}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

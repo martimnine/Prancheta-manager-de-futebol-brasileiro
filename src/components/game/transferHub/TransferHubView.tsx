@@ -381,6 +381,11 @@ export function TransferHubView({
                   player={selectedEntry.player}
                   clubPrimary={selectedEntry.clubPrimary}
                   clubSecondary={selectedEntry.clubSecondary}
+                  clubId={selectedEntry.club?.id}
+                  clubName={selectedEntry.clubName}
+                  clubShortName={selectedEntry.clubShortName}
+                  clubBadgePattern={selectedEntry.club?.badgePattern}
+                  shirtNumber={selectedEntry.player.shirtNumber}
                   isCaptain={
                     selectedEntry.isOwnSquad && userClub.captainId === selectedEntry.player.id
                   }

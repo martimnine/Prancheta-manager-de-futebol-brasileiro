@@ -4,6 +4,10 @@ import { DiagnosticsModal } from './components/game/DiagnosticsModal';
 import { EndOfSeasonModal } from './components/game/EndOfSeasonModal';
 import { DataPackModal } from './components/game/DataPackModal';
 import { GameShell, type AdvancingCalendarInfo } from './components/game/GameShell';
+import {
+  HolidayMinimizedPill,
+  HolidaySimulatorModal,
+} from './components/game/HolidaySimulatorModal';
 import { ScreenLoadingSkeleton } from './components/ui/PranchetaUI';
 import type { InteractiveSceneMode } from './components/game/InteractiveSceneStage';
 
@@ -98,6 +102,7 @@ import {
   negotiateTransferOffer,
   praisePlayerPublicly,
   promoteYouthPlayer,
+  reassignSquadShirtNumber,
   refreshMidSeasonJobMarket,
   registerPlayerPromise,
   rejectLoanOffer,
@@ -161,6 +166,7 @@ import { MilestonePresentationOverlay } from './components/game/MilestonePresent
 import { FactualPresentationOverlay } from './components/game/FactualPresentationOverlay';
 import { markOnboardingProgress, type ScreenNavigationIntent } from './game/careerGuidance';
 import { useCareerSession } from './hooks/useCareerSession';
+import { useHolidaySimulation } from './hooks/useHolidaySimulation';
 import type {
   AppPhase,
   BoardFavorKind,
@@ -304,6 +310,26 @@ export default function App() {
   const [allowDataPackFallback, setAllowDataPackFallback] = useState(true);
   const [dataPackModalOpen, setDataPackModalOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [holidayModalOpen, setHolidayModalOpen] = useState(false);
+
+  const holiday = useHolidaySimulation({
+    latestGameStateRef,
+    commitGameState,
+    onSeasonEndedDuringHoliday: () => setSeasonEndModalOpen(true),
+  });
+
+  useEffect(() => {
+    if (holiday.summary?.completed && !holiday.isRunning) {
+      setHolidayModalOpen(true);
+    }
+  }, [holiday.summary?.completed, holiday.isRunning]);
+
+  const handleOpenHoliday = useCallback(() => {
+    if (holiday.isMinimized) {
+      holiday.setMinimized(false);
+    }
+    setHolidayModalOpen(true);
+  }, [holiday]);
 
   useEffect(() => {
     return () => {
@@ -420,6 +446,38 @@ export default function App() {
       commitGameState(res.state, msg);
     },
     [commitGameState]
+  );
+
+  const handleReassignShirtNumber = useCallback(
+    (playerId: string, chosenNumber: number) => {
+      const current = latestGameStateRef.current;
+      if (!current) return;
+      const { state: nextState, preview } = reassignSquadShirtNumber(
+        current,
+        playerId,
+        chosenNumber
+      );
+      if (!preview || nextState === current) return;
+      const formatDelta = (delta: number) => (delta > 0 ? `+${delta}` : `${delta}`);
+      const moraleParts: string[] = [];
+      if (preview.targetMoraleDelta !== 0) {
+        moraleParts.push(
+          `${preview.targetPlayerName}: ${formatDelta(preview.targetMoraleDelta)} Moral`
+        );
+      }
+      if (preview.previousOwner && preview.previousOwnerMoraleDelta !== 0) {
+        moraleParts.push(
+          `${preview.previousOwner.name}: ${formatDelta(preview.previousOwnerMoraleDelta)} Moral`
+        );
+      }
+      const msg =
+        moraleParts.length > 0
+          ? `Camisa #${preview.chosenNumber} para ${preview.targetPlayerName} (${moraleParts.join(' · ')})`
+          : `Camisa #${preview.chosenNumber} atribuída a ${preview.targetPlayerName}`;
+      setSquadFeedback(msg);
+      commitGameState(nextState, msg);
+    },
+    [commitGameState, latestGameStateRef]
   );
 
   const handleInteractSocialPost = useCallback(
@@ -596,6 +654,8 @@ export default function App() {
   };
 
   const handleLoadSaveState = (loaded: GameState) => {
+    holiday.clearSummary();
+    setHolidayModalOpen(false);
     saveGameState(loaded);
     setSaveSummaries(listSaveSummaries());
     setGameState(loaded);
@@ -770,7 +830,7 @@ export default function App() {
   }, [handleOnboardingEvent]);
 
   const handleAdvanceDay = () => {
-    if (!gameState || advancingLockRef.current) return;
+    if (!gameState || advancingLockRef.current || holiday.isRunning) return;
     let nextState = advanceDay(gameState);
     if (nextState === gameState) {
       commitGameState(gameState, 'Avanço bloqueado: mantenha pelo menos 18 jogadores no elenco.');
@@ -829,7 +889,7 @@ export default function App() {
   };
 
   const runSmartCalendarAdvance = (mode: 'matchday' | 'next_event') => {
-    if (!gameState || advancingLockRef.current) return;
+    if (!gameState || advancingLockRef.current || holiday.isRunning) return;
     const res =
       mode === 'next_event'
         ? advanceToNextEventSmart(gameState)
@@ -1911,6 +1971,31 @@ export default function App() {
         onSelectScreen={navigateScreen}
         onAdvanceDay={handleAdvanceDay}
         onAdvanceToMatchday={handleAdvanceToMatchday}
+        onOpenHoliday={handleOpenHoliday}
+        holidayRunning={holiday.isRunning}
+        holidayPillSlot={
+          (holiday.isRunning || holiday.isPaused) &&
+          holiday.isMinimized &&
+          holiday.progress &&
+          holiday.summary ? (
+            <HolidayMinimizedPill
+              progress={holiday.progress}
+              summary={holiday.summary}
+              isRunning={holiday.isRunning}
+              isPaused={holiday.isPaused}
+              onExpand={() => {
+                holiday.setMinimized(false);
+                setHolidayModalOpen(true);
+              }}
+              onPause={holiday.pauseHoliday}
+              onResume={holiday.resumeHoliday}
+              onStop={() => {
+                holiday.stopHoliday();
+                setHolidayModalOpen(true);
+              }}
+            />
+          ) : null
+        }
         onTogglePause={setPaused}
         onSaveNow={() => commitGameState(gameState, 'Salvo manualmente')}
         onLoadSaveState={handleLoadSaveState}
@@ -1926,6 +2011,8 @@ export default function App() {
         onUpdateSettings={handleUpdateSettings}
         onExitToTitle={() => {
           if (!confirmLeaveLiveMatch()) return;
+          holiday.clearSummary();
+          setHolidayModalOpen(false);
           commitGameState(gameState);
           setPaused(false);
           setPhase('title');
@@ -1939,6 +2026,7 @@ export default function App() {
             onAdvanceDay={handleAdvanceDay}
             onAdvanceToMatchday={handleAdvanceToMatchday}
             onAdvanceToNextEvent={handleAdvanceToNextEvent}
+            onOpenHoliday={handleOpenHoliday}
             onDismissOnboarding={handleDismissOnboarding}
             onOnboardingEvent={handleOnboardingEvent}
             onResolveScene={handleResolveScene}
@@ -1984,6 +2072,7 @@ export default function App() {
             onHoldTeamMeeting={handleHoldTeamMeeting}
             onPraisePlayer={handlePraisePlayer}
             onCriticizePlayer={handleCriticizePlayer}
+            onReassignShirtNumber={handleReassignShirtNumber}
           />
         )}
 
@@ -2027,6 +2116,7 @@ export default function App() {
           activeScreen === 'national_team') && (
           <WorldHubView
             state={gameState}
+            onOpenHoliday={handleOpenHoliday}
             initialTab={
               (activeScreen === 'awards'
                 ? 'awards'
@@ -2127,6 +2217,34 @@ export default function App() {
         onStartNextSeason={handleStartNextSeason}
       />
 
+      <HolidaySimulatorModal
+        isOpen={holidayModalOpen && !holiday.isMinimized}
+        state={gameState}
+        isRunning={holiday.isRunning}
+        isPaused={holiday.isPaused}
+        progress={holiday.progress}
+        summary={holiday.summary}
+        initialConfig={holiday.config}
+        onClose={() => setHolidayModalOpen(false)}
+        onStart={(preset, cfg, opts) => {
+          holiday.startHoliday(preset, cfg, opts);
+          if (opts?.startMinimized) {
+            setHolidayModalOpen(false);
+          }
+        }}
+        onPause={holiday.pauseHoliday}
+        onResume={holiday.resumeHoliday}
+        onStop={holiday.stopHoliday}
+        onMinimize={() => {
+          holiday.setMinimized(true);
+          setHolidayModalOpen(false);
+        }}
+        onClearSummary={holiday.clearSummary}
+        onNavigateToEvent={(screen, intent) => {
+          navigateScreen(screen, intent);
+        }}
+      />
+
       <DiagnosticsModal
         isOpen={diagnosticsOpen}
         state={gameState}
@@ -2156,7 +2274,10 @@ export default function App() {
 
       {(() => {
         const hasBlockingOverlay =
-          Boolean(gameState.pendingCutscene) || Boolean(activeStageMode) || seasonEndModalOpen;
+          Boolean(gameState.pendingCutscene) ||
+          Boolean(activeStageMode) ||
+          seasonEndModalOpen ||
+          (holidayModalOpen && !holiday.isMinimized);
         const pendingPresentation = hasBlockingOverlay ? null : peekPresentationEvent(gameState);
         const activeTransferEvent =
           pendingPresentation && pendingPresentation.type === 'TransferCompleted'

@@ -14,13 +14,20 @@ import type { Club, Player, PlayerPosition } from '../../game/types';
 import type { PortraitAppearance } from './PortraitAvatar';
 import {
   applyPlayerAppearanceToGltf,
-  disposeObject3D,
   isWebGLAvailable,
   normalizeGltfModel,
   resolveCharacterStyle,
   type Player3DAppearanceOptions,
   type ResolvedCharacterStyle,
 } from './PressConference3DStage';
+import {
+  applyStudioEnvironment,
+  applyStylizedPbrToMaterial,
+  createCharacterLifeController,
+  createStudioContactShadow,
+  isCachedStylizedTexture,
+  type CharacterLifeController,
+} from '../../3d/stylizedPbrTextures';
 
 export type CeremonyMode = 'trophy' | 'gala';
 
@@ -148,6 +155,7 @@ interface ResolvedCeremonyVisual {
 function buildCeremonyPlayerVisual(
   player: CeremonyPlayerInfo,
   clubSecondary: string,
+  clubHint?: { name?: string; shortName?: string },
 ): ResolvedCeremonyVisual {
   const appearance = resolvePlayer3DAppearance({
     id: player.id,
@@ -182,6 +190,7 @@ function buildCeremonyPlayerVisual(
     style,
     options: {
       clubSecondary,
+      clubHint,
       isGoalkeeper: appearance.isGoalkeeper,
       isCaptain: Boolean(player.isCaptain ?? appearance.isCaptain),
       hairStyleOverride: String(appearance.hairStyle),
@@ -215,6 +224,48 @@ function findMatchingClip(
   return clips[0] ?? null;
 }
 
+function disposeCeremonyObject3D(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    obj.geometry?.dispose();
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      const std = mat as THREE.MeshStandardMaterial;
+      const texList = [
+        std.map,
+        std.roughnessMap,
+        std.bumpMap,
+        std.normalMap,
+        std.emissiveMap,
+        std.metalnessMap,
+        std.aoMap,
+      ];
+      for (const tex of texList) {
+        if (tex && !isCachedStylizedTexture(tex) && !tex.userData?.__cachedTattooTexture) {
+          tex.dispose();
+        }
+      }
+      mat.dispose();
+    }
+  });
+}
+
+function isGoldOrMetallicTrophyMaterial(mat: THREE.MeshStandardMaterial): boolean {
+  const name = (mat.name || '').toLowerCase();
+  if (/(gold|trophy|cup|metal|brass|bronze|ball|ring|plaque|chrome|silver)/.test(name)) {
+    return true;
+  }
+  if (mat.metalness >= 0.5) {
+    return true;
+  }
+  const c = mat.color;
+  if (c && c.r > 0.6 && c.g > 0.42 && c.b < 0.52) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Handcrafted Low Poly 3D Trophy Cup fallback when trophy_cup_3d.glb is unavailable.
  */
@@ -230,6 +281,7 @@ function createProceduralTrophyCup(clubPrimary: string): THREE.Group {
     emissiveIntensity: 0.22,
     flatShading: true,
   });
+  applyStylizedPbrToMaterial(goldMat, 'metal');
 
   const darkBaseMat = new THREE.MeshStandardMaterial({
     color: '#111827',
@@ -316,6 +368,7 @@ function createProceduralBallonDor(): THREE.Group {
     emissiveIntensity: 0.28,
     flatShading: true,
   });
+  applyStylizedPbrToMaterial(goldMat, 'metal');
 
   const crystalBaseMat = new THREE.MeshStandardMaterial({
     color: '#1A2438',
@@ -385,8 +438,8 @@ export function Ceremony3DStage({
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const resolvedVisual = useMemo(
-    () => buildCeremonyPlayerVisual(player, clubSecondary),
-    [player, clubSecondary],
+    () => buildCeremonyPlayerVisual(player, clubSecondary, { name: clubName, shortName: clubShortName }),
+    [player, clubSecondary, clubName, clubShortName],
   );
 
   // Escape key closes/skips ceremony
@@ -428,6 +481,7 @@ export function Ceremony3DStage({
     let disposed = false;
     let rafId = 0;
     let mixer: THREE.AnimationMixer | null = null;
+    let lifeController: CharacterLifeController | null = null;
     let playerModel: THREE.Object3D | null = null;
     let trophyObject: THREE.Object3D | null = null;
     let leftHandBone: THREE.Object3D | null = null;
@@ -438,9 +492,6 @@ export function Ceremony3DStage({
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.style.width = '100%';
@@ -452,6 +503,11 @@ export function Ceremony3DStage({
     scene.background = new THREE.Color('#0E110F');
     scene.fog = new THREE.FogExp2('#0E110F', 0.056);
 
+    const disposeEnv = applyStudioEnvironment(renderer, scene, {
+      intensity: 0.65,
+      exposure: 1.12,
+    });
+
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 45);
     camera.position.set(0.25, 1.32, 3.65);
     camera.lookAt(0, 1.08, 0);
@@ -460,12 +516,12 @@ export function Ceremony3DStage({
     const secondaryColor = new THREE.Color(clubSecondary || '#FFFFFF');
     const goldColor = new THREE.Color('#F5C451');
 
-    // --- 3-Point Gala Lighting (warm key + cool fill + vibrant club rim) ---
-    const ambient = new THREE.HemisphereLight('#E6F0FF', '#191D1A', 0.96);
+    // --- Reinforced 3-Point Gala Lighting + Dual Rim (TV broadcast studio) ---
+    const ambient = new THREE.HemisphereLight('#E6F0FF', '#191D1A', 0.88);
     scene.add(ambient);
 
-    const keyGoldSpot = new THREE.SpotLight('#FFE4A8', 8.4, 16, Math.PI / 4.0, 0.48, 1.15);
-    keyGoldSpot.position.set(0.35, 4.9, 2.35);
+    const keyGoldSpot = new THREE.SpotLight('#FFE4A8', 9.2, 16, Math.PI / 4.0, 0.46, 1.12);
+    keyGoldSpot.position.set(0.45, 4.9, 2.4);
     keyGoldSpot.target.position.set(0, 1.05, 0);
     keyGoldSpot.castShadow = true;
     keyGoldSpot.shadow.mapSize.set(1024, 1024);
@@ -473,29 +529,33 @@ export function Ceremony3DStage({
     scene.add(keyGoldSpot);
     scene.add(keyGoldSpot.target);
 
+    const coolFillLight = new THREE.DirectionalLight('#B9D7FF', 1.15);
+    coolFillLight.position.set(-2.4, 2.1, 2.8);
+    scene.add(coolFillLight);
+
     const leftRimSpot = new THREE.SpotLight(
       mode === 'trophy' ? primaryColor : goldColor,
-      5.2,
+      6.4,
       14,
-      Math.PI / 3.8,
-      0.6,
-      1.2,
+      Math.PI / 3.7,
+      0.56,
+      1.15,
     );
-    leftRimSpot.position.set(-2.9, 3.2, -1.35);
-    leftRimSpot.target.position.set(0, 1.15, 0);
+    leftRimSpot.position.set(-2.9, 3.25, -1.35);
+    leftRimSpot.target.position.set(0, 1.18, 0);
     scene.add(leftRimSpot);
     scene.add(leftRimSpot.target);
 
     const rightRimSpot = new THREE.SpotLight(
       mode === 'trophy' ? secondaryColor.clone().lerp(goldColor, 0.45) : primaryColor,
-      4.4,
+      5.8,
       14,
-      Math.PI / 3.8,
-      0.6,
-      1.2,
+      Math.PI / 3.7,
+      0.56,
+      1.15,
     );
-    rightRimSpot.position.set(2.9, 3.0, -1.25);
-    rightRimSpot.target.position.set(0, 1.15, 0);
+    rightRimSpot.position.set(2.9, 3.05, -1.25);
+    rightRimSpot.target.position.set(0, 1.18, 0);
     scene.add(rightRimSpot);
     scene.add(rightRimSpot.target);
 
@@ -686,12 +746,12 @@ export function Ceremony3DStage({
 
     const mountTrophyVisual = (obj: THREE.Object3D) => {
       if (disposed) {
-        disposeObject3D(obj);
+        disposeCeremonyObject3D(obj);
         return;
       }
       if (trophyObject) {
         trophyRig.remove(trophyObject);
-        disposeObject3D(trophyObject);
+        disposeCeremonyObject3D(trophyObject);
       }
       const targetHeight = mode === 'trophy' ? 0.48 : 0.36;
       normalizeGltfModel(obj, targetHeight);
@@ -699,6 +759,12 @@ export function Ceremony3DStage({
         if (child instanceof THREE.Mesh) {
           child.castShadow = true;
           child.receiveShadow = true;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          for (const mat of mats) {
+            if (mat instanceof THREE.MeshStandardMaterial && isGoldOrMetallicTrophyMaterial(mat)) {
+              applyStylizedPbrToMaterial(mat, 'metal');
+            }
+          }
         }
       });
       trophyObject = obj;
@@ -741,6 +807,9 @@ export function Ceremony3DStage({
     playerAnchor.position.set(mode === 'gala' ? -0.22 : 0, 0.12, 0);
     scene.add(playerAnchor);
 
+    const playerContactShadow = createStudioContactShadow(0.62, 0.46);
+    playerAnchor.add(playerContactShadow);
+
     loader.load(
       '/assets/models/player_3d.glb',
       (gltf) => {
@@ -770,6 +839,7 @@ export function Ceremony3DStage({
         });
 
         playerModel = cloned;
+        lifeController = createCharacterLifeController(cloned, { blinkEnabled: true });
         playerAnchor.add(cloned);
 
         if (gltf.animations && gltf.animations.length > 0) {
@@ -834,6 +904,9 @@ export function Ceremony3DStage({
 
       if (mixer) {
         mixer.update(delta);
+      }
+      if (lifeController) {
+        lifeController.update(delta, elapsed);
       }
 
       // Smooth cinematic dolly-in + gentle orbit sway
@@ -918,16 +991,18 @@ export function Ceremony3DStage({
         mixer = null;
       }
       if (playerModel) {
-        disposeObject3D(playerModel);
+        disposeCeremonyObject3D(playerModel);
       }
       if (trophyObject) {
-        disposeObject3D(trophyObject);
+        disposeCeremonyObject3D(trophyObject);
       }
-      disposeObject3D(stageGroup);
+      disposeCeremonyObject3D(playerContactShadow);
+      disposeCeremonyObject3D(stageGroup);
       confettiGeo.dispose();
       confettiMat.dispose();
       cone.geometry.dispose();
       coneMat.dispose();
+      disposeEnv();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

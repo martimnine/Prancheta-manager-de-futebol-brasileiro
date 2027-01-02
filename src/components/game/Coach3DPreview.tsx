@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {
+  applyStudioEnvironment,
+  createCharacterLifeController,
+  createStudioContactShadow,
+  type CharacterLifeController,
+} from '../../3d/stylizedPbrTextures';
 import { PortraitAvatar } from './PortraitAvatar';
 import { RotateOrbitIcon } from './PranchetaIcons';
 import {
@@ -88,7 +94,7 @@ export function Coach3DPreview({
     if (rimLightRef.current) {
       const nextRimColor = new THREE.Color(clubPrimary || '#1D4ED8').lerp(
         new THREE.Color('#FFFFFF'),
-        0.22,
+        0.34,
       );
       rimLightRef.current.color.copy(nextRimColor);
     }
@@ -137,6 +143,10 @@ export function Coach3DPreview({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#08111F');
     scene.fog = new THREE.FogExp2('#08111F', 0.14);
+    const disposeEnv = applyStudioEnvironment(renderer, scene, {
+      intensity: 0.56,
+      exposure: 1.1,
+    });
 
     const initialW = container.clientWidth || 280;
     const initialH = container.clientHeight || 300;
@@ -145,12 +155,12 @@ export function Coach3DPreview({
     camera.lookAt(0, 1.24, 0);
     renderer.setSize(initialW, initialH, false);
 
-    // ================= STUDIO LIGHTING =================
-    const hemiLight = new THREE.HemisphereLight('#DCEBFF', '#0E1729', 0.72);
+    // ================= STUDIO 3-POINT LIGHTING =================
+    const hemiLight = new THREE.HemisphereLight('#DCEBFF', '#0B1322', 0.62);
     scene.add(hemiLight);
 
-    // Soft warm key light (front-left)
-    const keyLight = new THREE.SpotLight('#FFF4E2', 36, 12, Math.PI / 3.1, 0.65, 1.35);
+    // Warm key light (front-left)
+    const keyLight = new THREE.SpotLight('#FFF3DF', 34, 12, Math.PI / 3.1, 0.64, 1.35);
     keyLight.position.set(-1.45, 2.95, 2.35);
     keyLight.target.position.set(0, 1.15, 0);
     keyLight.castShadow = true;
@@ -159,19 +169,19 @@ export function Coach3DPreview({
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight, keyLight.target);
 
-    // Club-colored rim light (back-right separation)
+    // Strong club-tinted rim light (back-right silhouette separation)
     const initialRimColor = new THREE.Color(clubPrimaryRef.current || '#1D4ED8').lerp(
       new THREE.Color('#FFFFFF'),
-      0.22,
+      0.34,
     );
-    const rimLight = new THREE.SpotLight(initialRimColor, 42, 10, Math.PI / 2.6, 0.7, 1.25);
-    rimLight.position.set(1.65, 2.35, -1.55);
-    rimLight.target.position.set(0, 1.22, 0);
+    const rimLight = new THREE.SpotLight(initialRimColor, 50, 10.5, Math.PI / 2.5, 0.62, 1.2);
+    rimLight.position.set(1.6, 2.35, -1.6);
+    rimLight.target.position.set(0, 1.24, 0);
     scene.add(rimLight, rimLight.target);
     rimLightRef.current = rimLight;
 
-    // Subtle cool fill light (front-right)
-    const fillLight = new THREE.DirectionalLight('#B8D4FF', 0.78);
+    // Subtle cool bluish fill light (front-right)
+    const fillLight = new THREE.DirectionalLight('#A6CCFF', 0.72);
     fillLight.position.set(2.1, 1.7, 1.85);
     scene.add(fillLight);
 
@@ -187,28 +197,8 @@ export function Coach3DPreview({
     floor.receiveShadow = true;
     scene.add(floor);
 
-    // Subtle contact shadow disc beneath the coach
-    const contactCanvas = document.createElement('canvas');
-    contactCanvas.width = 256;
-    contactCanvas.height = 256;
-    const cctx = contactCanvas.getContext('2d');
-    if (cctx) {
-      const grad = cctx.createRadialGradient(128, 128, 16, 128, 128, 124);
-      grad.addColorStop(0, 'rgba(0, 0, 0, 0.68)');
-      grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.28)');
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      cctx.fillStyle = grad;
-      cctx.fillRect(0, 0, 256, 256);
-    }
-    const contactTex = new THREE.CanvasTexture(contactCanvas);
-    const contactMat = new THREE.MeshBasicMaterial({
-      map: contactTex,
-      transparent: true,
-      depthWrite: false,
-    });
-    const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), contactMat);
-    contactShadow.rotation.x = -Math.PI / 2;
-    contactShadow.position.y = 0.004;
+    // Soft studio contact shadow disc beneath the coach
+    const contactShadow = createStudioContactShadow(0.58, 0.48);
     scene.add(contactShadow);
 
     // Subtle glowing accent ring on studio floor
@@ -230,6 +220,7 @@ export function Coach3DPreview({
     scene.add(coachPivot);
 
     let mixer: THREE.AnimationMixer | null = null;
+    let lifeCtrl: CharacterLifeController | null = null;
     const loader = new GLTFLoader();
 
     loader.load(
@@ -245,12 +236,21 @@ export function Coach3DPreview({
 
         coachPivot.add(model);
         modelRef.current = model;
+        lifeCtrl = createCharacterLifeController(model, {
+          blinkEnabled: true,
+          headMicroMotion: true,
+        });
 
         if (gltf.animations && gltf.animations.length > 0) {
           mixer = new THREE.AnimationMixer(model);
-          const idleTalkClip =
-            gltf.animations.find((clip) => clip.name === 'Idle_Talk') ?? gltf.animations[0];
-          const action = mixer.clipAction(idleTalkClip);
+          const idleClip =
+            gltf.animations.find((clip) => clip.name === 'Idle_Breathing') ??
+            gltf.animations.find((clip) => /^idle_breathing$/i.test(clip.name)) ??
+            gltf.animations.find((clip) => clip.name === 'Idle_Talk') ??
+            gltf.animations.find((clip) => /^idle/i.test(clip.name)) ??
+            gltf.animations[0];
+          const action = mixer.clipAction(idleClip);
+          action.setLoop(THREE.LoopRepeat, Infinity);
           action.play();
         }
 
@@ -278,6 +278,7 @@ export function Coach3DPreview({
 
     // ================= ANIMATION LOOP =================
     let rafId = 0;
+    let elapsed = 0;
     const timer = new THREE.Timer();
 
     const animate = () => {
@@ -286,6 +287,7 @@ export function Coach3DPreview({
 
       timer.update();
       const delta = Math.min(Math.max(0, timer.getDelta()), 0.05);
+      elapsed += delta;
 
       if (autoRotateRef.current && !dragStateRef.current.active) {
         targetYawRef.current += delta * 0.58;
@@ -303,6 +305,10 @@ export function Coach3DPreview({
         mixer.update(delta);
       }
 
+      if (lifeCtrl) {
+        lifeCtrl.update(delta, elapsed);
+      }
+
       renderer.render(scene, camera);
     };
 
@@ -313,12 +319,14 @@ export function Coach3DPreview({
       modelRef.current = null;
       rimLightRef.current = null;
       pedestalRingMatRef.current = null;
+      lifeCtrl = null;
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       if (mixer) {
         mixer.stopAllAction();
         mixer = null;
       }
+      disposeEnv();
       disposeObject3D(scene);
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
