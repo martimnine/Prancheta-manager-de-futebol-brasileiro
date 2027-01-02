@@ -11,6 +11,7 @@ Este documento registra a procedência e a licença de cada grupo de assets empa
 | Motor Sonoro em Camadas (`src/audio/soundEngine.ts`) | Áudio | Prancheta Studio (Síntese Web Audio API) | Própria (`own`) | Ambiente de estádio, torcida, ataque, gol, apito e interface |
 | Barlow Condensed, Plus Jakarta Sans | Tipografia | Fontsource / SIL OFL | Aberta (OFL) | Tipografia oficial (regra das 2 fontes) empacotada localmente para PWA offline |
 | PranchetaIcons (`src/components/game/PranchetaIcons.tsx`) | Ícones UI | Prancheta Studio | Própria (`own`) | Biblioteca autoral de ícones esportivos SVG (zero `lucide-react`) |
+| Taças 3D originais (`public/assets/models/trophies/*.glb`) | Modelos 3D | Prancheta Studio (autoria em Blender) | Própria (`own`) | Taças procedurais por competição existente; sem escudos oficiais nem patrocínio |
 
 ## 2. Biblioteca Privada do Usuário (`private-real`)
 

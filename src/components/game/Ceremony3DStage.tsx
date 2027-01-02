@@ -21,6 +21,8 @@ import {
   type Player3DAppearanceOptions,
   type ResolvedCharacterStyle,
 } from './PressConference3DStage';
+import { resolveTrophyModelUrl } from '../../game/trophyCatalog';
+import { applyTrophyEnvironment, cloneTrophyModel } from './trophyGltf';
 
 export type CeremonyMode = 'trophy' | 'gala';
 
@@ -451,6 +453,7 @@ export function Ceremony3DStage({
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0E110F');
     scene.fog = new THREE.FogExp2('#0E110F', 0.056);
+    const envTarget = applyTrophyEnvironment(renderer, scene, 0.88);
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 45);
     camera.position.set(0.25, 1.32, 3.65);
@@ -714,27 +717,56 @@ export function Ceremony3DStage({
 
     const loader = new GLTFLoader();
 
-    // Attempt loading trophy_cup_3d.glb (uses Trophy_Cup or Ballon_Dor sub-node if present)
-    loader.load(
-      '/assets/models/trophy_cup_3d.glb',
-      (gltf) => {
-        if (disposed) return;
-        const cloned = SkeletonUtils.clone(gltf.scene);
-        const wantedName = mode === 'trophy' ? 'Trophy_Cup' : 'Ballon_Dor';
-        const specific = cloned.getObjectByName(wantedName);
-        if (specific) {
-          const wrapper = new THREE.Group();
-          wrapper.add(specific);
-          mountTrophyVisual(wrapper);
-        } else if (mode === 'trophy') {
-          mountTrophyVisual(cloned);
-        }
-      },
-      undefined,
-      () => {
-        // Fallback procedural Trophy_Cup / Ballon_Dor is already mounted
-      },
-    );
+    if (mode === 'trophy') {
+      const trophyUrl = resolveTrophyModelUrl({
+        competition: competitionOrSubtitle,
+        title,
+      });
+      cloneTrophyModel(trophyUrl)
+        .then((model) => {
+          if (disposed) return;
+          mountTrophyVisual(model);
+        })
+        .catch(() => {
+          loader.load(
+            '/assets/models/trophy_cup_3d.glb',
+            (gltf) => {
+              if (disposed) return;
+              const cloned = SkeletonUtils.clone(gltf.scene);
+              const specific = cloned.getObjectByName('Trophy_Cup');
+              if (specific) {
+                const wrapper = new THREE.Group();
+                wrapper.add(specific);
+                mountTrophyVisual(wrapper);
+              } else {
+                mountTrophyVisual(cloned);
+              }
+            },
+            undefined,
+            () => {
+              // Fallback procedural Trophy_Cup already mounted
+            },
+          );
+        });
+    } else {
+      loader.load(
+        '/assets/models/trophy_cup_3d.glb',
+        (gltf) => {
+          if (disposed) return;
+          const cloned = SkeletonUtils.clone(gltf.scene);
+          const specific = cloned.getObjectByName('Ballon_Dor');
+          if (specific) {
+            const wrapper = new THREE.Group();
+            wrapper.add(specific);
+            mountTrophyVisual(wrapper);
+          }
+        },
+        undefined,
+        () => {
+          // Fallback procedural Ballon_Dor already mounted
+        },
+      );
+    }
 
     // Load player_3d.glb
     const playerAnchor = new THREE.Group();
@@ -928,12 +960,13 @@ export function Ceremony3DStage({
       confettiMat.dispose();
       cone.geometry.dispose();
       coneMat.dispose();
+      envTarget.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [use2DFallback, webglFailed, mode, clubPrimary, clubSecondary, resolvedVisual]);
+  }, [use2DFallback, webglFailed, mode, clubPrimary, clubSecondary, resolvedVisual, competitionOrSubtitle, title]);
 
   const cleanTitle = sanitizeUiText(title);
   const cleanSubtitle = sanitizeUiText(competitionOrSubtitle);
